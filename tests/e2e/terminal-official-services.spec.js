@@ -11,7 +11,7 @@ async function signIn(page) {
 }
 test('Terminal manages LLM and Fish settings from the dedicated page', async({page},info)=>{
     await signIn(page);
-    const models=['s2.1-pro','s2.1-pro-free','drama-3'];
+    const models=['s2.1-pro','s2-pro','drama-3'];
     const tts={revision:'r1',primary:{enabled:true,protocol:'gpt-sovits',language:'ja'},fish:{enabled:true,voice:'a'.repeat(32),hasKey:true,language:'ja',models:[models[0]],model:models[0]},availableModels:models,languages:['auto','ja']};
     const llm={providers:[{id:'fixture',name:'Fixture LLM',host:'llm.example.test',hasKey:true}],provider:'fixture',model:'chat-1',
         revision:1,rates:{input_cached:'1',input_uncached:'2',output:'3'},paymentsEnabled:false,published:true,usageVerified:true,boundVerified:true,enabled:true,
@@ -41,10 +41,10 @@ test('Terminal manages LLM and Fish settings from the dedicated page', async({pa
     await page.getByRole('button',{name:'语音合成',exact:true}).click();
     await page.getByRole('button',{name:/Fish Audio/}).click();
     await expect(page.getByLabel('更换 Fish 密钥')).toHaveValue('');
-    await page.getByLabel('默认模型').selectOption('s2.1-pro-free');
+    await page.getByLabel('默认模型').selectOption('s2-pro');
     await page.getByRole('button',{name:'保存音源设置'}).click();
-    await expect.poll(()=>savedTts?.model).toBe('s2.1-pro-free');
-    expect(savedTts.models).toContain('s2.1-pro-free');expect(savedTts).not.toHaveProperty('apiKey');
+    await expect.poll(()=>savedTts?.model).toBe('s2-pro');
+    expect(savedTts.models).toContain('s2-pro');expect(savedTts).not.toHaveProperty('apiKey');
     await expect(page.getByText('语音配置已保存，新朗读请求使用新设置。')).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     await page.locator('.speech-settings').screenshot({path:info.outputPath('tts-manager.png')});

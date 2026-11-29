@@ -22,18 +22,22 @@ function environment(stored) {
     for (const [key, value] of Object.entries(stored)) if (key.startsWith('OFFICIAL_TTS_')) env[key] = String(value);
     return env;
 }
+function officialModels(env, prefix, model) {
+    const additional = (env[prefix + 'MODELS'] || '').split(',').map(id => id.trim()).filter(Boolean);
+    return [...new Set([model, ...additional.map(fishAudio.officialModel)])];
+}
 function settings(engine = 'default', env = environment(readPrivate())) {
     const alternate = engine === 'fish-audio';
     const prefix = alternate ? 'OFFICIAL_TTS_FISH_' : 'OFFICIAL_TTS_';
     if (env[prefix + 'ENABLED'] !== 'true') return null;
     if (alternate || env.OFFICIAL_TTS_PROTOCOL === 'fish-audio') {
         const voice = (env[prefix + 'VOICE'] || fishAudio.yachiyoVoice).trim();
-        const model = env[prefix + 'MODEL'] || fishAudio.models[0];
+        const model = fishAudio.officialModel(env[prefix + 'MODEL'] || fishAudio.productionModel);
         const key = (env[prefix + 'API_KEY'] || '').trim();
         const language = env[prefix + 'LANGUAGE'] || 'auto';
         if (!key || !voice || !['auto','zh','ja','en','ko','yue'].includes(language)) throw new Error('Missing Fish Audio configuration');
         fishAudio.validate(model, voice);
-        const publicModels = Array.from(new Set([model, ...(env[prefix + 'MODELS'] || '').split(',').map(id => id.trim()).filter(Boolean)]));
+        const publicModels = officialModels(env, prefix, model);
         for (const id of publicModels) fishAudio.validate(id, voice);
         return { engine, protocol: 'fish-audio', endpoint: fishAudio.endpoint, key, voice, model, publicModels, language };
     }
@@ -62,15 +66,15 @@ function settings(engine = 'default', env = environment(readPrivate())) {
 const languages = ['auto', 'ja', 'zh', 'en', 'ko', 'yue'];
 function view(stored = readPrivate()) {
     const env = environment(stored);
-    const model = env.OFFICIAL_TTS_FISH_MODEL || fishAudio.models[0];
+    const model = fishAudio.officialModel(env.OFFICIAL_TTS_FISH_MODEL || fishAudio.productionModel);
     return {
         revision: crypto.createHmac('sha256', config.jwtSecret).update(JSON.stringify(env)).digest('hex'),
         primary: { enabled: env.OFFICIAL_TTS_ENABLED === 'true', protocol: env.OFFICIAL_TTS_PROTOCOL || 'gpt-sovits',
             language: env.OFFICIAL_TTS_LANGUAGE || 'auto' },
         fish: { enabled: env.OFFICIAL_TTS_FISH_ENABLED === 'true', hasKey: Boolean(env.OFFICIAL_TTS_FISH_API_KEY?.trim()),
             voice: env.OFFICIAL_TTS_FISH_VOICE || fishAudio.yachiyoVoice, language: env.OFFICIAL_TTS_FISH_LANGUAGE || 'auto', model,
-            models: [...new Set([model, ...(env.OFFICIAL_TTS_FISH_MODELS || '').split(',').map(id => id.trim()).filter(Boolean)])] },
-        availableModels: fishAudio.models, languages
+            models: officialModels(env, 'OFFICIAL_TTS_FISH_', model) },
+        availableModels: fishAudio.officialModels, languages
     };
 }
 function reject(message, status = 400) { throw Object.assign(new Error(message), { status }); }
@@ -87,9 +91,9 @@ function save(input) {
         const prefix = fish ? 'OFFICIAL_TTS_FISH_' : 'OFFICIAL_TTS_';
         const next = { ...stored, [prefix + 'ENABLED']: input.enabled, [prefix + 'LANGUAGE']: input.language };
         if (fish) {
-            if (typeof input.voice !== 'string' || !/^[a-f\d]{32}$/i.test(input.voice) || !fishAudio.models.includes(input.model)
-                || !Array.isArray(input.models) || input.models.length > fishAudio.models.length || !input.models.includes(input.model)
-                || input.models.some(id => !fishAudio.models.includes(id))) reject('请检查 Fish 音色和开放模型');
+            if (typeof input.voice !== 'string' || !/^[a-f\d]{32}$/i.test(input.voice) || !fishAudio.officialModels.includes(input.model)
+                || !Array.isArray(input.models) || input.models.length > fishAudio.officialModels.length || !input.models.includes(input.model)
+                || input.models.some(id => !fishAudio.officialModels.includes(id))) reject('请检查 Fish 音色和开放模型');
             next[prefix + 'VOICE'] = input.voice;
             next[prefix + 'MODEL'] = input.model;
             next[prefix + 'MODELS'] = [...new Set(input.models)].join(',');
@@ -112,18 +116,36 @@ function save(input) {
         return view(next);
     }).immediate();
 }
-// Both engine aliases may use the same credentials and voice. A probe of the
-// free model is evidence only for that exact combination.
-function freeFishProbeKey(cfg) {
-    return crypto.createHash('sha256').update(JSON.stringify([cfg.endpoint, cfg.voice, cfg.key, 's2.1-pro-free'])).digest('hex');
+function fishProbeKey(cfg) {
+    return crypto.createHash('sha256').update(JSON.stringify([cfg.endpoint, cfg.voice, cfg.key, cfg.model])).digest('hex');
 }
-function hasRecentFreeFishAudio(cfg) {
+
+const businessFile = path.join(config.dataDir, 'private-official-tts', 'fish-success.json');
+function recordFishSuccess(cfg) {
+    const primary = settings();
+    if (primary?.protocol !== 'fish-audio' || fishProbeKey(primary) !== fishProbeKey(cfg)) return;
+    const temp = businessFile + '.' + crypto.randomUUID();
+    try {
+        fs.writeFileSync(temp, JSON.stringify({ configuration: fishProbeKey(cfg), at: Date.now() }), {mode: 0o600, flag: 'wx'});
+        fs.renameSync(temp, businessFile);
+    } finally { fs.rmSync(temp, {force: true}); }
+}
+function recentFishSuccess(cfg) {
+    try {
+        const {configuration, at} = JSON.parse(fs.readFileSync(businessFile, 'utf8'));
+        if (configuration === fishProbeKey(cfg) && Number.isSafeInteger(at) && at <= Date.now() && Date.now()-at <= 18*60000) return at;
+    } catch { /* A new installation has no completed business request. */ }
+    return 0;
+}
+function hasRecentFishAudio(cfg) {
+    const business = recentFishSuccess(cfg);
     try {
         const {configuration, result} = JSON.parse(fs.readFileSync('/var/lib/yachiyo-status-tts/attempt.json','utf8'));
-        if (configuration !== freeFishProbeKey(cfg) || result?.state !== 'up' || result.evidence !== 'generated_audio' ||
-            !Number.isSafeInteger(result.at)) return false;
-        const age = Date.now()-result.at;
-        return age>=0 && age<=18*60000;
-    } catch { return false; }
+        if (configuration === fishProbeKey(cfg) && Number.isSafeInteger(result?.at) && result.at >= business &&
+            result.at <= Date.now() && Date.now()-result.at <= 18*60000) {
+            return result.state === 'up' && result.evidence === 'generated_audio';
+        }
+    } catch { /* The monitor and website may start independently. */ }
+    return Boolean(business);
 }
-module.exports = { settings, view, save, freeFishProbeKey, hasRecentFreeFishAudio };
+module.exports = { settings, view, save, fishProbeKey, hasRecentFishAudio, recordFishSuccess, recentFishSuccess };

@@ -3,7 +3,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const db = require('../db');
 const config = require('../config');
-const { settings, hasRecentFreeFishAudio } = require('./official-tts-settings');
+const { settings, hasRecentFishAudio, recordFishSuccess } = require('./official-tts-settings');
 const wallet = require('./site-wallet');
 const auth = require('../repositories/auth-repository');
 const { fetchFishAudio } = require('./fish-audio-transport');
@@ -49,7 +49,9 @@ async function fishReady(cfg) {
     const walletPath = '/wallet/self/api-credit';
     const creditUnavailable = Symbol('credit-unavailable');
     const [walletInfo, voice] = await Promise.all([walletPath, '/model/' + cfg.voice].map(async path => {
-        const response = await request('https://api.fish.audio' + path, { method: 'GET', signal: AbortSignal.timeout(8000), timeoutMs: 8000 }, cfg);
+        let response;
+        try { response = await request('https://api.fish.audio' + path, { method: 'GET', signal: AbortSignal.timeout(8000), timeoutMs: 8000 }, cfg); }
+        catch (error) { if (path === walletPath) return creditUnavailable; throw error; }
         if (!response.ok) {
             await response.body?.cancel();
             if (path === walletPath && (response.status === 429 || response.status >= 500)) return creditUnavailable;
@@ -109,11 +111,12 @@ async function statusFor(cfg, userId) {
     if (!cfg) return { ...base, online: false, reason: 'unconfigured', checkedAt: Date.now() };
     const { online, paid, reason, checkedAt } = await checkHealth(cfg);
     if (!base.supportsEmotion) return { ...base, online, reason, checkedAt };
-    const permitted = userId && auth.hasOfficialApiUnlimited(userId) ? fishAudio.models : cfg.publicModels;
-    const available = online || (reason === 'credit_unavailable' && permitted.includes('s2.1-pro-free') && hasRecentFreeFishAudio(cfg));
-    const models = available ? permitted.filter(id => paid || id === 's2.1-pro-free') : [];
+    const permitted = userId && auth.hasOfficialApiUnlimited(userId) ? fishAudio.officialModels : cfg.publicModels;
+    const verifiedDefault = reason === 'credit_unavailable' && hasRecentFishAudio(cfg);
+    const models = online && paid ? permitted : verifiedDefault ? [cfg.model] : [];
     const defaultModel = models.includes(cfg.model) ? cfg.model : models[0];
-    return { ...base, online: models.length > 0, reason: reason === 'credit_unavailable' ? reason : models.length ? 'ready' : 'offline', checkedAt, models, defaultModel };
+    const statusReason = online && !paid ? 'insufficient_credit' : reason;
+    return { ...base, online: models.length > 0, reason: statusReason, checkedAt, models, defaultModel };
 }
 function audioPath(id) { return path.join(cacheDir, `${id}.audio`); }
 function releaseJob(row) {
@@ -183,6 +186,9 @@ async function perform(row, text, cfg, emotion) {
             db.prepare("UPDATE official_tts_jobs SET state='ready',content_type=?,audio_bytes=?,updated_at=? WHERE id=?")
                 .run(contentType, buffer.length, Date.now(), row.id);
         }).immediate();
+        if (cfg.protocol === 'fish-audio') {
+            try { recordFishSuccess(cfg); } catch { console.error('Official voice health evidence could not be recorded'); }
+        }
         rememberHealth(cfg, true);
     } catch (_) {
         rememberHealth(cfg, false);
@@ -239,7 +245,7 @@ async function create(userId, input) {
     const capacity = await statusFor(cfg, userId);
     if (!capacity.online) fail(503, 'TTS_OFFLINE', '官方语音算力离线，暂不可使用，未扣费');
     if (cfg.protocol === 'fish-audio') {
-        const model = input.fishModel || capacity.defaultModel;
+        const model = fishAudio.officialModel(input.fishModel) || capacity.defaultModel;
         if (!capacity.models.includes(model)) fail(403, 'MODEL_UNAVAILABLE', '此官方 Fish Audio 模型暂不可用，请重新选择');
         cfg.model = model;
     } else if (input.emotion || input.fishModel) {

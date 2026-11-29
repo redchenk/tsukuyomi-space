@@ -3,6 +3,11 @@
 const endpoint = 'https://api.fish.audio/v1/tts';
 const yachiyoVoice = 'a746d80afdb5451ca44c63401c001c9b';
 const models = ['s2.1-pro', 'drama-3', 's2-pro', 's2.1-pro-free', 's1'];
+// The official service keeps existing Room settings compatible with the production tier.
+const retiredOfficialModel = 's2.1-pro-free';
+const productionModel = 's2.1-pro';
+const officialModels = models.filter(id => id !== retiredOfficialModel);
+function officialModel(id) { return id === retiredOfficialModel ? productionModel : id; }
 const styles = {
     happy: '开心', calm: '平静', excited: '兴奋', sad: '难过', angry: '生气', surprised: '惊讶',
     embarrassed: '害羞', proud: '得意', curious: '好奇', empathetic: '体贴', whispering: '轻声'
@@ -35,4 +40,4 @@ function isMp3(bytes) {
     return bytes?.length >= 4 && ((bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33)
         || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0));
 }
-module.exports = { isMp3, endpoint, yachiyoVoice, models, styles, validStyle, resolveStyle, validate, request };
+module.exports = { isMp3, endpoint, yachiyoVoice, models, officialModels, officialModel, retiredOfficialModel, productionModel, styles, validStyle, resolveStyle, validate, request };

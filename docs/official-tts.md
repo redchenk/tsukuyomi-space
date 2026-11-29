@@ -64,15 +64,15 @@ Room 设置 → 语音与朗读中，选择「Fish Audio」可使用自己的 Fi
   "OFFICIAL_TTS_FISH_API_KEY": "<Fish API 密钥>",
   "OFFICIAL_TTS_FISH_VOICE": "a746d80afdb5451ca44c63401c001c9b",
   "OFFICIAL_TTS_FISH_MODEL": "s2.1-pro",
-  "OFFICIAL_TTS_FISH_MODELS": "s2.1-pro-free",
+  "OFFICIAL_TTS_FISH_MODELS": "s2.1-pro",
   "OFFICIAL_TTS_FISH_LANGUAGE": "ja"
 }
 ```
 
-网站超级管理员登录后可以在官方 Fish 下选择全部可用模型。普通账户默认仅可选择运维配置的默认模型；如需开放其他型号，可在私有配置中增加 `OFFICIAL_TTS_FISH_MODELS`（逗号分隔的模型 ID）。无付费额度时只列出已允许的免费型号。后端逐次验证账号与模型，模型或语气不同的语音单独缓存。官方 Drama 3 暂未向普通账户开放，本改动未调整网站售价。
+网站超级管理员登录后可以在官方 Fish 下选择全部可用模型。普通账户默认仅可选择运维配置的默认模型；如需开放其他型号，可在私有配置中增加 `OFFICIAL_TTS_FISH_MODELS`（逗号分隔的模型 ID）。确认供应商余额不足时暂停新合成。后端逐次验证账号与模型，模型或语气不同的语音单独缓存。旧站内设置中的 `s2.1-pro-free` 会迁移到 `s2.1-pro`。站内普通账户每条 ¥0.05。
 
-官方 Fish 通过免费读取账号额度和已配置音色的元数据检测可用性，实际合成仍按既有钱包流程结算；检查状态不生成语音。不同音源和情感分别缓存，重复播放同一条有效缓存不再次计费。语言 `auto` 直接朗读原文，`ja` 的 Room 聊天沿用先翻译再朗读。若只需以 Fish 作为默认官方音源，可将 `OFFICIAL_TTS_PROTOCOL` 设为 `fish-audio` 并使用对应的无 `FISH_` 前缀配置。
+打开设置时只读取余额和音色。独立巡检优先使用最近 15 分钟内相同模型、音色和凭据下已完成的实际朗读，空闲时最多每 15 分钟用默认模型生成一次短句，由站方支付。Fish 对 `s2.1-pro` 按每百万 UTF-8 输入字节 15 美元计费。余额接口暂时异常时，只接受近期已成功合成的默认配置。不同音源和情感分别缓存，重复播放同一条有效缓存不再次计费。语言 `auto` 直接朗读原文，`ja` 的 Room 聊天沿用先翻译再朗读。若只需以 Fish 作为默认官方音源，可将 `OFFICIAL_TTS_PROTOCOL` 设为 `fish-audio` 并使用对应的无 `FISH_` 前缀配置。
 
 生产服务器如无法直达 Fish，可配置独立受限 SSH 出口：用 `deploy/install-google-oauth-egress.py --service fish-audio --public-key <专用公钥文件> --source-ip <主站公网地址>` 安装只允许 `api.fish.audio:443` 的中继。在主站设置 `FISH_AUDIO_EGRESS_MODE=ssh`、`FISH_AUDIO_EGRESS_SSH_HOST`、`FISH_AUDIO_EGRESS_SSH_PORT`、`FISH_AUDIO_EGRESS_SSH_USER=fish-audio-egress`、`FISH_AUDIO_EGRESS_SSH_IDENTITY` 和 `FISH_AUDIO_EGRESS_SSH_KNOWN_HOSTS`，使用独立密钥并严格核对中继指纹。TLS 和 Fish API 密钥只在网站与 Fish 之间使用。
 
-[Fish Audio 合成接口](https://docs.fish.audio/api-reference/endpoint/openapi-v1/text-to-speech) · [情感控制](https://docs.fish.audio/developer-guide/core-features/emotions)
+[Fish Audio 定价](https://docs.fish.audio/developer-guide/models-pricing/pricing-and-rate-limits) · [Fish Audio 合成接口](https://docs.fish.audio/api-reference/endpoint/openapi-v1/text-to-speech) · [情感控制](https://docs.fish.audio/developer-guide/core-features/emotions)
