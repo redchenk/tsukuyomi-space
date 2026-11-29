@@ -5,7 +5,9 @@ const states = new Set(['up','down','degraded','unknown']);
 const explanations = {
     generated_text: '官方供应商返回了有效文本和用量。',
     completed_request: '当前模型最近的真实业务请求已完成并结算。',
-    audio_ok_credit_unavailable: '默认免费上游模型已返回有效音频。供应商余额暂时无法核实，付费上游模型暂不可选。',
+    completed_voice: '当前默认音色和模型最近一次实际朗读已完成并结算。',
+    insufficient_credit: '供应商 API 余额不足，官方语音暂不可用。',
+    audio_ok_credit_unavailable: '默认模型已返回有效音频。供应商余额暂时无法核实，仅开放已验证的默认模型。',
     generated_audio: '默认官方音源已返回可识别的音频。',
     result_uncertain: '最近一笔实际请求未取得可确认的最终结果，用量仍待核对。',
     egress_unreachable: '真实生成检测未能通过模型出口完成连接或读取回复。',
