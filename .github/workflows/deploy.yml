@@ -1,4 +1,4 @@
-name: Publish gallery origin fallback overseas
+name: Publish the official Fish Audio model migration overseas
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/codex/cdn-gallery-web-release'
+    if: github.ref == 'refs/heads/codex/fish-official-web-rollout'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 79ddd586b27935eb546a9e36690cb9b79c7b9c16
+          ref: e1e851cb1146e5ecdb5eacb1debef762e90ebdd2
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -34,9 +34,9 @@ jobs:
         run: |
           set -eu
           npm ci
-          node --test tests/asset-uploads.test.js tests/frontend-navigation.test.js
+          node --test tests/official-tts.test.js tests/frontend-official-tts.test.mjs tests/terminal-official-services.test.js
           npm run build:web:overseas
-          echo 'a855dfe98ff367b79b14fabc896281af8481d05f272f45241af69138e960955a  dist/frontend/index.html' | sha256sum -c -
+          echo 'f1e60c63516b1756b92d652d35b25e52c709a2d11cc960255c8fa0f2d77d9d7e  dist/frontend/index.html' | sha256sum -c -
           cp ../deploy/design-frontend-manifest.json "$RUNNER_TEMP/manifest.json"
           tar -czf "$RUNNER_TEMP/design-frontend.tgz" -C dist frontend -C "$GITHUB_WORKSPACE/source/deploy" safe-release.py prepare-lightweight-release.sh -C "$GITHUB_WORKSPACE/deploy" design-frontend-release.py -C "$RUNNER_TEMP" manifest.json
       - name: Verify the overseas SSH host
