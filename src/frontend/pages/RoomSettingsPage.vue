@@ -1435,6 +1435,7 @@ function loadSettings() {
     if (!llm.model) llm.model = 'qwen2.5:7b';
   }
   Object.assign(tts, { ...initialTtsSettings, ...readJson('roomTTSSettings', {}) });
+  if (tts.provider === 'official' && tts.officialFishModel) tts.officialFishModel = fishAudio.officialModel(tts.officialFishModel);
   if (tts.provider === 'gpt-sovits') {
     if (!tts.apiUrl) tts.apiUrl = defaultTtsUrl('gpt-sovits');
     tts.useProxy = ttsUsesProxy(tts);
