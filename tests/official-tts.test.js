@@ -181,11 +181,11 @@ test('personal Fish proxy uses only the supplied key and cannot select another d
 });
 
 test('Fish model choices follow the authenticated account, engine and available upstream credit', async () => {
-    const all = require('../shared/fish-audio.cjs').models;
+    const all = require('../shared/fish-audio.cjs').officialModels;
     configure({OFFICIAL_TTS_FISH_ENABLED:true, OFFICIAL_TTS_FISH_API_KEY:'model-test', OFFICIAL_TTS_FISH_VOICE:'a'.repeat(32),
         OFFICIAL_TTS_FISH_MODELS:'s2.1-pro-free,s2-pro'});
     const statusPath='/status?engine=fish-audio';
-    assert.deepEqual((await call(statusPath,{user:'guest'})).data.data.models,['s2.1-pro','s2.1-pro-free','s2-pro']);
+    assert.deepEqual((await call(statusPath,{user:'guest'})).data.data.models,['s2.1-pro','s2-pro']);
     const req={engine:'fish-audio',emotion:'happy',fishModel:'drama-3',requestKey:crypto.randomUUID()};
     assert.equal((await submit(req,'two')).status,403);
     db.prepare("UPDATE users SET role='super_admin' WHERE id='one'").run();
@@ -201,19 +201,20 @@ test('Fish model choices follow the authenticated account, engine and available 
             assert.equal((await submit({...req,fishModel:model==='s1'?'s2-pro':'s1',requestKey})).status,409);
         }
         mode='no-credit';
-        assert.deepEqual((await call(statusPath)).data.data.models,['s2.1-pro-free']);
-        assert.equal((await submit(req)).status,403);
+        assert.deepEqual((await call(statusPath)).data.data.models,[]);
+        assert.equal((await call(statusPath)).data.data.reason,'insufficient_credit');
+        assert.equal((await submit(req)).status,503);
     } finally {
         mode='ready';db.prepare("UPDATE users SET role='user' WHERE id='one'").run();
     }
 });
 
-test('billing outage admits only verified free Fish synthesis and never opens a paid model', async t => {
-    const {settings,freeFishProbeKey}=require('../backend/services/official-tts-settings');
+test('billing outage requires a fresh success for the current Fish model and credentials', async t => {
+    const {settings,fishProbeKey}=require('../backend/services/official-tts-settings');
     const configureFish=key=>configure({OFFICIAL_TTS_PROTOCOL:'fish-audio',OFFICIAL_TTS_MODEL:'s2.1-pro-free',
         OFFICIAL_TTS_VOICE:'a'.repeat(32),OFFICIAL_TTS_API_KEY:key,OFFICIAL_TTS_MODELS:'s2.1-pro-free,drama-3'});
     configureFish('wallet-outage-test');
-    const cfg=settings(), configuration=freeFishProbeKey(cfg);
+    const cfg=settings(), configuration=fishProbeKey(cfg);
     let proof={};
     const read=fs.readFileSync;
     t.mock.method(fs,'readFileSync',function(file,...args){
@@ -230,13 +231,17 @@ test('billing outage admits only verified free Fish synthesis and never opens a 
         proof={configuration,result:{state:'up',evidence:'generated_audio',at:Date.now()}};
         const health=(await call('/status')).data.data;
         assert.equal(health.online,true);assert.equal(health.reason,'credit_unavailable');
-        assert.deepEqual(health.models,['s2.1-pro-free']);
+        assert.deepEqual(health.models,['s2.1-pro']);
         assert.equal((await submit({fishModel:'drama-3'},'two')).status,403);
         assert.equal(wallet.wallet('two').balance_atoms,balance);
-        const result=await submit({},'two');assert.equal(result.status,202);
+        const result=await submit({fishModel:'s2.1-pro-free'},'two');assert.equal(result.status,202);
         assert.equal((await done(result.data.data.id,'two')).state,'ready');
+        assert.equal(calls.findLast(c=>c.url==='https://api.fish.audio/v1/tts').options.headers.model,'s2.1-pro');
+        const {recentFishSuccess}=require('../backend/services/official-tts-settings');
+        assert.ok(recentFishSuccess(cfg)>0);
+        assert.equal(recentFishSuccess({...cfg,model:'drama-3'}),0);
         mode='wallet-401'; configureFish('changed-test-key');
-        proof.configuration=freeFishProbeKey(settings());
+        proof.configuration=fishProbeKey(settings());
         assert.equal((await call('/status')).data.data.online,false);
     } finally {mode='ready';}
 });

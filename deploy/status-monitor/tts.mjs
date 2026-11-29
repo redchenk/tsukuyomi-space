@@ -5,7 +5,7 @@ import { publish, sample } from './sample.mjs';
 const requireSite = createRequire(process.cwd() + '/package.json');
 const directory = process.env.STATE_DIRECTORY;
 await publish(directory, async () => {
-  const {settings,freeFishProbeKey} = requireSite('./backend/services/official-tts-settings');
+  const {settings,fishProbeKey,recentFishSuccess} = requireSite('./backend/services/official-tts-settings');
   const cfg = settings('default');
   if (!cfg) return {state:'down',evidence:'disabled'};
   const response = await fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/tts/official/status',
@@ -13,16 +13,19 @@ await publish(directory, async () => {
   const {success,data} = await response.json();
   if (!response.ok || !success || typeof data?.online !== 'boolean' || !Number.isFinite(data.checkedAt)
       || Math.abs(Date.now()-data.checkedAt)>120000) return {state:'unknown',evidence:'stale'};
-  const freeDuringBillingFailure = cfg.protocol==='fish-audio' && cfg.publicModels.includes('s2.1-pro-free') && data.reason==='credit_unavailable';
-  if (!data.online && !freeDuringBillingFailure) return {state:'down',evidence:'voice_offline',at:data.checkedAt};
+  const billingUnavailable = cfg.protocol==='fish-audio' && data.reason==='credit_unavailable';
+  if (data.reason==='insufficient_credit') return {state:'down',evidence:'insufficient_credit',at:data.checkedAt};
+  if (!data.online && !billingUnavailable) return {state:'down',evidence:'voice_offline',at:data.checkedAt};
   if (cfg.nativeProbe) return {state:'up',evidence:'generated_audio',at:data.checkedAt};
-  if (cfg.protocol!=='fish-audio' || (!freeDuringBillingFailure && data.defaultModel!=='s2.1-pro-free')) {
+  if (cfg.protocol!=='fish-audio') {
     return {state:'unknown',evidence:'readiness_only',at:data.checkedAt};
   }
   const fish=requireSite('./shared/fish-audio.cjs');
   const {fetchFishAudio}=requireSite('./backend/services/fish-audio-transport');
-  const sampled=await sample(directory,freeFishProbeKey(cfg),null,async()=>{
-    const options=fish.request('こんにちは。',{apiKey:cfg.key,model:'s2.1-pro-free',voice:cfg.voice});
+  const at=recentFishSuccess(cfg);
+  const business=at ? {state:'up', evidence:'completed_voice',at} : null;
+  const sampled=await sample(directory,fishProbeKey(cfg),business,async()=>{
+    const options=fish.request('こんにちは',{apiKey:cfg.key,model:cfg.model,voice:cfg.voice});
     const audio=await fetchFishAudio(cfg.endpoint,{...options,redirect:'error',signal:AbortSignal.timeout(25000)});
     if(!audio.ok || !audio.body){await audio.body?.cancel();return {state:'down',evidence:'provider_rejected'};}
     const reader=audio.body.getReader();
@@ -36,7 +39,7 @@ await publish(directory, async () => {
     const ok=length>=256 && fish.isMp3(bytes) && hasMp3Frames(bytes) && /audio\/|octet-stream/i.test(audio.headers.get('content-type')||'');
     return {state:ok?'up':'down',evidence:ok?'generated_audio':'invalid_audio'};
   },undefined,{preserveResultWhileSampling:true});
-  if (sampled.state==='up' && freeDuringBillingFailure) {
+  if (sampled.state==='up' && billingUnavailable) {
     return {...sampled,state:'degraded',evidence:'audio_ok_credit_unavailable'};
   }
   return sampled;
