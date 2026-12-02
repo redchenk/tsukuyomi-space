@@ -1,0 +1,125 @@
+diff --git a/backend/routes/chat.js b/backend/routes/chat.js
+index 6901d7c4..8a6c8130 100644
+--- a/backend/routes/chat.js
++++ b/backend/routes/chat.js
+@@ -46,7 +46,7 @@ router.post('/stream', async (req, res) => {
+     heartbeat.unref?.();
+     try {
+         const data = await createChatCompletionStream({
+-            message, conversation, apiKey, apiUrl, model, workspaceId, systemPrompt, image, tools, agentTurns, runtimeConfig, diagnostic: diagnostic === true,
++            message, conversation, apiKey, apiUrl, model, workspaceId, systemPrompt, image, tools, agentTurns, runtimeConfig, respectRefusal: req.body.respectRefusal === true, diagnostic: diagnostic === true,
+             signal: controller.signal,
+             onDelta: text => streamEvent(res, 'delta', { text })
+         });
+@@ -77,7 +77,7 @@ router.post('/', async (req, res) => {
+             return res.status(400).json({ success: false, message: '消息内容不能为空' });
+         }
+ 
+-        const data = await createChatCompletion({ message, conversation, apiKey, apiUrl, model, workspaceId, systemPrompt, image, tools, agentTurns, runtimeConfig, diagnostic: diagnostic === true, signal: controller.signal });
++        const data = await createChatCompletion({ message, conversation, apiKey, apiUrl, model, workspaceId, systemPrompt, image, tools, agentTurns, runtimeConfig, respectRefusal: req.body.respectRefusal === true, diagnostic: diagnostic === true, signal: controller.signal });
+         res.json({ success: true, data });
+     } catch (error) {
+         const statusCode = error.statusCode || 500;
+diff --git a/backend/services/llm.js b/backend/services/llm.js
+index 4b4c9c2b..30fa2190 100644
+--- a/backend/services/llm.js
++++ b/backend/services/llm.js
+@@ -240,7 +240,7 @@ function buildAnthropicUserContent(message, image, allowImage) {
+     ];
+ }
+ 
+-function buildBaseChatPayload({ chatUrl, model, systemPrompt, history, message, image }) {
++function buildBaseChatPayload({ chatUrl, model, systemPrompt, history, message, image, respectRefusal }) {
+     if (isOllamaNativeChatUrl(chatUrl)) {
+         const userMessage = {
+             role: 'user',
+@@ -287,7 +287,7 @@ function buildBaseChatPayload({ chatUrl, model, systemPrompt, history, message,
+                 { role: 'user', content: buildAnthropicUserContent(message, image, allowImage) }
+             ],
+             // Anthropic-compatible APIs require max_tokens. Keep it high so the app does not impose a short reply cap.
+-            ...protocol.messagesOptions(chatUrl, model, { maxTokens: ANTHROPIC_REQUIRED_MAX_TOKENS }),
++            ...protocol.messagesOptions(chatUrl, model, { maxTokens: ANTHROPIC_REQUIRED_MAX_TOKENS, respectRefusal }),
+             stream: false
+         };
+     }
+@@ -309,8 +309,8 @@ function buildBaseChatPayload({ chatUrl, model, systemPrompt, history, message,
+     };
+ }
+ 
+-function chatHeaders(chatUrl, apiKey, model, workspaceId = '') {
+-    if (isAnthropicChatUrl(chatUrl, model)) return protocol.messagesHeaders(chatUrl, apiKey, model, { workspaceId });
++function chatHeaders(chatUrl, apiKey, model, workspaceId = '', respectRefusal = false) {
++    if (isAnthropicChatUrl(chatUrl, model)) return protocol.messagesHeaders(chatUrl, apiKey, model, { workspaceId, respectRefusal });
+     const headers = {
+         'Content-Type': 'application/json'
+     };
+@@ -341,7 +341,7 @@ function buildChatPayload(args) {
+ }
+ 
+ async function requestCompletion({ message, conversation = [], apiKey, apiUrl, model, workspaceId = '',
+-    systemPrompt = CHAT_SYSTEM_PROMPT, image, signal, onDelta = () => {}, tools = [], agentTurns = [], runtimeConfig, diagnostic = false }, stream) {
++    systemPrompt = CHAT_SYSTEM_PROMPT, image, signal, onDelta = () => {}, tools = [], agentTurns = [], runtimeConfig, diagnostic = false, respectRefusal = false }, stream) {
+     const useApiKey = apiKey || LLM_API_KEY;
+     const useWorkspaceId = apiKey ? workspaceId : ANTHROPIC_WORKSPACE_ID;
+     const useModel = model || LLM_MODEL;
+@@ -360,8 +360,8 @@ async function requestCompletion({ message, conversation = [], apiKey, apiUrl, m
+     if (signal?.aborted) abort(); else signal?.addEventListener('abort', abort, { once: true });
+     const timeout = setTimeout(() => controller.abort(new Error('模型响应超时')), CHAT_STREAM_TIMEOUT_MS);
+     try {
+-        const payload = { ...buildChatPayload({ chatUrl, model: useModel, systemPrompt, history, message, image, tools, agentTurns, runtimeConfig }), stream };
+-        const send = body => fetch(chatUrl, { method: 'POST', redirect: 'error', headers: chatHeaders(chatUrl, useApiKey, useModel, useWorkspaceId), body: JSON.stringify(body), signal: controller.signal });
++        const payload = { ...buildChatPayload({ chatUrl, model: useModel, systemPrompt, history, message, image, tools, agentTurns, runtimeConfig, respectRefusal }), stream };
++        const send = body => fetch(chatUrl, { method: 'POST', redirect: 'error', headers: chatHeaders(chatUrl, useApiKey, useModel, useWorkspaceId, respectRefusal), body: JSON.stringify(body), signal: controller.signal });
+         let response = await send(payload);
+         if (stream && [400, 422].includes(response.status)) {
+             const detail = await protocol.readJson(response, controller.signal, 8192).catch(() => null);
+diff --git a/shared/llm-protocol.cjs b/shared/llm-protocol.cjs
+index c3e516a8..9e0b2589 100644
+--- a/shared/llm-protocol.cjs
++++ b/shared/llm-protocol.cjs
+@@ -30,10 +30,10 @@ function isClaudeApi(chatUrl) {
+     try { return new URL(chatUrl).hostname === CLAUDE_API_HOST; } catch (_) { return false; }
+ }
+ const claudeFallback = (chatUrl, model) => isClaudeApi(chatUrl) && CLAUDE_FALLBACK_MODELS.test(String(model || '').trim());
+-function messagesOptions(chatUrl, model = '', { maxTokens, temperature = 1 } = {}) {
++function messagesOptions(chatUrl, model = '', { maxTokens, temperature = 1, respectRefusal = false } = {}) {
+     const claude = isClaudeApi(chatUrl);
+     return { ...(maxTokens ? { max_tokens: claude ? Math.max(maxTokens, CLAUDE_MIN_OUTPUT_TOKENS) : maxTokens } : {}),
+-        ...(!claude ? { temperature } : claudeFallback(chatUrl, model) ? { fallbacks: 'default' } : {}) };
++        ...(!claude ? { temperature } : !respectRefusal && claudeFallback(chatUrl, model) ? { fallbacks: 'default' } : {}) };
+ }
+ // Keys that are not scoped to a workspace must name one on every request.
+ const CLAUDE_WORKSPACE_ID = /^wrkspc_[\w-]{1,120}$/;
+@@ -41,11 +41,11 @@ function claudeWorkspaceId(value) {
+     const id = String(value || '').trim();
+     return CLAUDE_WORKSPACE_ID.test(id) ? id : '';
+ }
+-function messagesHeaders(chatUrl, apiKey = '', model = '', { browser = false, workspaceId = '' } = {}) {
++function messagesHeaders(chatUrl, apiKey = '', model = '', { browser = false, workspaceId = '', respectRefusal = false } = {}) {
+     const workspace = isClaudeApi(chatUrl) ? claudeWorkspaceId(workspaceId) : '';
+     return { 'Content-Type': 'application/json', ...(apiKey ? { 'x-api-key': apiKey } : {}), 'anthropic-version': '2023-06-01',
+         ...(workspace ? { 'anthropic-workspace-id': workspace } : {}),
+-        ...(claudeFallback(chatUrl, model) ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}),
++        ...(!respectRefusal && claudeFallback(chatUrl, model) ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}),
+         // Anthropic's CORS opt-in. Direct mode sends the visitor's own key from their browser.
+         ...(browser && isClaudeApi(chatUrl) ? { 'anthropic-dangerous-direct-browser-access': 'true' } : {}) };
+ }
+@@ -79,12 +79,15 @@ function visible(data) {
+ }
+ function checkStatus(data) {
+     const reason = data?.choices?.[0]?.finish_reason || data?.delta?.stop_reason || data?.stop_reason || data?.done_reason;
++    // Claude reports policy declines as a normal stop; partial text is not a reply.
++    if ((data?.incomplete_details || data?.response?.incomplete_details)?.reason === 'content_filter' || reason === 'refusal' || reason === 'content_filter' || data?.choices?.[0]?.message?.refusal ||
++        data?.choices?.[0]?.delta?.refusal || data?.type === 'response.refusal.delta' || data?.type === 'response.refusal.done' ||
++        data?.output?.some?.(item => item?.content?.some?.(part => part?.type === 'refusal')))
++        throw error('LLM_REFUSED', '模型拒绝了本次请求');
+     if (['length', 'max_tokens'].includes(reason) || data?.type === 'response.incomplete' || data?.status === 'incomplete')
+         throw error('LLM_INCOMPLETE', '模型输出达到长度上限，回复未保存，请重试');
+-    if (reason === 'content_filter' || data?.type === 'response.failed' || data?.status === 'failed')
++    if (data?.type === 'response.failed' || data?.status === 'failed')
+         throw error('LLM_PROVIDER_FAILED', '模型没有完成可显示的回复，请重试');
+-    // Claude reports policy declines as a normal stop; partial text is not a reply.
+-    if (reason === 'refusal') throw error('LLM_REFUSED', '模型拒绝了本次请求，回复未保存，请换个说法再试');
+     if (data?.error || data?.type === 'error') throw error('LLM_PROVIDER_FAILED', '模型服务返回错误，请稍后重试');
+     return reason || '';
+ }
