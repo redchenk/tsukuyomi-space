@@ -240,7 +240,7 @@ function buildAnthropicUserContent(message, image, allowImage) {
     ];
 }
 
-function buildBaseChatPayload({ chatUrl, model, systemPrompt, history, message, image }) {
+function buildBaseChatPayload({ chatUrl, model, systemPrompt, history, message, image, respectRefusal }) {
     if (isOllamaNativeChatUrl(chatUrl)) {
         const userMessage = {
             role: 'user',
@@ -287,7 +287,7 @@ function buildBaseChatPayload({ chatUrl, model, systemPrompt, history, message, 
                 { role: 'user', content: buildAnthropicUserContent(message, image, allowImage) }
             ],
             // Anthropic-compatible APIs require max_tokens. Keep it high so the app does not impose a short reply cap.
-            ...protocol.messagesOptions(chatUrl, model, { maxTokens: ANTHROPIC_REQUIRED_MAX_TOKENS }),
+            ...protocol.messagesOptions(chatUrl, model, { maxTokens: ANTHROPIC_REQUIRED_MAX_TOKENS, respectRefusal }),
             stream: false
         };
     }
@@ -309,8 +309,8 @@ function buildBaseChatPayload({ chatUrl, model, systemPrompt, history, message, 
     };
 }
 
-function chatHeaders(chatUrl, apiKey, model, workspaceId = '') {
-    if (isAnthropicChatUrl(chatUrl, model)) return protocol.messagesHeaders(chatUrl, apiKey, model, { workspaceId });
+function chatHeaders(chatUrl, apiKey, model, workspaceId = '', respectRefusal = false) {
+    if (isAnthropicChatUrl(chatUrl, model)) return protocol.messagesHeaders(chatUrl, apiKey, model, { workspaceId, respectRefusal });
     const headers = {
         'Content-Type': 'application/json'
     };
@@ -341,7 +341,7 @@ function buildChatPayload(args) {
 }
 
 async function requestCompletion({ message, conversation = [], apiKey, apiUrl, model, workspaceId = '',
-    systemPrompt = CHAT_SYSTEM_PROMPT, image, signal, onDelta = () => {}, tools = [], agentTurns = [], runtimeConfig, diagnostic = false }, stream) {
+    systemPrompt = CHAT_SYSTEM_PROMPT, image, signal, onDelta = () => {}, tools = [], agentTurns = [], runtimeConfig, diagnostic = false, respectRefusal = false }, stream) {
     const useApiKey = apiKey || LLM_API_KEY;
     const useWorkspaceId = apiKey ? workspaceId : ANTHROPIC_WORKSPACE_ID;
     const useModel = model || LLM_MODEL;
@@ -360,8 +360,8 @@ async function requestCompletion({ message, conversation = [], apiKey, apiUrl, m
     if (signal?.aborted) abort(); else signal?.addEventListener('abort', abort, { once: true });
     const timeout = setTimeout(() => controller.abort(new Error('模型响应超时')), CHAT_STREAM_TIMEOUT_MS);
     try {
-        const payload = { ...buildChatPayload({ chatUrl, model: useModel, systemPrompt, history, message, image, tools, agentTurns, runtimeConfig }), stream };
-        const send = body => fetch(chatUrl, { method: 'POST', redirect: 'error', headers: chatHeaders(chatUrl, useApiKey, useModel, useWorkspaceId), body: JSON.stringify(body), signal: controller.signal });
+        const payload = { ...buildChatPayload({ chatUrl, model: useModel, systemPrompt, history, message, image, tools, agentTurns, runtimeConfig, respectRefusal }), stream };
+        const send = body => fetch(chatUrl, { method: 'POST', redirect: 'error', headers: chatHeaders(chatUrl, useApiKey, useModel, useWorkspaceId, respectRefusal), body: JSON.stringify(body), signal: controller.signal });
         let response = await send(payload);
         if (stream && [400, 422].includes(response.status)) {
             const detail = await protocol.readJson(response, controller.signal, 8192).catch(() => null);

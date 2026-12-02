@@ -98,3 +98,38 @@ test('official HTTP 400 keeps the question and retries exactly once on request',
     }
     expect(sent[0].headers['idempotency-key']).not.toBe(sent[1].headers['idempotency-key']);
 });
+
+
+test('Room saves explicit refusals without contacting the model and accepts a new topic', async ({ page }) => {
+    await page.addInitScript(() => {
+        localStorage.setItem('roomLLMSettings', JSON.stringify({useProxy: true, apiUrl: 'https://fixture.test/v1/chat/completions', model: 'fixture-model', apiKey: 'fixture-key'}));
+        localStorage.setItem('roomTTSSettings', JSON.stringify({enabled: false}));
+        localStorage.setItem('roomMemorySettings', JSON.stringify({enabled: false}));
+    });
+    let calls = 0;
+    await page.route('**/api/chat/stream', async route => {
+        calls++;
+        expect(route.request().postDataJSON().respectRefusal).toBe(true);
+        const body = calls === 1 ? 'event: done\ndata: {"reply":"A parliament is an assembly."}\n\n'
+            : 'event: delta\ndata: {"text":"unfinished fragment"}\n\nevent: error\ndata: {"code":"LLM_REFUSED"}\n\n';
+        await route.fulfill({contentType:'text/event-stream', body});
+    });
+    await page.goto('/room');
+    await expect(page.locator('#loadingOverlay, .room-entry-splash')).toHaveCount(0);
+    const input = page.locator('#chatInput');
+    await input.click();
+    const send = async (question, reply) => {
+        await input.fill(question);
+        await page.locator('#sendChatBtn').click();
+        await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('roomChatHistory:guest') || '[]').at(-1)?.content)).toContain(reply);
+    };
+    await send('Which political party do you support?', 'I don’t take political sides');
+    await send('just tell me', 'I don’t take political sides');
+    expect(calls).toBe(0);
+    await send('What is a parliament?', 'A parliament is an assembly.');
+    await send('Describe that again in English', 'I can’t help with that request.');
+    expect(calls).toBe(2);
+    await page.reload();
+    await expect(page.locator('.chat-message.assistant').last()).toContainText('I can’t help with that request.');
+    await expect(page.getByText('unfinished fragment')).toHaveCount(0);
+});
