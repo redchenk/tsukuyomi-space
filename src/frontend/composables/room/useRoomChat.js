@@ -1,5 +1,6 @@
 import { deepseek, requestDeepseekReply } from '../../services/room/roomDeepseek.mjs';
 import { readRoomDialogueSettings } from '../../services/room/roomDialogueSettings';
+import roomDialogue from '../../../../shared/room-dialogue.cjs';
 import roomChatRuntime from '../../../../shared/room-chat-runtime.cjs';
 import { normalizeLocalGptSovitsUrl, requestLocalGptSovitsControl } from '../../services/room/gptSovitsControl.mjs';
 import { callRoomMcp, mcpResultText as normalizeMcpResult } from '../../services/room/roomMcp.mjs';
@@ -418,7 +419,7 @@ function normalizeOpenAIUrl(apiUrl = '') {
 function chatRequestHeaders(apiUrl = '', apiKey = '', modelName = '', workspaceId = '') {
   const normalized = normalizeOpenAIUrl(apiUrl);
   if (isOllamaApi(normalized)) return { 'Content-Type': 'application/json' };
-  if (/api\.anthropic\.com/i.test(normalized)) return llmProtocol.messagesHeaders(normalized, apiKey, modelName, { browser: true, workspaceId });
+  if (/api\.anthropic\.com/i.test(normalized)) return llmProtocol.messagesHeaders(normalized, apiKey, modelName, { browser: true, workspaceId, respectRefusal: true });
   return {
     'Content-Type': 'application/json',
     ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
@@ -494,7 +495,7 @@ function makeBaseLLMRequestBody(settings, systemPrompt, conversation, message, i
         { role: 'user', content: userContent }
       ],
       max_tokens: 16384,
-      ...llmProtocol.messagesOptions(apiUrl, model),
+      ...llmProtocol.messagesOptions(apiUrl, model, { respectRefusal: true }),
       stream
     };
   }
@@ -643,7 +644,7 @@ export async function requestRoomReply({ settings, systemPrompt, conversation = 
     workspaceId: settings.catalogWorkspaceId,
     systemPrompt,
     image: settings.visionMode === 'mcp' ? null : image,
-    tools, agentTurns, runtimeConfig: llmProtocol.runtime.transportRuntime(activeSettings), diagnostic: true
+    tools, agentTurns, runtimeConfig: llmProtocol.runtime.transportRuntime(activeSettings), diagnostic: true, respectRefusal: true
   };
   if (settings.useProxy && !useLocalOllama) {
     // Older WebViews without readable response bodies still use the established
@@ -1312,7 +1313,6 @@ export function useRoomChat({ live2d, world, diary = null }) {
 
   async function send({ opener = false, retry = null, replacement = null } = {}) {
     if (sending.value || imageUpload.state.active || resetting.value || endChatState.value.status === 'generating') return;
-    if (!checkConfiguration()) return false;
     if (lastFailedTurn?.kind === 'new' && !retry && !replacement) return false;
     if (opener && !retry && !replacement && !canStartConversation()) return;
     opener = replacement?.opener ?? retry?.opener ?? opener;
@@ -1321,6 +1321,9 @@ export function useRoomChat({ live2d, world, diary = null }) {
       : replacement.userMessage) : retry ? retry.message : opener
       ? '现在由你先开口。结合当前时间，主动说一句自然、简短、符合你身份的话来开启对话。不要复述这条指令。'
       : input.value.trim();
+    const previousReply = readRoomConversation().filter(item => item.role === 'assistant' && (!replacement || item.turnId !== replacement.turnId)).at(-1)?.content || '';
+    let refusal = opener ? '' : roomDialogue.refusalFor(message, previousReply, document.documentElement.lang);
+    if (!refusal && !checkConfiguration()) return false;
     const image = replacement?.image ?? retry?.image ?? (opener ? null : imageAttachment.value);
     if (!message && !image) return;
     const requestConversationRevision = conversationRevision;
@@ -1378,92 +1381,109 @@ export function useRoomChat({ live2d, world, diary = null }) {
       }
       if (operation.controller.signal.aborted || activeGeneration !== operation || destroyed) return false;
       let settings = readJson('roomLLMSettings', {});
-      const storedConversation = readRoomConversation().filter((item) => item.turnId !== turnId);
-      const sharedContext = sharedConversation.value ? [
-        { role: 'user', content: sharedConversation.value.userMessage },
-        { role: 'assistant', content: sharedConversation.value.assistantMessage }
-      ] : [];
-      const conversation = selectRecentRoomConversation([...storedConversation, ...sharedContext], {
-        maxChars: isOllamaApi(settings.apiUrl) ? 4_000 : 6_000,
-        maxMessages: 12
-      });
-      const environment = roomEnvironmentContext(world?.world?.value);
-      const excludeTurnIds = [...new Set([turnId, ...conversation.map(item => item.turnId).filter(Boolean)])];
-      const contextKey = JSON.stringify([requestArchiveKey, requestConversationRevision, turnId, message,
-        image?.id || image?.dataUrl || '', conversation, settings.apiUrl, settings.model, settings.systemPrompt,
-        settings.visionMode, settings.useProxy, settings.runtimeConfig, usesLocalRoomMemory(), readJson('roomMemorySettings', {}),
-        readJson('roomKnowledgeSettings', null), readJson('roomMCPSettings', {}), readRoomDialogueSettings()]);
-      const previousSnapshot = turnContextSnapshot?.key === contextKey ? turnContextSnapshot.value : null;
-      // Release the previous turn before loading a new one, even on failure.
-      turnContextSnapshot = null;
-      const roomContext = await buildRoomContext(message, image, settings, environment, operation.controller.signal,
-        { excludeTurnIds, snapshot: previousSnapshot, recentMessages: conversation });
-      if (operation.controller.signal.aborted || activeGeneration !== operation
-        || requestArchiveKey !== diaryArchiveKey() || requestConversationRevision !== conversationRevision) return false;
-      if (roomContext.snapshot) turnContextSnapshot = { key: contextKey, value: roomContext.snapshot };
-      const compiled = roomChatRuntime.compile({
-        userPrompt: settings.systemPrompt, protocol: roomProtocolPrompt(),
-        context: roomContext.text, message, history: conversation,
-        account: getSession()?.user, settings: readRoomDialogueSettings()
-      });
-      const systemPrompt = compiled.systemPrompt;
-      memoryTrace.value = { ...roomContext.retrieval, count: roomContext.trace.filter(item => item.source === 'memories').length,
-        continuityCount: roomContext.trace.filter(item => item.source === 'continuity').length };
-      const visionToolSucceeded = roomContext.text.includes('"id":"understand_image"');
-      if (image && settings.visionMode === 'auto' && llmProtocol.runtime.resolveCapabilities(settings).image.value === false && visionToolSucceeded) settings = { ...settings, visionMode: 'mcp' };
-      if (image && settings.visionMode === 'mcp' && !visionToolSucceeded) {
-        throw new Error('图片理解服务暂不可用，请检查 Room 的 MCP 设置后重试。');
-      }
-      const mcpEnhancedMessage = visionToolSucceeded && image && (settings.visionMode === 'mcp' || settings.visionMode === 'auto')
-        ? `${message || '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002'}\n\n\u4e0a\u4e0b\u6587\u5df2\u5305\u542b MCP \u5bf9\u56fe\u7247\u7684\u7406\u89e3\u7ed3\u679c\uff0c\u8bf7\u7ed3\u5408\u5b83\u56de\u7b54\u3002`
-        : message;
-      let renderFrame = 0;
-      const renderDelta = () => {
-        renderFrame = 0;
-        if (activeGeneration === operation) presenter.update(streamingVisibleText(operation.received));
-      };
-      const onDelta = (delta) => {
-        if (activeGeneration !== operation || operation.controller.signal.aborted) return;
-        operation.received += delta;
-        generationState.value = { status: 'streaming', turnId, error: '' };
-        if (typeof window.requestAnimationFrame === 'function') {
-          if (!renderFrame) renderFrame = window.requestAnimationFrame(renderDelta);
-        } else renderDelta();
-      };
-      let result;
-      try {
-        const mcpSettings = readJson('roomMCPSettings', {});
-        const tools = llmProtocol.runtime.resolveCapabilities(settings).tools.value === false ? [] : agentProtocol.allowedTools(mcpSettings, Boolean(image));
-        const complete = extra => requestRoomReply({
-          settings,
-          systemPrompt: systemPrompt + (tools.length ? agentProtocol.AGENT_PROMPT : ''),
-          conversation,
-          message: mcpEnhancedMessage || (image ? '\u8bf7\u63cf\u8ff0\u8fd9\u5f20\u56fe\u7247\u3002' : ''),
-          image,
-          signal: operation.controller.signal,
-          onDelta,
-          ...extra
+      async function generateReply() {
+        const storedConversation = readRoomConversation().filter((item) => item.turnId !== turnId);
+        const sharedContext = sharedConversation.value ? [
+          { role: 'user', content: sharedConversation.value.userMessage },
+          { role: 'assistant', content: sharedConversation.value.assistantMessage }
+        ] : [];
+        const conversation = selectRecentRoomConversation([...storedConversation, ...sharedContext], {
+          maxChars: isOllamaApi(settings.apiUrl) ? 4_000 : 6_000,
+          maxMessages: 12
         });
-        result = tools.length ? await agentProtocol.runAgent({
-          complete, tools, signal: operation.controller.signal, onDelta,
-          onState(status) {
-            if (activeGeneration === operation) generationState.value = { status: status === 'tools' ? 'preparing' : 'streaming', turnId, error: '' };
-          },
-          execute: (name, args, signal) => callMcpTool(mcpSettings, name,
-            name === 'understand_image' ? { ...args, image_data: image.dataUrl } : args, signal, true)
-        }) : await complete({});
-      } finally {
-        if (renderFrame) window.cancelAnimationFrame?.(renderFrame);
+        const environment = roomEnvironmentContext(world?.world?.value);
+        const excludeTurnIds = [...new Set([turnId, ...conversation.map(item => item.turnId).filter(Boolean)])];
+        const contextKey = JSON.stringify([requestArchiveKey, requestConversationRevision, turnId, message,
+          image?.id || image?.dataUrl || '', conversation, settings.apiUrl, settings.model, settings.systemPrompt,
+          settings.visionMode, settings.useProxy, settings.runtimeConfig, usesLocalRoomMemory(), readJson('roomMemorySettings', {}),
+          readJson('roomKnowledgeSettings', null), readJson('roomMCPSettings', {}), readRoomDialogueSettings()]);
+        const previousSnapshot = turnContextSnapshot?.key === contextKey ? turnContextSnapshot.value : null;
+        // Release the previous turn before loading a new one, even on failure.
+        turnContextSnapshot = null;
+        const roomContext = await buildRoomContext(message, image, settings, environment, operation.controller.signal,
+          { excludeTurnIds, snapshot: previousSnapshot, recentMessages: conversation });
+        if (operation.controller.signal.aborted || activeGeneration !== operation
+          || requestArchiveKey !== diaryArchiveKey() || requestConversationRevision !== conversationRevision) return false;
+        if (roomContext.snapshot) turnContextSnapshot = { key: contextKey, value: roomContext.snapshot };
+        const compiled = roomChatRuntime.compile({
+          userPrompt: settings.systemPrompt, protocol: roomProtocolPrompt(),
+          context: roomContext.text, message, history: conversation,
+          account: getSession()?.user, settings: readRoomDialogueSettings()
+        });
+        const systemPrompt = compiled.systemPrompt;
+        memoryTrace.value = { ...roomContext.retrieval, count: roomContext.trace.filter(item => item.source === 'memories').length,
+          continuityCount: roomContext.trace.filter(item => item.source === 'continuity').length };
+        const visionToolSucceeded = roomContext.text.includes('"id":"understand_image"');
+        if (image && settings.visionMode === 'auto' && llmProtocol.runtime.resolveCapabilities(settings).image.value === false && visionToolSucceeded) settings = { ...settings, visionMode: 'mcp' };
+        if (image && settings.visionMode === 'mcp' && !visionToolSucceeded) {
+          throw new Error('图片理解服务暂不可用，请检查 Room 的 MCP 设置后重试。');
+        }
+        const mcpEnhancedMessage = visionToolSucceeded && image && (settings.visionMode === 'mcp' || settings.visionMode === 'auto')
+          ? `${message || '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002'}\n\n\u4e0a\u4e0b\u6587\u5df2\u5305\u542b MCP \u5bf9\u56fe\u7247\u7684\u7406\u89e3\u7ed3\u679c\uff0c\u8bf7\u7ed3\u5408\u5b83\u56de\u7b54\u3002`
+          : message;
+        let renderFrame = 0;
+        const renderDelta = () => {
+          renderFrame = 0;
+          if (activeGeneration === operation) presenter.update(streamingVisibleText(operation.received));
+        };
+        const onDelta = (delta) => {
+          if (activeGeneration !== operation || operation.controller.signal.aborted) return;
+          operation.received += delta;
+          generationState.value = { status: 'streaming', turnId, error: '' };
+          if (typeof window.requestAnimationFrame === 'function') {
+            if (!renderFrame) renderFrame = window.requestAnimationFrame(renderDelta);
+          } else renderDelta();
+        };
+        let result;
+        try {
+          const mcpSettings = readJson('roomMCPSettings', {});
+          const tools = llmProtocol.runtime.resolveCapabilities(settings).tools.value === false ? [] : agentProtocol.allowedTools(mcpSettings, Boolean(image));
+          const complete = extra => requestRoomReply({
+            settings,
+            systemPrompt: systemPrompt + (tools.length ? agentProtocol.AGENT_PROMPT : ''),
+            conversation,
+            message: mcpEnhancedMessage || (image ? '\u8bf7\u63cf\u8ff0\u8fd9\u5f20\u56fe\u7247\u3002' : ''),
+            image,
+            signal: operation.controller.signal,
+            onDelta,
+            ...extra
+          });
+          result = tools.length ? await agentProtocol.runAgent({
+            complete, tools, signal: operation.controller.signal, onDelta,
+            onState(status) {
+              if (activeGeneration === operation) generationState.value = { status: status === 'tools' ? 'preparing' : 'streaming', turnId, error: '' };
+            },
+            execute: (name, args, signal) => callMcpTool(mcpSettings, name,
+              name === 'understand_image' ? { ...args, image_data: image.dataUrl } : args, signal, true)
+          }) : await complete({});
+        } finally {
+          if (renderFrame) window.cancelAnimationFrame?.(renderFrame);
+        }
+        return { result, trace: compiled.trace, sources: roomContext.knowledgeSources };
       }
+      let generated;
+      if (!refusal) {
+        try { generated = await generateReply(); }
+        catch (error) {
+          if (!['LLM_REFUSED', 'DEEPSEEK_REFUSED'].includes(error?.code)) throw error;
+          refusal = roomDialogue.providerRefusal(message, document.documentElement.lang);
+          operation.received = '';
+          delete pendingMessage.deepseekProgress;
+          presenter.update('');
+        }
+      }
+      if (refusal) generated = { result: { reply: refusal }, trace: null, sources: [] };
+      if (!generated) return false;
+      const { result, trace, sources } = generated;
       if (destroyed || activeGeneration !== operation || operation.controller.signal.aborted
         || requestConversationRevision !== conversationRevision || requestArchiveKey !== diaryArchiveKey()) return false;
       if (!stripActionHints(stripControlTags(unwrapJsonEnvelope(result.reply))).trim()) {
         throw new Error('模型没有返回可显示的回复，请重试');
       }
-      promptTrace.value = compiled.trace;
+      promptTrace.value = trace;
       const structured = parseAssistantPayload(result.reply);
       const spokenReply = structured.reply || fallbackReply(message, image);
-      const reply = appendKnowledgeSources(spokenReply, roomContext.knowledgeSources, document.documentElement.lang || (ROOM_ENGLISH ? 'en' : 'zh'));
+      const reply = appendKnowledgeSources(spokenReply, sources, document.documentElement.lang || (ROOM_ENGLISH ? 'en' : 'zh'));
       await presenter.finish(reply);
       if (destroyed || activeGeneration !== operation || operation.controller.signal.aborted
         || requestConversationRevision !== conversationRevision || requestArchiveKey !== diaryArchiveKey()) return false;
@@ -1476,7 +1496,7 @@ export function useRoomChat({ live2d, world, diary = null }) {
           expectedAssistantMessage: replacement.expectedAssistantMessage,
           userMessage: replacement.userMessage,
           assistantMessage: reply,
-          memoryEnabled: readJson('roomMemorySettings', { enabled: true }).enabled !== false
+          memoryEnabled: !refusal && readJson('roomMemorySettings', { enabled: true }).enabled !== false
         });
         if (destroyed || activeGeneration !== operation || requestArchiveKey !== diaryArchiveKey()) return false;
 
@@ -1511,7 +1531,7 @@ export function useRoomChat({ live2d, world, diary = null }) {
         generationState.value = { status: 'saving', turnId, error: '' };
         memorySaveError.value = '';
         await saveRoomConversationTurn({ turnId, userMessage: opener ? '' : userContent, assistantMessage: reply, opener, imageId: savedImage?.id,
-          memoryEnabled: readJson('roomMemorySettings', { enabled: true }).enabled !== false
+          memoryEnabled: !refusal && readJson('roomMemorySettings', { enabled: true }).enabled !== false
         }).catch(() => {
           memorySaveError.value = ROOM_ENGLISH ? 'Memory save incomplete. Please reconnect and reload.' : '本轮记忆尚未保存成功，请恢复连接后刷新重试。';
         });

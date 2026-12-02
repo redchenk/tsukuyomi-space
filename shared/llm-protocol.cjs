@@ -30,10 +30,10 @@ function isClaudeApi(chatUrl) {
     try { return new URL(chatUrl).hostname === CLAUDE_API_HOST; } catch (_) { return false; }
 }
 const claudeFallback = (chatUrl, model) => isClaudeApi(chatUrl) && CLAUDE_FALLBACK_MODELS.test(String(model || '').trim());
-function messagesOptions(chatUrl, model = '', { maxTokens, temperature = 1 } = {}) {
+function messagesOptions(chatUrl, model = '', { maxTokens, temperature = 1, respectRefusal = false } = {}) {
     const claude = isClaudeApi(chatUrl);
     return { ...(maxTokens ? { max_tokens: claude ? Math.max(maxTokens, CLAUDE_MIN_OUTPUT_TOKENS) : maxTokens } : {}),
-        ...(!claude ? { temperature } : claudeFallback(chatUrl, model) ? { fallbacks: 'default' } : {}) };
+        ...(!claude ? { temperature } : !respectRefusal && claudeFallback(chatUrl, model) ? { fallbacks: 'default' } : {}) };
 }
 // Keys that are not scoped to a workspace must name one on every request.
 const CLAUDE_WORKSPACE_ID = /^wrkspc_[\w-]{1,120}$/;
@@ -41,11 +41,11 @@ function claudeWorkspaceId(value) {
     const id = String(value || '').trim();
     return CLAUDE_WORKSPACE_ID.test(id) ? id : '';
 }
-function messagesHeaders(chatUrl, apiKey = '', model = '', { browser = false, workspaceId = '' } = {}) {
+function messagesHeaders(chatUrl, apiKey = '', model = '', { browser = false, workspaceId = '', respectRefusal = false } = {}) {
     const workspace = isClaudeApi(chatUrl) ? claudeWorkspaceId(workspaceId) : '';
     return { 'Content-Type': 'application/json', ...(apiKey ? { 'x-api-key': apiKey } : {}), 'anthropic-version': '2023-06-01',
         ...(workspace ? { 'anthropic-workspace-id': workspace } : {}),
-        ...(claudeFallback(chatUrl, model) ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}),
+        ...(!respectRefusal && claudeFallback(chatUrl, model) ? { 'anthropic-beta': 'server-side-fallback-2026-07-01' } : {}),
         // Anthropic's CORS opt-in. Direct mode sends the visitor's own key from their browser.
         ...(browser && isClaudeApi(chatUrl) ? { 'anthropic-dangerous-direct-browser-access': 'true' } : {}) };
 }
@@ -79,12 +79,15 @@ function visible(data) {
 }
 function checkStatus(data) {
     const reason = data?.choices?.[0]?.finish_reason || data?.delta?.stop_reason || data?.stop_reason || data?.done_reason;
+    // Claude reports policy declines as a normal stop; partial text is not a reply.
+    if ((data?.incomplete_details || data?.response?.incomplete_details)?.reason === 'content_filter' || reason === 'refusal' || reason === 'content_filter' || data?.choices?.[0]?.message?.refusal ||
+        data?.choices?.[0]?.delta?.refusal || data?.type === 'response.refusal.delta' || data?.type === 'response.refusal.done' ||
+        data?.output?.some?.(item => item?.content?.some?.(part => part?.type === 'refusal')))
+        throw error('LLM_REFUSED', '模型拒绝了本次请求');
     if (['length', 'max_tokens'].includes(reason) || data?.type === 'response.incomplete' || data?.status === 'incomplete')
         throw error('LLM_INCOMPLETE', '模型输出达到长度上限，回复未保存，请重试');
-    if (reason === 'content_filter' || data?.type === 'response.failed' || data?.status === 'failed')
+    if (data?.type === 'response.failed' || data?.status === 'failed')
         throw error('LLM_PROVIDER_FAILED', '模型没有完成可显示的回复，请重试');
-    // Claude reports policy declines as a normal stop; partial text is not a reply.
-    if (reason === 'refusal') throw error('LLM_REFUSED', '模型拒绝了本次请求，回复未保存，请换个说法再试');
     if (data?.error || data?.type === 'error') throw error('LLM_PROVIDER_FAILED', '模型服务返回错误，请稍后重试');
     return reason || '';
 }

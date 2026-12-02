@@ -123,6 +123,7 @@ function compile({ userPrompt = '', context = '', protocol = '', message = '', h
     add('context', '本轮资料', context, 10000);
     add('dialogue', '本轮交流方式', plan.prompt, 2200);
     add('protocol', '输出约定', protocol, 4000);
+    add('refusal', '回答边界', dialogue.policy.refusal.instruction, 1000);
     add('current-turn', '当前发言优先', LAST_INSTRUCTION, 500);
     const render = () => blocks.map(block => `【${block.title}】\n${block.text}`).join('\n\n');
     const omittedBlocks = [];
@@ -133,6 +134,13 @@ function compile({ userPrompt = '', context = '', protocol = '', message = '', h
         if (render().length <= 20000) break;
         const index = blocks.findIndex(block => block.id === id);
         if (index >= 0) { blocks.splice(index, 1); omittedBlocks.push(id); }
+    }
+    const overflow = render().length - 20000;
+    const contextBlock = blocks.find(block => block.id === 'context');
+    if (overflow > 0 && contextBlock && overflow <= contextBlock.text.length) {
+        contextBlock.text = contextBlock.text.slice(0, contextBlock.text.length - overflow).replace(/[\uD800-\uDBFF]$/, '');
+        contextBlock.chars = contextBlock.text.length;
+        contextBlock.truncated = true;
     }
     const systemPrompt = render();
     if (systemPrompt.length > 20000) throw new Error('对话资料过长，请缩短补充指令或场景后重试');
