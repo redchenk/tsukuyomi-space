@@ -28,7 +28,10 @@ function articleSearch(article) {
     const noindex = articleNoindex(article);
     const name = article.author_nickname || article.author_username || '';
     const rawTitle = String(article.title || '文章').trim();
-    const title = !noindex && rawTitle.length < 12 && name ? `${rawTitle}｜${name}的${article.category && !['任务', '其他'].includes(article.category) ? article.category : '作品'}` : rawTitle;
+    const category = ['任务', '其他'].includes(article.category) ? '' : article.category;
+    const hasCover = Boolean(article.cover_image || article.cover_image_asset_id);
+    const kind = category || (hasCover ? '图文作品' : '作品');
+    const title = !noindex && rawTitle.length < 12 && name ? `${rawTitle}｜${name}的${kind}` : rawTitle;
     const excerpt = summarizeArticle(article.excerpt, 'markdown');
     const rawBody = excerpt.length >= 100 ? '' : summarizeArticle(article.content, article.content_format);
     // Generated attachment filenames are useful identifiers in the editor only.
@@ -38,7 +41,11 @@ function articleSearch(article) {
     else if (!excerpt.includes(body) && body !== '小标题') parts.push(body);
     let summary = parts.filter(Boolean).join(' · ');
     if (!noindex && name && (summary === rawTitle || summary.length < 20)) {
-        summary = `${name}发布的《${rawTitle}》${article.cover_image || article.cover_image_asset_id ? '，含作品配图' : ''}。${summary === rawTitle ? '' : summary}`;
+        const date = String(article.publish_date || article.published_at || '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+        const features = contentFeatures(article.content, article.content_format);
+        const details = [hasCover ? '封面配图' : '', features.mediaCount ? `正文含 ${features.mediaCount} 个媒体素材` : ''].filter(Boolean);
+        const credit = `${name}${date ? '于 ' + date + ' ' : ''}在月读空间发表的${kind}《${rawTitle}》。`;
+        summary = credit + (summary && summary !== rawTitle ? summary : '') + (details.length ? `（${details.join('，')}）` : '');
     }
     const description = Array.from(summary || rawTitle).slice(0, 170).join('');
     return { title, description, noindex };

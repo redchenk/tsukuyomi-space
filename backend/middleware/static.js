@@ -64,8 +64,7 @@ const TOPIC_ROUTES = [
         title: '超时空辉夜姬资源、小说与二创',
         description: '从《超时空辉夜姬！》的小说翻译与电影相关资料出发，按主题浏览月读空间公开发布的文章和同人插画。专题链接到文章原页和公开图库，方便查看作者、作品说明和后续更新。',
         keywords: ['超时空辉夜姬', '超かぐや姫', '超时空辉夜姬小说', '超时空辉夜姬二创', '月读空间'],
-        match: ['超', '辉夜', '姫', '小说', '电影'],
-        categories: ['传说', '二创'],
+        match: ['辉夜', 'かぐや', '八千代', '彩叶', '彩葉', '月读世界'],
         points: ['小说、电影、二创与图库集中入口', '按主题阅读公开创作，了解作者与作品来源', '通过主舞台继续阅读完整互动文章'],
         actions: [
             { label: '浏览主舞台文章', href: '/stage' },
@@ -80,7 +79,6 @@ const TOPIC_ROUTES = [
         description: '了解月见八千代 Live2D 房间中的模型展示、角色对话和语音播放。可以从这里进入房间，在设置中连接聊天模型与语音服务，或阅读社区记录的使用体验及模型相关文章。',
         keywords: ['八千代 Live2D', 'Live2D 房间', '八千代房间', '月读空间 room', 'AI 角色互动'],
         match: ['八千代', 'Live2D', '房间', '模型', '语音'],
-        categories: ['技术', '公告', '二创'],
         points: ['面向八千代角色互动的稳定入口', '聚合 Live2D、TTS、AI 对话与房间设置说明', '在房间设置中连接聊天模型和语音服务'],
         actions: [
             { label: '进入八千代房间', href: '/room' },
@@ -91,11 +89,10 @@ const TOPIC_ROUTES = [
     },
     {
         path: '/topics/ai-character-room',
-        title: '月读空间 AI 角色互动',
-        description: '月读空间 AI 角色互动页介绍八千代房间中的 LLM、TTS、长期记忆、角色知识库和 MCP 工具接入等体验。',
+        title: '八千代 AI 角色对话指南｜文字聊天、语音朗读与记忆设置',
+        description: '第一次和八千代聊天，可以先进入房间发送文字，再到房间设置选择聊天模型、打开语音朗读。这里汇集角色对话、TTS 和长期记忆的相关文章，也提供房间和设置的直接入口。',
         keywords: ['月读空间 AI', 'AI 角色互动', '八千代 AI 聊天', 'TTS 语音', 'MCP 工具'],
-        match: ['AI', 'LLM', 'TTS', 'MCP', '记忆', '语音', '角色'],
-        categories: ['技术', '公告'],
+        match: ['AI', 'LLM', 'TTS', 'MCP', '记忆', '语音', '对话', '聊天'],
         points: ['面向 AI 角色聊天、语音和记忆功能', '连接房间体验与技术文章', '私人聊天、日记与记忆按用户隔离'],
         actions: [
             { label: '进入 AI 房间', href: '/room' },
@@ -109,10 +106,10 @@ const TOPIC_ROUTES = [
         title: '月见八千代专题｜角色资料、同人创作与 Live2D 房间',
         description: '围绕《超时空辉夜姬！》中的月见八千代，浏览角色资料、创作者发布的同人文章与插画。通过现实锚点了解项目及 Live2D 资源来源，或前往八千代房间体验互动。',
         keywords: ['超时空辉夜姬 八千代', '八千代', '超かぐや姫 八千代', '月读空间八千代', '八千代二创'],
-        match: ['八千代', '辉夜', '二创', '现实', 'Live2D'],
-        categories: ['二创', '传说'],
+        match: ['八千代', 'ヤチヨ', 'yachiyo'],
         points: ['八千代相关内容的稳定聚合页', '连接二创文章、图库和现实锚点', '原作资料与粉丝创作分别注明来源'],
         actions: [
+            { label: '阅读八千代角色词条', href: '/wiki/characters/yachiyo' },
             { label: '查看八千代房间', href: '/room' },
             { label: '浏览图库', href: '/gallery' },
             { label: '阅读现实锚点', href: '/reality' }
@@ -125,10 +122,10 @@ const TOPIC_ROUTES = [
         description: '按角色、虚拟空间月读和音乐三个方向探索《超时空辉夜姬！》。从这里进入独立角色词条、八千代杯与 KASSEN 设定，或查找相关公开文章和配图；词条内提供相应的资料来源。',
         keywords: ['超时空辉夜姬 Wiki', '超时空辉夜姬角色', '月读世界观', '八千代杯', 'KASSEN'],
         match: ['辉夜', '彩叶', '八千代', '月读', 'KASSEN', '八千代杯'],
-        categories: ['传说', '二创'],
         points: ['收录 12 个角色独立词条', '收录全部世界观与音乐词条', '连接公开文章、图库和完整互动 Wiki'],
         actions: [
             { label: '浏览完整 Wiki', href: '/wiki' },
+            { label: '查阅八千代杯设定', href: '/wiki/terms/yachiyo-cup' },
             { label: '阅读相关文章', href: '/stage' },
             { label: '查看公开图库', href: '/gallery' }
         ],
@@ -139,8 +136,7 @@ const TOPIC_ROUTES = [
         title: '在线像素画专题｜画布工具、社区作品与 PNG 导出',
         description: '查看月读空间的在线像素画工具与创作者公开分享的作品，了解画布尺寸、缩放、撤销重做和 PNG 导出。进入工坊可亲手绘制或浏览作品，也可到主舞台阅读创作过程。',
         keywords: ['在线像素画', '192×108 像素画', 'Pixel Art 编辑器', '像素画社区', 'PNG 导出'],
-        match: ['像素', 'pixel', '画布', '绘画', '作品'],
-        categories: ['技术', '二创'],
+        match: ['像素', 'pixel', '画布'],
         points: ['可选画布尺寸与缩放、撤销重做', '支持鼠标、触控笔与数位板创作', '公开作品展示、点赞与 PNG 导出'],
         actions: [
             { label: '打开像素画工具', href: '/pixel' },
@@ -345,18 +341,23 @@ function sendImageSitemap(req, res) {
     ].filter(Boolean).join('\n'));
 }
 
-function matchTopicArticle(topic, article) {
-    const category = String(article.category || '');
-    const haystack = `${article.title || ''} ${article.excerpt || ''} ${article.content || ''} ${category}`.toLowerCase();
-    const categoryMatched = (topic.categories || []).includes(category);
-    const keywordMatched = (topic.match || []).some(keyword => haystack.includes(String(keyword).toLowerCase()));
-    return categoryMatched || keywordMatched;
-}
-
 function topicArticles(topic, limit = 18) {
-    return articleRepository.listSeoArticles(120)
-        .filter(article => matchTopicArticle(topic, article))
-        .slice(0, limit);
+    const keywords = topic.match.map(word => word.toLowerCase());
+    // Search the published title, tags and reader-facing excerpt. A category
+    // alone is too broad, and attachment URLs can contain accidental matches.
+    function matches(value, word) {
+        if (/^[a-z]+$/.test(word)) return new RegExp(`(?:^|[^a-z])${word}(?:$|[^a-z])`, 'i').test(value);
+        return value.includes(word);
+    }
+    return articleRepository.listSeoArticles(120).map(article => {
+        const heading = `${article.title} ${article.tags || ''}`.toLowerCase();
+        const excerpt = String(article.excerpt || '').toLowerCase();
+        const score = keywords.reduce((sum, word) =>
+            sum + (matches(heading, word) ? 3 : matches(excerpt, word) ? 1 : 0), 0);
+        return { article, score };
+    }).filter(({ article, score }) => score > 0 && !articleSearch(article).noindex)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit).map(({ article }) => article);
 }
 
 function serveStaticFiles(app) {
@@ -393,6 +394,7 @@ function serveStaticFiles(app) {
     }
     for (const [path, title, description] of [
         ['/apply', '月读空间 Google Play 测试申请', '申请参与月读空间 Android 封闭测试，查看加入 Google Play、安装应用与反馈的完整教程。'],
+        ['/chatroom', '月读聊天室', '游客可阅读公开频道，登录后可以发言和回复。聊天室消息持续更新，进入频道可查看当前讨论。'],
         ['/growth', '月契成长', '查看每日约定、等级、连续相伴记录与邀请进度。']
     ]) {
         app.get(path, (req, res) => {
@@ -443,7 +445,7 @@ function serveStaticFiles(app) {
         app.get(topic.path, (req, res) => {
             setNoStore(res);
             // Topic landings are standalone documents, not Vue routes.
-            return res.type('html').send(addDiscovery(renderTopicLandingHtml(topic, topicArticles(topic), seoGalleryAssets(12))));
+            return res.type('html').send(addDiscovery(renderTopicLandingHtml(topic, topicArticles(topic))));
         });
     }
     app.get('/article', (req, res, next) => {

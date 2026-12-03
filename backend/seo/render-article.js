@@ -81,7 +81,7 @@ function renderBlockContent(content) {
 function renderArticleBody(article) {
     const content = article?.content || '';
     if (article?.content_format === 'html') {
-        return sanitizeRenderedHtml(content);
+        return sanitizeRenderedHtml(content, { imageContext: `《${article.title}》正文配图` });
     }
     if (article?.content_format === 'block') {
         return renderBlockContent(content);
@@ -143,11 +143,11 @@ function articleSchema(article, description) {
         image: [absoluteUrl(article.cover_image || DEFAULT_IMAGE)],
         datePublished: isoDate(article.published_at || article.created_at || article.publish_date),
         dateModified: isoDate(article.updated_at || article.published_at || article.created_at || article.publish_date),
-        author: {
+        author: (article.author_nickname || article.author_username) ? {
             '@type': 'Person',
-            name: article.author_nickname || article.author_username || 'redchenk',
+            name: article.author_nickname || article.author_username,
             ...(article.author_username ? { url: absoluteUrl(`/users/${encodeURIComponent(article.author_username)}`) } : {})
-        },
+        } : undefined,
         publisher: {
             '@type': 'Organization',
             name: SITE_NAME,
@@ -205,7 +205,7 @@ function renderArticleHtml(article, search = articleSearch(article)) {
   <main>
     <article>
       <h1>${escapeHtml(article.title)}</h1>
-      <div class="meta">${escapeHtml(article.category || '文章')} · ${escapeHtml(article.published_at || article.created_at || article.publish_date || '')} · ${escapeHtml(article.author_nickname || article.author_username || 'redchenk')}</div>
+      <div class="meta">${escapeHtml(article.category || '文章')} · ${escapeHtml(article.published_at || article.created_at || article.publish_date || '')} · ${escapeHtml(article.author_nickname || article.author_username || '未署名')}</div>
       ${article.cover_image ? `<img class="cover" src="${escapeHtml(article.cover_image)}" alt="${escapeHtml(article.title)}" loading="eager" decoding="async">` : ''}
       <p class="summary"><strong>${escapeHtml(description)}</strong></p>
       <section class="article-body">
@@ -296,7 +296,7 @@ function renderStageHtml(articles = []) {
 }
 
 function renderTopicLandingHtml(topic, articles = [], galleryAssets = []) {
-    const title = `${topic.title} | ${SITE_NAME}`;
+    const title = topic.title.includes(SITE_NAME) ? topic.title : `${topic.title} | ${SITE_NAME}`;
     const url = absoluteUrl(topic.path);
     const primaryImage = topic.image || (galleryAssets[0] ? galleryImageUrl(galleryAssets[0]) : DEFAULT_IMAGE);
     const articleCards = articles.slice(0, 12).map(article => `

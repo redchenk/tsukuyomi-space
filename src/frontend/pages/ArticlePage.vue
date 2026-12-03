@@ -178,7 +178,7 @@ function renderBlockContent(content) {
     if (!Array.isArray(blocks)) return renderMarkdown(content, { lang: props.lang });
     return sanitizeRenderedHtml(blocks.map((block) => {
       if (block?.type === 'heading') return `<h2>${escapeHtml(block.text || '')}</h2>`;
-      if (block?.type === 'image' && isSafeMediaUrl(block.url)) return `<figure class="markdown-image"><img src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt || '')}" loading="lazy" decoding="async" data-image-bloom></figure>`;
+      if (block?.type === 'image' && isSafeMediaUrl(block.url)) return `<figure class="markdown-image"><img src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt ?? (block.text || block.title || block.description || ''))}" loading="lazy" decoding="async" data-image-bloom></figure>`;
       if (block?.type === 'bilibili') return renderBilibiliEmbed(block.bvid || block.url || block.aid, block.title || 'Bilibili video');
       if (block?.type === 'video' && /bilibili\.com|BV[a-zA-Z0-9]+|av\d+/i.test(`${block.url || ''} ${block.bvid || ''} ${block.aid || ''}`)) return renderBilibiliEmbed(block.bvid || block.url || block.aid, block.title || 'Bilibili video');
       if (block?.type === 'iframe' && block.url) return renderIframeEmbed(block.url, block.title || 'Embedded content', block.height);
@@ -615,10 +615,12 @@ watch(() => route.hash, revealCommentHash);
           <div class="article-meta">
             <span>{{ formatPublishedDate(article.published_at || article.created_at || article.publish_date) }}</span>
             <a
+              v-if="article.author_username"
               class="article-author-link"
-              :href="`/users/${encodeURIComponent(article.author_username || 'admin')}`"
-              @click.prevent="goProfile(article.author_username || 'admin')"
-            >{{ article.author_nickname || article.author_username || 'admin' }}</a>
+              :href="`/users/${encodeURIComponent(article.author_username)}`"
+              @click.prevent="goProfile(article.author_username)"
+            >{{ article.author_nickname || article.author_username }}</a>
+            <span v-else>{{ article.author_nickname || (lang === 'en' ? 'Uncredited' : lang === 'ja' ? '署名なし' : '未署名') }}</span>
             <UserLevelBadge v-if="userLevel(article.author_id)" :level="userLevel(article.author_id)" :lang="lang" compact />
             <span>{{ articleReadingTime }}</span>
             <span title="正文连续可见 10 秒计入阅读，同一读者间隔 30 分钟可再次计入。">{{ Number(article.view_count || 0).toLocaleString('zh-CN') }} {{ readerCopy.views }}</span>
@@ -651,7 +653,7 @@ watch(() => route.hash, revealCommentHash);
           <p v-if="articleTaskMessage" class="article-task-feedback" role="status">{{ articleTaskMessage }}</p>
         </header>
 
-        <img v-if="article.cover_image" class="article-cover" :src="article.cover_image" alt="" loading="eager" decoding="async" fetchpriority="high" data-image-bloom>
+        <img v-if="article.cover_image" class="article-cover" :src="article.cover_image" :alt="article.title" loading="eager" decoding="async" fetchpriority="high" data-image-bloom>
         <div class="article-reading-layout" :class="{ 'has-toc': headings.length > 1 }">
           <aside v-if="headings.length > 1" class="article-toc">
             <details :open="tocOpen" @toggle="tocOpen = $event.target.open">

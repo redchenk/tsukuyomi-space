@@ -58,7 +58,7 @@
 .mc-server-art, .mc-server::after { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .mc-server-art { object-fit: cover; object-position: center 47%; }
 .mc-server::after { content: ''; background: linear-gradient(110deg, #191b2fe8, #24213f88 65%, #24203047); }
-.mc-server h1 { align-self: flex-start; margin-top: 11px; font: 720 17px/1.35 var(--sans); letter-spacing: .02em; color: white; text-shadow: 0 1px 4px #161521; }
+.mc-server :is(h1,h2) { align-self: flex-start; margin-top: 11px; font: 720 17px/1.35 var(--sans); letter-spacing: .02em; color: white; text-shadow: 0 1px 4px #161521; }
 .mc-server .mc-icon { margin-left: auto; color: white; }
 .mc-server .mc-icon:hover, .mc-sidebar-bottom .mc-icon:hover { background: rgb(255 255 255 / 12%); }
 .mc-channels { flex: 1; min-height: 0; overflow: auto; padding: 20px 10px; }
@@ -88,7 +88,7 @@
   padding: env(safe-area-inset-top, 0px) var(--mc-gutter) 0;
   border-bottom: 1px solid var(--line);
 }
-.mc-heading h2, .mc-picker { display: flex; align-items: center; gap: 9px; white-space: nowrap; font: 700 17px/1.35 var(--sans); }
+.mc-heading :is(h1,h2), .mc-picker { display: flex; align-items: center; gap: 9px; white-space: nowrap; font: 700 17px/1.35 var(--sans); }
 .mc-topic { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-left: 1px solid var(--line-strong); padding-left: 14px; color: var(--muted); font-size: 13px; }
 .mc-presence-trigger { margin-left: auto; gap: 6px; font-size: 13px; color: var(--muted); }
 .mc-presence-trigger[aria-expanded="true"] { background: var(--soft); color: var(--ink); }

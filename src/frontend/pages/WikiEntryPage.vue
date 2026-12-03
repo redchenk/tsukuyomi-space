@@ -85,8 +85,9 @@ function applyEntrySeo() {
       description: search.description,
       image: entry.value.image ? [`https://yachiyo.hk${entry.value.image}`] : undefined,
       mainEntityOfPage: `https://yachiyo.hk${path}`,
-      inLanguage: interfaceLanguage.value === 'en' ? 'en' : 'zh-CN',
+      inLanguage: interfaceLanguage.value === 'ja' ? 'ja' : interfaceLanguage.value === 'en' ? 'en' : 'zh-CN',
       keywords: keywords.join(', '),
+      citation: trustedSourceLinks.value.map(source => source.url),
       about: entry.value.title
     }
   });

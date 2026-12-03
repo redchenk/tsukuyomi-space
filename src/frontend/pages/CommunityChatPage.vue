@@ -192,7 +192,7 @@ async function command(m, name) {
         <header class="mc-server">
           <img class="mc-server-art" :src="plazaArt" alt="">
           <a class="mc-hub" href="/hub" :title="copy.hub" :aria-label="copy.hub"><img :src="brandLogo" alt="" width="34" height="34"></a>
-          <h1>{{ copy.title }}</h1>
+          <component :is="compact ? 'h2' : 'h1'">{{ copy.title }}</component>
           <button data-ui="icon" v-if="compact" type="button" class="mc-icon" data-modal-close :aria-label="copy.close" @click="closeChannelMenu"><TsIcon name="x"/></button>
         </header>
         <nav class="mc-channels" :aria-label="copy.channels">
@@ -216,12 +216,12 @@ async function command(m, name) {
     <section class="mc-main" :aria-label="label(channel)">
       <header class="mc-heading">
         <a v-if="compact" class="mc-hub" href="/hub" :title="copy.hub" :aria-label="copy.hub"><img :src="brandLogo" alt="" width="32" height="32"></a>
-        <h2>
+        <component :is="compact ? 'h1' : 'h2'">
           <button data-ui-part="disclosure" v-if="compact" type="button" class="mc-picker" :aria-label="copy.choose+' · '+label(channel)" aria-haspopup="dialog" :aria-expanded="sheet==='channels'" @click="sheet='channels'">
             <span class="mc-hash" aria-hidden="true">#</span>{{ label(channel) }}<TsIcon name="chevronDown" :size="15"/>
           </button>
           <template v-else><span class="mc-hash" aria-hidden="true">#</span>{{ label(channel) }}</template>
-        </h2>
+        </component>
         <p v-if="!compact" class="mc-topic">{{ copy.topics[channel.id] }}</p>
         <button data-ui="quiet" class="mc-icon mc-presence-trigger" type="button" :title="copy.online" :aria-label="copy.online" :aria-expanded="membersOpen" @click="sheet=membersOpen?'':'members'">
           <TsIcon name="users" :size="20"/><span>{{ members.length }}</span>

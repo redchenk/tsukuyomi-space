@@ -185,11 +185,16 @@ export function applySeo({
   upsertMeta('meta[name="twitter:description"]', { name: 'twitter:description', content: pageDescription });
   upsertMeta('meta[name="twitter:image"]', { name: 'twitter:image', content: imageUrl });
 
-  if (ENGLISH_SITE && !canonicalPath.startsWith('/articles/')) {
-    const languagePath = canonicalPath;
-    upsertAlternate('en', absoluteUrl(languagePath));
-    upsertAlternate('zh-Hans', new URL(languagePath, 'https://yachiyo.hk').toString());
-    upsertAlternate('x-default', absoluteUrl(languagePath));
+  const pairedPage = !noindex && (Object.hasOwn(pageCopy, canonicalPath)
+    || /^\/wiki\/(?:characters|terms)\/[a-z0-9-]+$/.test(canonicalPath));
+  if (pairedPage) {
+    upsertAlternate('zh-Hans', new URL(canonicalPath, 'https://yachiyo.hk').href);
+    upsertAlternate('en', new URL(canonicalPath, 'https://tsukuyomi-space.com').href);
+  } else {
+    document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach(node => node.remove());
+  }
+  if (ENGLISH_SITE && pairedPage) {
+    upsertAlternate('x-default', absoluteUrl(canonicalPath));
   }
 
   upsertStructuredData('breadcrumb', noindex ? null : {
@@ -200,15 +205,27 @@ export function applySeo({
       ...(canonicalPath === '/' ? [] : [{ '@type': 'ListItem', position: 2, name: pageTitle, item: url }])
     ]
   });
-  upsertStructuredData('page', structuredData);
+  const serverSchema = document.head.querySelector('script[data-seo-json="page"]');
+  if (!structuredData && serverSchema && !noindex) {
+    try {
+      const existing = JSON.parse(serverSchema.textContent);
+      if ((existing.url || existing.mainEntityOfPage) === url) return;
+    } catch (_) { /* Replace invalid metadata with the current page. */ }
+  }
+  upsertStructuredData('page', structuredData || (!noindex && {
+    '@context': 'https://schema.org', '@type': 'WebPage', name: fullTitle,
+    description: pageDescription, url, inLanguage: document.documentElement.lang
+  }));
 }
 
 export function applyRouteSeo(route) {
   const meta = route.meta || {};
   const english = ENGLISH_SITE ? ENGLISH_ROUTE_SEO[route.name] : null;
   const publicCopy = (ENGLISH_SITE ? englishPageCopy : pageCopy)[route.path];
+  const page = route.path === '/stage' ? Number.parseInt(route.query?.page, 10) : 1;
+  const routeTitle = publicCopy?.title || english?.[0] || meta.title || SITE_NAME;
   applySeo({
-    title: publicCopy?.title || english?.[0] || meta.title || SITE_NAME,
+    title: page > 1 ? `${routeTitle}｜${ENGLISH_SITE ? 'Page ' + Math.min(page, 10000) : '第 ' + Math.min(page, 10000) + ' 页'}` : routeTitle,
     description: publicCopy?.description || english?.[1] || meta.description || DEFAULT_DESCRIPTION,
     keywords: ENGLISH_SITE ? DEFAULT_KEYWORDS : (meta.keywords || DEFAULT_KEYWORDS),
     path: route.fullPath || route.path || '/',
@@ -248,11 +265,11 @@ export function articleSeo(article, path) {
       image: [absoluteUrl(image)],
       datePublished: seoDate(article?.published_at || article?.created_at || article?.publish_date),
       dateModified: seoDate(article?.updated_at || article?.published_at || article?.created_at || article?.publish_date),
-      author: {
+      author: (article?.author_nickname || article?.author_username) ? {
         '@type': 'Person',
-        name: article?.author_nickname || article?.author_username || 'redchenk',
+        name: article.author_nickname || article.author_username,
         ...(article?.author_username ? { url: absoluteUrl(`/users/${encodeURIComponent(article.author_username)}`) } : {})
-      },
+      } : undefined,
       publisher: {
         '@type': 'Organization',
         name: SITE_NAME,

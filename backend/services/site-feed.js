@@ -173,7 +173,7 @@ function invalidateSiteFeed() {
 }
 
 function feedEtag(feed, format = 'json') {
-    const digest = crypto.createHash('sha256').update(`${format}\n${JSON.stringify(feed)}`).digest('base64url').slice(0, 20);
+    const digest = crypto.createHash('sha256').update(format === 'rss' ? toRss(feed) : `${format}\n${JSON.stringify(feed)}`).digest('base64url').slice(0, 20);
     return `"site-feed-${digest}"`;
 }
 
@@ -207,7 +207,7 @@ function toRss(feed) {
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
         '  <channel>',
-        `    <title>${xmlEscape(`${SITE_NAME}\u6700\u65b0\u52a8\u6001`)}</title>`,
+        `    <title>${xmlEscape(`${SITE_NAME}公开动态｜公告、文章、广场留言与创作作品`)}</title>`,
         `    <link>${xmlEscape(feed.site.url)}</link>`,
         `    <atom:link href="${xmlEscape(feed.feeds.rssCanonical || feed.feeds.rss)}" rel="self" type="application/rss+xml" />`,
         `    <description>${xmlEscape(`${SITE_NAME}\u516c\u544a\u3001\u6587\u7ae0\u3001\u7559\u8a00\u3001\u56fe\u5e93\u4e0e\u50cf\u7d20\u753b\u7684\u6700\u65b0\u516c\u5f00\u52a8\u6001`)}</description>`,
