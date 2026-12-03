@@ -1,0 +1,321 @@
+diff --git a/backend/middleware/static.js b/backend/middleware/static.js
+index 805b0d20..5509d362 100644
+--- a/backend/middleware/static.js
++++ b/backend/middleware/static.js
+@@ -64,8 +64,7 @@ const TOPIC_ROUTES = [
+         title: '超时空辉夜姬资源、小说与二创',
+         description: '从《超时空辉夜姬！》的小说翻译与电影相关资料出发，按主题浏览月读空间公开发布的文章和同人插画。专题链接到文章原页和公开图库，方便查看作者、作品说明和后续更新。',
+         keywords: ['超时空辉夜姬', '超かぐや姫', '超时空辉夜姬小说', '超时空辉夜姬二创', '月读空间'],
+-        match: ['超', '辉夜', '姫', '小说', '电影'],
+-        categories: ['传说', '二创'],
++        match: ['辉夜', 'かぐや', '八千代', '彩叶', '彩葉', '月读世界'],
+         points: ['小说、电影、二创与图库集中入口', '按主题阅读公开创作，了解作者与作品来源', '通过主舞台继续阅读完整互动文章'],
+         actions: [
+             { label: '浏览主舞台文章', href: '/stage' },
+@@ -80,7 +79,6 @@ const TOPIC_ROUTES = [
+         description: '了解月见八千代 Live2D 房间中的模型展示、角色对话和语音播放。可以从这里进入房间，在设置中连接聊天模型与语音服务，或阅读社区记录的使用体验及模型相关文章。',
+         keywords: ['八千代 Live2D', 'Live2D 房间', '八千代房间', '月读空间 room', 'AI 角色互动'],
+         match: ['八千代', 'Live2D', '房间', '模型', '语音'],
+-        categories: ['技术', '公告', '二创'],
+         points: ['面向八千代角色互动的稳定入口', '聚合 Live2D、TTS、AI 对话与房间设置说明', '在房间设置中连接聊天模型和语音服务'],
+         actions: [
+             { label: '进入八千代房间', href: '/room' },
+@@ -91,11 +89,10 @@ const TOPIC_ROUTES = [
+     },
+     {
+         path: '/topics/ai-character-room',
+-        title: '月读空间 AI 角色互动',
+-        description: '月读空间 AI 角色互动页介绍八千代房间中的 LLM、TTS、长期记忆、角色知识库和 MCP 工具接入等体验。',
++        title: '八千代 AI 角色对话指南｜文字聊天、语音朗读与记忆设置',
++        description: '第一次和八千代聊天，可以先进入房间发送文字，再到房间设置选择聊天模型、打开语音朗读。这里汇集角色对话、TTS 和长期记忆的相关文章，也提供房间和设置的直接入口。',
+         keywords: ['月读空间 AI', 'AI 角色互动', '八千代 AI 聊天', 'TTS 语音', 'MCP 工具'],
+-        match: ['AI', 'LLM', 'TTS', 'MCP', '记忆', '语音', '角色'],
+-        categories: ['技术', '公告'],
++        match: ['AI', 'LLM', 'TTS', 'MCP', '记忆', '语音', '对话', '聊天'],
+         points: ['面向 AI 角色聊天、语音和记忆功能', '连接房间体验与技术文章', '私人聊天、日记与记忆按用户隔离'],
+         actions: [
+             { label: '进入 AI 房间', href: '/room' },
+@@ -109,10 +106,10 @@ const TOPIC_ROUTES = [
+         title: '月见八千代专题｜角色资料、同人创作与 Live2D 房间',
+         description: '围绕《超时空辉夜姬！》中的月见八千代，浏览角色资料、创作者发布的同人文章与插画。通过现实锚点了解项目及 Live2D 资源来源，或前往八千代房间体验互动。',
+         keywords: ['超时空辉夜姬 八千代', '八千代', '超かぐや姫 八千代', '月读空间八千代', '八千代二创'],
+-        match: ['八千代', '辉夜', '二创', '现实', 'Live2D'],
+-        categories: ['二创', '传说'],
++        match: ['八千代', 'ヤチヨ', 'yachiyo'],
+         points: ['八千代相关内容的稳定聚合页', '连接二创文章、图库和现实锚点', '原作资料与粉丝创作分别注明来源'],
+         actions: [
++            { label: '阅读八千代角色词条', href: '/wiki/characters/yachiyo' },
+             { label: '查看八千代房间', href: '/room' },
+             { label: '浏览图库', href: '/gallery' },
+             { label: '阅读现实锚点', href: '/reality' }
+@@ -125,10 +122,10 @@ const TOPIC_ROUTES = [
+         description: '按角色、虚拟空间月读和音乐三个方向探索《超时空辉夜姬！》。从这里进入独立角色词条、八千代杯与 KASSEN 设定，或查找相关公开文章和配图；词条内提供相应的资料来源。',
+         keywords: ['超时空辉夜姬 Wiki', '超时空辉夜姬角色', '月读世界观', '八千代杯', 'KASSEN'],
+         match: ['辉夜', '彩叶', '八千代', '月读', 'KASSEN', '八千代杯'],
+-        categories: ['传说', '二创'],
+         points: ['收录 12 个角色独立词条', '收录全部世界观与音乐词条', '连接公开文章、图库和完整互动 Wiki'],
+         actions: [
+             { label: '浏览完整 Wiki', href: '/wiki' },
++            { label: '查阅八千代杯设定', href: '/wiki/terms/yachiyo-cup' },
+             { label: '阅读相关文章', href: '/stage' },
+             { label: '查看公开图库', href: '/gallery' }
+         ],
+@@ -139,8 +136,7 @@ const TOPIC_ROUTES = [
+         title: '在线像素画专题｜画布工具、社区作品与 PNG 导出',
+         description: '查看月读空间的在线像素画工具与创作者公开分享的作品，了解画布尺寸、缩放、撤销重做和 PNG 导出。进入工坊可亲手绘制或浏览作品，也可到主舞台阅读创作过程。',
+         keywords: ['在线像素画', '192×108 像素画', 'Pixel Art 编辑器', '像素画社区', 'PNG 导出'],
+-        match: ['像素', 'pixel', '画布', '绘画', '作品'],
+-        categories: ['技术', '二创'],
++        match: ['像素', 'pixel', '画布'],
+         points: ['可选画布尺寸与缩放、撤销重做', '支持鼠标、触控笔与数位板创作', '公开作品展示、点赞与 PNG 导出'],
+         actions: [
+             { label: '打开像素画工具', href: '/pixel' },
+@@ -345,18 +341,23 @@ function sendImageSitemap(req, res) {
+     ].filter(Boolean).join('\n'));
+ }
+ 
+-function matchTopicArticle(topic, article) {
+-    const category = String(article.category || '');
+-    const haystack = `${article.title || ''} ${article.excerpt || ''} ${article.content || ''} ${category}`.toLowerCase();
+-    const categoryMatched = (topic.categories || []).includes(category);
+-    const keywordMatched = (topic.match || []).some(keyword => haystack.includes(String(keyword).toLowerCase()));
+-    return categoryMatched || keywordMatched;
+-}
+-
+ function topicArticles(topic, limit = 18) {
+-    return articleRepository.listSeoArticles(120)
+-        .filter(article => matchTopicArticle(topic, article))
+-        .slice(0, limit);
++    const keywords = topic.match.map(word => word.toLowerCase());
++    // Search the published title, tags and reader-facing excerpt. A category
++    // alone is too broad, and attachment URLs can contain accidental matches.
++    function matches(value, word) {
++        if (/^[a-z]+$/.test(word)) return new RegExp(`(?:^|[^a-z])${word}(?:$|[^a-z])`, 'i').test(value);
++        return value.includes(word);
++    }
++    return articleRepository.listSeoArticles(120).map(article => {
++        const heading = `${article.title} ${article.tags || ''}`.toLowerCase();
++        const excerpt = String(article.excerpt || '').toLowerCase();
++        const score = keywords.reduce((sum, word) =>
++            sum + (matches(heading, word) ? 3 : matches(excerpt, word) ? 1 : 0), 0);
++        return { article, score };
++    }).filter(({ article, score }) => score > 0 && !articleSearch(article).noindex)
++        .sort((a, b) => b.score - a.score)
++        .slice(0, limit).map(({ article }) => article);
+ }
+ 
+ function serveStaticFiles(app) {
+@@ -393,6 +394,7 @@ function serveStaticFiles(app) {
+     }
+     for (const [path, title, description] of [
+         ['/apply', '月读空间 Google Play 测试申请', '申请参与月读空间 Android 封闭测试，查看加入 Google Play、安装应用与反馈的完整教程。'],
++        ['/chatroom', '月读聊天室', '游客可阅读公开频道，登录后可以发言和回复。聊天室消息持续更新，进入频道可查看当前讨论。'],
+         ['/growth', '月契成长', '查看每日约定、等级、连续相伴记录与邀请进度。']
+     ]) {
+         app.get(path, (req, res) => {
+@@ -443,7 +445,7 @@ function serveStaticFiles(app) {
+         app.get(topic.path, (req, res) => {
+             setNoStore(res);
+             // Topic landings are standalone documents, not Vue routes.
+-            return res.type('html').send(addDiscovery(renderTopicLandingHtml(topic, topicArticles(topic), seoGalleryAssets(12))));
++            return res.type('html').send(addDiscovery(renderTopicLandingHtml(topic, topicArticles(topic))));
+         });
+     }
+     app.get('/article', (req, res, next) => {
+diff --git a/backend/seo/article-search.js b/backend/seo/article-search.js
+index 58a32de6..c747a5d5 100644
+--- a/backend/seo/article-search.js
++++ b/backend/seo/article-search.js
+@@ -28,7 +28,10 @@ function articleSearch(article) {
+     const noindex = articleNoindex(article);
+     const name = article.author_nickname || article.author_username || '';
+     const rawTitle = String(article.title || '文章').trim();
+-    const title = !noindex && rawTitle.length < 12 && name ? `${rawTitle}｜${name}的${article.category && !['任务', '其他'].includes(article.category) ? article.category : '作品'}` : rawTitle;
++    const category = ['任务', '其他'].includes(article.category) ? '' : article.category;
++    const hasCover = Boolean(article.cover_image || article.cover_image_asset_id);
++    const kind = category || (hasCover ? '图文作品' : '作品');
++    const title = !noindex && rawTitle.length < 12 && name ? `${rawTitle}｜${name}的${kind}` : rawTitle;
+     const excerpt = summarizeArticle(article.excerpt, 'markdown');
+     const rawBody = excerpt.length >= 100 ? '' : summarizeArticle(article.content, article.content_format);
+     // Generated attachment filenames are useful identifiers in the editor only.
+@@ -38,7 +41,11 @@ function articleSearch(article) {
+     else if (!excerpt.includes(body) && body !== '小标题') parts.push(body);
+     let summary = parts.filter(Boolean).join(' · ');
+     if (!noindex && name && (summary === rawTitle || summary.length < 20)) {
+-        summary = `${name}发布的《${rawTitle}》${article.cover_image || article.cover_image_asset_id ? '，含作品配图' : ''}。${summary === rawTitle ? '' : summary}`;
++        const date = String(article.publish_date || article.published_at || '').match(/^\d{4}-\d{2}-\d{2}/)?.[0];
++        const features = contentFeatures(article.content, article.content_format);
++        const details = [hasCover ? '封面配图' : '', features.mediaCount ? `正文含 ${features.mediaCount} 个媒体素材` : ''].filter(Boolean);
++        const credit = `${name}${date ? '于 ' + date + ' ' : ''}在月读空间发表的${kind}《${rawTitle}》。`;
++        summary = credit + (summary && summary !== rawTitle ? summary : '') + (details.length ? `（${details.join('，')}）` : '');
+     }
+     const description = Array.from(summary || rawTitle).slice(0, 170).join('');
+     return { title, description, noindex };
+diff --git a/backend/seo/compose-page.js b/backend/seo/compose-page.js
+index 961bcb9d..833ed3fc 100644
+--- a/backend/seo/compose-page.js
++++ b/backend/seo/compose-page.js
+@@ -1,14 +1,26 @@
+ const { parseDocument, DomUtils } = require('htmlparser2');
+ const { safeJsonForHtml } = require('../services/html-sanitizer');
+ 
+-// The first paint includes the editorial heading. Rich embeds in the reading
+-// fallback stay inert until Vue mounts, or are displayed when JS is disabled.
++// Render the actual reading view while the application starts. Keep embedded
++// players inert until Vue takes over, including third-party frames on slow links.
++function readingView(body) {
++    if (!/<(?:iframe|video|audio)\b/i.test(body)) return body;
++    const tree = parseDocument(body, { withStartIndices: true, withEndIndices: true });
++    const players = DomUtils.findAll(node => ['iframe', 'video', 'audio'].includes(node.name), tree.children);
++    let offset = 0;
++    const parts = [];
++    for (const player of players) {
++        if (player.startIndex < offset || player.endIndex == null) continue;
++        parts.push(body.slice(offset, player.startIndex), '<noscript>', body.slice(player.startIndex, player.endIndex + 1), '</noscript>');
++        offset = player.endIndex + 1;
++    }
++    return parts.join('') + body.slice(offset);
++}
++
+ function composePage(indexHtml, renderedHtml) {
+     if (!indexHtml) return renderedHtml;
+     const head = renderedHtml.match(/<head[^>]*>([\s\S]*?)<\/head>/i)?.[1] || '';
+     const body = renderedHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i)?.[1] || '';
+-    const heading = body.match(/<h1(?:\s[^>]*)?>[^<]*<\/h1>/i)?.[0] || '';
+-    const readingBody = heading ? body.replace(heading, '') : body;
+     const metadata = (head.match(/<title>[\s\S]*?<\/title>|<meta\b[^>]*>|<link\b[^>]*>|<script\b[^>]*type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/gi) || [])
+         .filter(tag => !/charset=|name="viewport"|rel="icon"|rel="apple-touch-icon"/i.test(tag))
+         .map(tag => tag.replace(/<script /i, '<script data-seo-json="page" ')).join('\n');
+@@ -20,7 +32,7 @@ function composePage(indexHtml, renderedHtml) {
+     // Fallback styles are scoped and cannot affect the interactive site.
+     const styles = '<style>[data-seo-fallback]{max-width:1100px;margin:32px auto;padding:24px;line-height:1.8;color:var(--text-main,#30334d);background:var(--card-bg,#fff);border:1px solid var(--border-color,#e3dff1);border-radius:24px;font-family:system-ui,sans-serif}[data-seo-fallback] img{max-width:100%;height:auto}[data-seo-fallback] .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}[data-seo-fallback] a{color:var(--primary,#7457ad)}[data-seo-fallback] .card{padding:16px;border:1px solid var(--border-color,#e3dff1);border-radius:20px}[data-seo-fallback] .actions{display:flex;gap:16px;flex-wrap:wrap}</style>';
+     return stripped.replace('</head>', () => `${metadata}\n${styles}</head>`)
+-        .replace(/<div\s+id=["']app["']\s*>\s*<\/div>/i, () => `<div id="app"><div data-seo-fallback>${heading}<noscript>${readingBody}</noscript></div></div>`);
++        .replace(/<div\s+id=["']app["']\s*>\s*<\/div>/i, () => `<div id="app"><div data-seo-fallback>${readingView(body)}</div></div>`);
+ }
+ 
+ function addDiscovery(html) {
+@@ -35,7 +47,7 @@ function addDiscovery(html) {
+     const breadcrumb = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: '月读空间', item: `${origin}/` }, ...(pathname === '/' ? [] : [{ '@type': 'ListItem', position: 2, name: pageName || '公开内容', item: parsed.href }])] };
+     const scripts = [website, breadcrumb].map((value, i) => `<script type="application/ld+json" data-seo-json="${i ? 'breadcrumb' : 'website'}">${safeJsonForHtml(value)}</script>`).join('\n');
+     const alternates = ['zh-Hans', 'en'].map((lang, i) => `<link rel="alternate" hreflang="${lang}" href="${i ? 'https://tsukuyomi-space.com' : origin}${pathname.replace(/&/g, '&amp;')}">`).join('\n');
+-    // Article slugs are translated independently; do not claim a wrong pair.
+-    return html.replace('</head>', () => `${scripts}\n${pathname.startsWith('/articles/') ? '' : alternates}\n<link rel="alternate" type="application/rss+xml" title="月读空间公开动态" href="${origin}/rss.xml"></head>`);
++    const paired = Object.hasOwn(require('../../shared/seo-pages.json'), pathname) || /^\/(?:topics\/[a-z0-9-]+|wiki\/(?:characters|terms)\/[a-z0-9-]+)$/.test(pathname);
++    return html.replace('</head>', () => `${scripts}\n${paired ? alternates : ''}\n<link rel="alternate" type="application/rss+xml" title="月读空间公开动态" href="${origin}/rss.xml"></head>`);
+ }
+ module.exports = { composePage, addDiscovery };
+diff --git a/backend/seo/render-article.js b/backend/seo/render-article.js
+index 6fa7a4ab..b1448635 100644
+--- a/backend/seo/render-article.js
++++ b/backend/seo/render-article.js
+@@ -81,7 +81,7 @@ function renderBlockContent(content) {
+ function renderArticleBody(article) {
+     const content = article?.content || '';
+     if (article?.content_format === 'html') {
+-        return sanitizeRenderedHtml(content);
++        return sanitizeRenderedHtml(content, { imageContext: `《${article.title}》正文配图` });
+     }
+     if (article?.content_format === 'block') {
+         return renderBlockContent(content);
+@@ -143,11 +143,11 @@ function articleSchema(article, description) {
+         image: [absoluteUrl(article.cover_image || DEFAULT_IMAGE)],
+         datePublished: isoDate(article.published_at || article.created_at || article.publish_date),
+         dateModified: isoDate(article.updated_at || article.published_at || article.created_at || article.publish_date),
+-        author: {
++        author: (article.author_nickname || article.author_username) ? {
+             '@type': 'Person',
+-            name: article.author_nickname || article.author_username || 'redchenk',
++            name: article.author_nickname || article.author_username,
+             ...(article.author_username ? { url: absoluteUrl(`/users/${encodeURIComponent(article.author_username)}`) } : {})
+-        },
++        } : undefined,
+         publisher: {
+             '@type': 'Organization',
+             name: SITE_NAME,
+@@ -205,7 +205,7 @@ function renderArticleHtml(article, search = articleSearch(article)) {
+   <main>
+     <article>
+       <h1>${escapeHtml(article.title)}</h1>
+-      <div class="meta">${escapeHtml(article.category || '文章')} · ${escapeHtml(article.published_at || article.created_at || article.publish_date || '')} · ${escapeHtml(article.author_nickname || article.author_username || 'redchenk')}</div>
++      <div class="meta">${escapeHtml(article.category || '文章')} · ${escapeHtml(article.published_at || article.created_at || article.publish_date || '')} · ${escapeHtml(article.author_nickname || article.author_username || '未署名')}</div>
+       ${article.cover_image ? `<img class="cover" src="${escapeHtml(article.cover_image)}" alt="${escapeHtml(article.title)}" loading="eager" decoding="async">` : ''}
+       <p class="summary"><strong>${escapeHtml(description)}</strong></p>
+       <section class="article-body">
+@@ -296,7 +296,7 @@ function renderStageHtml(articles = []) {
+ }
+ 
+ function renderTopicLandingHtml(topic, articles = [], galleryAssets = []) {
+-    const title = `${topic.title} | ${SITE_NAME}`;
++    const title = topic.title.includes(SITE_NAME) ? topic.title : `${topic.title} | ${SITE_NAME}`;
+     const url = absoluteUrl(topic.path);
+     const primaryImage = topic.image || (galleryAssets[0] ? galleryImageUrl(galleryAssets[0]) : DEFAULT_IMAGE);
+     const articleCards = articles.slice(0, 12).map(article => `
+diff --git a/backend/services/html-sanitizer.js b/backend/services/html-sanitizer.js
+index e735c408..200d5538 100644
+--- a/backend/services/html-sanitizer.js
++++ b/backend/services/html-sanitizer.js
+@@ -26,7 +26,7 @@ function iframeSandbox(url) {
+     return tokens.join(' ');
+ }
+ 
+-function sanitizeRenderedHtml(html) {
++function sanitizeRenderedHtml(html, { imageContext = '' } = {}) {
+     return sanitizeHtmlLibrary(String(html || ''), {
+         allowedTags: ALLOWED_TAGS,
+         allowedAttributes: {
+@@ -52,6 +52,10 @@ function sanitizeRenderedHtml(html) {
+         enforceHtmlBoundary: true,
+         nonTextTags: ['script', 'style', 'textarea', 'option', 'xmp', 'noembed', 'noframes', 'noscript'],
+         transformTags: {
++            img(tagName, attribs) {
++                if (Object.hasOwn(attribs, 'alt')) return { tagName, attribs };
++                return { tagName, attribs: { ...attribs, alt: attribs.title || imageContext } };
++            },
+             a(tagName, attribs) {
+                 const external = /^https?:\/\//i.test(attribs.href || '');
+                 return {
+diff --git a/backend/services/site-feed.js b/backend/services/site-feed.js
+index ae3435ad..7c7af90b 100644
+--- a/backend/services/site-feed.js
++++ b/backend/services/site-feed.js
+@@ -173,7 +173,7 @@ function invalidateSiteFeed() {
+ }
+ 
+ function feedEtag(feed, format = 'json') {
+-    const digest = crypto.createHash('sha256').update(`${format}\n${JSON.stringify(feed)}`).digest('base64url').slice(0, 20);
++    const digest = crypto.createHash('sha256').update(format === 'rss' ? toRss(feed) : `${format}\n${JSON.stringify(feed)}`).digest('base64url').slice(0, 20);
+     return `"site-feed-${digest}"`;
+ }
+ 
+@@ -207,7 +207,7 @@ function toRss(feed) {
+         '<?xml version="1.0" encoding="UTF-8"?>',
+         '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+         '  <channel>',
+-        `    <title>${xmlEscape(`${SITE_NAME}\u6700\u65b0\u52a8\u6001`)}</title>`,
++        `    <title>${xmlEscape(`${SITE_NAME}公开动态｜公告、文章、广场留言与创作作品`)}</title>`,
+         `    <link>${xmlEscape(feed.site.url)}</link>`,
+         `    <atom:link href="${xmlEscape(feed.feeds.rssCanonical || feed.feeds.rss)}" rel="self" type="application/rss+xml" />`,
+         `    <description>${xmlEscape(`${SITE_NAME}\u516c\u544a\u3001\u6587\u7ae0\u3001\u7559\u8a00\u3001\u56fe\u5e93\u4e0e\u50cf\u7d20\u753b\u7684\u6700\u65b0\u516c\u5f00\u52a8\u6001`)}</description>`,
+diff --git a/shared/markdown.cjs b/shared/markdown.cjs
+index a6b0a6a4..1499e5c3 100644
+--- a/shared/markdown.cjs
++++ b/shared/markdown.cjs
+@@ -191,6 +191,17 @@ md.renderer.rules.fence = (tokens, idx, options, env) => {
+ // Prefix every generated footnote id to avoid collisions with site navigation.
+ md.renderer.rules.footnote_anchor_name = (tokens, idx) => `article-footnote-${tokens[idx].meta.id + 1}`;
+ 
++// The public article title is the document H1. Keep the author's sections
++// and their relative depth in both the reading view and the editor preview.
++md.core.ruler.after('block', 'article_heading_levels', state => {
++    if (!state.tokens.some(token => token.type === 'heading_open' && token.tag === 'h1')) return;
++    for (const token of state.tokens) {
++        if (token.type === 'heading_open' || token.type === 'heading_close') {
++            token.tag = 'h' + Math.min(6, Number(token.tag.slice(1)) + 1);
++        }
++    }
++});
++
+ function renderMarkdown(source, { lang = 'zh' } = {}) {
+     return md.render(String(source || ''), { lang });
+ }
