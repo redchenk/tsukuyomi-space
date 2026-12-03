@@ -38,7 +38,10 @@ jobs:
           npm run build:web
           echo '443501a1aa80e79ab6da2d50a9fe94dbaa6244702a58113f63c480e83248d7cb  dist/frontend/index.html' | sha256sum -c -
           cp ../deploy/design-frontend-domestic-manifest.json "$RUNNER_TEMP/manifest.json"
-          tar -czf "$RUNNER_TEMP/design-frontend.tgz" -C dist frontend -C "$GITHUB_WORKSPACE/source/deploy" safe-release.py prepare-lightweight-release.sh -C "$GITHUB_WORKSPACE/deploy" design-frontend-release.py bing-seo-release.py bing-seo.patch -C "$RUNNER_TEMP" manifest.json
+          while IFS= read -r asset; do
+            install -D -m 644 "dist/$asset" "$RUNNER_TEMP/$asset"
+          done < "$GITHUB_WORKSPACE/deploy/bing-changed-assets.txt"
+          tar -czf "$RUNNER_TEMP/design-frontend.tgz" -C "$RUNNER_TEMP" frontend -C "$GITHUB_WORKSPACE/source/deploy" safe-release.py prepare-lightweight-release.sh -C "$GITHUB_WORKSPACE/deploy" design-frontend-release.py bing-seo-release.py bing-seo.patch -C "$RUNNER_TEMP" manifest.json
       - name: Verify the domestic SSH host
         env:
           SERVER: ${{ secrets.SERVER_HOST }}
@@ -56,7 +59,7 @@ jobs:
           set -euo pipefail
           umask 077
           printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/domestic-key"
-          opts=(-i "$RUNNER_TEMP/domestic-key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$RUNNER_TEMP/domestic-known-hosts" -o HostKeyAlgorithms=ssh-ed25519 -o PreferredAuthentications=publickey -o NumberOfPasswordPrompts=1 -o ConnectTimeout=15)
+          opts=(-i "$RUNNER_TEMP/domestic-key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$RUNNER_TEMP/domestic-known-hosts" -o HostKeyAlgorithms=ssh-ed25519 -o PreferredAuthentications=publickey -o NumberOfPasswordPrompts=1 -o ConnectTimeout=15 -o ServerAliveInterval=20 -o ServerAliveCountMax=3)
           for attempt in 1 2 3; do
             label="design-frontend-domestic-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt"
             stage="/tmp/tsukuyomi-$label"
