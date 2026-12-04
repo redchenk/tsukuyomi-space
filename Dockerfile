@@ -25,6 +25,8 @@ COPY package.json package-lock.json vite.config.js vite.frontend.config.js ./
 COPY backend ./backend
 COPY shared ./shared
 COPY scripts ./scripts
+COPY tests/frontend-ui-contract.test.cjs ./tests/
+COPY tests/fixtures/ui-style-exceptions.txt tests/fixtures/ui-legacy-scales.json ./tests/fixtures/
 COPY src ./src
 COPY assets ./assets
 COPY lib ./lib
