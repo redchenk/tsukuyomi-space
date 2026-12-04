@@ -1,6 +1,10 @@
 <script setup>
+import LikeButton from '../components/LikeButton.vue';
+import MobileSheet from '../components/MobileSheet.vue';
+import { useMobileKeyboard } from '../composables/useMobileKeyboard';
 import { nameInitial } from '../utils/userName.mjs';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { reportSignal } from '../services/growthSignals';
 import { useQualifiedArticleRead } from '../composables/useQualifiedArticleRead';
 import { useArticleReading } from '../composables/useArticleReading';
 import { readingTimeLabel } from '../utils/reading';
@@ -25,6 +29,7 @@ import { applySeo, articleSeo } from '../utils/seo';
 import { formatDateMinute, formatDateTime } from '../utils/time';
 
 const props = defineProps({
+  user: {type:Object,default:null},
   lang: { type: String, default: 'zh' },
   t: { type: Object, required: true }
 });
@@ -42,9 +47,9 @@ const { headings, activeHeading, progress, plainText, tocOpen, goToHeading, scro
 // Scrolling updates progress, not the text used to calculate reading time.
 const articleReadingTime = computed(() => readingTimeLabel(article.value, props.lang, plainText.value));
 const readerCopy = computed(() => ({
-  zh: { back: '返回主舞台', toc: '文章目录', share: '分享', views: '次阅读', category: '未分类', bookmark: '收藏', saved: '已收藏', like: '点赞', liked: '已点赞', comments: '评论' },
-  ja: { back: 'ステージに戻る', toc: '目次', share: 'シェア', views: '回閲覧', category: '未分類', bookmark: '保存', saved: '保存済み', like: 'いいね', liked: 'いいね済み', comments: 'コメント' },
-  en: { back: 'Back to the Stage', toc: 'On this page', share: 'Share', views: 'views', category: 'Uncategorized', bookmark: 'Bookmark', saved: 'Bookmarked', like: 'Like', liked: 'Liked', comments: 'Comments' }
+  zh: { back: '返回主舞台', toc: '文章目录', tocButton: '目录', share: '分享', views: '次阅读', category: '未分类', bookmark: '收藏', saved: '已收藏', like: '点赞', liked: '已点赞', comments: '评论' },
+  ja: { back: 'ステージに戻る', toc: '目次', tocButton: '目次', share: 'シェア', views: '回閲覧', category: '未分類', bookmark: '保存', saved: '保存済み', like: 'いいね', liked: 'いいね済み', comments: 'コメント' },
+  en: { back: 'Back to the Stage', toc: 'On this page', tocButton: 'TOC', share: 'Share', views: 'views', category: 'Uncategorized', bookmark: 'Bookmark', saved: 'Bookmarked', like: 'Like', liked: 'Liked', comments: 'Comments' }
 }[props.lang]));
 const comments = ref([]);
 const commentsLoading = ref(false);
@@ -61,6 +66,10 @@ const replyModeration = reactive({});
 const replyDrafts = reactive({});
 const session = ref(getSession());
 const articleShareOpen = ref(false);
+let articleShareTrigger = null;
+const contentsOpen = ref(false), contentsTrigger = ref(null);
+const { keyboardOpen } = useMobileKeyboard();
+async function selectHeading(id) { contentsOpen.value = false; await nextTick(); goToHeading(id); }
 const articleLike = reactive({ loading: false, liked: false, count: 0 });
 const articleTaskMessage = ref('');
 const bookmark = reactive({
@@ -144,7 +153,8 @@ function absoluteUrl(value) {
   }
 }
 
-function openArticleShare() {
+function openArticleShare(event) {
+  articleShareTrigger = event?.currentTarget || document.activeElement;
   if (!article.value) return;
   articleShareOpen.value = true;
 }
@@ -168,7 +178,7 @@ function renderBlockContent(content) {
     if (!Array.isArray(blocks)) return renderMarkdown(content, { lang: props.lang });
     return sanitizeRenderedHtml(blocks.map((block) => {
       if (block?.type === 'heading') return `<h2>${escapeHtml(block.text || '')}</h2>`;
-      if (block?.type === 'image' && isSafeMediaUrl(block.url)) return `<figure class="markdown-image"><img src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt || '')}" loading="lazy" decoding="async" data-image-bloom></figure>`;
+      if (block?.type === 'image' && isSafeMediaUrl(block.url)) return `<figure class="markdown-image"><img src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt ?? (block.text || block.title || block.description || ''))}" loading="lazy" decoding="async" data-image-bloom></figure>`;
       if (block?.type === 'bilibili') return renderBilibiliEmbed(block.bvid || block.url || block.aid, block.title || 'Bilibili video');
       if (block?.type === 'video' && /bilibili\.com|BV[a-zA-Z0-9]+|av\d+/i.test(`${block.url || ''} ${block.bvid || ''} ${block.aid || ''}`)) return renderBilibiliEmbed(block.bvid || block.url || block.aid, block.title || 'Bilibili video');
       if (block?.type === 'iframe' && block.url) return renderIframeEmbed(block.url, block.title || 'Embedded content', block.height);
@@ -223,7 +233,7 @@ async function loadArticle(options = {}) {
   articleRequests?.abort();
   articleRequests = new AbortController();
   const context = { revision, id: articleId.value, signal: articleRequests.signal };
-  readingReceipt.value = null;
+  if (!background) readingReceipt.value = null;
   if (!background) {
     comments.value = [];
     commentsLoading.value = false;
@@ -251,7 +261,7 @@ async function loadArticle(options = {}) {
     if (revision !== articleLoadRevision) return;
     if (!result.success || !result.data) throw new Error(result.message || '文章不存在');
     article.value = result.data;
-    readingReceipt.value = result.reading || null;
+    if (!background || options?.renewReceipt || !readingReceipt.value) readingReceipt.value = result.reading || null;
     applySeo(articleSeo(result.data, articlePath.value));
     // Publish the body immediately. Slow or unavailable secondary services must
     // not gate reading, and each result belongs to this navigation revision.
@@ -262,6 +272,7 @@ async function loadArticle(options = {}) {
     void hydrateUserLevels([result.data.author_id]).catch(() => {});
   } catch (error) {
     if (revision !== articleLoadRevision) return;
+    if (!background) reportSignal('article_load_failed');
     showMessage(error.message || props.t.loadFailed || '加载失败');
   } finally {
     if (revision === articleLoadRevision) loading.value = false;
@@ -351,6 +362,7 @@ async function toggleArticleLike() {
     const completed = applyArticleGrowth(result.growth, owner);
     if (completed) articleTaskMessage.value = completed;
     showMessage('');
+    return !previous.liked && articleLike.liked && result.changed !== false && getSession()?.user?.id === owner;
   } catch (error) {
     if (isCurrentArticle(context)) {
       Object.assign(articleLike, previous);
@@ -493,26 +505,21 @@ async function submitReply(commentId, text) {
 
 async function likeComment(commentId) {
   if (!requireLogin()) return;
-  if (isCommentLiked(commentId)) {
-    showMessage('已经点过赞了');
-    return;
-  }
-
+  const liking = !isCommentLiked(commentId);
+  const owner = getSession()?.user?.id;
+  const context = { id: articleId.value, revision: articleLoadRevision };
   try {
     const response = await authFetch(`/api/messages/${commentId}/like`, {
-      method: 'POST',
-      headers: authHeaders()
+      method: liking ? 'POST' : 'DELETE', headers: authHeaders()
     });
     const result = await parseResponse(response);
+    if (!isCurrentArticle(context) || owner !== getSession()?.user?.id) return;
     if (!result.success) throw new Error(result.message || '点赞失败');
-    if (result.data?.id) patchComment(result.data);
-    else {
-      const target = comments.value.find((item) => item.id === commentId);
-      if (target) target.like_count = Number(target.like_count || 0) + 1;
-    }
+    patchComment(result.data);
     showMessage('');
+    return liking && result.data.viewer_liked;
   } catch (error) {
-    showMessage(error.message || '点赞失败');
+    if (isCurrentArticle(context)) showMessage(error.message || '点赞失败');
   }
 }
 
@@ -556,6 +563,28 @@ function jumpToArticleTarget(id) {
   scrollToTarget(target);
 }
 
+let openedToken = '';
+function recordOpen() {
+  const token = readingReceipt.value?.token;
+  if (!token || !article.value || document.visibilityState !== 'visible' || token === openedToken) return;
+  openedToken = token;
+  void authFetch('/api/articles/' + encodeURIComponent(article.value.id) + '/open', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({token}), keepalive:true
+  }).then(r => { if (!r.ok && openedToken === token) openedToken = ''; })
+    .catch(() => { if (openedToken === token) openedToken = ''; });
+}
+let hiddenAt = 0;
+function resumeArticle() {
+  if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
+  if (hiddenAt && Date.now() - hiddenAt >= 30 * 60000 && article.value) {
+    hiddenAt = 0;
+    void loadArticle({background:true, renewReceipt:true});
+  } else recordOpen();
+}
+watch(() => props.user?.id, (next,previous) => { if (next !== previous && article.value) void loadArticle({background:true,renewReceipt:true}); });
+watch(readingReceipt, recordOpen, {flush:'post'});
+onMounted(() => document.addEventListener('visibilitychange',resumeArticle));
+onBeforeUnmount(() => document.removeEventListener('visibilitychange',resumeArticle));
 onMounted(loadArticle);
 useContentTranslationRefresh(() => loadArticle({ background: true }));
 onBeforeUnmount(() => {
@@ -567,7 +596,7 @@ watch(() => route.hash, revealCommentHash);
 </script>
 
 <template>
-  <main id="article-top" tabindex="-1" class="page article-page" :aria-busy="loading">
+  <main data-ui-layout="content" id="article-top" tabindex="-1" class="page article-page" :aria-busy="loading">
     <div class="article-progress" :style="{ transform: `scaleX(${progress})` }" aria-hidden="true"></div>
     <div class="article-shell">
       <a class="ghost-btn article-back" :href="articleBackPath" @click.prevent="goBackToStage">
@@ -580,34 +609,35 @@ watch(() => route.hash, revealCommentHash);
       <div v-else-if="message && !article" class="article-status error" role="alert">{{ message }}</div>
 
       <article v-else-if="article" class="article-reader">
-        <header class="article-hero">
+        <header class="article-hero ui-heading">
           <div class="article-kicker">{{ article.category || readerCopy.category }}</div>
-          <h1>{{ article.title }}</h1>
+          <h1 class="ui-page-title">{{ article.title }}</h1>
           <div class="article-meta">
             <span>{{ formatPublishedDate(article.published_at || article.created_at || article.publish_date) }}</span>
             <a
+              v-if="article.author_username"
               class="article-author-link"
-              :href="`/users/${encodeURIComponent(article.author_username || 'admin')}`"
-              @click.prevent="goProfile(article.author_username || 'admin')"
-            >{{ article.author_nickname || article.author_username || 'admin' }}</a>
+              :href="`/users/${encodeURIComponent(article.author_username)}`"
+              @click.prevent="goProfile(article.author_username)"
+            >{{ article.author_nickname || article.author_username }}</a>
+            <span v-else>{{ article.author_nickname || (lang === 'en' ? 'Uncredited' : lang === 'ja' ? '署名なし' : '未署名') }}</span>
             <UserLevelBadge v-if="userLevel(article.author_id)" :level="userLevel(article.author_id)" :lang="lang" compact />
             <span>{{ articleReadingTime }}</span>
-            <span>{{ Number(article.view_count || 0).toLocaleString('zh-CN') }} {{ readerCopy.views }}</span>
+            <span title="正文连续可见 10 秒计入阅读，同一读者间隔 30 分钟可再次计入。">{{ Number(article.view_count || 0).toLocaleString('zh-CN') }} {{ readerCopy.views }}</span>
           </div>
           <section v-if="article.excerpt?.trim()" class="article-excerpt" :aria-label="t.editorFieldExcerpt">
             <h2>{{ t.editorFieldExcerpt }}</h2>
             <p>{{ article.excerpt }}</p>
           </section>
-          <div class="article-social-actions">
-            <button class="article-bookmark-btn article-like-btn" :class="{ liked: articleLike.liked }" type="button" :disabled="articleLike.loading" :aria-busy="articleLike.loading" :aria-pressed="articleLike.liked" @click="toggleArticleLike">
-              <TsIcon :class="{ 'ts-status-loader-icon': articleLike.loading }" :name="articleLike.loading ? 'loader' : 'heart'" :size="17" />
+          <div class="article-social-actions ui-actions">
+            <LikeButton data-ui="ghost" class="article-bookmark-btn article-like-btn" :class="{ liked: articleLike.liked }" type="button" :disabled="articleLike.loading" :aria-busy="articleLike.loading" :pressed="articleLike.liked" :icon-size="17" :toggle="toggleArticleLike">
               <span>{{ articleLike.liked ? readerCopy.liked : readerCopy.like }} {{ articleLike.count.toLocaleString(lang) }}</span>
-            </button>
-            <button class="article-bookmark-btn" type="button" @click="openArticleShare">
+            </LikeButton>
+            <button data-ui="ghost" class="article-bookmark-btn" type="button" @click="openArticleShare">
               <TsIcon name="external" :size="17" />
               <span>{{ readerCopy.share }}</span>
             </button>
-            <button
+            <button data-ui="secondary"
               class="article-bookmark-btn"
               :class="{ liked: bookmark.bookmarked }"
               type="button"
@@ -623,7 +653,7 @@ watch(() => route.hash, revealCommentHash);
           <p v-if="articleTaskMessage" class="article-task-feedback" role="status">{{ articleTaskMessage }}</p>
         </header>
 
-        <img v-if="article.cover_image" class="article-cover" :src="article.cover_image" alt="" loading="eager" decoding="async" fetchpriority="high" data-image-bloom>
+        <img v-if="article.cover_image" class="article-cover" :src="article.cover_image" :alt="article.title" loading="eager" decoding="async" fetchpriority="high" data-image-bloom>
         <div class="article-reading-layout" :class="{ 'has-toc': headings.length > 1 }">
           <aside v-if="headings.length > 1" class="article-toc">
             <details :open="tocOpen" @toggle="tocOpen = $event.target.open">
@@ -670,7 +700,7 @@ watch(() => route.hash, revealCommentHash);
           <div v-else class="comment-list">
             <article v-for="comment in topComments" :id="'comment-' + comment.id" :key="comment.id" class="comment-item">
               <div class="comment-header">
-                <button class="comment-author-link" type="button" @click="goProfile(comment.author || comment.username)">
+                <button data-ui="quiet" class="comment-author-link" type="button" @click="goProfile(comment.author || comment.username)">
                   <span class="comment-avatar">
                     <img v-if="comment.avatar" :src="comment.avatar" :alt="commentAvatarAlt(comment)" loading="lazy" decoding="async">
                     <span v-else>{{ commentInitial(comment) }}</span>
@@ -682,17 +712,16 @@ watch(() => route.hash, revealCommentHash);
               </div>
               <SocialText class="comment-content" :content="comment.content" @mention="goProfile" @topic="goTopic" />
               <div class="comment-tools">
-                <button
+                <LikeButton data-ui="quiet"
                   class="icon-btn comment-tool-btn like-btn"
                   :class="{ liked: isCommentLiked(comment.id) }"
-                  :aria-pressed="isCommentLiked(comment.id)"
+                  :pressed="isCommentLiked(comment.id)"
                   type="button"
-                  @click="likeComment(comment.id)"
+                  :toggle="() => likeComment(comment.id)"
                 >
-                  <TsIcon name="heart" :size="16" />
                   <span>喜欢 {{ comment.like_count || 0 }}</span>
-                </button>
-                <button class="icon-btn comment-tool-btn" type="button" @click="toggleReply(comment.id)">
+                </LikeButton>
+                <button data-ui="quiet" class="icon-btn comment-tool-btn" type="button" @click="toggleReply(comment.id)">
                   <TsIcon name="message" :size="16" />
                   <span>回复</span>
                 </button>
@@ -706,7 +735,7 @@ watch(() => route.hash, revealCommentHash);
               <div v-if="repliesFor(comment.id).length" :id="'article-replies-' + comment.id" class="reply-list">
                 <div v-for="reply in visibleReplies(comment.id)" :id="'comment-' + reply.id" :key="reply.id" class="comment-item reply-item">
                   <div class="comment-header">
-                    <button class="comment-author-link" type="button" @click="goProfile(reply.author || reply.username)">
+                    <button data-ui="quiet" class="comment-author-link" type="button" @click="goProfile(reply.author || reply.username)">
                       <span class="comment-avatar small">
                         <img v-if="reply.avatar" :src="reply.avatar" :alt="commentAvatarAlt(reply)" loading="lazy" decoding="async">
                         <span v-else>{{ commentInitial(reply) }}</span>
@@ -719,7 +748,7 @@ watch(() => route.hash, revealCommentHash);
                   <ReplyRecipient :target="threads.target(reply)" prefix="comment" :lang="lang" @navigate="revealComment" />
                   <SocialText class="comment-content" :content="reply.content" @mention="goProfile" @topic="goTopic" />
                   <div class="comment-tools">
-                    <button class="icon-btn comment-tool-btn" type="button" :aria-label="`${replyLabels.to} ${commentAuthorName(reply)}`" @click="toggleReply(reply.id)"><TsIcon name="message" :size="16" /><span>{{ t.reply }}</span></button>
+                    <button data-ui="quiet" class="icon-btn comment-tool-btn" type="button" :aria-label="`${replyLabels.to} ${commentAuthorName(reply)}`" @click="toggleReply(reply.id)"><TsIcon name="message" :size="16" /><span>{{ t.reply }}</span></button>
                   </div>
                   <div v-if="openReplies[reply.id]" class="reply-form">
                     <PlazaReplyForm v-model="replyDrafts[reply.id]" :t="t" :lang="lang" :target="reply" :msg-id="reply.id" variant="article" :on-submit="submitReply" @cancel="toggleReply(reply.id)" />
@@ -739,14 +768,23 @@ watch(() => route.hash, revealCommentHash);
       </article>
     </div>
   </main>
+  <MobileSheet :open="contentsOpen" :return-focus="contentsTrigger" :title="readerCopy.toc" @close="contentsOpen = false"><nav class="mobile-article-toc" :aria-label="readerCopy.toc"><button class="ghost-btn" type="button" @click="contentsOpen = false; nextTick(() => jumpToArticleTarget('article-top'))"><TsIcon name="chevronUp" :size="18" />{{ replyLabels.top }}</button><a v-for="heading in headings" :key="heading.id" :href="`#${heading.id}`" :class="{ 'is-subheading': heading.level === 3 }" :aria-current="activeHeading === heading.id ? 'location' : undefined" @click.prevent="selectHeading(heading.id)">{{ heading.text }}</a><p v-if="!headings.length">{{ lang === 'en' ? 'This story has no headings.' : '这篇故事没有分节标题，可以直接阅读。' }}</p></nav></MobileSheet>
+  <nav v-if="article && !loading && !keyboardOpen" class="article-reading-tools" :aria-label="replyLabels.navigation">
+    <button data-ui="secondary" ref="contentsTrigger" type="button" :aria-label="lang === 'en' ? 'Table of contents (TOC)' : readerCopy.toc" aria-haspopup="dialog" :aria-expanded="contentsOpen" @click="contentsOpen = true"><TsIcon name="list" :size="20" /><span>{{ readerCopy.tocButton }}</span></button>
+    <LikeButton data-ui="secondary" type="button" :pressed="articleLike.liked" :disabled="articleLike.loading" :icon-size="20" :toggle="toggleArticleLike"><span>{{ articleLike.liked ? readerCopy.liked : readerCopy.like }}</span></LikeButton>
+    <button data-ui="secondary" type="button" :aria-pressed="bookmark.bookmarked" :disabled="bookmark.loading" @click="toggleBookmark"><TsIcon name="bookmark" :size="20" /><span>{{ bookmark.bookmarked ? readerCopy.saved : readerCopy.bookmark }}</span></button>
+    <button data-ui="secondary" type="button" :aria-label="replyLabels.comments" @click="jumpToArticleTarget('article-comments')"><TsIcon name="message" :size="20" /><span>{{ readerCopy.comments }}</span></button>
+    <button data-ui="secondary" type="button" @click="openArticleShare"><TsIcon name="external" :size="20" /><span>{{ readerCopy.share }}</span></button>
+  </nav>
   <Teleport to="body">
     <nav v-if="article && !loading" class="article-quick-nav" :aria-label="replyLabels.navigation">
-      <button class="article-quick-button" type="button" :aria-label="replyLabels.comments" :title="replyLabels.comments" @click="jumpToArticleTarget('article-comments')"><TsIcon name="message" :size="19" /><span>{{ replyLabels.comments }}</span></button>
-      <button class="article-quick-button" type="button" :aria-label="replyLabels.top" :title="replyLabels.top" @click="jumpToArticleTarget('article-top')"><TsIcon name="chevronUp" :size="20" /><span>{{ replyLabels.top }}</span></button>
+      <button data-ui="secondary" class="article-quick-button" type="button" :aria-label="replyLabels.comments" :title="replyLabels.comments" @click="jumpToArticleTarget('article-comments')"><TsIcon name="message" :size="19" /><span>{{ replyLabels.comments }}</span></button>
+      <button data-ui="secondary" class="article-quick-button" type="button" :aria-label="replyLabels.top" :title="replyLabels.top" @click="jumpToArticleTarget('article-top')"><TsIcon name="chevronUp" :size="20" /><span>{{ replyLabels.top }}</span></button>
     </nav>
   </Teleport>
   <SocialShareDialog
     :open="articleShareOpen"
+    :return-focus="articleShareTrigger"
     :lang="lang"
     :title="article?.title || '月读空间文章'"
     :text="article?.excerpt || ''"

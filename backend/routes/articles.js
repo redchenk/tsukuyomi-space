@@ -9,6 +9,7 @@ const userGrowth = require('../services/user-growth');
 const { setPublicReadCache } = require('../services/public-cache');
 const { parsePositiveInt, safeJsonParse } = require('../validators');
 
+const { articleSearch } = require('../seo/article-search');
 const engagement = require('../services/article-engagement');
 const { createRateLimiter } = require('../middleware/security');
 const router = express.Router();
@@ -156,6 +157,7 @@ router.post('/', authenticateToken, async (req, res) => {
         });
         const newArticle = articleRepository.createArticle(mediaPayload);
         articleMedia.attachAssetsToArticle(mediaPayload.mediaAssetIds, newArticle.id);
+        require('../services/growth-measurement').observe(req, 'article_publish', newArticle.id);
         invalidateDiscovery();
         responseCache.delPrefix('public:articles:');
         responseCache.delPrefix('public:stats');
@@ -179,7 +181,7 @@ function sendArticle(req, res) {
         const article = findPublicArticle(req.params.id);
         if (!article) return res.status(404).json({ success: false, message: '文章不存在或未公开' });
         res.setHeader('Cache-Control', 'private, no-store');
-        res.json({ success: true, data: withParsedTags(article), reading: engagement.beginRead(req, res, article.id) });
+        res.json({ success: true, data: { ...withParsedTags(article), search: articleSearch(article) }, reading: engagement.beginRead(req, res, article.id) });
     } catch (error) {
         console.error('Get article failed:', error);
         res.status(500).json({ success: false, message: '文章加载失败' });
@@ -187,6 +189,10 @@ function sendArticle(req, res) {
 }
 router.get('/:id/live/:nonce', optionalAuth, sendArticle);
 router.get('/:id', optionalAuth, sendArticle);
+router.post('/:id/open', optionalAuth, createRateLimiter({windowMs:60000,max:90,keyPrefix:'article-open'}), (req,res) => {
+    engagement.recordOpen.immediate(req);
+    res.sendStatus(204);
+});
 router.post('/:id/read', optionalAuth, createRateLimiter({ windowMs: 60000, max: 30, keyPrefix: 'article-read' }), (req, res) => {
     try {
         const result = engagement.completeRead(req);

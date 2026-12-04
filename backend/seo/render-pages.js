@@ -41,6 +41,7 @@ function renderSeoCollectionPage({
     description,
     keywords = [],
     heading = title,
+    noindex = false,
     image = DEFAULT_IMAGE,
     items = [],
     actions = [],
@@ -100,7 +101,7 @@ function renderSeoCollectionPage({
   <title>${escapeHtml(fullTitle)}</title>
   <meta name="description" content="${escapeHtml(description)}">
   <meta name="keywords" content="${escapeHtml(keywords.join(', '))}">
-  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="robots" content="${noindex ? 'noindex,follow' : 'index,follow,max-image-preview:large'}">
   <link rel="canonical" href="${escapeHtml(url)}">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="${SITE_NAME}">
@@ -114,7 +115,7 @@ function renderSeoCollectionPage({
   <meta name="twitter:image" content="${escapeHtml(primaryImage)}">
   <script type="application/ld+json">${safeJsonForHtml(schema)}</script>
   <style>
-    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#24324a;background:#f6f9ff;line-height:1.7}main{width:min(1120px,calc(100% - 32px));margin:48px auto}.hero{padding:32px;border:1px solid #bfd1e6;border-radius:20px;background:#fff;box-shadow:0 20px 64px rgba(69,94,132,.12)}h1{margin:0 0 12px;font-size:clamp(2rem,5vw,3.6rem);line-height:1.14}.hero p{max-width:760px;color:#53647d}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.actions a{padding:9px 14px;border-radius:999px;background:#6578dd;color:#fff;text-decoration:none}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:24px}.card{display:grid;align-content:start;gap:9px;min-height:150px;padding:16px;border:1px solid #cbd9ea;border-radius:18px;background:#fff;color:inherit;text-decoration:none;overflow:hidden}.card img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px}.card img.avatar{width:56px;aspect-ratio:1;object-fit:contain}.card h2{margin:0;font-size:1.08rem;line-height:1.35}.card p{margin:0;color:#5d6d84}.card span{color:#7b879a;font-size:.82rem}@media(max-width:600px){main{margin:24px auto}.hero{padding:22px}.grid{grid-template-columns:1fr}}
+    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#24324a;background:#f6f9ff;line-height:1.7}main{width:min(1120px,calc(100% - 32px));margin:48px auto}.hero{padding:32px;border:1px solid #bfd1e6;border-radius:20px;background:#fff;box-shadow:0 20px 64px rgba(69,94,132,.12)}h1{margin:0 0 12px;font-size:clamp(2rem,5vw,3.6rem);line-height:1.14}.hero p{max-width:760px;color:#53647d}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.actions a{padding:9px 14px;border-radius:999px;background:#4958ae;color:#fff;text-decoration:none}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:24px}.card{display:grid;align-content:start;gap:9px;min-height:150px;padding:16px;border:1px solid #cbd9ea;border-radius:18px;background:#fff;color:inherit;text-decoration:none;overflow:hidden}.card img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px}.card img.avatar{width:56px;aspect-ratio:1;object-fit:contain}.card h2{margin:0;font-size:1.08rem;line-height:1.35}.card p{margin:0;color:#5d6d84}.card span{color:#536179;font-size:.82rem}@media(max-width:600px){main{margin:24px auto}.hero{padding:22px}.grid{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -243,13 +244,12 @@ function renderWikiHtml(entries = []) {
 }
 
 function renderWikiEntryHtml(entry) {
-    const kindLabel = entry.kind === 'character' ? '角色词条' : '世界观／音乐词条';
+    const document = require('./wiki-documents.json')[`${entry.kind}/${entry.slug}`];
     return renderSeoCollectionPage({
-        ...require('./wiki-documents.json')[`${entry.kind}/${entry.slug}`],
+        ...document,
+        ...document.search,
         path: wikiEntryPath(entry),
-        title: `${entry.title} - ${kindLabel} - 超时空辉夜姬 Wiki`,
         heading: entry.title,
-        description: `${entry.description} 本页整理${entry.title}在《超时空辉夜姬！》中的角色或设定资料，并提供相关词条与官方来源。本站为非官方粉丝 Wiki，资料核验日期为 ${require('./wiki-content').WIKI_VERIFIED_AT}，原作内容以官方发布为准。`,
         keywords: [...entry.keywords, '超时空辉夜姬 Wiki'],
         image: entry.image,
         items: [
@@ -257,7 +257,7 @@ function renderWikiEntryHtml(entry) {
             { href: entry.kind === 'character' ? 'https://www.cho-kaguyahime.com/character/' : 'https://www.cho-kaguyahime.com/', title: '原作官方资料', description: '作品与角色资料请以《超かぐや姫！》官方网站发布为准。' },
             { href: '/topics/cosmic-princess-kaguya-wiki', title: '角色与世界观专题', description: '浏览 Wiki 角色、设定、音乐与相关公开文章。' }
         ],
-        actions: [{ href: `${wikiEntryPath(entry)}?spa=1`, label: '阅读完整互动词条' }]
+        actions: [{ href: wikiEntryPath(entry), label: `引用本词条 · ${entry.title}` }]
     });
 }
 

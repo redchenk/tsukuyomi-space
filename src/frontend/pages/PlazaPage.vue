@@ -1,4 +1,9 @@
 <script setup>
+import LikeButton from '../components/LikeButton.vue';
+import TsButtonLink from '../components/TsButtonLink.vue';
+import TsPageHeader from '../components/TsPageHeader.vue';
+import MobileSheet from '../components/MobileSheet.vue';
+import { useMediaQuery } from '../composables/useMediaQuery';
 import { useContentTranslationRefresh } from '../composables/useContentTranslationRefresh';
 import { nameInitial } from '../utils/userName.mjs';
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
@@ -24,6 +29,10 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['go']);
+const mobileCompose = useMediaQuery('(max-width: 860px)');
+const composeOpen = ref(false), composeTrigger = ref(null);
+const composerDraft = ref('');
+const messageActions = ref(null);
 const route = useRoute();
 const router = useRouter();
 const { hydrateUserLevels, userLevel } = useUserLevels();
@@ -290,8 +299,8 @@ async function loadPlazaStats() {
 
 function keepLikeResults(messages) {
   return messages.map(item => {
-    const liked = successfulLikes.get(String(item.id)) || pendingLikes[item.id];
-    return liked ? { ...item, viewer_liked: true, like_count: Math.max(Number(item.like_count || 0), liked.like_count) } : item;
+    const local = pendingLikes[item.id] || successfulLikes.get(String(item.id));
+    return local ? { ...item, ...local } : item;
   });
 }
 
@@ -313,12 +322,17 @@ function plazaRequestKey() {
 
 async function loadPlazaMessages({ force = false, anchorId = null, background = false } = {}) {
   const revision = ++plazaRequestRevision;
+  const atStart = new Map(successfulLikes);
   const owner = user.value?.id || '';
   if (!background) plaza.loading = true;
   plaza.loadError = '';
   try {
     const result = await loadPlazaPage({ page: plaza.page, sort: plaza.filter, search: plaza.query, anchorId }, { force });
     if (revision !== plazaRequestRevision || owner !== (user.value?.id || '')) return;
+    for (const item of result.messages || []) {
+      const key = String(item.id);
+      if (atStart.get(key) === successfulLikes.get(key)) successfulLikes.delete(key);
+    }
     plaza.messages = keepLikeResults(result.messages || []);
     plaza.activity = result.activity || [];
     plaza.pagination = result.pagination;
@@ -467,6 +481,7 @@ async function plazaSubmitMessage(content) {
       loadTrendingTopics();
     }
     loadPlazaStats();
+    if (result.moderation?.status !== 'pending') composeOpen.value = false;
     return true;
   } catch (error) {
     showPlazaToast(messageModeration.value?.status === 'rejected' ? '未能提交，请查看原因提示。' : error.message || props.t.publishFailed, 'error');
@@ -525,17 +540,14 @@ async function plazaLikeMessage(id) {
   }
   const current = plaza.messages.find((item) => item.id === id);
   if (!current || pendingLikes[id]) return;
-  if (current.viewer_liked) {
-    showPlazaToast(props.t.alreadyLiked, 'error');
-    return;
-  }
+  const liking = !current.viewer_liked;
   const owner = user.value?.id;
   const previous = { viewer_liked: Boolean(current.viewer_liked), like_count: Number(current.like_count || 0) };
-  pendingLikes[id] = { like_count: previous.like_count + 1 };
-  patchPlazaMessage({ id, viewer_liked: true, like_count: previous.like_count + 1 });
+  pendingLikes[id] = { viewer_liked: liking, like_count: Math.max(0, previous.like_count + (liking ? 1 : -1)) };
+  patchPlazaMessage({ id, ...pendingLikes[id] });
   try {
     const response = await authFetch(`/api/messages/${id}/like`, {
-      method: 'POST',
+      method: liking ? 'POST' : 'DELETE',
       headers: authHeaders()
     });
     const result = await parseResponse(response);
@@ -543,21 +555,17 @@ async function plazaLikeMessage(id) {
     if (owner !== user.value?.id) return;
     if (result.growth) applyGrowthResult(result.growth);
     clearPlazaMessageCache();
-    if (result.data?.id) {
-      successfulLikes.set(String(result.data.id), result.data);
-      patchPlazaMessage(result.data);
-    }
-    else {
-      const target = plaza.messages.find((item) => item.id === id);
-      if (target) successfulLikes.set(String(id), { like_count: target.like_count });
-    }
-    showPlazaToast(props.t.likedToast);
+    const saved = { viewer_liked: result.data.viewer_liked, like_count: result.data.like_count };
+    successfulLikes.set(String(id), saved);
+    patchPlazaMessage({ id, ...saved });
+    if (liking) showPlazaToast(props.t.likedToast);
+    return liking && saved.viewer_liked;
   } catch (error) {
     if (owner !== user.value?.id) return;
     patchPlazaMessage({ id, ...previous });
     showPlazaToast(error.message || props.t.likeFailed, 'error');
   } finally {
-    delete pendingLikes[id];
+    if (owner === user.value?.id) delete pendingLikes[id];
   }
 }
 
@@ -665,6 +673,14 @@ function plazaFormatUptime(seconds) {
   return days > 0 ? `${days}\u65e5${hours}\u6642\u9593` : `${hours}\u6642\u9593`;
 }
 
+watch(() => user.value?.id, (current, previous) => {
+  if (current === previous) return;
+  successfulLikes.clear();
+  for (const id of Object.keys(pendingLikes)) delete pendingLikes[id];
+  composerDraft.value = '';
+  composeOpen.value = false;
+  messageActions.value = null;
+});
 watch(() => [plaza.filter, plaza.query], (current, previous) => {
   applyingPlazaPage = true;
   plaza.page = 1;
@@ -700,6 +716,8 @@ onActivated(() => {
   if (route.hash !== renderedHash) nextTick(plazaSyncPageWithHash);
 });
 function pausePlaza() {
+  composeOpen.value = false;
+  messageActions.value = null;
   plazaMounted = false;
   clearTimeout(plazaReloadTimer);
   clearTimeout(plazaToastTimer);
@@ -716,29 +734,27 @@ useContentTranslationRefresh(() => refreshPlaza({ background: true }));
 </script>
 
 <template>
-  <main class="page plaza-page">
-    <header class="plaza-intro">
-      <div>
-        <div class="plaza-eyebrow">{{ t.plazaEyebrow }}</div>
-        <h1 class="plaza-title">{{ t.plazaTitle }}</h1>
-        <p class="plaza-sub">{{ designCopy.intro }}</p>
-      </div>
-      <span class="plaza-channel"><TsIcon name="message" :size="16" />{{ t.channelValue }}</span>
-    </header>
+  <main data-ui-layout="content" class="page plaza-page">
+    <TsPageHeader class="plaza-intro" :title="t.plazaTitle" :description="designCopy.intro">
+      <template #actions><TsButtonLink class="plaza-chatroom-link" to="/chatroom"><TsIcon name="message" :size="17" />{{ lang === 'en' ? 'Moon Chat' : lang === 'ja' ? '月読チャット' : '月读聊天室' }}<TsIcon name="arrowRight" :size="15" /></TsButtonLink></template>
+    </TsPageHeader>
 
+    <MobileSheet v-if="mobileCompose && isAuthed" :open="composeOpen" :return-focus="composeTrigger" :title="designCopy.composer" @close="composeOpen = false"><PlazaComposer v-model="composerDraft" :t="t" :lang="lang" :on-submit="plazaSubmitMessage" /><ModerationNotice :feedback="messageModeration" /></MobileSheet>
+    <MobileSheet :open="Boolean(messageActions)" :return-focus="messageActions?.trigger" :title="isEn ? 'Message actions' : '留言操作'" @close="messageActions = null"><div class="sheet-options"><button data-ui-part="disclosure" type="button" @click="plazaCopyLink(messageActions.id); messageActions = null"><TsIcon name="copy" :size="20" />{{ t.copyLink }}</button></div></MobileSheet>
     <section class="plaza-layout">
-      <section class="panel plaza-compose-panel" :aria-label="t.publish">
+      <section class="panel plaza-compose-panel ui-panel" :aria-label="t.publish">
         <div v-if="!isAuthed" class="plaza-composer plaza-composer-locked">
           <div class="plaza-compose-icon"><TsIcon name="message" :size="24" /></div>
           <div class="plaza-guest-copy"><h2>{{ designCopy.signIn }}</h2><p>{{ designCopy.guestHint }}</p></div>
           <a class="primary-btn" href="/login" @click.prevent="go('/login')">{{ t.goLogin }}<TsIcon name="chevronRight" :size="16" /></a>
         </div>
+        <button data-ui="primary" v-else-if="mobileCompose" ref="composeTrigger" class="plaza-compose-trigger" type="button" :aria-expanded="composeOpen" @click="composeOpen = true"><TsIcon name="penLine" :size="22" /><span>{{ designCopy.composer }}</span><TsIcon name="plus" :size="20" /></button>
         <div v-else class="plaza-composer">
           <div class="plaza-compose-heading">
             <div class="plaza-avatar"><img v-if="user.avatar" :src="user.avatar" :alt="plazaAvatarAlt(user.nickname || user.username)" /><span v-else>{{ plazaInitial(user.nickname || user.username) }}</span></div>
             <div><h2>{{ designCopy.composer }}</h2><p>{{ user.nickname || user.username }} · {{ designCopy.composerNote }}</p></div>
           </div>
-          <PlazaComposer :t="t" :lang="lang" :on-submit="plazaSubmitMessage" />
+          <PlazaComposer v-model="composerDraft" :t="t" :lang="lang" :on-submit="plazaSubmitMessage" />
           <ModerationNotice :feedback="messageModeration" />
         </div>
       </section>
@@ -755,7 +771,7 @@ useContentTranslationRefresh(() => refreshPlaza({ background: true }));
             <button class="chip" :class="{ active: plaza.filter === 'replied' }" :aria-pressed="plaza.filter === 'replied'" type="button" @click="plaza.filter = 'replied'">{{ t.filterReplied }}</button>
             <button class="chip" :class="{ active: plaza.filter === 'mine' }" :aria-pressed="plaza.filter === 'mine'" type="button" @click="isAuthed ? plaza.filter = 'mine' : go('/login')">{{ t.filterMine }}</button>
           </div>
-          <label class="plaza-search-wrap">
+          <label class="plaza-search-wrap shelf-field">
             <TsIcon name="search" :size="16" />
             <input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="plaza-page-plaza-query-query" v-model="plaza.query" class="plaza-search" type="search" :aria-label="designCopy.search" :placeholder="designCopy.search">
           </label>
@@ -776,7 +792,7 @@ useContentTranslationRefresh(() => refreshPlaza({ background: true }));
           <article v-for="msg in pagedPlazaMessages" :id="'msg-' + msg.id" :key="msg.id" class="plaza-msg-card" data-scroll-reveal="off">
             <div class="plaza-msg-meta">
               <div class="plaza-msg-author">
-                <button class="plaza-author-link" type="button" @click="plazaOpenProfile(msg.author)">
+                <button data-ui="quiet" class="plaza-author-link" type="button" @click="plazaOpenProfile(msg.author)">
                 <div class="plaza-avatar">
                   <img v-if="msg.avatar" :src="msg.avatar" :alt="plazaAvatarAlt(msg.author_nickname || msg.author)" loading="lazy" decoding="async">
                   <span v-else>{{ plazaInitial(msg.author_nickname || msg.author) }}</span>
@@ -797,23 +813,23 @@ useContentTranslationRefresh(() => refreshPlaza({ background: true }));
               @topic="plazaSelectTopic"
             />
             <div class="plaza-msg-footer">
-              <button
+              <LikeButton data-ui="quiet"
                 class="icon-btn like-btn"
                 :class="{ liked: isPlazaMessageLiked(msg) }"
-                :aria-pressed="isPlazaMessageLiked(msg)"
+                :pressed="isPlazaMessageLiked(msg)"
                 :aria-busy="Boolean(pendingLikes[msg.id])"
                 :disabled="Boolean(pendingLikes[msg.id])"
                 type="button"
-                @click="plazaLikeMessage(msg.id)"
+                :icon-size="15" :toggle="() => plazaLikeMessage(msg.id)"
               >
-                <TsIcon name="heart" :size="15" />
                 <span>{{ t.like }} {{ msg.like_count || 0 }}</span>
-              </button>
-              <button class="icon-btn" type="button" @click="plazaToggleReply(msg.id)">
+              </LikeButton>
+              <button data-ui="quiet" class="icon-btn" type="button" @click="plazaToggleReply(msg.id)">
                 <TsIcon name="message" :size="15" />
                 <span>{{ t.reply }} {{ msg.reply_count || 0 }}</span>
               </button>
-              <button class="icon-btn plaza-copy-action" type="button" :aria-label="t.copyLink" :title="t.copyLink" @click="plazaCopyLink(msg.id)">
+              <button data-ui="icon" v-if="mobileCompose" class="icon-btn plaza-more-action" type="button" :aria-label="isEn ? 'More message actions' : '更多留言操作'" @click="messageActions = { id: msg.id, trigger: $event.currentTarget }"><TsIcon name="ellipsis" :size="19" /></button>
+              <button data-ui="icon" v-if="!mobileCompose" class="icon-btn plaza-copy-action" type="button" :aria-label="t.copyLink" :title="t.copyLink" @click="plazaCopyLink(msg.id)">
                 <TsIcon name="copy" :size="15" />
               </button>
             </div>
@@ -825,7 +841,7 @@ useContentTranslationRefresh(() => refreshPlaza({ background: true }));
               <div v-for="reply in plazaVisibleReplies(msg)" :id="'msg-' + reply.id" :key="reply.id" class="plaza-reply-card" :class="{ 'is-preview': !plaza.repliesExpanded[msg.id] }">
                 <div class="plaza-msg-meta" style="margin-bottom:0.45rem;">
                   <div class="plaza-msg-author">
-                    <button class="plaza-author-link" type="button" @click="plazaOpenProfile(reply.author)">
+                    <button data-ui="quiet" class="plaza-author-link" type="button" @click="plazaOpenProfile(reply.author)">
                     <div class="plaza-avatar small">
                       <img v-if="reply.avatar" :src="reply.avatar" :alt="plazaAvatarAlt(reply.author_nickname || reply.author)" loading="lazy" decoding="async">
                       <span v-else>{{ plazaInitial(reply.author_nickname || reply.author) }}</span>
@@ -849,7 +865,7 @@ useContentTranslationRefresh(() => refreshPlaza({ background: true }));
                   @topic="plazaSelectTopic"
                 />
                 <div class="plaza-msg-footer">
-                  <button class="icon-btn" type="button" :aria-label="`${replyLabels.to} ${reply.author_nickname || reply.author || replyLabels.unknown}`" @click="plazaToggleReply(reply.id)"><TsIcon name="message" :size="15" /><span>{{ t.reply }}</span></button>
+                  <button data-ui="quiet" class="icon-btn" type="button" :aria-label="`${replyLabels.to} ${reply.author_nickname || reply.author || replyLabels.unknown}`" @click="plazaToggleReply(reply.id)"><TsIcon name="message" :size="15" /><span>{{ t.reply }}</span></button>
                 </div>
                 <div v-if="plaza.replyOpen[reply.id]" class="plaza-reply-form">
                   <PlazaReplyForm v-model="replyDrafts[reply.id]" :t="t" :lang="lang" :target="reply" :msg-id="reply.id" :on-submit="plazaSubmitReply" @cancel="plazaToggleReply(reply.id)" />
@@ -857,7 +873,7 @@ useContentTranslationRefresh(() => refreshPlaza({ background: true }));
                 <ModerationNotice :feedback="replyModeration[reply.id]" />
               </div>
             </div>
-            <button
+            <button data-ui="secondary"
               v-if="(msg.replies || []).length"
               class="plaza-replies-toggle"
               type="button"
@@ -874,7 +890,7 @@ useContentTranslationRefresh(() => refreshPlaza({ background: true }));
           <nav v-if="plazaTotalPages > 1" class="plaza-pagination" aria-label="Plaza messages pagination">
             <div class="plaza-pagination-info">{{ plazaPageSummary }}</div>
             <div class="plaza-pagination-controls">
-              <button
+              <button data-ui="secondary"
                 class="plaza-page-btn plaza-page-nav"
                 type="button"
                 :disabled="plazaCurrentPage <= 1"
@@ -884,7 +900,7 @@ useContentTranslationRefresh(() => refreshPlaza({ background: true }));
               </button>
               <template v-for="item in plazaPageItems" :key="item">
                 <span v-if="isPlazaPageGap(item)" class="plaza-page-gap">...</span>
-                <button
+                <button data-ui="secondary"
                   v-else
                   class="plaza-page-btn"
                   :class="{ active: item === plazaCurrentPage }"
@@ -896,7 +912,7 @@ useContentTranslationRefresh(() => refreshPlaza({ background: true }));
                   {{ item }}
                 </button>
               </template>
-              <button
+              <button data-ui="secondary"
                 class="plaza-page-btn plaza-page-nav"
                 type="button"
                 :disabled="plazaCurrentPage >= plazaTotalPages"
@@ -916,7 +932,7 @@ useContentTranslationRefresh(() => refreshPlaza({ background: true }));
             <LoadingSkeleton v-if="plaza.topicsLoading" variant="topics" :count="3" :label="t.syncing" />
             <div v-else-if="plaza.topicsError" class="plaza-topic-empty error" role="alert">{{ plaza.topicsError }}</div>
             <template v-else>
-              <button v-for="topic in plaza.topics" :key="topic.topic" class="plaza-topic-chip" :class="{ active: plaza.query === '#' + topic.topic }" :aria-pressed="plaza.query === '#' + topic.topic" type="button" @click="plazaSelectTopic(topic.topic)"><span>#{{ topic.topic }}</span><small>{{ plazaFormatNumber(topic.count) }} {{ designCopy.topicCount }}</small><TsIcon name="chevronRight" :size="14" /></button>
+              <button data-ui="choice" v-for="topic in plaza.topics" :key="topic.topic" class="plaza-topic-chip" :class="{ active: plaza.query === '#' + topic.topic }" :aria-pressed="plaza.query === '#' + topic.topic" type="button" @click="plazaSelectTopic(topic.topic)"><span>#{{ topic.topic }}</span><small>{{ plazaFormatNumber(topic.count) }} {{ designCopy.topicCount }}</small><TsIcon name="chevronRight" :size="14" /></button>
               <div v-if="!plaza.topics.length" class="plaza-topic-empty">{{ isEn ? 'No topics yet. Try posting #TsukuyomiTea#' : isZh ? '还没有话题，试试发布 #月读茶会#' : '最初の #話題# を投稿してみましょう。' }}</div>
             </template>
           </div>
@@ -930,7 +946,7 @@ useContentTranslationRefresh(() => refreshPlaza({ background: true }));
               <TsIcon name="chevronRight" :size="16" />
             </a>
           </div>
-          <div class="plaza-friend-actions"><a class="ghost-btn" href="/friend-links" @click.prevent="go('/friend-links')">{{ designCopy.directory }}</a><a class="ghost-btn" href="/friend-links/apply" @click.prevent="go('/friend-links/apply')"><TsIcon name="plus" :size="14" />{{ designCopy.apply }}</a></div>
+          <div class="plaza-friend-actions ui-actions"><a class="ghost-btn" href="/friend-links" @click.prevent="go('/friend-links')">{{ designCopy.directory }}</a><a class="ghost-btn" href="/friend-links/apply" @click.prevent="go('/friend-links/apply')"><TsIcon name="plus" :size="14" />{{ designCopy.apply }}</a></div>
         </details>
         <details class="panel plaza-info">
           <summary class="plaza-disclosure-heading"><span><TsIcon name="info" :size="18" />{{ designCopy.info }}</span><TsIcon name="chevronDown" :size="16" /></summary>

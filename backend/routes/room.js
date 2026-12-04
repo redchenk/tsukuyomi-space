@@ -596,7 +596,8 @@ router.post('/chat/images', authenticateToken, async (req, res) => {
         const data = await roomImages.upload(req.user.id, normalizeTurnId(req.body?.turnId), req.body);
         res.status(201).json({ success: true, data });
     } catch (error) {
-        res.status(error.statusCode || 502).json({ success: false, message: error.statusCode ? error.message : '图片云同步失败，请重试' });
+        res.status(error.statusCode || 502).json({ success: false, message: error.statusCode ? error.message : '图片云同步失败，请重试',
+            ...(error.code === 'ROOM_IMAGE_STORAGE_UNAVAILABLE' ? { code: error.code, retryable: false } : {}) });
     }
 });
 
@@ -712,7 +713,7 @@ router.post('/chat/turn', authenticateToken, (req, res) => {
         const userMessage = opener && !req.body?.userMessage ? '' : normalizeChatContent(req.body?.userMessage, 'userMessage');
         if (opener && userMessage) return res.status(400).json({ success: false, message: 'An opener cannot include a user message' });
         const assistantMessage = normalizeChatContent(req.body?.assistantMessage, 'assistantMessage');
-        const turn = { turnId, userMessage, assistantMessage, opener,
+        const turn = { turnId, userMessage, assistantMessage, opener, deepseek: req.body?.deepseek,
             memoryEnabled: req.body?.memorySource !== 'local' && req.body?.memoryEnabled === true };
         let memoryIds = [];
         let relationshipChange = null;
@@ -724,6 +725,7 @@ router.post('/chat/turn', authenticateToken, (req, res) => {
             roomMemoryEvents.publishChat(req.user.id, { action: 'turn-saved', messageIds });
         }
         if (memoryIds.length) roomMemoryEvents.publish(req.user.id, { action: 'created', memoryIds });
+        if (!opener && messageIds.length) require('../services/growth-measurement').observe(req,'room_reply',turnId);
         const growth = opener || !messageIds.length ? null : userGrowth.recordRoomChat(req.user.id);
         setNoStore(res);
         res.status(messageIds.length ? 201 : 200).json({
@@ -747,7 +749,7 @@ router.put('/chat/turn/:turnId', authenticateToken, (req, res) => {
         const assistantMessage = normalizeChatContent(req.body?.assistantMessage, 'assistantMessage');
         let relationshipChange = null;
         const result = roomChatRepository.replaceLatestTurn(req.user.id, {
-            turnId, expectedUserMessage, expectedAssistantMessage, userMessage, assistantMessage
+            turnId, expectedUserMessage, expectedAssistantMessage, userMessage, assistantMessage, deepseek: req.body?.deepseek
         }, () => {
             relationshipChange = require('../services/room-local-analysis').recordConversation(req.user.id,
                 { turnId, userMessage, assistantMessage }, { replace: true });

@@ -95,7 +95,8 @@ function tamperToken(token) {
 }
 
 async function request(pathname, options = {}) {
-    const response = await fetch(`${baseUrl}${pathname}`, options);
+    // Bulk synchronous fixture writes can exceed the loopback server's keep-alive interval.
+    const response = await fetch(`${baseUrl}${pathname}`, { ...options, headers: { ...options.headers, Connection: 'close' } });
     const contentType = response.headers.get('content-type') || '';
     const body = contentType.includes('application/json') ? await response.json() : await response.text();
     return { response, body };
@@ -421,7 +422,7 @@ describe('database initialization', () => {
     });
 
     it('creates core tables and seeds defaults', () => {
-        const tables = db.prepare(`
+        const tables = db.prepare(db.dialect === 'postgres' ? "SELECT tablename AS name FROM pg_tables WHERE schemaname=current_schema() ORDER BY tablename" : `
             SELECT name FROM sqlite_master
             WHERE type = 'table'
             ORDER BY name
@@ -440,7 +441,7 @@ describe('database initialization', () => {
         assert.equal(db.prepare('SELECT COUNT(*) AS count FROM articles WHERE published_at IS NULL').get().count, 0);
         assert.equal(db.prepare('SELECT role FROM users WHERE username = ?').get('admin').role, 'admin');
         assert.equal(db.prepare('SELECT role FROM users WHERE username = ?').get('staff-admin').role, 'admin');
-        const friendLinkColumns = db.prepare('PRAGMA table_info(friend_links)').all().map(column => column.name);
+        const friendLinkColumns = db.prepare(db.dialect === 'postgres' ? "SELECT column_name AS name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='friend_links'" : 'PRAGMA table_info(friend_links)').all().map(column => column.name);
         for (const column of ['monitor_status', 'response_time_ms', 'has_backlink', 'screenshot_url', 'screenshot_storage_key', 'last_checked_at']) {
             assert.ok(friendLinkColumns.includes(column), `${column} friend link column should exist`);
         }
@@ -1526,6 +1527,10 @@ describe('gallery API', () => {
             assert.equal(headers['cache-control'], 'public, max-age=31536000, immutable');
             assert.equal(headers['x-oss-object-acl'], 'public-read');
             assert.match(headers.Authorization, /^OSS4-HMAC-SHA256 /);
+            assert.equal(headers['x-oss-storage-class'], undefined);
+            await objectStorage.putObject({ buffer: Buffer.from('encrypted fixture'), ext: 'cms', id: 'backup', settings, privateRead: true, infrequentAccess: true });
+            assert.equal(requests[3].options.headers['x-oss-storage-class'], 'IA');
+            assert.equal(requests[3].options.headers['x-oss-object-acl'], 'private');
         } finally {
             globalThis.fetch = originalFetch;
         }
@@ -2710,6 +2715,35 @@ describe('room memory API', () => {
         assert.equal((await postJson('/api/room/chat/turn', { ...payload, userMessage: 'fake' }, userToken)).response.status, 400);
         assert.equal((await postJson('/api/room/chat/turn', { turnId: 'empty', assistantMessage: 'Hello' }, userToken)).response.status, 400);
         await request('/api/room/chat', { method: 'DELETE', headers: jsonHeaders(userToken) });
+    });
+
+    it('distinguishes unusable OSS credentials from transient image failures without exposing provider secrets', async () => {
+        const original = { isConfigured: objectStorage.isConfigured, putObject: objectStorage.putObject };
+        const log = console.error, diagnostics = [];
+        const turnId = 'room-image-storage-failure';
+        const dataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+        try {
+            objectStorage.isConfigured = () => true;
+            console.error = (...args) => diagnostics.push(args.join(' '));
+            for (const providerStatus of [401, 403, 500]) {
+                objectStorage.putObject = async () => { throw Object.assign(new Error('synthetic-secret-provider-xml'), {
+                    code: 'OSS_UPLOAD_FAILED', providerStatus, ossCode: 'InvalidAccessKeyId', requestId: 'test-request-123'
+                }); };
+                const result = await postJson('/api/room/chat/images', { turnId, name: 'test.png', dataUrl }, userToken);
+                assert.equal(result.response.status, providerStatus === 500 ? 502 : 503);
+                if (providerStatus !== 500) {
+                    assert.equal(result.body.code, 'ROOM_IMAGE_STORAGE_UNAVAILABLE');
+                    assert.equal(result.body.retryable, false);
+                    assert.match(result.body.message, /管理员.*凭据或权限/);
+                }
+                assert.doesNotMatch(JSON.stringify(result.body), /synthetic-secret|test-request|InvalidAccessKeyId/);
+                assert.equal(db.prepare('SELECT COUNT(*) AS n FROM room_chat_images WHERE turn_id = ?').get(turnId).n, 0);
+            }
+            assert.equal(diagnostics.length, 3);
+            assert.match(diagnostics[0], /InvalidAccessKeyId/);
+            assert.match(diagnostics[0], /test-request-123/);
+            assert.doesNotMatch(diagnostics.join('\n'), /synthetic-secret/);
+        } finally { Object.assign(objectStorage, original); console.error = log; }
     });
 
     it('keeps private OSS image previews after turn save and on another session, without inline database binaries', async () => {
@@ -4128,7 +4162,7 @@ describe('admin API permissions', () => {
         const keys = ['ossProvider', 'ossAccessKeyId', 'ossAccessKeySecret', 'siteTitle'];
         const old = keys.map(key => db.prepare('SELECT * FROM site_settings WHERE key = ?').get(key));
         const id = 'LTAI' + 'a'.repeat(20), secret = 's'.repeat(30);
-        const save = db.prepare('INSERT OR REPLACE INTO site_settings (key,value,updated_at) VALUES (?,?,CURRENT_TIMESTAMP)');
+        const save = db.prepare('INSERT INTO site_settings (key,value,updated_at) VALUES (?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at');
         save.run('ossProvider', 'aliyun'); save.run('ossAccessKeyId', id); save.run('ossAccessKeySecret', secret);
         const title = db.prepare("SELECT value FROM site_settings WHERE key='siteTitle'").get()?.value;
         try {
@@ -4153,7 +4187,7 @@ describe('admin API permissions', () => {
             assert.equal(typeof response.body.data.ossCredentialsConfigured, 'boolean');
         } finally {
             for (let i = 0; i < keys.length; i++) {
-                if (old[i]) db.prepare('INSERT OR REPLACE INTO site_settings (key,value,updated_at) VALUES (?,?,?)').run(old[i].key, old[i].value, old[i].updated_at);
+                if (old[i]) db.prepare('INSERT INTO site_settings (key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at').run(old[i].key, old[i].value, old[i].updated_at);
                 else db.prepare('DELETE FROM site_settings WHERE key=?').run(keys[i]);
             }
         }
@@ -4525,7 +4559,7 @@ describe('admin API permissions', () => {
                 size: 2048,
                 etag: 'scan-etag',
                 lastModified: '2026-07-23T00:00:00.000Z'
-            }],
+            }, { key: 'ops-archive/domestic-v1/fixture.cms' }],
             prefix: 'movies/'
         });
 
@@ -4554,6 +4588,8 @@ describe('admin API permissions', () => {
             }, adminToken);
             assert.equal(scanned.response.status, 200);
             assert.equal(scanned.body.data.importedCount, 1);
+            assert.equal(scanned.body.data.skippedCount, 1);
+            assert.equal(scanned.body.data.skipped[0].key, 'ops-archive/domestic-v1/fixture.cms');
             assert.equal(scanned.body.data.imported[0].storage_key, scannedObjectKey);
             assert.equal(scanned.body.data.imported[0].owner_id, linkedSiteUser.id);
             registeredAssetIds.push(scanned.body.data.imported[0].id);

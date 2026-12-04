@@ -1,3 +1,4 @@
+const { randomUUID } = require('node:crypto');
 const db = require('../db');
 
 function findUserByEmail(email) {
@@ -70,7 +71,7 @@ function oauthProfileJson(profile) {
 }
 
 function createOAuthAccount({
-    id,
+    id = randomUUID(),
     userId,
     provider,
     providerUserId,

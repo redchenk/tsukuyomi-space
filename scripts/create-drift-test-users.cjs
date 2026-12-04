@@ -8,7 +8,7 @@ if (password.length < 12) throw new Error('Set DRIFT_TEST_PASSWORD to at least 1
 const bcrypt = require('bcryptjs');
 const db = require('../backend/db');
 try {
-    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='drift_bottles'").get()) {
+    if (!db.prepare(db.dialect === 'postgres' ? "SELECT 1 FROM pg_tables WHERE schemaname=current_schema() AND tablename='drift_bottles'" : "SELECT 1 FROM sqlite_master WHERE type='table' AND name='drift_bottles'").get()) {
         throw new Error('Start the staging app and wait for migration 055 before creating accounts.');
     }
     const create = db.transaction(() => {

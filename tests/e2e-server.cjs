@@ -72,6 +72,9 @@ function seedE2EUser() {
 }
 
 const app = createApp();
+if (process.env.JINGYUE_DESIGN_PREVIEW === '1') {
+    app.get('/design-system', (_req, res) => res.sendFile(path.join(fixtureRoot, 'dist/frontend/index.html')));
+}
 seedE2EUser();
 // Each message journey has its own account quota. Sharing e2e-user across the
 // whole suite (and retries) otherwise exhausts the real 12 writes / 10 minutes
@@ -84,6 +87,14 @@ for (const scenario of ['publish', 'replies', 'edit', 'terminal']) {
 // Browser scenarios need independent identities: the drift quota is per user,
 // and a full Chromium + mobile WebKit run must not consume a shared account.
 for (const project of ['chromium', 'chromium-mobile', 'webkit-mobile']) {
+    const badgeUser = 'badge-' + project;
+    db.prepare('INSERT INTO users(id,username,email,password_hash) VALUES(?,?,?,?)')
+        .run(badgeUser, badgeUser, badgeUser + '@example.test', bcrypt.hashSync('e2e-password', 4));
+    for (const role of ['sender','reader','sync']) {
+        const username = `chatroom-${role}-${project}`;
+        db.prepare('INSERT INTO users(id,username,email,password_hash) VALUES(?,?,?,?)')
+            .run(username, username, username+'@example.test', bcrypt.hashSync('e2e-password',4));
+    }
     for (const scenario of ['keyboard', 'themes']) {
         for (const role of ['owner', 'reader']) {
             const username = `drift-${scenario}-${role}-${project}`;
@@ -193,6 +204,8 @@ const partnerServer = require('node:https').createServer({ key: fs.readFileSync(
     res.end('<p>合作方回调测试页</p>');
 }).listen(partnerPort, process.env.HOST);
 const uploadConfirmations = new Map();
+const serveRequest = process.env.JINGYUE_DESIGN_PREVIEW === '1' && process.env.JINGYUE_PREVIEW_ENGLISH === '1'
+    ? require('./fixtures/design-preview-english.cjs')(app) : app;
 const server = require('node:http').createServer((req, res) => {
     // Native XHR progress requires an actual request, not Playwright routing.
     // Let upload tests hold the server acknowledgement until assertions finish.
@@ -221,11 +234,13 @@ const server = require('node:http').createServer((req, res) => {
             return res;
         };
     }
-    fixtureRequest.run(req.headers['x-upload-fixture-delay'] === '1800' && req.url.split('?')[0] === '/api/room/chat/images', () => app(req, res));
+    fixtureRequest.run(req.headers['x-upload-fixture-delay'] === '1800' && req.url.split('?')[0] === '/api/room/chat/images', () => serveRequest(req, res));
 }).listen(Number(process.env.PORT), process.env.HOST, () => {
     const address = server.address();
     console.log(`E2E server listening on http://${address.address}:${address.port}`);
 });
+
+require('../backend/services/community-live').attach(server);
 
 function shutdown() {
     partnerServer.close();

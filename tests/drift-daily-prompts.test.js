@@ -1,3 +1,4 @@
+const { rejectInsert } = require('./helpers/reject-insert.cjs');
 const assert = require('node:assert/strict');
 const { before, after, test } = require('node:test');
 const { randomUUID } = require('node:crypto');
@@ -49,7 +50,16 @@ test('30 unique prompts and every bottle UI key have Chinese, English and Japane
     vm.runInNewContext(fs.readFileSync(require.resolve('../src/frontend/data/driftCopy.js'),'utf8').replace('export const driftCopy =', 'this.copy ='), context);
     for (const lang of ['en','ja']) {
         assert.deepEqual(Object.keys(context.copy[lang]).sort(),Object.keys(context.copy.zh).sort());
-        for (const value of Object.values(context.copy[lang])) assert.ok(value.trim());
+        function checkTranslations(base, translated) {
+            for (const key of Object.keys(base)) {
+                if (typeof base[key] === 'string') assert.ok(typeof translated[key] === 'string' && translated[key].trim(), lang+' '+key);
+                else {
+                    assert.deepEqual(Object.keys(translated[key]).sort(), Object.keys(base[key]).sort());
+                    checkTranslations(base[key], translated[key]);
+                }
+            }
+        }
+        checkTranslations(context.copy.zh, context.copy[lang]);
     }
 });
 
@@ -204,12 +214,12 @@ test('pending moderation earns no XP until approval and credits the original sub
 test('bottle, quest reward and receipt roll back together after a storage failure', async () => {
     const name = assigned('atomic');
     const body = payload(getDailyPrompt(growth.hongKongDate()));
-    db.exec(`CREATE TRIGGER fail_daily_receipt BEFORE INSERT ON drift_submissions WHEN NEW.request_id='${body.requestId}' BEGIN SELECT RAISE(ABORT,'fixture failure'); END;`);
+    const removeFailure = rejectInsert(db, 'fail_daily_receipt', 'drift_submissions', `NEW.request_id='${body.requestId}'`, 'fixture failure');
     try {
         assert.equal((await call('/api/drift/daily',name,'POST',body)).status,500);
         assert.equal(db.prepare('SELECT count(*) n FROM drift_bottles WHERE user_id=?').get(name).n,0);
         assert.equal(growth.getState(name).level.totalXp,0);
-    } finally { db.exec('DROP TRIGGER fail_daily_receipt'); }
+    } finally { removeFailure(); }
     assert.equal((await call('/api/drift/daily',name,'POST',body)).body.data.growth.award.xp,20);
 });
 

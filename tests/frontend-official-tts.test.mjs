@@ -62,7 +62,7 @@ test('Japanese Fish replays its translation and never reuses original-language a
     let lang='auto', translations=0;
     const posts=[];
     async function request(url, opts) {
-        if(url.includes('/status'))return Response.json({success:true,data:{online:true,language:lang,supportsEmotion:true,models:[settings.officialFishModel]}});
+        if(url.includes('/status'))return Response.json({success:true,data:{online:true,language:lang,supportsEmotion:true,models:['s2.1-pro']}});
         if(url.endsWith('/audio'))return new Response('audio');
         if(opts.method==='POST')posts.push(JSON.parse(opts.body).text);
         return Response.json({success:true,data:{state:'ready',id:'job-'+posts.length}});
@@ -70,4 +70,35 @@ test('Japanese Fish replays its translation and never reuses original-language a
     const prepare = (text, target) => { if(target!=='ja')return text; translations++; return 'おかえり。'; };
     for(lang of ['auto','ja','ja'])await requestOfficialTts('欢迎回来',{...settings,textLang:lang},request,prepare);
     assert.deepEqual(posts,['欢迎回来','おかえり。']);assert.equal(translations,1);
+});
+
+test('replays requests started before the official model migration without a second charge', async () => {
+    const text='以前的朗读', account='old-model-retry';
+    const legacy='s2.1-pro-free', engine='fish-audio', model='s2.1-pro';
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',
+        new TextEncoder().encode(JSON.stringify([account,text,engine,'',legacy,'auto'])))), b=>b.toString(16).padStart(2,'0')).join('');
+    const storage=new Map();
+    const previous=Object.getOwnPropertyDescriptor(globalThis,'sessionStorage');
+    Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{
+        getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)
+    }});
+    try {
+        const requestKey=crypto.randomUUID();
+        storage.set('official-voice-v1:'+hash, JSON.stringify({time:Date.now(),key:requestKey}));
+        const posts=[];
+        async function request(url,opts) {
+            if(url.includes('/status'))return Response.json({success:true,data:{online:true,models:[model]}});
+            if(url.endsWith('/audio'))return new Response('voice');
+            if(opts.method==='POST')posts.push(JSON.parse(opts.body));
+            return Response.json({success:true,data:{state:'ready',id:'legacy-job'}});
+        }
+        for(const choice of [model,legacy]) {
+            const audio=await requestOfficialTts(text,{officialAccount:account,officialEngine:engine,officialFishModel:choice},request);
+            assert.equal(await audio.text(),'voice');
+        }
+        assert.deepEqual(posts,[{text,requestKey,engine,fishModel:legacy}]);
+    } finally {
+        if(previous)Object.defineProperty(globalThis,'sessionStorage',previous);
+        else delete globalThis.sessionStorage;
+    }
 });

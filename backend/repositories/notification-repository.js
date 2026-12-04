@@ -25,6 +25,11 @@ function createNotification({
     if (actorId && actorId === userId) return null;
 
     return db.transaction(() => {
+        // A change of heart should not send the same author a second inbox item or email.
+        if (actorId && (type === 'like' || type === 'pixel_art_like') && db.prepare(`
+            SELECT 1 FROM notifications WHERE user_id = ? AND actor_id = ? AND type = ?
+                AND link = ? AND related_message_id IS ? LIMIT 1
+        `).get(userId, actorId, type, link, relatedMessageId)) return null;
         const result = db.prepare(`
             INSERT INTO notifications (
                 user_id, actor_id, type, title, content, link,
@@ -74,12 +79,16 @@ function notificationCounts(userId) {
     };
 }
 
-function unreadCount(userId) {
+function unreadSummary(userId) {
     return db.prepare(`
-        SELECT COUNT(*) AS count
+        SELECT COUNT(*) AS count, COALESCE(MAX(id), 0) AS latestUnreadId
         FROM notifications
         WHERE user_id = ? AND read_at IS NULL
-    `).get(userId).count;
+    `).get(userId);
+}
+
+function unreadCount(userId) {
+    return unreadSummary(userId).count;
 }
 
 function findNotificationById(id, userId) {
@@ -113,6 +122,7 @@ module.exports = {
     listNotifications,
     notificationCounts,
     unreadCount,
+    unreadSummary,
     findNotificationById,
     markNotificationRead,
     markAllRead

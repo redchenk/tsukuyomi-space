@@ -120,6 +120,9 @@ describe('mobile keyboard viewport', () => {
         assert.equal(read({ height: 430, viewportHeight: 430, restingHeight: 844 }).open, true);
         assert.equal(read({ height: 430, viewportHeight: 430, restingHeight: 844 }).inset, 0);
         assert.equal(read({ viewportHeight: 790 }).open, false);
+        assert.equal(read({ overlayHeight: 360 }).open, true);
+        assert.equal(read({ overlayHeight: 360 }).height, 484);
+        assert.equal(read({ overlayHeight: 360, viewportHeight: 484 }).height, 484);
         assert.equal(read({ viewportHeight: 430, scale: 2 }).open, false);
         assert.equal(read({ viewportHeight: 430, editable: false }).open, false);
         assert.equal(read({ viewportHeight: 430, mobile: false }).open, false);
@@ -210,7 +213,7 @@ describe('frontend navigation routes', () => {
         assert.match(shell, /<TsIcon name="languages"/);
         assert.match(shell, /emit\('set-lang', alternateLanguage\(lang\)\)/);
         assert.match(shell, /lang === 'zh' \? '日本語' : '中文'/);
-        assert.match(app, /normalizeLanguage\(localStorage\.getItem\('lang'\)\)/);
+        assert.match(app, /normalizeLanguage\(readPreference\('lang'\)\)/);
         assert.match(app, /documentLanguage\(lang\.value\)/);
         assert.match(i18nModule, /SUPPORTED_LANGUAGES = Object\.freeze\(\['zh', 'ja', 'en'\]\)/);
         for (const content of [app, runtimeInterface, seo, gallery]) {
@@ -553,15 +556,16 @@ describe('frontend navigation routes', () => {
         const arena = source('src/frontend/pages/ArenaPage.vue');
         const article = source('src/frontend/pages/ArticlePage.vue');
         const plaza = source('src/frontend/pages/PlazaPage.vue');
-        const polish = source('src/frontend/styles/jingyue/components.css');
+        const likeButton = source('src/frontend/components/LikeButton.vue');
 
         assert.match(arena, /DEFAULT_CANVAS_PRESET = CANVAS_PRESETS\[CANVAS_PRESETS\.length - 1\]/);
         assert.doesNotMatch(arena, /class="arena-size-options"|setCanvasPreset\(/);
         for (const page of [arena, article, plaza]) {
             assert.match(page, /class="[^"]*like-btn[^"]*"/);
-            assert.match(page, /:aria-pressed=/);
+            assert.match(page, /<LikeButton[\s\S]*?:pressed=/);
         }
-        assert.match(polish, /\.like-btn\.liked \.ts-icon\s*\{[\s\S]*color: #ff5f73;[\s\S]*fill: currentColor;/);
+        assert.match(likeButton, /:aria-pressed="pressed"/);
+        assert.match(likeButton, /fill: currentColor; color: var\(--danger\)/);
         assert.doesNotMatch(`${arena}\n${article}\n${plaza}`, /localStorage\.(?:getItem|setItem)\(`(?:pixel_art_)?liked_/);
         assert.match(arena, /Boolean\(artwork\?\.viewer_liked\)/);
         assert.match(article, /viewer_liked/);
@@ -572,7 +576,9 @@ describe('frontend navigation routes', () => {
         const hub = source('src/frontend/pages/HubPage.vue');
         const background = source('src/frontend/styles/jingyue/background.css');
         const theme = source('src/frontend/composables/useSeasonTheme.js');
-        assert.match(hub, /:src="siteArt\.hero"/);
+        const scene = source('src/frontend/components/HubHeroScene.vue');
+        assert.match(hub, /<HubHeroScene\b[^>]*:art="siteArt\.hero"/);
+        assert.match(scene, /<img\b[^>]*:src="art"/);
         assert.match(background, /var\(--site-background-image\)/);
         assert.match(theme, /--site-background-light/);
         assert.match(theme, /--site-background-dark/);
@@ -643,10 +649,13 @@ describe('notification dock badge', () => {
 describe('platform material surfaces', () => {
     it('uses native modal navigation with focus return and accessible controls', () => {
         const shell = source('src/frontend/layouts/AppShell.vue');
-        assert.match(shell, /<dialog ref="navigationRef"/);
-        assert.match(shell, /dialog\.showModal\(\)/);
-        assert.match(shell, /lastTrigger\.focus\(\{ preventScroll: true \}\)/);
-        assert.match(shell, /@cancel\.prevent="navOpen = false"/);
+        const sheet = source('src/frontend/components/MobileSheet.vue');
+        const modal = source('src/frontend/composables/useModalDialog.js');
+        assert.match(shell, /<MobileSheet :open="navOpen"/);
+        assert.match(sheet, /<dialog ref="dialog"/);
+        assert.match(modal, /dialog.value.showModal\(\)/);
+        assert.match(modal, /previousFocus.focus\(\{ preventScroll: true \}\)/);
+        assert.match(sheet, /@cancel\.prevent="close"/);
         assert.match(shell, /:aria-expanded="navOpen/);
         assert.doesNotMatch(shell, /role="button"/);
     });

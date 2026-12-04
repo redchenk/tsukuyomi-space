@@ -1,3 +1,5 @@
+import { trackMenuTriggers, menuDetails, floatingMenu } from './runtime/menuMotion';
+import MenuTransition from './components/MenuTransition.vue';
 import { fieldValidation } from './directives/fieldValidation';
 import { segmented } from './directives/segmented';
 import { createApp } from 'vue';
@@ -9,6 +11,7 @@ import { configureAssetCssVars } from './utils/assetUrl';
 import { initializePerformanceProfile } from './utils/performance';
 import { uiText, prepareInterfaceLanguage } from './i18n/runtime';
 import { initializeSeasonTheme } from './composables/useSeasonTheme';
+import { installControlMotion } from './runtime/controlMotion';
 import './styles/global.css';
 
 initializePerformanceProfile();
@@ -27,6 +30,10 @@ document.addEventListener('visibilitychange', syncWindowAppearance, { passive: t
 syncWindowAppearance();
 
 const app = createApp(App);
+app.component('MenuTransition', MenuTransition);
+app.directive('menu-details', menuDetails);
+app.directive('floating-menu', floatingMenu);
+const stopMenuTracking = trackMenuTriggers();
 app.directive('segmented', segmented);
 app.directive('field-validation', fieldValidation);
 app.config.globalProperties.$ui = uiText;
@@ -43,9 +50,16 @@ app.config.warnHandler = (msg, vm, info) => {
 };
 
 app.use(router);
+const controlMotion = installControlMotion();
+const removeMotionHook = router.afterEach(controlMotion.clear);
+if (import.meta.hot) import.meta.hot.dispose(() => {
+  stopMenuTracking();
+  removeMotionHook();
+  controlMotion.dispose();
+});
 // The immersive entry has no catalog-dependent labels. Never wait for a
 // secondary locale download before exposing its navigation controls.
-if (/^\/(?:access\/?)?$/.test(window.location.pathname)) {
+if (/^\/(?:(?:access|chatroom)\/?)?$/.test(window.location.pathname)) {
   app.mount('#app');
   prepareInterfaceLanguage().catch(() => {});
 } else {

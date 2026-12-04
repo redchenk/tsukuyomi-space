@@ -1,3 +1,4 @@
+const { rejectInsert } = require('./helpers/reject-insert.cjs');
 const assert = require('node:assert/strict');
 const { before, after, test } = require('node:test');
 const { randomUUID } = require('node:crypto');
@@ -100,11 +101,11 @@ test('failed receipt insert rolls back content and notifications; retry can succ
     const requestId = randomUUID();
     const body = { requestId, content:'Atomic reply' };
     const before = db.prepare('SELECT count(*) n FROM notifications WHERE user_id=?').get('rollback').n;
-    db.exec(`CREATE TRIGGER fail_drift_receipt BEFORE INSERT ON drift_submissions WHEN NEW.request_id='${requestId}' BEGIN SELECT RAISE(ABORT,'test receipt failure'); END;`);
+    const removeFailure = rejectInsert(db, 'fail_drift_receipt', 'drift_submissions', `NEW.request_id='${requestId}'`, 'test receipt failure');
     assert.equal((await call(`/api/drift/${id}/replies`,'rollback-reader',body)).status,500);
     assert.equal(db.prepare('SELECT count(*) n FROM drift_replies WHERE bottle_id=?').get(id).n,0);
     assert.equal(db.prepare('SELECT count(*) n FROM notifications WHERE user_id=?').get('rollback').n,before);
-    db.exec('DROP TRIGGER fail_drift_receipt');
+    removeFailure();
     assert.equal((await call(`/api/drift/${id}/replies`,'rollback-reader',body)).status,201);
     assert.equal(db.prepare('SELECT count(*) n FROM notifications WHERE user_id=?').get('rollback').n,before+1);
 });

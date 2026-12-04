@@ -5,6 +5,7 @@ const { test } = require('node:test');
 const code = fs.readFileSync('src/frontend/composables/room/useRoomChat.js', 'utf8')
   .replace(/^import [\s\S]*?from '[^']*';$/gm, '')
   .replace(/^export /gm, '');
+const deepseekInputCode = fs.readFileSync('src/frontend/composables/room/useRoomDeepseekInput.js', 'utf8').replace(/^import .*;$/gm, '').replace(/^export /gm, '');
 const uploadProgressCode = fs.readFileSync('src/frontend/composables/useUploadProgress.js', 'utf8')
   .replace(/^import .*;$/gm, '').replace(/^export /gm, '');
 const tick = () => new Promise(setImmediate);
@@ -26,13 +27,15 @@ async function setup(overrides = {}) {
   const saved = [];
   const requests = [];
   const context = {
+    roomDialogue: require('../shared/room-dialogue.cjs'),
+    deepseek: require('../shared/deepseek-chat.cjs'),
     roomChatRuntime: require('../shared/room-chat-runtime.cjs'), readRoomDialogueSettings: () => ({}),
     agentProtocol: require('../shared/agent-protocol.cjs'), llmProtocol: require('../shared/llm-protocol.cjs'),
     ...officialApi,
     ...localTransport,
     roomChatConfigured: settings => officialApi.roomChatConfigured(settings, 'https://example.test'),
     memoryRetrieval: require('../shared/room-memory-retrieval.cjs'), revalidateRoomMemorySnapshot, packRoomContext,
-    console, Date, URL, AbortController, setTimeout, clearTimeout, getSession: () => null, ...oneclickTts, ...siteKnowledge,
+    reportSignal: () => {}, console, Date, URL, AbortController, setTimeout, clearTimeout, getSession: () => null, ...oneclickTts, ...siteKnowledge,
     document: { documentElement: { lang: 'zh' } },
     fetchSiteKnowledge: async () => ({ sources: [], mode: 'skipped' }),
     apiFetch: async () => ({ ok: false }),
@@ -82,7 +85,7 @@ async function setup(overrides = {}) {
     return key === 'roomLLMSettings' && !overrides.unconfigured
       ? { apiUrl: 'https://fixture.test/v1/chat/completions', model: 'fixture-model', apiKey: 'fixture-key', useProxy: true, ...value } : value;
   };
-  vm.runInNewContext(uploadProgressCode + '\n' + code + (realContext ? '' : '\nbuildRoomContext = async () => ({ text: "", trace: [], retrieval: {} });')
+  vm.runInNewContext(deepseekInputCode + '\n' + uploadProgressCode + '\n' + code + (realContext ? '' : '\nbuildRoomContext = async () => ({ text: "", trace: [], retrieval: {} });')
     + '\nglobalThis.chat = useRoomChat({}); globalThis.tts = cleanTtsText; globalThis.streamingVisible = streamingVisibleText;', context);
   await tick();
   context.postJson = async () => ({ reply: '模拟模型回复', model: 'fixture-model' });
@@ -390,6 +393,7 @@ test('stopping generation aborts the response and never saves a late completion'
   await tick();
   assert.equal(h.chat.generationState.value.status, 'streaming');
   assert.equal(h.chat.stopGeneration(), true);
+  assert.equal(h.chat.generationState.value.partial, '半句');
   delayed.resolve();
   assert.equal(await pending, false);
   assert.equal(saved.length, 0);
@@ -549,6 +553,7 @@ function conversationSyncHarness(authFetch, overrides = {}) {
   let account = 'account-a';
   const localSaves = [];
   const context = {
+    deepseek: require('../shared/deepseek-chat.cjs'),
     roomChatRuntime: require('../shared/room-chat-runtime.cjs'), readRoomDialogueSettings: () => ({}),
     AbortController, console, localStorage, Map, Set, Date, URLSearchParams,
     getSession: () => ({ user: { id: account } }),

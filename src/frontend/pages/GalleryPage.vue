@@ -1,4 +1,11 @@
 <script setup>
+import { siteArt } from '../data/siteArt';
+import TsIconButton from '../components/TsIconButton.vue';
+import LikeButton from '../components/LikeButton.vue';
+import TsFilterChip from '../components/TsFilterChip.vue';
+import TsButton from '../components/TsButton.vue';
+import TsButtonLink from '../components/TsButtonLink.vue';
+import TsPageHeader from '../components/TsPageHeader.vue';
 import { useContentTranslationRefresh } from '../composables/useContentTranslationRefresh';
 import UploadProgress from '../components/UploadProgress.vue';
 import { useUploadProgress } from '../composables/useUploadProgress';
@@ -90,7 +97,7 @@ function reliableImageUrl(asset) {
 
 function handleImageError(event, asset) {
   const image = event?.currentTarget;
-  const fallback = reliableImageUrl(asset);
+  const fallback = asset?.fallback_url || reliableImageUrl(asset);
   if (!image || image.dataset.fallbackAttempted === 'true' || !fallback) return;
   image.dataset.fallbackAttempted = 'true';
   image.src = fallback;
@@ -160,9 +167,12 @@ function showMessage(message, type = 'success') {
   state.messageType = type;
 }
 
-function applyImageLikes(asset) {
-  const liked = state.likedResults[asset.id] || state.liking[asset.id];
-  return liked ? { ...asset, viewer_liked: true, like_count: Math.max(Number(asset.like_count || 0), liked.like_count) } : asset;
+function applyImageLikes(asset, atStart) {
+  const saved = state.likedResults[asset.id];
+  // Let a fresh response replace our local count. A write that finished during
+  // this read still wins over its older snapshot.
+  const local = state.liking[asset.id] || (saved !== atStart?.[asset.id] ? saved : null);
+  return local ? { ...asset, ...local } : asset;
 }
 
 async function likeImage(asset) {
@@ -170,34 +180,33 @@ async function likeImage(asset) {
     go(`/login?redirect=${encodeURIComponent(`/gallery?image=${asset.id}`)}`);
     return;
   }
-  if (asset.viewer_liked || state.liking[asset.id]) return;
+  if (state.liking[asset.id]) return;
   const owner = currentUserId.value;
   const previous = { viewer_liked: Boolean(asset.viewer_liked), like_count: Number(asset.like_count || 0) };
-  state.liking[asset.id] = { like_count: previous.like_count + 1 };
-  state.images = state.images.map(applyImageLikes);
-  if (state.selected?.id === asset.id) state.selected = applyImageLikes(state.selected);
+  const liking = !previous.viewer_liked;
+  state.liking[asset.id] = { viewer_liked: liking, like_count: Math.max(0, previous.like_count + (liking ? 1 : -1)) };
+  const settle = change => {
+    state.images = state.images.map(item => item.id === asset.id ? { ...item, ...change } : item);
+    if (state.selected?.id === asset.id) state.selected = { ...state.selected, ...change };
+  };
+  settle(state.liking[asset.id]);
   state.likeError = '';
   try {
-    const response = await authFetch(`/api/assets/gallery/${encodeURIComponent(asset.id)}/like`, { method: 'POST' });
+    const response = await authFetch(`/api/assets/gallery/${encodeURIComponent(asset.id)}/like`, { method: liking ? 'POST' : 'DELETE' });
     const result = await parseResponse(response);
-    if (!result.success) throw new Error(result.message || t('点赞失败，请稍后重试', 'Unable to like this image. Please try again.'));
+    if (!result.success) throw new Error(result.message || t('点赞操作失败，请稍后重试', 'Unable to update your like. Please try again.'));
     if (owner !== currentUserId.value) return;
-    state.likedResults[asset.id] = result.data;
-    // Replace the optimistic count with the authoritative response (including deduped likes).
-    const settle = item => item.id === asset.id ? { ...item, ...result.data, viewer_liked: true } : item;
-    state.images = state.images.map(settle);
-    if (state.selected?.id === asset.id) state.selected = settle(state.selected);
-    state.images = state.images.map(applyImageLikes);
-    if (state.selected?.id === asset.id) state.selected = applyImageLikes(state.selected);
+    const saved = { viewer_liked: result.data.viewer_liked ?? liking, like_count: result.data.like_count };
+    state.likedResults[asset.id] = saved;
+    settle(saved);
+    return liking && saved.viewer_liked && result.data.changed !== false;
   } catch (error) {
     if (owner !== currentUserId.value) return;
-    const rollback = item => item.id === asset.id ? { ...item, ...previous } : item;
-    state.images = state.images.map(rollback);
-    if (state.selected?.id === asset.id) state.selected = rollback(state.selected);
+    settle(previous);
     state.likeError = error.message;
     showMessage(error.message, 'error');
   } finally {
-    delete state.liking[asset.id];
+    if (owner === currentUserId.value) delete state.liking[asset.id];
   }
 }
 
@@ -206,15 +215,17 @@ async function openLinkedImage() {
   const id = new URLSearchParams(window.location.search).get('image');
   if (!id || id.length > 200) return;
   const requestId = ++linkedRequestId;
+  const atStart = { ...state.likedResults };
   try {
-    let asset = state.images.find(item => item.id === id);
+    const listed = state.images.find(item => item.id === id);
+    let asset = listed;
     if (!asset) {
       const result = await parseResponse(await readGalleryImage(id));
       if (!result.success) throw new Error(result.message || t('图片已删除或未公开', 'This image is unavailable.'));
       asset = result.data;
     }
     if (!galleryActive || requestId !== linkedRequestId) return;
-    state.selected = applyImageLikes(asset);
+    state.selected = listed || applyImageLikes(asset, atStart);
     hydrateUserLevels([asset.owner_id]).catch(() => {});
   } catch (error) {
     if (requestId === linkedRequestId) showMessage(error.message, 'error');
@@ -239,6 +250,7 @@ async function personalizeImages(assets) {
 async function browseRandom() {
   if (state.randomLoading) return;
   const requestId = ++randomRequestId;
+  const atStart = { ...state.likedResults };
   state.randomLoading = true;
   try {
     const response = await apiFetch('/api/assets/gallery/public?limit=1&random=1', { headers: { Accept: 'application/json' } });
@@ -247,7 +259,7 @@ async function browseRandom() {
     const asset = (await personalizeImages(result.data?.assets || []))[0];
     if (!galleryActive || requestId !== randomRequestId) return;
     if (!asset) { showMessage(t('图库暂时还没有图片', 'No images in the gallery yet')); return; }
-    state.selected = applyImageLikes(asset);
+    state.selected = applyImageLikes(asset, atStart);
     hydrateUserLevels([asset.owner_id]).catch(() => {});
   } catch (error) {
     if (requestId === randomRequestId) showMessage(error.message, 'error');
@@ -296,11 +308,20 @@ watch(() => Boolean(state.selected), async (open) => {
 });
 watch(() => state.selected?.id, () => { state.likeError = ''; });
 
+watch(currentUserId, () => {
+  state.likedResults = {};
+  state.liking = {};
+  state.images = state.images.map(item => ({ ...item, viewer_liked: false }));
+  if (state.selected) state.selected = { ...state.selected, viewer_liked: false };
+  if (galleryActive) { loadImages(state.page); openLinkedImage(); }
+});
+
 let galleryLoadedAt = 0;
 let galleryActive = true;
 let galleryWasDeactivated = false;
 async function loadImages(page = 1, { background = false } = {}) {
   const requestId = ++listRequestId;
+  const atStart = { ...state.likedResults };
   if (isManageMode.value && !isAuthed.value) {
     state.images = [];
     state.page = 1;
@@ -332,7 +353,7 @@ async function loadImages(page = 1, { background = false } = {}) {
     if (!result.success) throw new Error(result.message || '图库读取失败');
     const images = await personalizeImages(result.data?.assets || []);
     if (requestId !== listRequestId) return;
-    state.images = images.map(applyImageLikes);
+    state.images = images.map(asset => applyImageLikes(asset, atStart));
     hydrateUserLevels(state.images.map((asset) => asset.owner_id)).catch(() => {});
     state.page = result.data?.pagination?.page || 1;
     state.totalPages = result.data?.pagination?.totalPages || 1;
@@ -487,10 +508,10 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
 </script>
 
 <template>
-  <main class="page gallery-page gallery-workspace" :class="{ 'gallery-page-manage': isManageMode }" :aria-busy="state.loading || state.uploading">
-    <section v-if="isManageMode && !isAuthed" class="panel gallery-empty">
+  <main data-ui-layout="content" class="page gallery-page gallery-workspace" :class="{ 'gallery-page-manage': isManageMode }" :aria-busy="state.loading || state.uploading">
+    <section v-if="isManageMode && !isAuthed" class="panel gallery-empty ui-panel">
       <span class="gallery-kicker">GALLERY</span>
-      <h1>{{ t('我的图库', 'My gallery') }}</h1>
+      <h1 class="ui-page-title">{{ t('我的图库', 'My gallery') }}</h1>
       <p>{{ t('登录后上传图片、管理自己的图库，或复制图片 Markdown。公开图库无需登录即可浏览。', 'Sign in to upload images, manage your gallery and copy image Markdown. The public gallery is open to everyone.') }}</p>
       <div class="gallery-empty-actions">
         <button class="primary-btn" type="button" @click="go('/login')">{{ t('去登录', 'Sign in') }}</button>
@@ -498,7 +519,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
       </div>
     </section>
     <div v-else class="gallery-main">
-      <header class="gallery-heading">
+      <div class="gallery-heading">
         <nav class="gallery-breadcrumb" :aria-label="t('当前位置', 'Breadcrumb')">
           <a href="/hub" @click.prevent="go('/hub')">{{ t('首页', 'Home') }}</a>
           <TsIcon name="chevronRight" :size="13" />
@@ -508,31 +529,25 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
             <span>{{ manageScopeLabel }}</span>
           </template>
         </nav>
-        <div class="gallery-heading-row">
-          <div>
-            <div class="gallery-title-line">
-              <h1>{{ isManageMode ? manageScopeLabel : t('图库', 'Gallery') }}</h1>
-              <span class="gallery-kicker">{{ isManageMode ? 'GALLERY MANAGER' : 'GALLERY' }}</span>
-            </div>
-            <p>{{ isManageMode ? t('上传喜欢的画面，管理图库里的每一张图片。', 'Upload favourite moments and manage your images.') : t('收藏插画、截图与壁纸，把喜欢的画面留在这里。', 'A home for illustrations, screenshots and wallpapers you love.') }}</p>
-          </div>
-          <div class="gallery-heading-actions">
-            <button class="ghost-btn" type="button" @click="go(isManageMode ? '/gallery' : '/gallery/manage')">
+        <TsPageHeader :title="isManageMode ? manageScopeLabel : t('图库', 'Gallery')"
+          :description="isManageMode ? t('上传喜欢的画面，管理图库里的每一张图片。', 'Upload favourite moments and manage your images.') : t('收藏插画、截图与壁纸，把喜欢的画面留在这里。', 'A home for illustrations, screenshots and wallpapers you love.')" :art="siteArt.hero">
+          <template #actions>
+            <TsButtonLink :to="isManageMode ? '/gallery' : '/gallery/manage'">
               <TsIcon :name="isManageMode ? 'image' : 'grid'" :size="17" />
               {{ isManageMode ? t('公开图库', 'Public gallery') : t('我的图库', 'My gallery') }}
-            </button>
-            <button class="primary-btn" type="button" :disabled="state.uploading" @click="isAuthed ? fileInput?.click() : go('/login')">
+            </TsButtonLink>
+            <TsButton variant="primary" :loading="state.uploading" @click="isAuthed ? fileInput?.click() : go('/login')">
               <TsIcon name="upload" :size="17" />
-              {{ state.uploading ? t('正在上传', 'Uploading') : t('上传图片', 'Upload image') }}
-            </button>
-          </div>
-        </div>
+              {{ t('上传图片', 'Upload image') }}
+            </TsButton>
+          </template>
+        </TsPageHeader>
         <input ref="fileInput" class="gallery-file-input" type="file" accept="image/*" :disabled="state.uploading" :aria-label="t('选择图库图片', 'Choose gallery image')" @change="uploadImage">
-      </header>
+      </div>
       <UploadProgress :state="imageUpload.state" @dismiss="imageUpload.clear" />
-      <div v-if="state.message" class="gallery-notice" :class="{ error: state.messageType === 'error' }" role="status">
+      <div v-if="state.message" class="gallery-notice ui-inline-message" :class="{ error: state.messageType === 'error' }" role="status">
         <span>{{ state.message }}</span>
-        <button class="gallery-icon-button" type="button" :aria-label="t('关闭提示', 'Dismiss message')" @click="state.message = ''">
+        <button data-ui="icon" class="gallery-icon-button" type="button" :aria-label="t('关闭提示', 'Dismiss message')" @click="state.message = ''">
           <TsIcon name="x" :size="16" />
         </button>
       </div>
@@ -540,22 +555,20 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
         <TsIcon name="upload" :size="20" />
         <p>{{ t('把图片拖到这里，或点击「上传图片」。图库图片将公开展示。', 'Drop an image here, or choose Upload image. Gallery uploads are public.') }}</p>
       </div>
-      <section class="gallery-discovery panel" :aria-label="t('图库筛选', 'Gallery filters')">
+      <section class="gallery-discovery ui-toolbar" :aria-label="t('图库筛选', 'Gallery filters')">
         <div class="gallery-discovery-top">
           <div class="gallery-result-title">
             <h2>{{ isManageMode ? t('管理图片', 'Manage images') : t('发现图片', 'Discover images') }}</h2>
             <span role="status">{{ state.loading ? t('读取中…', 'Loading…') : t(`共 ${state.total} 张图片`, `${state.total} images`) }}</span>
           </div>
           <div class="gallery-discovery-actions">
-            <form autocomplete="off" class="gallery-search-field" role="search" @submit.prevent="loadImages(1)">
+            <form autocomplete="off" class="gallery-search-field shelf-field" role="search" @submit.prevent="loadImages(1)">
               <TsIcon name="search" :size="17" />
-              <input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="gallery-page-state-search-query" v-model="state.search" type="search" maxlength="80" :aria-label="t('搜索图库', 'Search gallery')" :placeholder="t('搜索名称、标签或描述…', 'Search names, tags or descriptions…')">
-              <button v-if="state.search" class="gallery-icon-button" type="button" :aria-label="t('清空搜索', 'Clear search')" @click="state.search = ''; loadImages(1)">
+              <input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="gallery-page-state-search-query" v-model="state.search" type="search" maxlength="80" :aria-label="t('搜索图库', 'Search gallery')" :placeholder="t('搜索图库', 'Search gallery')">
+              <button data-ui="icon" v-if="state.search" class="gallery-icon-button" type="button" :aria-label="t('清空搜索', 'Clear search')" @click="state.search = ''; loadImages(1)">
                 <TsIcon name="x" :size="15" />
               </button>
-              <button class="gallery-icon-button" type="submit" :aria-label="t('搜索', 'Search')">
-                <TsIcon name="arrowRight" :size="17" />
-              </button>
+              <TsIconButton class="gallery-icon-button" type="submit" :label="t('搜索', 'Search')" icon="arrowRight" />
             </form>
             <button v-if="!isManageMode" class="ghost-btn gallery-random-button" type="button" :disabled="state.randomLoading" @click="browseRandom">
               <TsIcon name="compass" :size="17" />
@@ -565,18 +578,18 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
         </div>
         <div class="gallery-discovery-bottom">
           <div class="gallery-filter-group" :aria-label="t('按名称与描述筛选', 'Filter by name and description')">
-            <button v-for="filter in filters" :key="filter.value" class="gallery-filter-button" type="button" :aria-pressed="state.category === filter.value" @click="selectFilter(filter.value)">
+            <TsFilterChip v-for="filter in filters" :key="filter.value" class="gallery-filter-button" type="button" :selected="state.category === filter.value" @click="selectFilter(filter.value)">
               <TsIcon v-if="!filter.value" name="image" :size="15" />
               {{ filter.label }}
-            </button>
-            <details class="gallery-more-tags">
+            </TsFilterChip>
+            <details v-menu-details class="gallery-more-tags">
               <summary>
                 {{ t('更多标签', 'More tags') }}
                 <TsIcon name="chevronDown" :size="13" />
               </summary>
               <div class="gallery-tag-options">
                 <p>{{ t('按图片名称、标签与描述查找', 'Search image names, tags and descriptions') }}</p>
-                <button v-for="tag in extraTags" :key="tag" type="button" @click="selectTag(tag, $event)">{{ tag }}</button>
+                <button data-ui="choice" v-for="tag in extraTags" :key="tag" type="button" @click="selectTag(tag, $event)">{{ tag }}</button>
               </div>
             </details>
           </div>
@@ -589,10 +602,10 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
               <TsIcon class="gallery-sort-chevron" name="chevronDown" :size="14" />
             </div>
             <div v-segmented class="gallery-column-toggle" role="group" :aria-label="t('图库视图', 'Gallery view')">
-              <button type="button" :aria-label="t('紧凑四列视图', 'Compact four column view')" :aria-pressed="state.columns === 4" @click="state.columns = 4">
+              <button data-ui="icon" data-size="sm" type="button" :aria-label="t('紧凑四列视图', 'Compact four column view')" :aria-pressed="state.columns === 4" @click="state.columns = 4">
                 <TsIcon name="grid" :size="16" />
               </button>
-              <button type="button" :aria-label="t('宽松三列视图', 'Spacious three column view')" :aria-pressed="state.columns === 3" @click="state.columns = 3">
+              <button data-ui="icon" data-size="sm" type="button" :aria-label="t('宽松三列视图', 'Spacious three column view')" :aria-pressed="state.columns === 3" @click="state.columns = 3">
                 <TsIcon name="image" :size="16" />
               </button>
             </div>
@@ -600,13 +613,13 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
         </div>
       </section>
       <LoadingSkeleton v-if="state.loading" variant="gallery" :count="12" :label="t('正在读取图库…', 'Loading gallery…')" />
-      <div v-else-if="state.loadError" class="panel gallery-empty" role="alert">
+      <div v-else-if="state.loadError" class="panel gallery-empty ui-empty" role="alert">
         <TsIcon name="image" :size="30" />
         <h2>{{ t('图片暂时没能加载', 'Unable to load images') }}</h2>
         <p>{{ state.loadError }}</p>
         <button class="ghost-btn" type="button" @click="loadImages(state.page)">{{ t('重新加载', 'Try again') }}</button>
       </div>
-      <div v-else-if="!shownImages.length" class="panel gallery-empty">
+      <div v-else-if="!shownImages.length" class="panel gallery-empty ui-empty">
         <TsIcon name="image" :size="30" />
         <h2>{{ state.search || state.category ? t('没有找到匹配的图片', 'No matching images') : t('还没有图片', 'No images yet') }}</h2>
         <p>{{ state.search || state.category ? t('筛选会匹配图片的名称、标签和描述。试试其他关键词，或查看全部图片。', 'Filters match image names, tags and descriptions. Try another keyword, or browse all images.') : t('从「上传图片」开始，分享喜欢的画面。', 'Upload an image to share a favourite moment.') }}</p>
@@ -614,10 +627,11 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
       </div>
       <div v-else class="gallery-grid" :class="{ 'gallery-grid-spacious': state.columns === 3 }">
         <article v-for="asset in shownImages" :key="asset.id" class="gallery-card">
-          <button class="gallery-thumb" type="button" :aria-label="t(`查看大图：${imageTitle(asset)}`, `View image: ${imageTitle(asset)}`)" @click="state.selected = asset">
+          <div class="gallery-thumb">
             <img :src="imageUrl(asset)" :alt="imageName(asset)" loading="lazy" decoding="async" data-image-bloom @error="handleImageError($event, asset)" @load="rememberDimensions($event, asset)">
             <span v-if="imageTags(asset).length" class="gallery-image-tag">{{ imageTags(asset)[0] }}</span>
-          </button>
+            <TsButton class="gallery-open" variant="secondary" data-hit-area="parent" :aria-label="t(`查看大图：${imageTitle(asset)}`, `View image: ${imageTitle(asset)}`)" @click="state.selected = asset"><TsIcon name="maximize" :size="18" /></TsButton>
+          </div>
           <div class="gallery-card-body">
             <h3 class="gallery-card-title" :title="imageTitle(asset)">{{ imageTitle(asset) }}</h3>
             <div class="gallery-card-meta">
@@ -636,18 +650,17 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
               <time :datetime="imageDate(asset)">{{ imageDate(asset).slice(5).replace('-', ' / ') }}</time>
             </div>
             <div class="gallery-card-actions">
-              <button class="ghost-btn gallery-like-button" :class="{ 'is-liked': asset.viewer_liked }" type="button" :aria-label="t(`${asset.viewer_liked ? '已点赞' : '点赞'}：${imageTitle(asset)}，${asset.like_count || 0} 个赞`, `${asset.viewer_liked ? 'Liked' : 'Like'}: ${imageTitle(asset)}, ${asset.like_count || 0} likes`)" :aria-pressed="Boolean(asset.viewer_liked)" :aria-busy="Boolean(state.liking[asset.id])" :disabled="asset.viewer_liked || state.liking[asset.id]" @click="likeImage(asset)">
-                <TsIcon name="heart" :size="15" />
+              <LikeButton data-ui="ghost" data-size="sm" :icon-size="15" class="ts-button gallery-like-button" :class="{ 'is-liked': asset.viewer_liked }" type="button" :aria-label="t(`${asset.viewer_liked ? '已点赞' : '点赞'}：${imageTitle(asset)}，${asset.like_count || 0} 个赞`, `${asset.viewer_liked ? 'Liked' : 'Like'}: ${imageTitle(asset)}, ${asset.like_count || 0} likes`)" :pressed="Boolean(asset.viewer_liked)" :aria-busy="Boolean(state.liking[asset.id])" :disabled="Boolean(state.liking[asset.id])" :toggle="() => likeImage(asset)">
                 <span>{{ asset.viewer_liked ? t('已赞', 'Liked') : t('点赞', 'Like') }}</span>
                 <span class="gallery-like-count">{{ asset.like_count || 0 }}</span>
-              </button>
-              <button v-if="isManageMode" class="ghost-btn" type="button" @click="copyMarkdown(asset)">
+              </LikeButton>
+              <button v-if="isManageMode" data-ui="ghost" data-size="sm" type="button" @click="copyMarkdown(asset)">
                 <TsIcon name="copy" :size="15" />
                 Markdown
               </button>
-              <button v-if="isManageMode && canDeleteImage(asset)" class="danger-btn" type="button" @click="deleteImage(asset)">
+              <button v-if="isManageMode && canDeleteImage(asset)" data-size="sm" class="danger-btn" type="button" @click="deleteImage(asset)">
                 <TsIcon name="trash" :size="15" />
-                {{ t('删除', 'Delete') }}
+                {{ t('删除图片', 'Delete image') }}
               </button>
             </div>
           </div>
@@ -659,11 +672,11 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
           {{ t('点击图片查看大图，下载与图片信息都在预览中。', 'Open an image for a full preview, details and downloads.') }}
         </p>
         <nav class="gallery-pagination" :aria-label="t('图库分页', 'Gallery pages')">
-          <button class="gallery-icon-button" type="button" :disabled="state.loading || state.page <= 1" :aria-label="t('上一页', 'Previous page')" @click="loadImages(state.page - 1)">
+          <button data-ui="icon" class="gallery-icon-button" type="button" :disabled="state.loading || state.page <= 1" :aria-label="t('上一页', 'Previous page')" @click="loadImages(state.page - 1)">
             <TsIcon name="arrowLeft" :size="17" />
           </button>
           <span>{{ state.page }} / {{ Math.max(1, state.totalPages) }}</span>
-          <button class="gallery-icon-button" type="button" :disabled="state.loading || state.page >= state.totalPages" :aria-label="t('下一页', 'Next page')" @click="loadImages(state.page + 1)">
+          <button data-ui="icon" class="gallery-icon-button" type="button" :disabled="state.loading || state.page >= state.totalPages" :aria-label="t('下一页', 'Next page')" @click="loadImages(state.page + 1)">
             <TsIcon name="arrowRight" :size="17" />
           </button>
         </nav>
@@ -675,15 +688,15 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
           <span>{{ t('图片预览', 'Image preview') }}</span>
           <div class="gallery-viewer-controls">
             <template v-if="canBrowseSelection">
-              <button class="gallery-icon-button" type="button" :aria-label="t('上一张图片', 'Previous image')" @click="browseSelection(-1)">
+              <button data-ui="icon" class="gallery-icon-button" type="button" :aria-label="t('上一张图片', 'Previous image')" @click="browseSelection(-1)">
                 <TsIcon name="arrowLeft" :size="18" />
               </button>
               <span>{{ selectedIndex + 1 }} / {{ shownImages.length }}</span>
-              <button class="gallery-icon-button" type="button" :aria-label="t('下一张图片', 'Next image')" @click="browseSelection(1)">
+              <button data-ui="icon" class="gallery-icon-button" type="button" :aria-label="t('下一张图片', 'Next image')" @click="browseSelection(1)">
                 <TsIcon name="arrowRight" :size="18" />
               </button>
             </template>
-            <button class="gallery-icon-button gallery-viewer-close" type="button" :aria-label="t('关闭图片预览', 'Close image preview')" @click="closeViewer">
+            <button data-ui="icon" class="gallery-icon-button gallery-viewer-close" type="button" :aria-label="t('关闭图片预览', 'Close image preview')" @click="closeViewer">
               <TsIcon name="x" :size="20" />
             </button>
           </div>
@@ -713,11 +726,10 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
             </div>
           </div>
           <div class="gallery-viewer-actions">
-            <button class="ghost-btn gallery-like-button" :class="{ 'is-liked': state.selected.viewer_liked }" type="button" :aria-label="t(`${state.selected.viewer_liked ? '已点赞' : '点赞'}：${imageTitle(state.selected)}，${state.selected.like_count || 0} 个赞`, `${state.selected.viewer_liked ? 'Liked' : 'Like'}: ${imageTitle(state.selected)}, ${state.selected.like_count || 0} likes`)" :aria-pressed="Boolean(state.selected.viewer_liked)" :aria-busy="Boolean(state.liking[state.selected.id])" :disabled="state.selected.viewer_liked || state.liking[state.selected.id]" @click="likeImage(state.selected)">
-              <TsIcon name="heart" :size="16" />
+            <LikeButton :key="state.selected.id" data-ui="ghost" data-size="sm" :icon-size="16" class="ts-button gallery-like-button" :class="{ 'is-liked': state.selected.viewer_liked }" type="button" :aria-label="t(`${state.selected.viewer_liked ? '已点赞' : '点赞'}：${imageTitle(state.selected)}，${state.selected.like_count || 0} 个赞`, `${state.selected.viewer_liked ? 'Liked' : 'Like'}: ${imageTitle(state.selected)}, ${state.selected.like_count || 0} likes`)" :pressed="Boolean(state.selected.viewer_liked)" :aria-busy="Boolean(state.liking[state.selected.id])" :disabled="Boolean(state.liking[state.selected.id])" :toggle="() => likeImage(state.selected)">
               <span>{{ state.selected.viewer_liked ? t('已赞', 'Liked') : t('点赞', 'Like') }}</span>
               <span class="gallery-like-count">{{ state.selected.like_count || 0 }}</span>
-            </button>
+            </LikeButton>
             <button v-if="isManageMode" class="ghost-btn" type="button" @click="copyMarkdown(state.selected)">
               <TsIcon name="copy" :size="16" />
               Markdown
@@ -732,7 +744,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
             </a>
             <button v-if="isManageMode && canDeleteImage(state.selected)" class="danger-btn" type="button" @click="deleteImage(state.selected)">
               <TsIcon name="trash" :size="16" />
-              {{ t('删除', 'Delete') }}
+              {{ t('删除图片', 'Delete image') }}
             </button>
           </div>
         </footer>

@@ -1,3 +1,4 @@
+const { rejectInsert } = require('./helpers/reject-insert.cjs');
 const assert = require('node:assert/strict');
 const { test, before, after, beforeEach } = require('node:test');
 const crypto = require('node:crypto');
@@ -91,7 +92,7 @@ function interaction({ content = '你好，Fushi', article = false, pending = fa
 }
 async function call(pathname, { method = 'GET', body, token, headers = {} } = {}) {
     const response = await fetch(`${base}${pathname}`, { method,
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+        headers: { Connection: 'close', 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     const text = await response.text();
     return { response, status: response.status, data: text ? JSON.parse(text) : null };
@@ -647,9 +648,9 @@ test('unrelated browser reply does not suppress a new relevant reply and pending
 
 test('transaction rollback and committed/lost-response lookup are separately diagnosed', () => {
     const item = interaction(), args = replyArgs(item);
-    db.exec("CREATE TEMP TRIGGER fail_fushi_receipt BEFORE INSERT ON fushi_reply_submissions BEGIN SELECT RAISE(ABORT,'fixture'); END");
+    const removeFailure = rejectInsert(db, 'fail_fushi_receipt', 'fushi_reply_submissions', null, 'fixture');
     const count = db.prepare('SELECT count(*) AS n FROM messages').get().n;
-    try { assert.throws(() => community.reply(fushi, args)); } finally { db.exec('DROP TRIGGER fail_fushi_receipt'); }
+    try { assert.throws(() => community.reply(fushi, args)); } finally { removeFailure(); }
     assert.equal(db.prepare('SELECT count(*) AS n FROM messages').get().n, count);
     assert.ok(diagnosticRecords.some(r => r.event === 'reply_transaction' && r.outcome === 'rolled_back' && r.committed === false));
     const saved = community.reply(fushi, args); // Client discards response, then queries.

@@ -1,3 +1,4 @@
+const { rejectInsert } = require('./helpers/reject-insert.cjs');
 const assert = require('node:assert/strict');
 const { test, before, beforeEach, after } = require('node:test');
 const fs = require('node:fs');
@@ -151,14 +152,13 @@ test('conflicting guest IDs reject the whole batch and database failures roll ba
     assert.equal(rows().length, 0);
     memory.importMemories('import-one', payload([record()]));
     const before = rows();
-    db.exec(`CREATE TEMP TRIGGER reject_memory_import BEFORE INSERT ON room_memories
-        WHEN NEW.summary = 'abort' BEGIN SELECT RAISE(ABORT, 'test rollback'); END`);
+    const removeFailure = rejectInsert(db, 'reject_memory_import', 'room_memories', "NEW.summary='abort'", 'test rollback');
     try {
         assert.throws(() => memory.importMemories('import-one', payload([
             record({ id: 'dedup-receipt' }), record({ id: 'abort', summary: 'abort', content: '新的不同内容' })
         ])), /test rollback/);
         assert.deepEqual(rows(), before);
-    } finally { db.exec('DROP TRIGGER reject_memory_import'); }
+    } finally { removeFailure(); }
 });
 
 test('bounded import accepts 200 records and rejects count, text and raw JSON oversize without partial writes', async () => {

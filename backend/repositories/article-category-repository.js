@@ -44,7 +44,7 @@ const remove = db.transaction((id) => {
     const category = db.prepare('SELECT * FROM article_categories WHERE id = ?').get(id);
     if (!category) throw categoryError('分类不存在', 404);
     if (category.protected) throw categoryError('“其他”用于接收未分类文章，不能删除', 409);
-    const moved = db.prepare("UPDATE articles SET category = '其他', updated_at = CURRENT_TIMESTAMP WHERE category = ? COLLATE NOCASE")
+    const moved = db.prepare("UPDATE articles SET category = '其他', updated_at = CURRENT_TIMESTAMP WHERE lower(category) = lower(?)")
         .run(category.name).changes;
     db.prepare('DELETE FROM article_categories WHERE id = ?').run(id);
     db.prepare('UPDATE article_category_revision SET version = version + 1 WHERE id = 1').run();

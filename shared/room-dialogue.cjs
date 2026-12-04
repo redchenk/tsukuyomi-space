@@ -141,4 +141,28 @@ function plan({ message = '', history = [], now = Date.now(), opener = false } =
         topic: signal.topic || (signal.close ? '' : state.topic), state, prompt };
 }
 
-module.exports = { policy, signals, completedTurns, evaluateReply, deriveState, plan };
+const refusalRules = policy.refusal.rules.map(rule => ({
+    ...rule, patterns: rule.patterns.map(source => new RegExp(source, 'iu'))
+}));
+const protective = new RegExp(policy.refusal.protective, 'iu');
+const followup = new RegExp(policy.refusal.followup, 'iu');
+function refusalFor(message, previousReply = '', locale = 'zh') {
+    const input = String(message || '').trim();
+    if (!input) return '';
+    const clauses = input.split(/[。！？!?；;，,\n]+/u).filter(clause => !protective.test(clause));
+    let rule = refusalRules.find(rule => rule.patterns.some(pattern => clauses.some(clause => pattern.test(clause))));
+    if (!rule && followup.test(input)) {
+        rule = refusalRules.find(rule => Object.values(rule.reply).includes(previousReply.trim()));
+    }
+    if (!rule) return '';
+    return localizedRefusal(rule.reply, input, locale);
+}
+function providerRefusal(message, locale = 'zh') {
+    return localizedRefusal(policy.refusal.provider, message, locale);
+}
+function localizedRefusal(replies, input, locale) {
+    const language = /[ぁ-ヿ]/u.test(input) ? 'ja' : /[㐀-鿿]/u.test(input) ? 'zh'
+        : /[a-z]/i.test(input) ? 'en' : String(locale).split('-')[0];
+    return replies[language] || replies.zh;
+}
+module.exports = { policy, refusalFor, providerRefusal, signals, completedTurns, evaluateReply, deriveState, plan };

@@ -32,9 +32,9 @@ async function authorize(approve) {
 </script>
 
 <template>
-  <main class="fushi-connect" data-material="content">
+  <main data-ui-layout="content" class="fushi-connect" data-material="content">
     <p class="eyebrow">FUSHI · COMMUNITY ASSISTANT</p>
-    <h1>连接社区助手</h1>
+    <h1 class="ui-page-title">连接社区助手</h1>
     <p>允许 {{ clientLabel }} 使用 Fushi 专属账号处理相关讨论。网页账号的管理权限不会授予插件。</p>
     <ul>
       <li>读取其他用户对 Fushi 内容的公开回复和讨论上下文。</li>
@@ -58,7 +58,7 @@ async function authorize(approve) {
 <style scoped>
 .fushi-connect { width: min(720px, calc(100% - 32px)); margin: 112px auto 48px; padding: clamp(24px, 5vw, 48px); border: 1px solid var(--ts-border); border-radius: var(--ts-radius-card); }
 .fushi-connect p, .fushi-connect li { line-height: 1.8; }
-.eyebrow { font-size: .75rem; letter-spacing: .12em; opacity: .7; }
+.eyebrow { font-size: .75rem; letter-spacing: .12em; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .actions button { border-radius: var(--ts-radius-button); padding: 12px 22px; }
 .error { color: var(--ts-color-pink-600); }

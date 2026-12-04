@@ -8,6 +8,7 @@ const props = defineProps({
 });
 
 const iconPaths = {
+  creditCard: [['rect', { x: '2', y: '4', width: '20', height: '16', rx: '3' }], ['path', { d: 'M2 10h20M6 15h3' }]],
   arrowUpRight: [['path', { d: 'M7 17 17 7M7 7h10v10' }]],
   arrowDown: [['path', { d: 'M12 4v16M5 13l7 7 7-7' }]],
   logOut: [['path', { d: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9' }]],
@@ -397,6 +398,28 @@ const iconPaths = {
     ['path', { d: 'M5 12h14' }],
     ['path', { d: 'm12 5 7 7-7 7' }]
   ],
+  mic: [
+    ['path', { d: 'M12 19v3' }],
+    ['path', { d: 'M19 10v2a7 7 0 0 1-14 0v-2' }],
+    ['rect', { x: '9', y: '2', width: '6', height: '13', rx: '3' }]
+  ],
+  arrowUp: [
+    ['path', { d: 'm5 12 7-7 7 7' }],
+    ['path', { d: 'M12 19V5' }]
+  ],
+  arrowDown: [
+    ['path', { d: 'M12 5v14' }],
+    ['path', { d: 'm19 12-7 7-7-7' }]
+  ],
+  history: [
+    ['path', { d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8' }],
+    ['path', { d: 'M3 3v5h5' }],
+    ['path', { d: 'M12 7v5l4 2' }]
+  ],
+  squarePen: [
+    ['path', { d: 'M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7' }],
+    ['path', { d: 'M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z' }]
+  ],
   skipBack: [
     ['path', { d: 'M19 20 9 12l10-8v16Z' }],
     ['path', { d: 'M5 19V5' }]
@@ -409,6 +432,13 @@ const iconPaths = {
     ['path', { d: 'M22 2 11 13' }],
     ['path', { d: 'm22 2-7 20-4-9-9-4 20-7Z' }]
   ],
+  pipette: [['path', { d: 'm2 22 1-1h3l9-9' }], ['path', { d: 'M3 21v-3l9-9' }], ['path', { d: 'm15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z' }]],
+  hand: [['path', { d: 'M18 11V6a2 2 0 0 0-4 0' }], ['path', { d: 'M14 10V4a2 2 0 0 0-4 0v2' }], ['path', { d: 'M10 10.5V6a2 2 0 0 0-4 0v8' }], ['path', { d: 'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15' }]],
+  zoomIn: [['circle', { cx: '11', cy: '11', r: '8' }], ['path', { d: 'm21 21-4.3-4.3' }], ['path', { d: 'M11 8v6' }], ['path', { d: 'M8 11h6' }]],
+  zoomOut: [['circle', { cx: '11', cy: '11', r: '8' }], ['path', { d: 'm21 21-4.3-4.3' }], ['path', { d: 'M8 11h6' }]],
+  scan: [['path', { d: 'M3 7V5a2 2 0 0 1 2-2h2' }], ['path', { d: 'M17 3h2a2 2 0 0 1 2 2v2' }], ['path', { d: 'M21 17v2a2 2 0 0 1-2 2h-2' }], ['path', { d: 'M7 21H5a2 2 0 0 1-2-2v-2' }]],
+  minimize: [['path', { d: 'M8 3v3a2 2 0 0 1-2 2H3' }], ['path', { d: 'M21 8h-3a2 2 0 0 1-2-2V3' }], ['path', { d: 'M3 16h3a2 2 0 0 1 2 2v3' }], ['path', { d: 'M16 21v-3a2 2 0 0 1 2-2h3' }]],
+  panelRight: [['rect', { x: '3', y: '3', width: '18', height: '18', rx: '2' }], ['path', { d: 'M15 3v18' }]],
   loader: [
     ['path', { d: 'M12 2v4' }],
     ['path', { d: 'M12 18v4' }],

@@ -1,10 +1,14 @@
+import { useRoomDeepseekInput } from './useRoomDeepseekInput';
+import { deepseek, requestDeepseekReply } from '../../services/room/roomDeepseek.mjs';
 import { readRoomDialogueSettings } from '../../services/room/roomDialogueSettings';
+import roomDialogue from '../../../../shared/room-dialogue.cjs';
 import roomChatRuntime from '../../../../shared/room-chat-runtime.cjs';
 import { normalizeLocalGptSovitsUrl, requestLocalGptSovitsControl } from '../../services/room/gptSovitsControl.mjs';
 import { callRoomMcp, mcpResultText as normalizeMcpResult } from '../../services/room/roomMcp.mjs';
 import llmProtocol from '../../../../shared/llm-protocol.cjs';
 import agentProtocol from '../../../../shared/agent-protocol.cjs';
 import { nextTick, ref } from 'vue';
+import { reportSignal } from '../../services/growthSignals';
 import { apiFetch, authFetch, authHeaders, getSession, noStoreUrl, parseResponse } from '../../api/client';
 import { selectRoomKnowledgeEntries, shouldRetrieveRoomPersona, roomKnowledgeQuery } from '../../services/room/roomKnowledge';
 import { packRoomContext, selectRecentRoomConversation, revalidateRoomMemorySnapshot } from '../../services/room/roomContext.mjs';
@@ -417,7 +421,7 @@ function normalizeOpenAIUrl(apiUrl = '') {
 function chatRequestHeaders(apiUrl = '', apiKey = '', modelName = '', workspaceId = '') {
   const normalized = normalizeOpenAIUrl(apiUrl);
   if (isOllamaApi(normalized)) return { 'Content-Type': 'application/json' };
-  if (/api\.anthropic\.com/i.test(normalized)) return llmProtocol.messagesHeaders(normalized, apiKey, modelName, { browser: true, workspaceId });
+  if (/api\.anthropic\.com/i.test(normalized)) return llmProtocol.messagesHeaders(normalized, apiKey, modelName, { browser: true, workspaceId, respectRefusal: true });
   return {
     'Content-Type': 'application/json',
     ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
@@ -493,7 +497,7 @@ function makeBaseLLMRequestBody(settings, systemPrompt, conversation, message, i
         { role: 'user', content: userContent }
       ],
       max_tokens: 16384,
-      ...llmProtocol.messagesOptions(apiUrl, model),
+      ...llmProtocol.messagesOptions(apiUrl, model, { respectRefusal: true }),
       stream
     };
   }
@@ -609,15 +613,21 @@ function roomProvider(apiUrl, model = '') {
   return 'openai';
 }
 
-export async function requestRoomReply({ settings, systemPrompt, conversation = [], message, image, signal, onDelta = () => {}, onDiagnostic = () => {}, stream = true, tools = [], agentTurns = [] }) {
+export async function requestRoomReply({ settings, systemPrompt, conversation = [], message, image, signal, onDelta = () => {}, onDiagnostic = () => {}, onUpdate = () => {}, files = [], features, stream = true, tools = [], agentTurns = [] }) {
   if (!roomChatConfigured(settings)) throw Object.assign(new Error('请先在房间设置中选择并配置聊天模型。'), { code: 'ROOM_MODEL_NOT_CONFIGURED' });
-  let officialModel;
+  if (deepseek.supported(settings) && !isOfficialRoomApi(settings.apiUrl)) return requestDeepseekReply({ settings, systemPrompt, conversation, message, image, files, features, stream, tools, agentTurns, signal, onDelta, onUpdate });
+  let officialModel, officialAccount;
   if (isOfficialRoomApi(settings.apiUrl)) {
+    const owner = String(getSession()?.user?.id || '');
     const dashboard = await fetchOfficialRoomDashboard({ signal });
+    if (String(getSession()?.user?.id || '') !== owner) throw new Error('账号已切换，请重新发送。');
     settings = officialRoomSettings(settings, dashboard);
     officialModel = dashboard.models.find(model => model.id === settings.model);
+    officialAccount = dashboard.me.account_id;
+    if (officialModel.capabilities?.apps && deepseek.supported(settings)) return requestDeepseekReply({ dashboard, settings, systemPrompt, conversation, message, image, files, features, stream, tools, agentTurns, signal, onDelta, onUpdate });
     if (image && settings.visionMode !== 'mcp' && officialModel.capabilities?.vision !== true) throw new Error('当前站内模型不支持图片，请选择支持图片的模型，或在设置中选择 MCP 识图。');
   }
+  if (files.length) throw new Error('当前模型无法读取这些附件，请选择支持文件的模型后重新发送。');
   const apiUrl = settings.apiUrl ? normalizeOpenAIUrl(settings.apiUrl) : '';
   const useLocalOllama = isOllamaApi(apiUrl);
   const activeSettings = { ...settings, apiUrl };
@@ -636,7 +646,7 @@ export async function requestRoomReply({ settings, systemPrompt, conversation = 
     workspaceId: settings.catalogWorkspaceId,
     systemPrompt,
     image: settings.visionMode === 'mcp' ? null : image,
-    tools, agentTurns, runtimeConfig: llmProtocol.runtime.transportRuntime(activeSettings), diagnostic: true
+    tools, agentTurns, runtimeConfig: llmProtocol.runtime.transportRuntime(activeSettings), diagnostic: true, respectRefusal: true
   };
   if (settings.useProxy && !useLocalOllama) {
     // Older WebViews without readable response bodies still use the established
@@ -672,7 +682,11 @@ export async function requestRoomReply({ settings, systemPrompt, conversation = 
   const body = officialModel ? officialRoomRequestBody(rawBody, officialModel) : rawBody;
   const options = {
     method: 'POST',
-    headers: chatRequestHeaders(apiUrl, settings.apiKey, body.model, settings.catalogWorkspaceId),
+    headers: {
+      ...chatRequestHeaders(apiUrl, settings.apiKey, body.model, settings.catalogWorkspaceId),
+      ...(officialAccount ? { 'X-Official-Expected-Account': officialAccount, 'Idempotency-Key': crypto.randomUUID() } : {})
+    },
+    ...(officialAccount ? { credentials: 'same-origin', redirect: 'error' } : {}),
     body: JSON.stringify(body),
     signal
   };
@@ -968,6 +982,7 @@ export function useRoomChat({ live2d, world, diary = null }) {
   const messages = ref([]);
   const input = ref('');
   const sending = ref(false);
+  const deepseekInput = useRoomDeepseekInput({ input, busy: () => sending.value || resetting.value });
   const configurationRequired = ref(false);
   function checkConfiguration() {
     const ready = roomChatConfigured(readJson('roomLLMSettings', {}));
@@ -1017,6 +1032,7 @@ export function useRoomChat({ live2d, world, diary = null }) {
       content: String(content || ''),
       speechText: String(options.speechText || content || ''),
       image: options.image || null,
+      ...(options.deepseek ? { deepseek: options.deepseek } : {}),
       live2d: options.live2d || null,
       shareable: options.shareable !== false,
       createdAt: options.createdAt || Date.now()
@@ -1039,6 +1055,7 @@ export function useRoomChat({ live2d, world, diary = null }) {
       id: previous.find(item => message.turnId && item.turnId === message.turnId && item.role === message.role)?.id || message.id,
       turnId: message.turnId,
       image: message.image,
+      deepseek: message.deepseek,
       createdAt: message.createdAt,
       scroll: !preservePosition
     }));
@@ -1063,7 +1080,7 @@ export function useRoomChat({ live2d, world, diary = null }) {
       restored.failed = true;
       userMessageId = restored.id;
     }
-    lastFailedTurn = { kind: 'new', turnId: draft.turnId, message: draft.message, image: draft.image, opener: draft.opener, userMessageId };
+    lastFailedTurn = { kind: 'new', turnId: draft.turnId, message: draft.message, image: draft.image, files: draft.files || [], opener: draft.opener, userMessageId };
     generationState.value = { status: 'error', turnId: draft.turnId, error: '上次回复未完成，已恢复原消息。' };
   }
 
@@ -1098,6 +1115,7 @@ export function useRoomChat({ live2d, world, diary = null }) {
   }
 
   function resetConversationView() {
+    deepseekInput.reset();
     turnContextSnapshot = null;
     if (activeGeneration) stopGeneration();
     conversationRevision += 1;
@@ -1215,8 +1233,8 @@ export function useRoomChat({ live2d, world, diary = null }) {
     if (userMessage && !operation.replacement) userMessage.failed = true;
     lastFailedTurn = operation.replacement
       ? { kind: 'replacement', replacement: operation.replacement }
-      : { kind: 'new', turnId: operation.turnId, message: operation.message, image: operation.image, opener: operation.opener, userMessageId: operation.userMessageId };
-    generationState.value = { status: 'stopped', turnId: operation.turnId, error: '' };
+      : { kind: 'new', turnId: operation.turnId, message: operation.message, image: operation.image, files: operation.files, opener: operation.opener, userMessageId: operation.userMessageId };
+    generationState.value = { status: 'stopped', turnId: operation.turnId, error: '', partial: streamingVisibleText(operation.received) };
     return true;
   }
 
@@ -1277,6 +1295,7 @@ export function useRoomChat({ live2d, world, diary = null }) {
       expectedAssistantMessage: previous.find((item) => item.role === 'assistant')?.content || '',
       userMessage: text,
       image: null,
+      files: previous.find(item => item.role === 'user')?.deepseek?.files?.map(file => ({ ...file, endpoint: previous.find(item => item.role === 'user').deepseek.endpoint })) || [],
       opener: false
     } });
   }
@@ -1295,13 +1314,13 @@ export function useRoomChat({ live2d, world, diary = null }) {
       expectedAssistantMessage: previous.find((item) => item.role === 'assistant')?.content || '',
       userMessage: user?.content || '',
       image: null,
+      files: previous.find(item => item.role === 'user')?.deepseek?.files?.map(file => ({ ...file, endpoint: previous.find(item => item.role === 'user').deepseek.endpoint })) || [],
       opener: !user
     } });
   }
 
   async function send({ opener = false, retry = null, replacement = null } = {}) {
-    if (sending.value || imageUpload.state.active || resetting.value || endChatState.value.status === 'generating') return;
-    if (!checkConfiguration()) return false;
+    if (sending.value || imageUpload.state.active || deepseekInput.working.value || deepseekInput.recording.value || resetting.value || endChatState.value.status === 'generating') return;
     if (lastFailedTurn?.kind === 'new' && !retry && !replacement) return false;
     if (opener && !retry && !replacement && !canStartConversation()) return;
     opener = replacement?.opener ?? retry?.opener ?? opener;
@@ -1310,17 +1329,24 @@ export function useRoomChat({ live2d, world, diary = null }) {
       : replacement.userMessage) : retry ? retry.message : opener
       ? '现在由你先开口。结合当前时间，主动说一句自然、简短、符合你身份的话来开启对话。不要复述这条指令。'
       : input.value.trim();
+    const previousReply = readRoomConversation().filter(item => item.role === 'assistant' && (!replacement || item.turnId !== replacement.turnId)).at(-1)?.content || '';
+    let refusal = opener ? '' : roomDialogue.refusalFor(message, previousReply, document.documentElement.lang);
+    if (!refusal && !checkConfiguration()) { if (!opener) reportSignal('room_config'); return false; }
     const image = replacement?.image ?? retry?.image ?? (opener ? null : imageAttachment.value);
-    if (!message && !image) return;
+    const files = replacement?.files ?? retry?.files ?? (opener ? [] : [...deepseekInput.files.value]);
+    if (!message && !image && !files.length) return;
+    if (files.some(file => file.endpoint !== deepseek.endpoint(readJson('roomLLMSettings', {})))) { deepseekInput.error.value = '聊天接口已切换，请重新添加文件。'; return; }
     const requestConversationRevision = conversationRevision;
     const requestArchiveKey = diaryArchiveKey();
     const turnId = replacement?.turnId || retry?.turnId || uid();
-    if (!replacement) writeRoomGenerationDraft({ turnId, message, image, opener });
+    if (!opener && !replacement) reportSignal('room_attempt',turnId);
+    if (!replacement) writeRoomGenerationDraft({ turnId, message, image, files, opener });
     let userMessage = retry ? messages.value.find((item) => item.id === retry.userMessageId) : null;
     if (!opener && !retry && !replacement) {
-      userMessage = addMessage('user', message || '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002', { image, turnId });
+      userMessage = addMessage('user', message || (files.length ? '请阅读这些文件。' : '请看这张图片。'), { image, turnId, ...(files.length ? { deepseek: { provider: 'deepseek', endpoint: deepseek.endpoint(readJson('roomLLMSettings', {})), files } } : {}) });
       input.value = '';
       imageAttachment.value = null;
+      deepseekInput.files.value = [];
     }
     if (userMessage) userMessage.failed = false;
     sending.value = true;
@@ -1330,7 +1356,7 @@ export function useRoomChat({ live2d, world, diary = null }) {
     messages.value.push({ id: pendingId, turnId, role: 'assistant', content: '', parts: [], pending: true, createdAt: Date.now() });
     // Read back Vue's proxy: mutating the raw object would not render deltas.
     const pendingMessage = messages.value.at(-1);
-    const operation = { controller: new AbortController(), pendingId, turnId, message, image, opener, userMessageId: userMessage?.id || '', replacement, committing: false, timedOut: false };
+    const operation = { received: '', controller: new AbortController(), pendingId, turnId, message, image, files, opener, userMessageId: userMessage?.id || '', replacement, committing: false, timedOut: false };
     activeGeneration = operation;
     const presenter = createRoomReplyPresenter({
       signal: operation.controller.signal,
@@ -1367,93 +1393,110 @@ export function useRoomChat({ live2d, world, diary = null }) {
       }
       if (operation.controller.signal.aborted || activeGeneration !== operation || destroyed) return false;
       let settings = readJson('roomLLMSettings', {});
-      const storedConversation = readRoomConversation().filter((item) => item.turnId !== turnId);
-      const sharedContext = sharedConversation.value ? [
-        { role: 'user', content: sharedConversation.value.userMessage },
-        { role: 'assistant', content: sharedConversation.value.assistantMessage }
-      ] : [];
-      const conversation = selectRecentRoomConversation([...storedConversation, ...sharedContext], {
-        maxChars: isOllamaApi(settings.apiUrl) ? 4_000 : 6_000,
-        maxMessages: 12
-      });
-      const environment = roomEnvironmentContext(world?.world?.value);
-      const excludeTurnIds = [...new Set([turnId, ...conversation.map(item => item.turnId).filter(Boolean)])];
-      const contextKey = JSON.stringify([requestArchiveKey, requestConversationRevision, turnId, message,
-        image?.id || image?.dataUrl || '', conversation, settings.apiUrl, settings.model, settings.systemPrompt,
-        settings.visionMode, settings.useProxy, settings.runtimeConfig, usesLocalRoomMemory(), readJson('roomMemorySettings', {}),
-        readJson('roomKnowledgeSettings', null), readJson('roomMCPSettings', {}), readRoomDialogueSettings()]);
-      const previousSnapshot = turnContextSnapshot?.key === contextKey ? turnContextSnapshot.value : null;
-      // Release the previous turn before loading a new one, even on failure.
-      turnContextSnapshot = null;
-      const roomContext = await buildRoomContext(message, image, settings, environment, operation.controller.signal,
-        { excludeTurnIds, snapshot: previousSnapshot, recentMessages: conversation });
-      if (operation.controller.signal.aborted || activeGeneration !== operation
-        || requestArchiveKey !== diaryArchiveKey() || requestConversationRevision !== conversationRevision) return false;
-      if (roomContext.snapshot) turnContextSnapshot = { key: contextKey, value: roomContext.snapshot };
-      const compiled = roomChatRuntime.compile({
-        userPrompt: settings.systemPrompt, protocol: roomProtocolPrompt(),
-        context: roomContext.text, message, history: conversation,
-        account: getSession()?.user, settings: readRoomDialogueSettings()
-      });
-      const systemPrompt = compiled.systemPrompt;
-      memoryTrace.value = { ...roomContext.retrieval, count: roomContext.trace.filter(item => item.source === 'memories').length,
-        continuityCount: roomContext.trace.filter(item => item.source === 'continuity').length };
-      const visionToolSucceeded = roomContext.text.includes('"id":"understand_image"');
-      if (image && settings.visionMode === 'auto' && llmProtocol.runtime.resolveCapabilities(settings).image.value === false && visionToolSucceeded) settings = { ...settings, visionMode: 'mcp' };
-      if (image && settings.visionMode === 'mcp' && !visionToolSucceeded) {
-        throw new Error('图片理解服务暂不可用，请检查 Room 的 MCP 设置后重试。');
-      }
-      const mcpEnhancedMessage = visionToolSucceeded && image && (settings.visionMode === 'mcp' || settings.visionMode === 'auto')
-        ? `${message || '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002'}\n\n\u4e0a\u4e0b\u6587\u5df2\u5305\u542b MCP \u5bf9\u56fe\u7247\u7684\u7406\u89e3\u7ed3\u679c\uff0c\u8bf7\u7ed3\u5408\u5b83\u56de\u7b54\u3002`
-        : message;
-      let streamedText = '';
-      let renderFrame = 0;
-      const renderDelta = () => {
-        renderFrame = 0;
-        if (activeGeneration === operation) presenter.update(streamingVisibleText(streamedText));
-      };
-      const onDelta = (delta) => {
-        if (activeGeneration !== operation || operation.controller.signal.aborted) return;
-        streamedText += delta;
-        generationState.value = { status: 'streaming', turnId, error: '' };
-        if (typeof window.requestAnimationFrame === 'function') {
-          if (!renderFrame) renderFrame = window.requestAnimationFrame(renderDelta);
-        } else renderDelta();
-      };
-      let result;
-      try {
-        const mcpSettings = readJson('roomMCPSettings', {});
-        const tools = llmProtocol.runtime.resolveCapabilities(settings).tools.value === false ? [] : agentProtocol.allowedTools(mcpSettings, Boolean(image));
-        const complete = extra => requestRoomReply({
-          settings,
-          systemPrompt: systemPrompt + (tools.length ? agentProtocol.AGENT_PROMPT : ''),
-          conversation,
-          message: mcpEnhancedMessage || (image ? '\u8bf7\u63cf\u8ff0\u8fd9\u5f20\u56fe\u7247\u3002' : ''),
-          image,
-          signal: operation.controller.signal,
-          onDelta,
-          ...extra
+      async function generateReply() {
+        const storedConversation = readRoomConversation().filter((item) => item.turnId !== turnId);
+        const sharedContext = sharedConversation.value ? [
+          { role: 'user', content: sharedConversation.value.userMessage },
+          { role: 'assistant', content: sharedConversation.value.assistantMessage }
+        ] : [];
+        const conversation = selectRecentRoomConversation([...storedConversation, ...sharedContext], {
+          maxChars: isOllamaApi(settings.apiUrl) ? 4_000 : 6_000,
+          maxMessages: 12
         });
-        result = tools.length ? await agentProtocol.runAgent({
-          complete, tools, signal: operation.controller.signal, onDelta,
-          onState(status) {
-            if (activeGeneration === operation) generationState.value = { status: status === 'tools' ? 'preparing' : 'streaming', turnId, error: '' };
-          },
-          execute: (name, args, signal) => callMcpTool(mcpSettings, name,
-            name === 'understand_image' ? { ...args, image_data: image.dataUrl } : args, signal, true)
-        }) : await complete({});
-      } finally {
-        if (renderFrame) window.cancelAnimationFrame?.(renderFrame);
+        const environment = roomEnvironmentContext(world?.world?.value);
+        const excludeTurnIds = [...new Set([turnId, ...conversation.map(item => item.turnId).filter(Boolean)])];
+        const contextKey = JSON.stringify([requestArchiveKey, requestConversationRevision, turnId, message,
+          image?.id || image?.dataUrl || '', conversation, settings.apiUrl, settings.model, settings.systemPrompt,
+          settings.visionMode, settings.useProxy, settings.runtimeConfig, usesLocalRoomMemory(), readJson('roomMemorySettings', {}),
+          readJson('roomKnowledgeSettings', null), readJson('roomMCPSettings', {}), readRoomDialogueSettings()]);
+        const previousSnapshot = turnContextSnapshot?.key === contextKey ? turnContextSnapshot.value : null;
+        // Release the previous turn before loading a new one, even on failure.
+        turnContextSnapshot = null;
+        const roomContext = await buildRoomContext(message, image, settings, environment, operation.controller.signal,
+          { excludeTurnIds, snapshot: previousSnapshot, recentMessages: conversation });
+        if (operation.controller.signal.aborted || activeGeneration !== operation
+          || requestArchiveKey !== diaryArchiveKey() || requestConversationRevision !== conversationRevision) return false;
+        if (roomContext.snapshot) turnContextSnapshot = { key: contextKey, value: roomContext.snapshot };
+        const compiled = roomChatRuntime.compile({
+          userPrompt: settings.systemPrompt, protocol: roomProtocolPrompt(),
+          context: roomContext.text, message, history: conversation,
+          account: getSession()?.user, settings: readRoomDialogueSettings()
+        });
+        const systemPrompt = compiled.systemPrompt;
+        memoryTrace.value = { ...roomContext.retrieval, count: roomContext.trace.filter(item => item.source === 'memories').length,
+          continuityCount: roomContext.trace.filter(item => item.source === 'continuity').length };
+        const visionToolSucceeded = roomContext.text.includes('"id":"understand_image"');
+        if (image && settings.visionMode === 'auto' && llmProtocol.runtime.resolveCapabilities(settings).image.value === false && visionToolSucceeded) settings = { ...settings, visionMode: 'mcp' };
+        if (image && settings.visionMode === 'mcp' && !visionToolSucceeded) {
+          throw new Error('图片理解服务暂不可用，请检查 Room 的 MCP 设置后重试。');
+        }
+        const mcpEnhancedMessage = visionToolSucceeded && image && (settings.visionMode === 'mcp' || settings.visionMode === 'auto')
+          ? `${message || '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002'}\n\n\u4e0a\u4e0b\u6587\u5df2\u5305\u542b MCP \u5bf9\u56fe\u7247\u7684\u7406\u89e3\u7ed3\u679c\uff0c\u8bf7\u7ed3\u5408\u5b83\u56de\u7b54\u3002`
+          : message;
+        let renderFrame = 0;
+        const renderDelta = () => {
+          renderFrame = 0;
+          if (activeGeneration === operation) presenter.update(streamingVisibleText(operation.received));
+        };
+        const onDelta = (delta) => {
+          if (activeGeneration !== operation || operation.controller.signal.aborted) return;
+          operation.received += delta;
+          generationState.value = { status: 'streaming', turnId, error: '' };
+          if (typeof window.requestAnimationFrame === 'function') {
+            if (!renderFrame) renderFrame = window.requestAnimationFrame(renderDelta);
+          } else renderDelta();
+        };
+        let result;
+        try {
+          const mcpSettings = readJson('roomMCPSettings', {});
+          const tools = llmProtocol.runtime.resolveCapabilities(settings).tools.value === false ? [] : agentProtocol.allowedTools(mcpSettings, Boolean(image));
+          const complete = extra => requestRoomReply({
+            settings,
+            systemPrompt: systemPrompt + (tools.length ? agentProtocol.AGENT_PROMPT : ''),
+            conversation,
+            message: mcpEnhancedMessage || (image ? '\u8bf7\u63cf\u8ff0\u8fd9\u5f20\u56fe\u7247\u3002' : ''),
+            image,
+            signal: operation.controller.signal,
+            onDelta, files, features: deepseekInput.features.value,
+            onUpdate(update) { if (activeGeneration === operation && !operation.controller.signal.aborted) pendingMessage.deepseekProgress = update; },
+            ...extra
+          });
+          result = tools.length ? await agentProtocol.runAgent({
+            complete, tools, signal: operation.controller.signal, onDelta,
+            onState(status) {
+              if (activeGeneration === operation) generationState.value = { status: status === 'tools' ? 'preparing' : 'streaming', turnId, error: '' };
+            },
+            execute: (name, args, signal) => callMcpTool(mcpSettings, name,
+              name === 'understand_image' ? { ...args, image_data: image.dataUrl } : args, signal, true)
+          }) : await complete({});
+        } finally {
+          if (renderFrame) window.cancelAnimationFrame?.(renderFrame);
+        }
+        return { result, trace: compiled.trace, sources: roomContext.knowledgeSources };
       }
+      let generated;
+      if (!refusal) {
+        try { generated = await generateReply(); }
+        catch (error) {
+          if (!['LLM_REFUSED', 'DEEPSEEK_REFUSED'].includes(error?.code)) throw error;
+          refusal = roomDialogue.providerRefusal(message, document.documentElement.lang);
+          operation.received = '';
+          delete pendingMessage.deepseekProgress;
+          presenter.update('');
+        }
+      }
+      if (refusal) generated = { result: { reply: refusal }, trace: null, sources: [] };
+      if (!generated) return false;
+      const { result, trace, sources } = generated;
       if (destroyed || activeGeneration !== operation || operation.controller.signal.aborted
         || requestConversationRevision !== conversationRevision || requestArchiveKey !== diaryArchiveKey()) return false;
       if (!stripActionHints(stripControlTags(unwrapJsonEnvelope(result.reply))).trim()) {
         throw new Error('模型没有返回可显示的回复，请重试');
       }
-      promptTrace.value = compiled.trace;
+      promptTrace.value = trace;
       const structured = parseAssistantPayload(result.reply);
       const spokenReply = structured.reply || fallbackReply(message, image);
-      const reply = appendKnowledgeSources(spokenReply, roomContext.knowledgeSources, document.documentElement.lang || (ROOM_ENGLISH ? 'en' : 'zh'));
+      const reply = appendKnowledgeSources(spokenReply, sources, document.documentElement.lang || (ROOM_ENGLISH ? 'en' : 'zh'));
       await presenter.finish(reply);
       if (destroyed || activeGeneration !== operation || operation.controller.signal.aborted
         || requestConversationRevision !== conversationRevision || requestArchiveKey !== diaryArchiveKey()) return false;
@@ -1466,7 +1509,8 @@ export function useRoomChat({ live2d, world, diary = null }) {
           expectedAssistantMessage: replacement.expectedAssistantMessage,
           userMessage: replacement.userMessage,
           assistantMessage: reply,
-          memoryEnabled: readJson('roomMemorySettings', { enabled: true }).enabled !== false
+          deepseek: { user: files.length ? { provider: 'deepseek', endpoint: deepseek.endpoint(settings), files } : null, assistant: result.deepseek },
+          memoryEnabled: !refusal && readJson('roomMemorySettings', { enabled: true }).enabled !== false
         });
         if (destroyed || activeGeneration !== operation || requestArchiveKey !== diaryArchiveKey()) return false;
 
@@ -1478,8 +1522,8 @@ export function useRoomChat({ live2d, world, diary = null }) {
         messages.value = messages.value.filter((item) => item.id !== pendingId);
         const oldUser = messages.value.find((item) => item.id === replacement.userMessageId);
         const oldAssistant = messages.value.find((item) => item.id === replacement.assistantMessageId);
-        if (oldUser) oldUser.content = replacement.userMessage;
-        if (oldAssistant) Object.assign(oldAssistant, { content: reply, speechText: spokenReply, live2d: structured.live2d, failed: false });
+        if (oldUser) Object.assign(oldUser, { content: replacement.userMessage, deepseek: files.length ? { provider: 'deepseek', endpoint: deepseek.endpoint(settings), files } : null });
+        if (oldAssistant) Object.assign(oldAssistant, { content: reply, speechText: spokenReply, live2d: structured.live2d, failed: false, deepseek: result.deepseek, deepseekProgress: pendingMessage.deepseekProgress });
         const session = currentSessionMessages.value;
         const last = session.at(-1);
         if (last?.role === 'assistant' && last.content === replacement.expectedAssistantMessage) {
@@ -1491,17 +1535,21 @@ export function useRoomChat({ live2d, world, diary = null }) {
         // Finish the same bubble in place, preserving its DOM identity and
         // the reader's scroll position while controls/timestamps appear.
         Object.assign(pendingMessage, { content: reply, speechText: spokenReply, live2d: structured.live2d, pending: false });
-        if (!opener) currentSessionMessages.value.push({ turnId, role: 'user', content: message || '请看这张图片。' });
+        if (!opener && !getSession()?.user?.id) reportSignal('room_local_reply',turnId);
+        if (!opener) currentSessionMessages.value.push({ turnId, role: 'user', content: message || (files.length ? '请阅读这些文件。' : '请看这张图片。') });
         currentSessionMessages.value.push({ turnId, role: 'assistant', content: reply });
         persistDiaryRecording();
-        const userContent = message || (image ? '请看这张图片。' : '');
-        const nextHistory = [...readRoomConversation(), ...(!opener ? [{ role: 'user', content: userContent, turnId, image: savedImage, createdAt: userMessage?.createdAt }] : []), { role: 'assistant', content: reply, turnId, createdAt: pendingMessage.createdAt }].slice(-24);
+        const userContent = message || (files.length ? '请阅读这些文件。' : image ? '请看这张图片。' : '');
+        const userDeepseek = files.length ? { provider: 'deepseek', endpoint: deepseek.endpoint(settings), files } : null;
+        if (userMessage && userDeepseek) userMessage.deepseek = userDeepseek;
+        if (result.deepseek) pendingMessage.deepseek = result.deepseek;
+        const nextHistory = [...readRoomConversation(), ...(!opener ? [{ role: 'user', content: userContent, turnId, image: savedImage, deepseek: userDeepseek, createdAt: userMessage?.createdAt }] : []), { role: 'assistant', content: reply, turnId, deepseek: result.deepseek, createdAt: pendingMessage.createdAt }].slice(-24);
         writeRoomConversation(nextHistory);
         operation.committing = true;
         generationState.value = { status: 'saving', turnId, error: '' };
         memorySaveError.value = '';
-        await saveRoomConversationTurn({ turnId, userMessage: opener ? '' : userContent, assistantMessage: reply, opener, imageId: savedImage?.id,
-          memoryEnabled: readJson('roomMemorySettings', { enabled: true }).enabled !== false
+        await saveRoomConversationTurn({ turnId, userMessage: opener ? '' : userContent, assistantMessage: reply, opener, imageId: savedImage?.id, deepseek: { user: userDeepseek, assistant: result.deepseek },
+          memoryEnabled: !refusal && readJson('roomMemorySettings', { enabled: true }).enabled !== false
         }).catch(() => {
           memorySaveError.value = ROOM_ENGLISH ? 'Memory save incomplete. Please reconnect and reload.' : '本轮记忆尚未保存成功，请恢复连接后刷新重试。';
         });
@@ -1515,13 +1563,20 @@ export function useRoomChat({ live2d, world, diary = null }) {
       if (destroyed || activeGeneration !== operation || requestConversationRevision !== conversationRevision
         || requestArchiveKey !== diaryArchiveKey()) return false;
       messages.value = messages.value.filter((item) => item.id !== pendingId);
+      if (!opener && !replacement && (operation.timedOut || error?.name !== 'AbortError')) {
+        const reason = operation.timedOut ? 'room_timeout' : error?.statusCode === 401 ? 'room_login' : error?.statusCode === 402 ? 'room_quota' : 'room_failed';
+        reportSignal(reason,turnId);
+      }
       if (userMessage && !replacement) userMessage.failed = true;
       lastFailedTurn = replacement
         ? { kind: 'replacement', replacement }
-        : { kind: 'new', turnId, message, image, opener, userMessageId: userMessage?.id || '' };
+        : { kind: 'new', turnId, message, image, files, opener, userMessageId: userMessage?.id || '' };
       generationState.value = {
         status: error?.name === 'AbortError' && !operation.timedOut ? 'stopped' : 'error',
         turnId,
+        statusCode: error?.statusCode, official: isOfficialRoomApi(readJson('roomLLMSettings', {}).apiUrl),
+        partial: operation.timedOut || error?.name === 'TypeError' || ['DEEPSEEK_INTERRUPTED', 'LLM_STREAM_INCOMPLETE'].includes(error?.code)
+          ? streamingVisibleText(operation.received) : '',
         error: operation.timedOut ? '模型响应超时，请重试本轮对话' : error?.name === 'AbortError' ? '' : String(error?.message || '回复未能完成，请重试。')
       };
       return false;
@@ -1952,13 +2007,15 @@ export function useRoomChat({ live2d, world, diary = null }) {
   }
 
   function onDrop(event) {
-    const file = [...event.dataTransfer?.files || []].find((item) => /^image\//.test(item.type));
+    const file = [...event.dataTransfer?.files || []][0];
     if (!file) return;
     event.preventDefault();
-    attachImage(file);
+    if (/^image\//.test(file.type)) attachImage(file);
+    else if (deepseekInput.supported()) deepseekInput.attach(file);
   }
 
   function destroy() {
+    deepseekInput.destroy();
     turnContextSnapshot = null;
     destroyed = true;
     if (activeGeneration) stopGeneration();
@@ -1994,6 +2051,7 @@ export function useRoomChat({ live2d, world, diary = null }) {
     growth,
     characterName,
     imageAttachment,
+    deepseekInput,
     imageUploadState: imageUpload.state,
     dismissImageUpload: imageUpload.clear,
     messageListRef,

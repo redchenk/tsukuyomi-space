@@ -2,9 +2,10 @@
 import { nameInitial } from '../utils/userName.mjs';
 import { computed, onMounted, reactive } from 'vue';
 import { authFetch, authHeaders, noStoreUrl, parseResponse } from '../api/client';
+import { useRoute } from 'vue-router';
 import { formatDateTime } from '../utils/time';
 import TsIcon from '../components/TsIcon.vue';
-import { publishNotificationBadge } from '../services/notificationBadge';
+import { publishNotificationBadge, rememberInboxVisit } from '../services/notificationBadge';
 import { notificationTitle, notificationContent } from '../services/systemText';
 
 const props = defineProps({
@@ -12,6 +13,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['go']);
+const route = useRoute();
 const NOTIFICATIONS_PAGE_SIZE = 12;
 
 const inbox = reactive({
@@ -67,8 +69,8 @@ const pageSummary = computed(() => {
   return `\u7b2c ${start}-${end} \u6761\uff0c\u5171 ${inbox.total} \u6761`;
 });
 
-function setUnreadCount(value) {
-  inbox.unread = publishNotificationBadge(value);
+function setUnreadCount(value, details) {
+  inbox.unread = publishNotificationBadge(value, details);
 }
 
 function formatDate(value) {
@@ -121,7 +123,13 @@ async function loadNotifications(page = inbox.page) {
     inbox.pageSize = Math.max(1, Number.parseInt(result.pagination?.limit, 10) || NOTIFICATIONS_PAGE_SIZE);
     inbox.total = Math.max(0, Number.parseInt(result.pagination?.total, 10) || inbox.items.length);
     inbox.totalPages = Math.max(1, Number.parseInt(result.pagination?.totalPages, 10) || Math.ceil(inbox.total / inbox.pageSize));
-    setUnreadCount(result.unread);
+    if (route.name === 'notifications') {
+      const first = inbox.items[0];
+      setUnreadCount(result.unread, {
+        userId: first?.user_id,
+        viewedId: inbox.page === 1 && first ? rememberInboxVisit(first.user_id, first.id) : undefined
+      });
+    }
   } catch (error) {
     inbox.message = error.message || '站内信加载失败';
   } finally {
@@ -179,15 +187,15 @@ onMounted(loadNotifications);
 </script>
 
 <template>
-  <main class="page notifications-page">
+  <main data-ui-layout="content" class="page notifications-page">
     <section class="notifications-shell" :aria-busy="inbox.loading">
       <header class="notifications-hero">
-        <div>
+        <div class="ui-heading">
           <span class="notifications-kicker">Inbox</span>
-          <h1>站内信</h1>
+          <h1 class="ui-page-title">站内信</h1>
           <p>这里会收纳你收到的回复、点赞和互动提醒。</p>
         </div>
-        <div class="notifications-actions">
+        <div class="notifications-actions ui-actions">
           <span class="notifications-count">{{ unreadLabel }}</span>
           <button class="ghost-btn" type="button" :disabled="!inbox.unread" @click="markAllRead">全部已读</button>
           <button class="primary-btn" type="button" :disabled="inbox.loading" :aria-busy="inbox.loading" @click="loadNotifications()">刷新</button>
@@ -233,7 +241,7 @@ onMounted(loadNotifications);
       >
         <span class="notifications-page-summary">{{ pageSummary }}</span>
         <div class="notifications-page-controls">
-          <button
+          <button data-ui="secondary"
             class="notifications-page-button notifications-page-nav"
             type="button"
             :disabled="inbox.page <= 1"
@@ -245,7 +253,7 @@ onMounted(loadNotifications);
           </button>
           <template v-for="item in paginationItems" :key="item">
             <span v-if="isPageGap(item)" class="notifications-page-gap" aria-hidden="true">...</span>
-            <button
+            <button data-ui="secondary"
               v-else
               class="notifications-page-button"
               :class="{ active: item === inbox.page }"
@@ -257,7 +265,7 @@ onMounted(loadNotifications);
               {{ item }}
             </button>
           </template>
-          <button
+          <button data-ui="secondary"
             class="notifications-page-button notifications-page-nav"
             type="button"
             :disabled="inbox.page >= inbox.totalPages"

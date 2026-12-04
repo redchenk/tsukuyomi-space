@@ -7,12 +7,15 @@ const { publicAvatarUrl } = require('../utils/avatar');
 const { contentQuality, MAX_CONTENT_LENGTH } = require('../services/article-ranking');
 const { summarizeArticle, resolveArticleExcerpt } = require('../services/article-summary');
 
-db.function('article_is_routine', { deterministic: true }, (title,category,content,content_format) => routineReason({title,category,content,content_format}) ? 1 : 0);
-db.function('article_content_quality', { deterministic: true }, (content, format) => contentQuality(content, format));
-db.function('article_auto_excerpt', { deterministic: true }, (content, format) => summarizeArticle(content, format));
+const isPostgres = db.dialect === 'postgres';
+if (!isPostgres) {
+    db.function('article_is_routine', { deterministic: true }, (title,category,content,content_format) => routineReason({title,category,content,content_format}) ? 1 : 0);
+    db.function('article_content_quality', { deterministic: true }, (content, format) => contentQuality(content, format));
+    db.function('article_auto_excerpt', { deterministic: true }, (content, format) => summarizeArticle(content, format));
+}
 
 const ARTICLE_EXCERPT = `CASE WHEN trim(COALESCE(a.excerpt, '')) = ''
-    THEN article_auto_excerpt(a.content, a.content_format) ELSE a.excerpt END AS excerpt`;
+    THEN ${isPostgres ? 'a.site_excerpt' : 'article_auto_excerpt(a.content, a.content_format)'} ELSE a.excerpt END AS excerpt`;
 
 const ARTICLE_COUNTS = `
     (SELECT COUNT(*) FROM article_likes al WHERE al.article_id = a.id) AS like_count,
@@ -69,13 +72,13 @@ function compactArticleRows(rows) {
 function listArticles({ category, query: searchQuery, limit, offset, sort = 'pinned', now = Date.now(), snapshot = '' }) {
     const ranked = sort === 'featured' || sort === 'daily';
     const version = ranked ? ensureDiscoverySnapshot({ now, snapshot }) : '';
-    const routine = (prefix='a.') => `article_is_routine(${prefix}title,${prefix}category,${prefix}content,${prefix}content_format)`;
+    const routine = (prefix='a.') => isPostgres ? `${prefix}site_routine` : `article_is_routine(${prefix}title,${prefix}category,${prefix}content,${prefix}content_format)`;
     let query = `
         SELECT a.id, a.title, a.slug, ${ARTICLE_EXCERPT}, a.category, a.tags, a.author_id,
             a.publish_date, a.published_at, a.read_time, a.view_count, a.cover_image, a.cover_image_asset_id,
             a.content_format, a.status, a.pinned_at, a.created_at, a.updated_at,
             ${ARTICLE_COUNTS},
-            ${ranked ? `article_content_quality(CASE WHEN a.content_format = 'block' THEN a.content ELSE substr(a.content, 1, ${MAX_CONTENT_LENGTH}) END, a.content_format)` : '0'} AS content_quality,
+            ${ranked ? isPostgres ? 'a.site_quality' : `article_content_quality(CASE WHEN a.content_format = 'block' THEN a.content ELSE substr(a.content, 1, ${MAX_CONTENT_LENGTH}) END, a.content_format)` : '0'} AS content_quality,
             ${ranked ? `CASE WHEN ${routine()}=1 AND r.routine=0 THEN r.score*0.05 ELSE r.score END AS featured_score, CASE WHEN ${routine()}=1 THEN 0 ELSE r.recommended END AS daily_recommended, r.slot AS discovery_slot,` : ''}
             u.username AS author_username, COALESCE(NULLIF(u.nickname, ''), u.username) AS author_nickname,
             u.avatar AS author_avatar,
@@ -106,7 +109,7 @@ function listArticles({ category, query: searchQuery, limit, offset, sort = 'pin
     if (normalizedSearch) {
         const searchCondition = (prefix = '') => `(instr(lower(COALESCE(${prefix}title, '')), lower(?)) > 0
             OR instr(lower(CASE WHEN trim(COALESCE(${prefix}excerpt, '')) = ''
-                THEN article_auto_excerpt(${prefix}content, ${prefix}content_format) ELSE ${prefix}excerpt END), lower(?)) > 0)`;
+                THEN ${isPostgres ? `${prefix}site_excerpt` : `article_auto_excerpt(${prefix}content, ${prefix}content_format)`} ELSE ${prefix}excerpt END), lower(?)) > 0)`;
         query += ` AND ${searchCondition('a.')}`;
         countQuery += ` AND ${searchCondition()}`;
         params.push(normalizedSearch, normalizedSearch);
@@ -141,7 +144,7 @@ function listRecentPublishedArticles(limit = 8) {
         LEFT JOIN users u ON a.author_id = u.id
         LEFT JOIN article_assets cover_asset ON cover_asset.id = a.cover_image_asset_id
         WHERE COALESCE(a.status, 'published') = 'published'
-        ORDER BY article_is_routine(a.title,a.category,a.content,a.content_format) ASC, COALESCE(a.updated_at, a.created_at, a.publish_date) DESC, a.id DESC
+        ORDER BY ${isPostgres ? 'a.site_routine' : 'article_is_routine(a.title,a.category,a.content,a.content_format)'} ASC, COALESCE(a.updated_at, a.created_at, a.publish_date) DESC, a.id DESC
         LIMIT ?
     `).all(safeLimit));
 }

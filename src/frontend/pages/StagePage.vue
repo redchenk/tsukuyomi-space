@@ -1,4 +1,7 @@
 <script setup>
+import TsPageHeader from '../components/TsPageHeader.vue';
+import TsButtonLink from '../components/TsButtonLink.vue';
+import MobileSheet from '../components/MobileSheet.vue';
 import { RouterLink } from 'vue-router';
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -14,6 +17,8 @@ import { nameInitial } from '../utils/userName.mjs';
 import TsIcon from '../components/TsIcon.vue';
 const props = defineProps({ lang: { type: String, default: 'zh' }, t: Object });
 const route = useRoute(), router = useRouter();
+const sortOpen = ref(false), sortTrigger = ref(null);
+const sortOptions = computed(() => [{ value: 'latest', label: tr('最新发布', 'Latest') }, { value: 'featured', label: tr('编辑精选', 'Featured') }, { value: 'daily', label: tr('每日推荐', 'Daily picks') }]);
 const { hydrateUserLevels, userLevel } = useUserLevels();
 const tr = (zh, en, ja = zh) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
 const { categories } = useArticleCategories({ enabled: computed(() => route.name === 'stage') });
@@ -39,6 +44,21 @@ function setFilter(key, value) {
   const query = { ...route.query }; delete query.page;
   if (!value || key === 'sort' && value === 'latest') delete query[key]; else query[key] = value;
   router.replace({ path: '/stage', query });
+}
+async function jumpToPage(event) {
+  const target = event.currentTarget.elements.page.valueAsNumber;
+  if (loading.value || loadingMore.value || !Number.isSafeInteger(target) || target < 1 || target > totalPages.value) return;
+  event.currentTarget.reset();
+  const currentRoutePage = Math.max(1, Number.parseInt(route.query.page, 10) || 1);
+  if (target === currentRoutePage) {
+    // "More stories" can append later pages without changing this URL.
+    await load();
+    if (active && route.name === 'stage') window.scrollTo({ top: 0, behavior: 'instant' });
+    return;
+  }
+  const query = { ...route.query };
+  if (target === 1) delete query.page; else query.page = String(target);
+  router.push({ path: '/stage', query });
 }
 async function load(more = false, background = false) {
   if (more && (loadingMore.value || page.value >= totalPages.value)) return;
@@ -72,15 +92,18 @@ watch(() => [category.value, order.value, querySearch.value, route.query.page, p
 });
 onMounted(() => { search.value = querySearch.value; load(); });
 onActivated(() => { active = true; if (loadedAt && Date.now() - loadedAt > 30000) load(false, true); else if (loadedAt) trackVisibleArticles(); });
-onDeactivated(() => { active = false; discoveryTracker.stop(); clearTimeout(timer); });
+onDeactivated(() => { active = false; sortOpen.value = false; discoveryTracker.stop(); clearTimeout(timer); });
 onBeforeUnmount(() => { active = false; discoveryTracker.destroy(); revision++; clearTimeout(timer); });
 useContentTranslationRefresh(() => load());
 </script>
 
 <template>
-  <main class="page stage-page" :aria-busy="loading || loadingMore">
-    <header class="stage-heading"><div><span class="eyebrow">THE JOURNAL</span><h1 class="section-title">{{ tr('主舞台', 'The journal', 'メインステージ') }}<span class="title-dot">.</span></h1><p class="section-subtitle">{{ tr('故事、创作与生活的切片。每一种表达，都有自己的光。', 'Stories, creations, and everyday discoveries. Every voice has its own light.') }}</p></div><RouterLink to="/editor" class="ghost-btn"><TsIcon name="penLine" :size="17" />{{ tr('写点什么', 'Write a story', '書いてみる') }}</RouterLink></header>
-    <div class="journal-toolbar"><div class="journal-tabs" :aria-label="tr('文章分类', 'Categories')"><button :aria-pressed="!category" @click="setFilter('category', '')">{{ tr('全部', 'All') }}</button><button v-for="item in categories" :key="item.id" :aria-pressed="category === item.name" @click="setFilter('category', item.name)">{{ item.name }}</button></div><div class="journal-tools"><label class="journal-search"><TsIcon name="search" :size="17" /><input v-model="search" type="search" :aria-label="t.searchPlaceholder" :placeholder="tr('搜索文章…', 'Search stories…')"></label><select :value="order" :aria-label="tr('文章排序', 'Sort stories')" @change="setFilter('sort', $event.target.value)"><option value="latest">{{ tr('最新发布', 'Latest') }}</option><option value="featured">{{ tr('编辑精选', 'Featured') }}</option><option value="daily">{{ tr('每日推荐', 'Daily picks') }}</option></select></div></div>
+  <main data-ui-layout="content" class="page stage-page" :aria-busy="loading || loadingMore">
+    <TsPageHeader class="stage-heading" :title="tr('主舞台', 'The journal', 'メインステージ')"
+      :description="tr('故事、创作与生活的切片。每一种表达，都有自己的光。', 'Stories, creations, and everyday discoveries. Every voice has its own light.')">
+      <template #actions><TsButtonLink to="/editor" variant="primary"><TsIcon name="penLine" :size="17" />{{ tr('写点什么', 'Write a story', '書いてみる') }}</TsButtonLink></template>
+    </TsPageHeader>
+    <div class="journal-toolbar"><div class="journal-tabs" :aria-label="tr('文章分类', 'Categories')"><button data-ui-part="navigation" :aria-pressed="!category" @click="setFilter('category', '')">{{ tr('全部', 'All') }}</button><button data-ui-part="navigation" v-for="item in categories" :key="item.id" :aria-pressed="category === item.name" @click="setFilter('category', item.name)">{{ item.name }}</button></div><div class="journal-tools ui-actions"><label class="journal-search shelf-field"><TsIcon name="search" :size="17" /><input v-model="search" type="search" :aria-label="t.searchPlaceholder" :placeholder="tr('搜索文章…', 'Search stories…')"></label><button data-ui="secondary" ref="sortTrigger" class="journal-sort-button" type="button" :aria-label="tr('文章排序', 'Sort stories')" :aria-expanded="sortOpen" @click="sortOpen = true"><TsIcon name="list" :size="18" />{{ sortOptions.find(item => item.value === order)?.label }}<TsIcon name="chevronDown" :size="16" /></button><select :value="order" :aria-label="tr('文章排序', 'Sort stories')" @change="setFilter('sort', $event.target.value)"><option value="latest">{{ tr('最新发布', 'Latest') }}</option><option value="featured">{{ tr('编辑精选', 'Featured') }}</option><option value="daily">{{ tr('每日推荐', 'Daily picks') }}</option></select></div></div>
     <div class="journal-result-line"><span>{{ category || tr('所有故事', 'All stories') }}</span><span>{{ total }} {{ tr('篇文字', 'stories') }}</span></div>
     <LoadingSkeleton v-if="loading" variant="stage" :count="3" :label="t.loading" />
     <div v-else-if="!articles.length && !error" class="empty-state"><p>{{ tr('这里还没有找到故事。换一个关键词试试。', 'No stories found. Try another search.') }}</p><button v-if="category || search" class="ghost-btn" @click="router.replace('/stage')">{{ tr('浏览全部文章', 'See all stories') }}</button></div>
@@ -91,6 +114,19 @@ useContentTranslationRefresh(() => load());
       </article>
     </div>
     <div v-if="error" class="journal-error" role="alert"><p>{{ error }}</p><button class="ghost-btn" @click="load(Boolean(articles.length))">{{ tr('重新加载', 'Try again') }}</button></div>
-    <footer v-if="!loading && articles.length" class="journal-pagination"><span>{{ tr('已读到这里', 'You’re here') }} · {{ articles.length }} / {{ total }}</span><button v-if="page < totalPages" class="ghost-btn" :disabled="loadingMore" @click="load(true)">{{ loadingMore ? tr('正在加载…', 'Loading…') : tr('再读一些', 'More stories') }}<TsIcon :name="loadingMore ? 'loader' : 'arrowDown'" :size="17" /></button><p v-else>{{ tr('暂时读到这里，新的故事还在路上。', 'That’s all for now. More stories are on their way.') }}</p></footer>
+    <footer v-if="!loading && (articles.length || total > 0)" class="journal-pagination">
+      <span>{{ tr('已读到这里', 'You’re here') }} · {{ articles.length }} / {{ total }}</span>
+      <nav v-if="totalPages > 1" class="journal-page-navigation" :aria-label="tr('文章分页', 'Story pages', '記事のページ')">
+        <span class="journal-page-count">{{ tr('页码', 'Page', 'ページ') }} {{ page }} / {{ totalPages }}</span>
+        <form class="journal-page-jump" @submit.prevent="jumpToPage">
+          <label for="stage-page-number">{{ tr('跳到', 'Go to', '移動先') }}</label>
+          <input id="stage-page-number" name="page" type="number" min="1" :max="totalPages" step="1" required inputmode="numeric" enterkeyhint="go" autocomplete="off" :placeholder="String(page)" :aria-label="tr('跳转页码', 'Page number', 'ページ番号')" :disabled="loadingMore">
+          <button class="ghost-btn" type="submit" :disabled="loadingMore">{{ tr('跳转', 'Go', '移動') }}</button>
+        </form>
+      </nav>
+      <button v-if="page < totalPages" class="ghost-btn" :disabled="loadingMore" @click="load(true)">{{ loadingMore ? tr('正在加载…', 'Loading…') : tr('再读一些', 'More stories') }}<TsIcon :name="loadingMore ? 'loader' : 'arrowDown'" :size="17" /></button>
+      <p v-else>{{ tr('暂时读到这里，新的故事还在路上。', 'That’s all for now. More stories are on their way.') }}</p>
+    </footer>
+    <MobileSheet :open="sortOpen" :return-focus="sortTrigger" :title="tr('文章排序', 'Sort stories')" @close="sortOpen = false"><div class="sheet-options"><button data-ui-part="disclosure" v-for="item in sortOptions" :key="item.value" type="button" :aria-pressed="order === item.value" @click="setFilter('sort', item.value); sortOpen = false">{{ item.label }}<TsIcon v-if="order === item.value" name="check" :size="20" /></button></div></MobileSheet>
   </main>
 </template>

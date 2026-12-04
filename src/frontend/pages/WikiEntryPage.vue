@@ -10,6 +10,7 @@ import {
 } from '../data/cosmicKaguyaWikiEntries';
 import { interfaceLanguage } from '../i18n/runtime';
 import { localizeWikiData } from '../services/wikiLocalization';
+import wikiMetadata from '../../../shared/wiki-search.cjs';
 import { applySeo } from '../utils/seo';
 import { decodeWikiHash, trustedWikiAssetPath, trustedWikiSourceUrl } from '../utils/wikiSecurity';
 
@@ -62,6 +63,7 @@ function applyEntrySeo() {
     return;
   }
   const path = wikiEntryPath(entry.value.kind, entry.value.slug);
+  const search = wikiMetadata.wikiSearch(entry.value, interfaceLanguage.value);
   const keywords = [
     entry.value.title,
     entry.value.original,
@@ -71,8 +73,7 @@ function applyEntrySeo() {
     '超辉夜姬 Wiki'
   ].filter(Boolean);
   applySeo({
-    title: `${entry.value.title} - ${entry.value.kindLabel} - 超辉夜姬！Wiki`,
-    description: entry.value.headline,
+    ...search,
     keywords,
     path,
     image: entry.value.image || undefined,
@@ -81,11 +82,12 @@ function applyEntrySeo() {
       '@context': 'https://schema.org',
       '@type': 'Article',
       headline: `${entry.value.title} - ${entry.value.kindLabel}`,
-      description: entry.value.headline,
+      description: search.description,
       image: entry.value.image ? [`https://yachiyo.hk${entry.value.image}`] : undefined,
       mainEntityOfPage: `https://yachiyo.hk${path}`,
-      inLanguage: interfaceLanguage.value === 'en' ? 'en' : 'zh-CN',
+      inLanguage: interfaceLanguage.value === 'ja' ? 'ja' : interfaceLanguage.value === 'en' ? 'en' : 'zh-CN',
       keywords: keywords.join(', '),
+      citation: trustedSourceLinks.value.map(source => source.url),
       about: entry.value.title
     }
   });
@@ -123,7 +125,7 @@ onUnmounted(() => document.body.classList.remove('wiki-entry-open'));
 </script>
 
 <template>
-  <main class="page wiki-entry-page">
+  <main data-ui-layout="content" class="page wiki-entry-page">
     <div v-if="entry" class="wiki-entry-shell">
       <nav class="wiki-entry-breadcrumb" aria-label="面包屑导航">
         <RouterLink to="/wiki">超辉夜姬！Wiki</RouterLink>
@@ -137,7 +139,7 @@ onUnmounted(() => document.body.classList.remove('wiki-entry-open'));
         <div class="wiki-entry-hero-copy">
           <p>{{ entry.kind === 'character' ? 'CHARACTER ARCHIVE' : 'TSUKUYOMI GLOSSARY' }}</p>
           <span v-if="!entry.sourceArticle">{{ $ui(entry.kindLabel) }}</span>
-          <h1>{{ entry.title }}</h1>
+          <h1 class="ui-page-title">{{ entry.title }}</h1>
           <div class="wiki-entry-original">{{ entry.original }}</div>
           <p class="wiki-entry-headline">{{ entry.headline }}</p>
           <div class="wiki-entry-tags"><span v-for="tag in entry.tags" :key="tag">{{ tag }}</span></div>
@@ -152,7 +154,7 @@ onUnmounted(() => document.body.classList.remove('wiki-entry-open'));
           }"
         >
           <div v-if="imageVariants.length > 1" class="wiki-entry-image-variants" role="group" aria-label="辉夜形象切换">
-            <button
+            <button data-ui-part="canvas"
               v-for="variant in imageVariants"
               :key="variant.id"
               type="button"
@@ -267,6 +269,7 @@ onUnmounted(() => document.body.classList.remove('wiki-entry-open'));
             <ul class="wiki-entry-sources">
               <li v-for="source in trustedSourceLinks" :key="source.url"><a :href="source.url" target="_blank" rel="noopener noreferrer">{{ source.label }} <TsIcon name="external" :size="14" /></a></li>
             </ul>
+            <p class="wiki-entry-source-note"><a rel="bookmark" :href="wikiEntryPath(entry.kind, entry.slug)"><span>引用本词条</span> · <cite>{{ entry.title }}</cite></a></p>
             <p class="wiki-entry-source-note">核验日期：{{ entry.verifiedAt }}。图片、截图与角色立绘的著作权归原权利方；图片使用条件以所列来源为准。</p>
           </section>
         </article>
@@ -285,7 +288,7 @@ onUnmounted(() => document.body.classList.remove('wiki-entry-open'));
 
     <section v-else class="wiki-entry-not-found" data-material="content">
       <TsIcon name="search" :size="42" />
-      <h1>没有找到这个词条</h1>
+      <h1 class="ui-page-title">没有找到这个词条</h1>
       <p>链接可能已更名，或者词条仍在整理中。</p>
       <RouterLink to="/wiki">返回超辉夜姬！Wiki</RouterLink>
     </section>

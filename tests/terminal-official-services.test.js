@@ -52,7 +52,7 @@ test('TTS changes reach synthesis settings, retain private fields and reject sta
     fs.writeFileSync(file,JSON.stringify(original),{mode:0o600});
     const read=await request('tts');assert.equal(read.status,200);assert.equal(read.data.fish.hasKey,true);
     assert.doesNotMatch(JSON.stringify(read),/secret-fixture|private\.wav|9880/);
-    const change={revision:read.data.revision,engine:'fish-audio',enabled:true,language:'ja',voice:'a'.repeat(32),model:'s2.1-pro-free',models:['s2.1-pro-free','drama-3']};
+    const change={revision:read.data.revision,engine:'fish-audio',enabled:true,language:'ja',voice:'a'.repeat(32),model:'s2-pro',models:['s2-pro','drama-3']};
     const saved=await request('tts',{method:'PUT',body:change});assert.equal(saved.status,200);
     assert.deepEqual(settings('fish-audio').publicModels,change.models);assert.equal(settings().reference,'private.wav');
     assert.equal(settings('fish-audio').key,original.OFFICIAL_TTS_FISH_API_KEY);assert.equal(fs.statSync(file).mode & 0o777,0o600);

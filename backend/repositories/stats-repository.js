@@ -89,6 +89,17 @@ function analyticsViewCounters() {
     `).get();
 }
 
+function historicalVisitDays(from, through) {
+    return db.prepare(`
+        WITH views AS (
+            SELECT ${VIEW_DAY_SQL} AS day, ${VIEW_VISITOR_KEY_SQL} AS identity
+            FROM stats WHERE event_type = 'view'
+        )
+        SELECT day, COUNT(DISTINCT CAST(identity AS TEXT)) AS visits
+        FROM views WHERE day BETWEEN ? AND ? GROUP BY day ORDER BY day
+    `).all(from, through);
+}
+
 function pendingMessageCount() {
     return db.prepare("SELECT COUNT(*) AS count FROM messages WHERE COALESCE(status, 'approved') = 'pending'").get().count;
 }
@@ -105,32 +116,27 @@ function findRecentView(eventData, seconds = 5) {
     `).get(eventData, `-${seconds} seconds`);
 }
 
+function findViewForToday(column, key, anonymousOnly = false) {
+    const today = "date('now', '+8 hours')";
+    const legacyDate = "date(created_at, '+8 hours')";
+    // Each branch can use (event_type, visit_day, visitor_key/browser_key).
+    const select = day => `SELECT id, visitor_key, browser_key FROM stats
+        WHERE event_type='view' AND ${column}=? AND ${day}`;
+    const rows = [
+        select(`visit_day=${today}`),
+        select(`visit_day IS NULL AND ${legacyDate}=${today}`),
+        select(`visit_day='' AND ${legacyDate}=${today}`)
+    ];
+    const filter = anonymousOnly ? "WHERE visitor_key LIKE 'visitor:%' OR visitor_key LIKE 'fallback:%'" : '';
+    return db.prepare(`SELECT * FROM (${rows.join(' UNION ALL ')}) AS views ${filter} ORDER BY id LIMIT 1`).get(key, key, key);
+}
+
 function findDailyViewByVisitorKey(visitorKey) {
-    return db.prepare(`
-        SELECT id, visitor_key, browser_key
-        FROM stats
-        WHERE event_type = 'view'
-          AND visitor_key = ?
-          AND ${VIEW_DAY_SQL} = date('now', '+8 hours')
-        LIMIT 1
-    `).get(String(visitorKey || ''));
+    return findViewForToday('visitor_key', String(visitorKey || ''));
 }
 
 function findDailyViewByBrowserKey(browserKey, anonymousOnly = false) {
-    if (!browserKey) return null;
-    const anonymousFilter = anonymousOnly
-        ? "AND (visitor_key LIKE 'visitor:%' OR visitor_key LIKE 'fallback:%')"
-        : '';
-    return db.prepare(`
-        SELECT id, visitor_key, browser_key
-        FROM stats
-        WHERE event_type = 'view'
-          AND browser_key = ?
-          AND ${VIEW_DAY_SQL} = date('now', '+8 hours')
-          ${anonymousFilter}
-        ORDER BY id ASC
-        LIMIT 1
-    `).get(String(browserKey));
+    return browserKey ? findViewForToday('browser_key', String(browserKey), anonymousOnly) : null;
 }
 
 const recordDailyView = db.transaction(({ eventData, visitorKey, browserKey, path, userAgent, authenticated }) => {
@@ -158,25 +164,14 @@ const recordDailyView = db.transaction(({ eventData, visitorKey, browserKey, pat
         return { recorded: false, deduped: true, migrated: authenticated, id: browserMatch.id };
     }
 
-    try {
-        const result = db.prepare(`
-            INSERT INTO stats (event_type, event_data, visitor_key, browser_key, visit_day, page_path, user_agent)
-            VALUES ('view', ?, ?, ?, date('now', '+8 hours'), ?, ?)
-        `).run(
-            eventData,
-            normalizedVisitorKey,
-            normalizedBrowserKey,
-            String(path || '').slice(0, 500),
-            String(userAgent || '').slice(0, 500)
-        );
-        return { recorded: true, deduped: false, id: result.lastInsertRowid };
-    } catch (error) {
-        if (error?.code === 'SQLITE_CONSTRAINT_UNIQUE') {
-            const duplicate = findDailyViewByVisitorKey(normalizedVisitorKey);
-            return { recorded: false, deduped: true, id: duplicate?.id || null };
-        }
-        throw error;
-    }
+    const result = db.prepare(`
+        INSERT INTO stats (event_type, event_data, visitor_key, browser_key, visit_day, page_path, user_agent)
+        VALUES ('view', ?, ?, ?, date('now', '+8 hours'), ?, ?)
+        ON CONFLICT DO NOTHING
+    `).run(eventData, normalizedVisitorKey, normalizedBrowserKey, String(path || '').slice(0, 500), String(userAgent || '').slice(0, 500));
+    if (result.changes) return { recorded: true, deduped: false, id: result.lastInsertRowid };
+    const duplicate = findDailyViewByVisitorKey(normalizedVisitorKey);
+    return { recorded: false, deduped: true, id: duplicate?.id || null };
 });
 
 module.exports = {
@@ -187,8 +182,9 @@ module.exports = {
     publicViewCounters,
     adminViewCounters,
     analyticsViewCounters,
+    historicalVisitDays,
     pendingMessageCount,
     findRecentView,
     findDailyViewByVisitorKey,
-    recordDailyView
+    recordDailyView: input => recordDailyView.immediate(input)
 };

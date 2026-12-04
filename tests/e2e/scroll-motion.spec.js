@@ -70,3 +70,67 @@ test('public routes use native scrolling without animation errors', async ({ pag
   }
   expect(errors).toEqual([]);
 });
+
+test('Hub artwork scrolls with the page and the navigation is transparent at the top', async ({ page }) => {
+  await page.goto('/hub');
+  await expect(page.locator('#boot-splash')).toHaveCount(0);
+  const header = page.locator('.site-header');
+  const hero = page.locator('.home-hero');
+  const art = hero.locator('img');
+  const top = locator => locator.evaluate(el => el.getBoundingClientRect().top);
+  const scroll = y => page.evaluate(value => window.scrollTo({ top: value, behavior: 'instant' }), y);
+
+  await expect(art).toHaveCount(1);
+  await expect(art).toHaveJSProperty('complete', true);
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await page.emulateMedia({ reducedMotion });
+    await scroll(0);
+    await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(header).toHaveCSS('background-image', 'none');
+    await expect(header).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
+    await expect(header).toHaveCSS('box-shadow', 'none');
+    await expect(header).toHaveCSS('backdrop-filter', 'none');
+    const start = await top(hero);
+    const imageStart = await top(art);
+    await scroll(200);
+    await expect.poll(() => top(hero)).toBeCloseTo(start - 200, 0);
+    await expect.poll(() => top(art)).toBeCloseTo(imageStart - 200, 0);
+    await expect.poll(() => top(header)).toBeCloseTo(0, 0);
+    await expect(header).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(art).toHaveCSS('transform', 'none');
+    expect(await art.evaluate(el => el.getAnimations().length)).toBe(0);
+  }
+  const gap = await hero.evaluate(el =>
+    document.querySelector('.home-content').getBoundingClientRect().top - el.getBoundingClientRect().bottom);
+  // The first notice may have an editorial margin. It must not leave a pinned scroll interval.
+  expect(gap).toBeLessThanOrEqual(32);
+});
+
+test('Hub destinations snap on a narrow screen and return to an editorial grid on desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/hub');
+  await expect(page.locator('#boot-splash')).toHaveCount(0);
+  const rail = page.locator('.discovery-grid');
+  const cards = rail.locator('.discovery-item');
+  const dots = page.locator('.discovery-dots button');
+  await expect(cards).toHaveCount(4);
+  await expect(dots.first()).toHaveAttribute('aria-current', 'true');
+  await expect(rail).toHaveCSS('scroll-behavior', 'auto');
+  await dots.last().click();
+  await expect(dots.last()).toHaveAttribute('aria-current', 'true');
+  await expect(cards.last()).toBeInViewport({ ratio: .95 });
+  // Native scrolling must update the indicator independently of pagination clicks.
+  await rail.evaluate(el => el.scrollTo({ left: 0, behavior: 'instant' }));
+  await expect(dots.first()).toHaveAttribute('aria-current', 'true');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await dots.nth(1).focus();
+  await page.keyboard.press('Enter');
+  await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
+  await expect(cards.nth(1)).toHaveAttribute('href', '/pixel');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(dots.first()).toBeHidden();
+  const widths = await cards.evaluateAll(items => items.map(item => item.getBoundingClientRect().width));
+  expect(widths[0]).toBeGreaterThan(widths[1]);
+  expect(widths[3]).toBeCloseTo(widths[0], 0);
+});

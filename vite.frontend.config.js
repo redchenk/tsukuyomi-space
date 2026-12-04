@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { browserCssCompat } from './scripts/browser-css-compat.mjs';
 import { interfaceLocalization } from './scripts/i18n-plugin.mjs';
 import { fileURLToPath, URL } from 'node:url';
 import { readFileSync, existsSync } from 'node:fs';
@@ -39,6 +40,12 @@ export function fingerprintedBrandAssets(englishSite = false) {
       let html = String(index.source);
       for (const [original, replacement] of replacements) {
         html = html.replaceAll(original + '?v=sakura-20261004', replacement).replaceAll(original, replacement);
+      }
+      const chatPage = Object.values(bundle).find(file => file.type === 'chunk' && file.facadeModuleId?.endsWith('/CommunityChatPage.vue'));
+      const chatStyle = Object.keys(bundle).find(name => /(?:^|\/)chatroom-[^/]+\.css$/.test(name));
+      if (chatPage && chatStyle) {
+        const bootTag = '<script defer src="' + replacements.get('/boot-splash.js') + '"';
+        html = html.replace(bootTag, '<script defer data-chat-module="/' + chatPage.fileName + '" data-chat-style="/' + chatStyle + '" src="' + replacements.get('/boot-splash.js') + '"');
       }
       index.source = html;
     }
@@ -121,11 +128,13 @@ export default defineConfig(({ mode }) => {
         '@frontend': frontendRoot
       }
     },
+    css: { postcss: { plugins: [browserCssCompat(projectRoot)] } },
     server: {
       fs: {
         allow: [projectRoot]
       },
       proxy: {
+        '/api/chatroom/live': { target: process.env.TS_PREVIEW_API || 'http://127.0.0.1:3000', ws: true },
         '^/api(?!/[^?]+\\.(?:js|mjs)(?:\\?|$))': (process.env.TS_PREVIEW_API || 'http://127.0.0.1:3000'),
         '/lib': (process.env.TS_PREVIEW_API || 'http://127.0.0.1:3000'),
         '/models': (process.env.TS_PREVIEW_API || 'http://127.0.0.1:3000'),
@@ -137,6 +146,8 @@ export default defineConfig(({ mode }) => {
       }
     },
     build: {
+      target: ['chrome99', 'edge99', 'firefox102', 'safari15.4'],
+      cssTarget: ['chrome99', 'edge99', 'firefox102', 'safari15.4'],
       modulePreload: {
         // WebKit 270357 can retain failed modulepreloads even after a reload.
         // These entrances expose a reload action. Retain CSS preloads but let
@@ -151,6 +162,7 @@ export default defineConfig(({ mode }) => {
       emptyOutDir: true,
       cssCodeSplit: true,
       rollupOptions: {
+        input: { index: frontendRoot + '/index.html', compat: frontendRoot + '/compat/index.html' },
         output: {
           manualChunks(id) {
             if (id.includes('node_modules/vue') || id.includes('node_modules/@vue') || id.includes('node_modules/vue-router')) {

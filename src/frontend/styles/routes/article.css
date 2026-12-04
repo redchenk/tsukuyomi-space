@@ -13,9 +13,6 @@
 .article-excerpt { color: var(--muted); font-size: 17px; line-height: 1.9; margin-top: 28px; padding-left: 20px; border-left: 2px solid var(--accent); }
 .article-excerpt h2 { display: none; }
 .article-social-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
-.article-bookmark-btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; min-height: 40px; font-size: 13px; border: 1px solid var(--line); border-radius: var(--r-pill); }
-.article-bookmark-btn:hover { background: var(--soft); }
-.article-bookmark-btn.liked { color: var(--accent); }
 .article-task-feedback { color: var(--accent); font-size: 13px; padding-top: 12px; }
 .article-cover { display: block; width: 100%; aspect-ratio: 2/1; object-fit: cover; border-radius: var(--r-media); margin-bottom: 48px; }
 .article-reading-layout { display: grid; grid-template-columns: minmax(0, 760px); justify-content: center; }
@@ -45,7 +42,7 @@
 .comment-login { background: var(--soft); border-radius: var(--r-control); padding: 22px; display: flex; align-items: center; justify-content: space-between; gap: 20px; font-size: 14px; }
 .comment-item { padding: 26px 0; border-bottom: 1px solid var(--line); }
 .comment-header, .comment-author-link, .comment-meta, .comment-tools { display: flex; align-items: center; gap: 12px; }
-.comment-header { justify-content: space-between; }
+.comment-header { justify-content: space-between; flex-wrap: wrap; row-gap: 4px; }
 .comment-avatar { display: grid; place-items: center; background: var(--soft); overflow: hidden; flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
 .comment-content { font-size: 16px; line-height: 1.8; margin: 14px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment-date, .comment-time, .comment-tools { font-size: 13px; color: var(--muted); }
@@ -55,10 +52,12 @@
 .article-quick-nav { position: fixed; bottom: 28px; right: 24px; display: flex; gap: 8px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-pill); }
 .article-quick-button { display: flex; align-items: center; gap: 6px; padding: 8px 12px; min-height: 40px; font-size: 13px; }
 @media (max-width: 1200px) { .article-reading-layout.has-toc { grid-template-columns: 160px minmax(0, 1fr); gap: 32px; } }
-@media (max-width: 860px) { .article-reading-layout.has-toc { grid-template-columns: 1fr; gap: 24px; } .article-toc { position: static; padding: 18px; background: var(--soft); border-radius: var(--r-control); max-height: none; } .article-quick-nav { bottom: calc(100px + env(safe-area-inset-bottom)); right: 16px; } .article-quick-button span { display: none; } }
+@media (max-width: 860px) { .article-reading-layout.has-toc { grid-template-columns: 1fr; gap: 24px; } .article-toc { position: static; padding: 18px; background: var(--soft); border-radius: var(--r-control); max-height: none; } .article-quick-nav { bottom: calc(var(--dock-clearance) + 8px); right: 16px; } .article-quick-button span { display: none; } }
 @media (max-width: 600px) { .article-hero h1 { font-size: 31px; } .article-back { margin-bottom: 22px; } .article-meta { gap: 10px 14px; } .article-excerpt { font-size: 16px; } .article-cover { aspect-ratio: 4/3; margin-bottom: 28px; border-radius: var(--r-control); } .article-content { font-size: 16px; } .article-content h2 { font-size: 25px; } .comment-login { flex-wrap: wrap; } }
 }
 
 .comment-author-link { display: inline-flex; align-items: center; gap: 10px; }
+.comment-author-name { min-inline-size: 0; overflow-wrap: anywhere; text-align: start; }
+:root .comment-header .comment-author-link > .user-level-badge { flex: none; white-space: nowrap; }
 .comment-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .comment-tool-btn { display: inline-flex; gap: 6px; align-items: center; }

@@ -8,7 +8,7 @@ function run() {
     if (!['create', 'rotate', 'enable', 'disable', 'redirects', 'list'].includes(command)) {
         throw new Error('Usage: partner-oauth-client.cjs create|rotate|enable|disable|redirects|list --id ID [--name NAME --redirect HTTPS_URL --output PRIVATE_FILE]');
     }
-    if (!process.env.DB_PATH) throw new Error('Set DB_PATH explicitly to the intended database; automatic database creation is disabled.');
+    if (!process.env.DATABASE_URL && !process.env.DB_PATH) throw new Error('Set DB_PATH explicitly to the intended database; automatic database creation is disabled.');
     const options = { redirects: [] };
     for (let i = 0; i < args.length; i += 2) {
         const key = args[i], value = args[i + 1];
@@ -19,10 +19,10 @@ function run() {
             options[key.slice(2)] = value;
         }
     }
-    if (!fs.existsSync(process.env.DB_PATH)) throw new Error('Database does not exist. Deploy and run migration 044 first.');
+    if (!process.env.DATABASE_URL && !fs.existsSync(process.env.DB_PATH)) throw new Error('Database does not exist. Deploy and run migration 044 first.');
     const db = require('../backend/db');
     try {
-        if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='partner_oauth_clients'").get()) throw new Error('Migration 044 is required.');
+        if (!db.prepare(db.dialect === 'postgres' ? "SELECT 1 FROM pg_tables WHERE schemaname=current_schema() AND tablename='partner_oauth_clients'" : "SELECT 1 FROM sqlite_master WHERE name='partner_oauth_clients'").get()) throw new Error('Migration 044 is required.');
         const oauth = require('../backend/services/partner-oauth');
         const issuer = oauth.issuer();
         if (command === 'list') {

@@ -191,6 +191,17 @@ md.renderer.rules.fence = (tokens, idx, options, env) => {
 // Prefix every generated footnote id to avoid collisions with site navigation.
 md.renderer.rules.footnote_anchor_name = (tokens, idx) => `article-footnote-${tokens[idx].meta.id + 1}`;
 
+// The public article title is the document H1. Keep the author's sections
+// and their relative depth in both the reading view and the editor preview.
+md.core.ruler.after('block', 'article_heading_levels', state => {
+    if (!state.tokens.some(token => token.type === 'heading_open' && token.tag === 'h1')) return;
+    for (const token of state.tokens) {
+        if (token.type === 'heading_open' || token.type === 'heading_close') {
+            token.tag = 'h' + Math.min(6, Number(token.tag.slice(1)) + 1);
+        }
+    }
+});
+
 function renderMarkdown(source, { lang = 'zh' } = {}) {
     return md.render(String(source || ''), { lang });
 }

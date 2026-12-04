@@ -864,8 +864,21 @@ if (response.ok) {
 
 - `GET /api/assets/gallery/:id`：读取一张公开图库图片，用于 `/gallery?image=<id>` 的通知直达预览。私有附件、非图库内容和已删除图片返回 404。
 - `GET /api/assets/gallery-likes?ids=<逗号分隔的ID>`：一次读取最多 24 张公开图片的点赞计数和当前账号状态。供海外界面从原鉴权 API 获取状态，不通过公共翻译服务传递会话。
-- `POST /api/assets/gallery/:id/like`：使用站点登录会话及现有 Origin／CSRF 保护，返回 `{id, like_count, viewer_liked: true}`。沿用站内一次点赞的交互；同一账号重复提交仍返回成功，不重复计数或通知。每账号最多 60 次／10 分钟，另受全局限流约束。
+- `POST /api/assets/gallery/:id/like` 为当前账号点赞，`DELETE` 取消。两者共享每账号 60 次／10 分钟的限额，均返回 `{id, like_count, viewer_liked, changed}`。重复提交相同状态时，`changed` 为 `false`。
+- 留言、文章评论和像素画分别通过 `DELETE /api/messages/:id/like` 和 `DELETE /api/pixel-art/:id/like` 取消当前账号的赞。响应包含更新后的 `like_count` 和 `viewer_liked`。重复取消返回当前状态。
+- `GET /api/pixel-art/like-states?ids=1,2` 为登录用户返回最多 12 幅作品的点赞计数和个人状态，供公共翻译列表使用。
 
 首次点赞与上传者站内信在同一 SQLite 事务内提交，任何一项失败都会回滚。通知类型为 `like`，链接直达该图片；本人点赞和没有上传者账号的站点归档图片不发信。身份与收件人均由服务端确定，忽略请求中的发帖／收件身份参数。
 
 发布时先在线备份数据库并单独应用增量迁移 `043_create_gallery_likes`，再激活应用与两站前端。迁移仅新增带唯一键、外键和索引的点赞表，无全站数据补建，也不增加依赖。应用回滚保留该兼容表及点赞记录，避免覆盖用户在发布后产生的数据；图库文件、模型及音乐资源不随迁移修改。
+
+### 月读聊天室
+
+网页入口为 `/chatroom`，可通过 `?channel=studio` 等参数直达频道。游客可阅读公开消息，站内账号登录后可发言。频道历史保存于 SQLite；当前单实例 API 进程负责实时分发与在线成员去重。
+
+- `GET /api/chatroom/live?channel=lobby` 支持 WebSocket 与 EventSource。订阅开始时返回最近 40 条消息，此后推送发言、撤回、在线成员及其他频道的活动提示。
+- `GET /api/chatroom/:channel/history?before=123` 向前翻页。`POST /api/chatroom/:channel/messages` 接收纯文本 `content`、客户端生成的 UUID `requestId` 和可选的同频道消息编号 `replyTo`。重试应沿用原编号。
+- 消息、回复通知和每日首次发言的 5 XP 共同提交。经验按 UTC+8 跨日重置。频道管理中的今日发言人数按真人账号去重。
+- 超级管理员在 Terminal 的「官方 AI 服务 → 语言模型」维护模型与密钥。提及八千代或回复她的消息后，站点把当前频道最多七条公开发言交给官方服务。生成费用由站点承担，用户钱包扣款与预留均为零。历史回复在模型停用期间仍可阅读。
+
+生产发布需要配套更新 `tsukuyomi-official-api` 的站内接口 `POST /internal/tsukuyomi/chatroom-reply` 和主站。该接口在原有回环服务端口上验证站点签名，复用两端已部署的 32 字节站间密钥。主站部署锁定依赖和迁移 060，并使用各级反代的 `/api/chatroom/live` 配置。八千代的派发记录保存在官方服务的 `chatroom_dispatch` 表，供核对站点调用。

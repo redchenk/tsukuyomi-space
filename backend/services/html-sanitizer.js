@@ -26,7 +26,7 @@ function iframeSandbox(url) {
     return tokens.join(' ');
 }
 
-function sanitizeRenderedHtml(html) {
+function sanitizeRenderedHtml(html, { imageContext = '' } = {}) {
     return sanitizeHtmlLibrary(String(html || ''), {
         allowedTags: ALLOWED_TAGS,
         allowedAttributes: {
@@ -52,6 +52,10 @@ function sanitizeRenderedHtml(html) {
         enforceHtmlBoundary: true,
         nonTextTags: ['script', 'style', 'textarea', 'option', 'xmp', 'noembed', 'noframes', 'noscript'],
         transformTags: {
+            img(tagName, attribs) {
+                if (Object.hasOwn(attribs, 'alt')) return { tagName, attribs };
+                return { tagName, attribs: { ...attribs, alt: attribs.title || imageContext } };
+            },
             a(tagName, attribs) {
                 const external = /^https?:\/\//i.test(attribs.href || '');
                 return {

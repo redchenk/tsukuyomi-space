@@ -1,9 +1,11 @@
 <script setup>
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, provide, ref, shallowRef, watch } from 'vue';
+import { reportSignal } from './services/growthSignals';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import { authFetch, getSession, loadCurrentSession, loadPublicSettings, logoutSession, parseResponse, setPublicStatsCache } from './api/client';
 import { documentLanguage, i18n, normalizeLanguage } from './i18n';
 import { setInterfaceLanguage, uiText } from './i18n/runtime';
+import { syncThemeColor } from './utils/browserAppearance';
 import AppShell from './layouts/AppShell.vue';
 import RouteViewFrame from './components/RouteViewFrame.vue';
 import { createRouteHistory, ROUTE_CACHE_LIMIT, shouldCacheRoute } from './utils/routeHistory';
@@ -15,7 +17,6 @@ import { animateRouteEnter, cancelRouteMotion } from './utils/motion';
 import { focusRouteHeading, installRouteLinks, routeViewKey } from './utils/routeNavigation';
 import { loadAccessPage, warmRoutePath } from './router';
 import { useAccessTransition } from './composables/useAccessTransition';
-import MoonlightEntry from './components/MoonlightEntry.vue';
 import { useRoomEntryTransition } from './composables/useRoomEntryTransition';
 import RoomEntrySplash from './components/RoomEntrySplash.vue';
 import './styles/access-transition.css';
@@ -35,8 +36,9 @@ const routeHistory = createRouteHistory(router);
 const CachedRouteFrame = { ...RouteViewFrame, name: 'CachedRouteFrame' };
 const frameForRoute = viewRoute => shouldCacheRoute(viewRoute) ? CachedRouteFrame : RouteViewFrame;
 const forcedLanguage = forcedSiteLanguage();
-const lang = ref(forcedLanguage || normalizeLanguage(localStorage.getItem('lang')));
-const theme = ref(localStorage.getItem('tsukuyomi_theme') === 'dark' ? 'dark' : 'light');
+const readPreference = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
+const lang = ref(forcedLanguage || normalizeLanguage(readPreference('lang')));
+const theme = ref(readPreference('tsukuyomi_theme') === 'dark' ? 'dark' : 'light');
 let stopSeasonTracking;
 const user = ref(null);
 const routeCacheIdentity = computed(() => `${user.value?.scope || 'user'}:${user.value?.id || 'guest'}:${user.value?.role || ''}`);
@@ -56,14 +58,15 @@ const routeLoadingLabel = computed(() => lang.value === 'ja'
   ? 'ページを読み込み中'
   : lang.value === 'en' ? 'Loading page' : '页面加载中');
 const isAccessRoute = computed(() => route.name === 'access' || route.name === 'accessAlias');
-const {
-  gate: accessGate, phase: entryPhase, cinematic: entryCinematic,
-  failed: entryFailed, progress: entryProgress, waiting: entryWaiting,
-  enter: enterSpace, skip: skipEntry
-} = useAccessTransition({
-  route, router, onEntrySound: () => music.startEntryMusic(), onEntered: () => {
+const { gate: accessGate, phase: entryPhase, failed: entryFailed, skipping: skippingEntry, enter: enterSpace, skip: skipEntry } = useAccessTransition({
+  route, router, onEntered: () => {
     try { sessionStorage.setItem(VISIT_POPUP_PENDING_KEY, '1'); } catch (_) { /* Optional notice. */ }
-    focusRouteHeading(document.querySelector('[data-route-name="hub"]'));
+    // WebKit needs a layout frame after the overlaid entrance releases inert.
+    requestAnimationFrame(() => {
+      if (route.name === 'hub' && document.activeElement === document.body) {
+        focusRouteHeading(document.querySelector('[data-route-name="hub"]'));
+      }
+    });
     loadVisitPopup();
   }
 });
@@ -76,9 +79,9 @@ const entryActive = computed(() => entryPhase.value !== 'idle');
 const isAuthRoute = computed(() => route.name === 'login' || route.name === 'register');
 const isLive2DRoute = computed(() => route.name === 'live2d');
 const isRoomRoute = computed(() => route.name === 'room' || route.name === 'roomShared');
-const isImmersiveRoute = computed(() => isAccessRoute.value || isAuthRoute.value || isLive2DRoute.value || isRoomRoute.value);
+const isImmersiveRoute = computed(() => isAccessRoute.value || isAuthRoute.value || isLive2DRoute.value || isRoomRoute.value || route.name === 'chatroom');
 const guideRequested = ref(false);
-const showSitePet = computed(() => route.name === 'gomoku' || guideRequested.value);
+const showSitePet = computed(() => route.name === 'gomoku' || (guideRequested.value && route.name !== 'chatroom'));
 const performanceProfile = ref(getPerformanceProfile());
 const petReduced = computed(() => performanceProfile.value === 'reduced');
 const isAuthed = computed(() => Boolean(user.value));
@@ -191,15 +194,15 @@ async function refreshUser(trustedUser = null) {
 async function setLang(nextLang) {
   const next = forcedLanguage || normalizeLanguage(nextLang);
   try { lang.value = await setInterfaceLanguage(next); } catch (_) { return; }
-  if (!forcedLanguage) localStorage.setItem('lang', lang.value);
+  try { if (!forcedLanguage) localStorage.setItem('lang', lang.value); } catch (_) { /* Preferences are optional. */ }
   document.documentElement.lang = documentLanguage(lang.value);
 }
 
 function setTheme(nextTheme) {
   theme.value = nextTheme === 'dark' ? 'dark' : 'light';
-  localStorage.setItem('tsukuyomi_theme', theme.value);
+  try { localStorage.setItem('tsukuyomi_theme', theme.value); } catch (_) { /* Keep the in-memory choice. */ }
   document.documentElement.dataset.theme = theme.value;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.value === 'dark' ? '#151923' : '#f7f9fc');
+  syncThemeColor();
 }
 
 function toggleTheme(event) {
@@ -392,6 +395,23 @@ router.isReady().then(() => {
   refreshUser();
 });
 watch(() => route.name, () => loadVisitPopup());
+watch(() => [route.path, user.value?.id], () => { if (route.name) reportSignal(['room','chatroom','login','register'].includes(route.name) ? route.name : ''); }, { flush: 'post', immediate: true });
+const resumeJourney = () => { if (route.name) reportSignal(); };
+let lastInputReport = Date.now();
+function journeyActivity(event) {
+  if (event.isTrusted && document.visibilityState === 'visible' && Date.now() - lastInputReport >= 5*60000) {
+    lastInputReport = Date.now();
+    reportSignal();
+  }
+}
+onMounted(() => {
+  document.addEventListener('visibilitychange', resumeJourney);
+  for (const event of ['pointerdown','keydown','scroll']) window.addEventListener(event,journeyActivity,{passive:true});
+});
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', resumeJourney);
+  for (const event of ['pointerdown','keydown','scroll']) window.removeEventListener(event,journeyActivity);
+});
 onMounted(() => {
   // Access waits for its poster; Room hands boot off to its own asset splash.
   // Other direct routes are ready once the initial route has rendered.
@@ -429,13 +449,9 @@ onUnmounted(() => {
 
 <template>
   <div v-if="isAccessRoute || entryActive" ref="accessGate" class="access-gate"
-    :data-phase="entryPhase" :data-cinematic="entryCinematic || undefined"
-    :data-water-mirror="entryCinematic || undefined" :inert="entryPhase === 'revealing'">
-    <AccessPage :t="t" :entering="entryActive" :cinematic="entryCinematic" :entry-failed="entryFailed"
-      :inert="entryCinematic"
-      @enter="enterSpace" @warm="warmRoutePath('/hub')" />
-    <MoonlightEntry v-if="entryCinematic" :t="t" :lang="lang" from-access
-      :waiting="entryWaiting" :progress="entryProgress" @skip="skipEntry" />
+    :data-phase="entryPhase" :inert="entryPhase === 'revealing'">
+    <AccessPage :t="t" :entering="entryActive" :entry-failed="entryFailed"
+      :skipping="skippingEntry" @enter="enterSpace" @skip="skipEntry" @warm="warmRoutePath('/hub')" />
   </div>
   <RoomEntrySplash v-if="roomEntryActive" ref="roomSplash" :phase="roomEntryPhase" :lang="lang" :t="t"
     :cinematic="roomEntryCinematic" :loaded="roomEntryLoaded" :waiting="roomEntryWaiting" :can-enter="isRoomRoute"
@@ -504,7 +520,7 @@ onUnmounted(() => {
     :floating="route.name === 'gomoku'" :open-on-mount="guideRequested" @close="guideRequested = false"
     :lang="lang" :route-name="route.name" :reduced="petReduced" :entry-active="entryActive" @go="go" />
 
-  <div v-if="visitPopup.visible" class="visit-popup-backdrop" role="presentation">
+  <div v-if="visitPopup.visible && route.name === 'hub'" class="visit-popup-backdrop" role="presentation">
     <section class="visit-popup-card" data-material="popover" role="dialog" aria-modal="true" :aria-label="visitPopup.title">
       <span class="visit-popup-kicker">Tsukuyomi Notice</span>
       <h2>{{ visitPopup.title }}</h2>

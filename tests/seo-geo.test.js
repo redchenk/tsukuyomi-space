@@ -151,3 +151,83 @@ test('IndexNow queues only committed publications, coalesces changes, retries an
     await indexnow.drain({ transport: async () => new Response('', { status: 403 }) });
     assert.ok(db.prepare("SELECT COUNT(*) AS n FROM seo_indexnow_outbox WHERE status='failed'").get().n > 0);
 });
+
+test('direct wiki metadata and breadcrumbs use the editorial page, independently of compatibility UI', async () => {
+    const html = await (await fetch(base + '/wiki/characters/yachiyo')).text();
+    const { search } = require('../backend/seo/wiki-documents.json')['character/yachiyo'];
+    assert.ok(html.includes(`<title>${search.title} | 月读空间</title>`));
+    assert.ok(html.includes(`name="description" content="${search.description}"`));
+    const { parseDocument, DomUtils } = require('htmlparser2');
+    const tree = parseDocument(html);
+    const fallback = DomUtils.findOne(el => 'data-seo-fallback' in el.attribs, tree.children);
+    assert.ok(fallback);
+    assert.equal(DomUtils.textContent(DomUtils.findOne(el => el.name === 'h1', [fallback])), '月见八千代');
+    assert.ok(DomUtils.findOne(el => el.name === 'h2' && DomUtils.textContent(el) === '资料来源', [fallback]));
+    assert.equal(DomUtils.findAll(el => el.name === 'noscript', [fallback]).length, 0);
+    const schema = JSON.parse(html.match(/<script[^>]+data-seo-json="breadcrumb">([^<]+)<\/script>/)[1]);
+    assert.equal(schema.itemListElement.at(-1).name, search.title);
+    for (const route of ['/apply', '/growth', '/chatroom']) {
+        const res = await fetch(base + route);
+        assert.match(res.headers.get('x-robots-tag'), /noindex/);
+        const shell = await res.text();
+        assert.ok(shell.includes(`rel="canonical" href="https://yachiyo.hk${route}"`));
+        assert.match(shell, /name="robots" content="noindex,follow"/);
+    }
+});
+
+test('placeholder articles stay readable and eligibility follows edits across HTML, detail API and both sitemaps', async () => {
+    const id = db.prepare("INSERT INTO articles(title,slug,content,category,publish_date,status) VALUES ('1','test-placeholder','1','任务','2026-11-20','published')").run().lastInsertRowid;
+    const route = `/articles/${id}/test-placeholder`;
+    async function check(excluded) {
+        const res = await fetch(base + route);
+        assert.equal(res.status, 200);
+        assert.equal(Boolean(res.headers.get('x-robots-tag')?.includes('noindex')), excluded);
+        const html = await res.text();
+        const api = await (await fetch(base + '/api/articles/' + id)).json();
+        assert.equal(api.data.search.noindex, excluded);
+        assert.ok(html.includes(`name="robots" content="${excluded ? 'noindex' : 'index'},follow"`));
+        assert.ok(html.includes(`name="description" content="${api.data.search.description}"`));
+        const sitemap = await (await fetch(base + '/sitemap.xml')).text();
+        assert.equal(sitemap.includes(route + '</loc>'), !excluded);
+        const images = await (await fetch(base + '/sitemap-images.xml')).text();
+        assert.equal(images.includes(route + '</loc>'), Boolean(api.data.cover_image && !excluded));
+    }
+    try {
+        await check(true);
+        db.prepare("UPDATE articles SET cover_image='/assets/icons/icon-512.png' WHERE id=?").run(id);
+        await check(false);
+        db.prepare("UPDATE articles SET cover_image=NULL, content='![作品](/assets/icons/icon-512.png)' WHERE id=?").run(id);
+        await check(false);
+        db.prepare("UPDATE articles SET title='冬夜', content='一轮月照着未归的人。' WHERE id=?").run(id);
+        await check(false);
+        db.prepare("UPDATE articles SET title='签到', content='签到' WHERE id=?").run(id);
+        await check(true);
+    } finally {
+        db.prepare('DELETE FROM articles WHERE id=?').run(id);
+    }
+});
+
+test('article structure and source-backed metadata are available before the app starts', async () => {
+    const { composePage } = require('../backend/seo/compose-page');
+    const { renderArticleHtml } = require('../backend/seo/render-article');
+    const { renderMarkdown } = require('../shared/markdown.cjs');
+    const draft = { title: '潮声', author_username: '作者甲', publish_date: '2026-11-30', id: 200, slug: 'tide',
+        content_format: 'html', content: '<p>听潮记录</p><img src="/shore.jpg" title="退潮后的海岸"><img src="/line.png" alt=""><audio controls src="/tide.mp3"></audio>' };
+    const html = composePage('<html><head></head><body><div id="app"></div></body></html>', renderArticleHtml(draft));
+    assert.match(html, /作者甲于 2026-11-30/);
+    assert.match(html, /<p>听潮记录<\/p>/);
+    assert.match(html, /alt="退潮后的海岸"/);
+    assert.match(html, /line\.png" alt=""/);
+    assert.match(html, /<noscript><audio [^>]+><\/audio><\/noscript>/);
+    assert.match(renderMarkdown('# 盐田\n\n## 潮汐'), /<h2>盐田<\/h2>[\s\S]*<h3>潮汐<\/h3>/);
+    assert.match(renderMarkdown('## 海岸'), /<h2>海岸<\/h2>/);
+});
+
+test('topic collections recommend matching articles and keep unrelated category peers out', async () => {
+    for (const [slug,title] of [['good-test','八千代的语音合成笔记'],['unrelated-test','周末数学作业']]) {
+        db.prepare("INSERT INTO articles(title,slug,content,category,publish_date,status) VALUES (?,?,'公开笔记','技术','2026-12-01','published')").run(title,slug);
+    }
+    const text = await (await fetch(base + '/topics/ai-character-room')).text();
+    assert.match(text, /八千代的语音合成笔记/);
+    assert.doesNotMatch(text, /周末数学作业/);
+});

@@ -16,6 +16,7 @@
 .plaza-eyebrow { color: var(--accent); font-size: 13px; letter-spacing: .14em; margin-bottom: 18px; }
 .plaza-title { font: 600 48px/1.3 var(--serif); letter-spacing: .04em; }
 .plaza-sub { font-size: 15px; color: var(--muted); margin-top: 14px; }
+.plaza-chatroom-link { flex-shrink:0; white-space:nowrap; }
 .plaza-channel { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .plaza-layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 32px 60px; grid-template-areas: 'compose side' 'feed side'; align-items: start; }
 .plaza-compose-panel { grid-area: compose; padding: 22px 24px; border-radius: var(--r-media); background: var(--soft); border: 0; }
@@ -36,9 +37,9 @@
 .plaza-section-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
 .plaza-section-title { display: flex; gap: 12px; align-items: center; font: 600 24px var(--serif); }
 .plaza-count { color: var(--muted); font: 13px var(--sans); }
-.plaza-refresh-btn { min-height: 36px; border: 0; padding: 8px; font-size: 13px; }
+.plaza-refresh-btn { flex: none; min-height: 36px; border: 0; padding: 8px; font-size: 13px; }
 .plaza-feed-controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
-.plaza-filters { display: flex; gap: 4px; flex-shrink: 0; }
+.plaza-filters { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; max-width: 100%; }
 .plaza-filters .chip { min-height: 36px; padding: 8px 12px; border: 0; font-size: 13px; }
 .plaza-search-wrap { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; max-width: 210px; }
 .plaza-search { width: 100%; background: transparent; border: 0; padding: 8px 0; font-size: 14px; }
@@ -89,8 +90,19 @@
 .plaza-page-btn.active { background: var(--accent); color: var(--on-accent); }
 .plaza-empty { padding: 48px 20px; text-align: center; color: var(--muted); }
 @media (max-width: 860px) { .plaza-layout { grid-template-columns: 1fr; grid-template-areas: 'compose' 'feed' 'side'; gap: 32px; } .plaza-side { position: static; } .plaza-title { font-size: 40px; } .plaza-disclosure-heading { font-size: 22px; } }
-@media (max-width: 600px) { .plaza-intro { margin-bottom: 28px; } .plaza-channel { display: none; } .plaza-title { font-size: 36px; } .plaza-compose-panel { padding: 20px; } .plaza-composer-locked { flex-wrap: wrap; gap: 14px; } .plaza-compose-icon { display: none; } .plaza-composer-locked .primary-btn { width: 100%; } .plaza-feed-controls { flex-wrap: wrap; gap: 12px; } .plaza-search-wrap { max-width: none; width: 100%; flex: 1 1 100%; } .plaza-search { font-size: 16px; } .plaza-msg-card { padding: 24px 0; } .plaza-msg-content { font-size: 15px; } .plaza-avatar { width: 36px; height: 36px; } }
+@media (max-width: 600px) { .plaza-intro { margin-bottom: 28px; flex-wrap:wrap; gap:12px; } .plaza-channel { display: none; } .plaza-title { font-size: 36px; } .plaza-compose-panel { padding: 20px; } .plaza-composer-locked { flex-wrap: wrap; gap: 14px; } .plaza-compose-icon { display: none; } .plaza-composer-locked .primary-btn { width: 100%; } .plaza-feed-controls { flex-wrap: wrap; gap: 12px; } .plaza-search-wrap { max-width: none; width: 100%; flex: 1 1 100%; } .plaza-search { font-size: 16px; } .plaza-msg-card { padding: 24px 0; } .plaza-msg-content { font-size: 15px; } .plaza-avatar { width: 36px; height: 36px; } }
 }
 
 .plaza-toast { position: fixed; right: 20px; bottom: 24px; z-index: 80; max-width: min(360px, calc(100vw - 40px)); padding: 14px 20px; border-radius: var(--r-control); color: var(--ink); background: var(--surface); box-shadow: var(--shadow); pointer-events: none; }
-@media (max-width: 1080px) { .plaza-toast { bottom: calc(100px + env(safe-area-inset-bottom)); } }
+@media (max-width: 1080px) { .plaza-toast { bottom: calc(var(--dock-clearance) + 8px); } }
+
+@layer mobile {
+  @media (max-width: 600px) {
+    .plaza-filters { display: flex; flex-wrap: wrap; width: 100%; gap: var(--ui-gap); }
+    .plaza-filters > .chip { flex: 1 0 auto; --ui-action-inset: .625rem; }
+    .plaza-section-head { flex-wrap: wrap; }
+  }
+  @media (max-width: 420px) {
+    .plaza-filters:lang(en) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+}

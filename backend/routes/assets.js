@@ -17,7 +17,7 @@ const articleMedia = require('../services/article-media');
 const objectStorage = require('../services/object-storage');
 const responseCache = require('../services/response-cache');
 const userGrowth = require('../services/user-growth');
-const { likeGalleryImage } = require('../services/gallery-likes');
+const { setGalleryLike } = require('../services/gallery-likes');
 const uploads = require('../services/asset-uploads');
 const { validateUploadSizeForOwner } = require('../services/attachment-policy');
 const { createRateLimiter } = require('../middleware/security');
@@ -122,6 +122,12 @@ function hasValidAssetSignature(assetId, query = {}) {
     return expectedBuffer.length === signatureBuffer.length && crypto.timingSafeEqual(expectedBuffer, signatureBuffer);
 }
 
+function hasOriginImageFallback(asset) {
+    return asset.asset_type === 'gallery-image' && asset.metadata?.storage === 'oss'
+        && asset.metadata?.visibility === 'public' && isBrowserPreviewMedia(asset)
+        && cleanMime(asset.mime_type).startsWith('image/');
+}
+
 function normalizeAsset(row, { signUrl = false } = {}) {
     if (!row) return row;
     const asset = {
@@ -139,6 +145,7 @@ function normalizeAsset(row, { signUrl = false } = {}) {
                 preferPublicBase: true
             }) || asset.access_url
             : asset.access_url;
+        if (hasOriginImageFallback(asset)) asset.fallback_url = `/api/assets/gallery-fallback/${encodeURIComponent(asset.id)}`;
     } else {
         asset.markdown_url = durableAssetUrl(asset.id);
         asset.access_url = signUrl ? signedAssetUrl(asset.id) : durableAssetUrl(asset.id);
@@ -220,7 +227,7 @@ function parseDataUrl(value = '') {
 
 function createOssAssetRecord({ objectKey, title = '', assetType = 'auto', mimeType = '', size = 0, visibility = 'public', description = '', etag = '', lastModified = '', ownerId }) {
     const storageKey = objectStorage.normalizeObjectKey(objectKey);
-    if (!storageKey) return null;
+    if (!storageKey || storageKey.startsWith('ops-archive/')) return null;
     const url = objectStorage.publicUrlForKey(storageKey);
     if (!url) return null;
     const normalizedMimeType = inferMimeType(storageKey, mimeType);
@@ -336,8 +343,8 @@ function streamLocalAsset(req, res, asset, metadata = {}) {
     return fs.createReadStream(target, { fd, autoClose: true }).pipe(res);
 }
 
-async function streamOssAsset(req, res, asset, metadata) {
-    if (isBrowserPreviewMedia(asset)) {
+async function streamOssAsset(req, res, asset, metadata, originFallback = false) {
+    if (isBrowserPreviewMedia(asset) && !originFallback) {
         const redirectUrl = objectStorage.aliyunV1SignatureUrl(asset.storage_key, {
             expiresSeconds: 6 * 60 * 60,
             preferPublicBase: true
@@ -563,19 +570,21 @@ router.get('/gallery/:id', optionalAuth, (req, res) => {
     }
 });
 
-router.post('/gallery/:id/like', authenticateToken,
-    createRateLimiter({ windowMs: 10 * 60 * 1000, max: 60, keyPrefix: 'gallery-like', keyGenerator: req => req.user.id }),
-    (req, res) => {
-        try {
-            const result = likeGalleryImage(req.params.id, req.user);
-            if (!result) return fail(res, 404, '图库图片不存在或未公开');
-            clearPublicGalleryCache();
-            ok(res, result, '已点赞');
-        } catch (error) {
-            console.error('Like gallery image failed:', error);
-            fail(res, 500, '点赞失败，请稍后重试');
-        }
-    });
+const galleryLikeLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 60, keyPrefix: 'gallery-like', keyGenerator: req => req.user.id });
+function updateGalleryLike(req, res) {
+    try {
+        const liking = req.method === 'POST';
+        const result = setGalleryLike(req.params.id, req.user, liking);
+        if (!result) return fail(res, 404, '图库图片不存在或未公开');
+        clearPublicGalleryCache();
+        ok(res, result, liking ? '已点赞' : '已取消点赞');
+    } catch (error) {
+        console.error('Update gallery like failed:', error);
+        fail(res, 500, '点赞操作失败，请稍后重试');
+    }
+}
+router.post('/gallery/:id/like', authenticateToken, galleryLikeLimiter, updateGalleryLike);
+router.delete('/gallery/:id/like', authenticateToken, galleryLikeLimiter, updateGalleryLike);
 
 router.post('/oss-register', authenticateAdminToken, requireAdmin, requireSuperAdmin, (req, res) => {
     try {
@@ -676,14 +685,16 @@ router.get('/local/*', optionalAuth, (req, res) => {
     }
 });
 
-router.get('/proxy/:id', optionalAuth, async (req, res) => {
+router.get(['/proxy/:id', '/gallery-fallback/:id'], optionalAuth, async (req, res) => {
     try {
         const asset = assetRepository.findAssetForAdmin(req.params.id);
         if (!asset) return fail(res, 404, '附件不存在');
         const metadata = asset.metadata || {};
         if (!canAccessAsset(req, asset)) return rejectAssetAccess(req, res);
+        const originFallback = req.path.startsWith('/gallery-fallback/');
+        if (originFallback && !hasOriginImageFallback(asset)) return fail(res, 404, 'Attachment not found');
         if (metadata.storage !== 'oss') return streamLocalAsset(req, res, asset, metadata);
-        return await streamOssAsset(req, res, asset, metadata);
+        return await streamOssAsset(req, res, asset, metadata, originFallback);
     } catch (error) {
         if (res.headersSent || res.destroyed) return;
         console.error('Proxy OSS asset failed:', error);
@@ -712,6 +723,7 @@ router.post('/', authenticateToken, async (req, res) => {
         });
         if (!asset) return fail(res, 400, '文件格式无效');
         if (targetCollection === 'gallery') clearPublicGalleryCache();
+        if (targetCollection === 'gallery') require('../services/growth-measurement').observe(req,'gallery_publish',asset.id);
         const growth = targetCollection === 'gallery' ? recordGalleryGrowth(req.user.id, asset.id) : null;
         res.json({ success: true, message: '附件已上传', data: normalizeAsset(asset, { signUrl: true }), growth });
     } catch (error) {

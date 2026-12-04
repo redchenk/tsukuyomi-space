@@ -46,7 +46,7 @@ router.post('/stream', async (req, res) => {
     heartbeat.unref?.();
     try {
         const data = await createChatCompletionStream({
-            message, conversation, apiKey, apiUrl, model, workspaceId, systemPrompt, image, tools, agentTurns, runtimeConfig, diagnostic: diagnostic === true,
+            message, conversation, apiKey, apiUrl, model, workspaceId, systemPrompt, image, tools, agentTurns, runtimeConfig, respectRefusal: req.body.respectRefusal === true, diagnostic: diagnostic === true,
             signal: controller.signal,
             onDelta: text => streamEvent(res, 'delta', { text })
         });
@@ -77,7 +77,7 @@ router.post('/', async (req, res) => {
             return res.status(400).json({ success: false, message: '消息内容不能为空' });
         }
 
-        const data = await createChatCompletion({ message, conversation, apiKey, apiUrl, model, workspaceId, systemPrompt, image, tools, agentTurns, runtimeConfig, diagnostic: diagnostic === true, signal: controller.signal });
+        const data = await createChatCompletion({ message, conversation, apiKey, apiUrl, model, workspaceId, systemPrompt, image, tools, agentTurns, runtimeConfig, respectRefusal: req.body.respectRefusal === true, diagnostic: diagnostic === true, signal: controller.signal });
         res.json({ success: true, data });
     } catch (error) {
         const statusCode = error.statusCode || 500;

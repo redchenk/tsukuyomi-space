@@ -185,32 +185,57 @@ export function applySeo({
   upsertMeta('meta[name="twitter:description"]', { name: 'twitter:description', content: pageDescription });
   upsertMeta('meta[name="twitter:image"]', { name: 'twitter:image', content: imageUrl });
 
-  if (ENGLISH_SITE && !canonicalPath.startsWith('/articles/')) {
-    const languagePath = canonicalPath;
-    upsertAlternate('en', absoluteUrl(languagePath));
-    upsertAlternate('zh-Hans', new URL(languagePath, 'https://yachiyo.hk').toString());
-    upsertAlternate('x-default', absoluteUrl(languagePath));
+  const pairedPage = !noindex && (Object.hasOwn(pageCopy, canonicalPath)
+    || /^\/wiki\/(?:characters|terms)\/[a-z0-9-]+$/.test(canonicalPath));
+  if (pairedPage) {
+    upsertAlternate('zh-Hans', new URL(canonicalPath, 'https://yachiyo.hk').href);
+    upsertAlternate('en', new URL(canonicalPath, 'https://tsukuyomi-space.com').href);
+  } else {
+    document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach(node => node.remove());
+  }
+  if (ENGLISH_SITE && pairedPage) {
+    upsertAlternate('x-default', absoluteUrl(canonicalPath));
   }
 
-  if (!structuredData) removeStructuredData('breadcrumb');
-  upsertStructuredData('page', structuredData);
+  upsertStructuredData('breadcrumb', noindex ? null : {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: SITE_NAME, item: absoluteUrl('/') },
+      ...(canonicalPath === '/' ? [] : [{ '@type': 'ListItem', position: 2, name: pageTitle, item: url }])
+    ]
+  });
+  const serverSchema = document.head.querySelector('script[data-seo-json="page"]');
+  if (!structuredData && serverSchema && !noindex) {
+    try {
+      const existing = JSON.parse(serverSchema.textContent);
+      if ((existing.url || existing.mainEntityOfPage) === url) return;
+    } catch (_) { /* Replace invalid metadata with the current page. */ }
+  }
+  upsertStructuredData('page', structuredData || (!noindex && {
+    '@context': 'https://schema.org', '@type': 'WebPage', name: fullTitle,
+    description: pageDescription, url, inLanguage: document.documentElement.lang
+  }));
 }
 
 export function applyRouteSeo(route) {
   const meta = route.meta || {};
   const english = ENGLISH_SITE ? ENGLISH_ROUTE_SEO[route.name] : null;
   const publicCopy = (ENGLISH_SITE ? englishPageCopy : pageCopy)[route.path];
+  const page = route.path === '/stage' ? Number.parseInt(route.query?.page, 10) : 1;
+  const routeTitle = publicCopy?.title || english?.[0] || meta.title || SITE_NAME;
   applySeo({
-    title: publicCopy?.title || english?.[0] || meta.title || SITE_NAME,
+    title: page > 1 ? `${routeTitle}｜${ENGLISH_SITE ? 'Page ' + Math.min(page, 10000) : '第 ' + Math.min(page, 10000) + ' 页'}` : routeTitle,
     description: publicCopy?.description || english?.[1] || meta.description || DEFAULT_DESCRIPTION,
     keywords: ENGLISH_SITE ? DEFAULT_KEYWORDS : (meta.keywords || DEFAULT_KEYWORDS),
     path: route.fullPath || route.path || '/',
-    noindex: Boolean(meta.noindex || route.path === '/access' || (route.path === '/stage' && (route.query.q || route.query.category || (route.query.sort && route.query.sort !== 'latest'))))
+    noindex: Boolean(meta.noindex || route.path === '/access' || (route.path === '/stage' && (route.query.q || route.query.category || (route.query.sort && route.query.sort !== 'featured'))))
   });
 }
 
 export function articleSeo(article, path) {
-  const title = String(article?.title || '文章').trim();
+  const search = ENGLISH_SITE ? null : article?.search;
+  const title = search?.title || String(article?.title || '文章').trim();
   const descriptionText = String(article?.excerpt || article?.content || DEFAULT_DESCRIPTION)
     .replace(/!\[[^\]]*]\([^)]+\)/g, '')
     .replace(/[#>*_`~\[\]()]/g, '')
@@ -219,7 +244,7 @@ export function articleSeo(article, path) {
     .slice(0, 170) || DEFAULT_DESCRIPTION;
   const author = article?.author_nickname || article?.author_username || SITE_NAME;
   const context = ENGLISH_SITE ? `${title}: a public ${article?.category || 'community'} article by ${author}. Read the full article, view the author and join the discussion.` : `${title}：${author}的${article?.category || '公开'}文章，可阅读正文、查看作者并参与评论。`;
-  const description = descriptionText.length < 60 ? `${descriptionText} ${context}`.slice(0, 170) : descriptionText;
+  const description = search?.description || (descriptionText.length < 60 ? `${descriptionText} ${context}`.slice(0, 170) : descriptionText);
   const image = article?.cover_image || DEFAULT_IMAGE;
   const canonicalPath = canonicalSeoPath(path);
   const url = absoluteUrl(canonicalPath);
@@ -227,6 +252,7 @@ export function articleSeo(article, path) {
   return {
     title,
     description,
+    noindex: article?.search?.noindex === true,
     keywords: tags.length ? tags : [title, article?.category, ENGLISH_SITE ? 'Tsukuyomi Space article' : '月读空间文章'].filter(Boolean),
     path,
     image,
@@ -234,16 +260,16 @@ export function articleSeo(article, path) {
     structuredData: {
       '@context': 'https://schema.org',
       '@type': 'Article',
-      headline: title,
+      headline: article?.title || title,
       description,
       image: [absoluteUrl(image)],
       datePublished: seoDate(article?.published_at || article?.created_at || article?.publish_date),
       dateModified: seoDate(article?.updated_at || article?.published_at || article?.created_at || article?.publish_date),
-      author: {
+      author: (article?.author_nickname || article?.author_username) ? {
         '@type': 'Person',
-        name: article?.author_nickname || article?.author_username || 'redchenk',
+        name: article.author_nickname || article.author_username,
         ...(article?.author_username ? { url: absoluteUrl(`/users/${encodeURIComponent(article.author_username)}`) } : {})
-      },
+      } : undefined,
       publisher: {
         '@type': 'Organization',
         name: SITE_NAME,

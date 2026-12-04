@@ -1,6 +1,7 @@
 <script setup>
 import { takeRoomEntryDraft } from "../services/roomEntryDraft.mjs";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import PaymentCenterLink from '../components/PaymentCenterLink.vue';
 import TsIcon from '../components/TsIcon.vue';
 import { apiFetch, parseResponse } from '../api/client';
 import RoomChatPanel from '../components/room/RoomChatPanel.vue';
@@ -36,6 +37,42 @@ const roomStyle = computed(() => ({ ...room.roomStyle.value, ...backdrop.style.v
 const mobileRoom = ref(window.matchMedia('(max-width: 860px)').matches);
 const desktopPanel = ref('chatPanel');
 const panelHostReady = ref(false);
+const detents = ['peek', 'half', 'full'];
+const detent = ref('peek'), dragTop = ref(null), conversationSurface = ref(null);
+let panelDrag = null, suppressDetentClick = false;
+watch(() => room.chat.messages.value.some(message => message.role === 'user'), has => {
+  if (has && detent.value === 'peek') detent.value = 'half';
+}, { immediate: true });
+function cycleDetent() {
+  if (suppressDetentClick) { suppressDetentClick = false; return; }
+  detent.value = detents[(detents.indexOf(detent.value) + 1) % detents.length];
+}
+function resizePanel(event) {
+  if (!mobileRoom.value || !event.isPrimary || event.button !== 0) return;
+  const node = conversationSurface.value;
+  panelDrag = { start: event.clientY, top: node.offsetTop, height: node.parentElement.clientHeight };
+  event.currentTarget.setPointerCapture(event.pointerId);
+}
+function dragPanel(event) {
+  if (!panelDrag) return;
+  const delta = event.clientY - panelDrag.start;
+  if (Math.abs(delta) > 8) suppressDetentClick = true;
+  dragTop.value = Math.max(68, Math.min(panelDrag.height - 220, panelDrag.top + delta));
+}
+function finishPanelDrag(event) {
+  if (!panelDrag) return;
+  if (dragTop.value !== null && event.type !== 'pointercancel') {
+    const top = dragTop.value, height = panelDrag.height;
+    detent.value = top < height * .2 ? 'full' : top < height * .42 ? 'half' : 'peek';
+  }
+  panelDrag = null; dragTop.value = null;
+}
+function panelKey(event) {
+  const index = detents.indexOf(detent.value);
+  if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  detent.value = event.key === 'Home' ? 'peek' : event.key === 'End' ? 'full' : detents[Math.max(0, Math.min(2, index + (event.key === 'ArrowUp' ? 1 : -1)))];
+}
 const helpOpen = ref(false);
 const relationshipOpen = ref(false);
 const relationshipTitle = computed(() => props.lang === 'en' ? 'Affinity' : '好感度');
@@ -197,7 +234,7 @@ watch(() => props.shareId, loadSharedConversation);
 </script>
 
 <template>
-  <main
+  <main data-ui-layout="scene"
     class="room-page room-conversation-layout"
     tabindex="-1"
     :class="{ 'room-companion-only': mobileRoom && !room.panels.activePanels.chatPanel }"
@@ -211,7 +248,10 @@ watch(() => props.shareId, loadSharedConversation);
     :style="roomStyle"
     :aria-busy="room.loading.active"
   >
-    <a class="room-home-link" :aria-label="lang === 'en' ? 'Back to home' : '返回月读'" href="/hub" @click.prevent="emit('go', '/hub')"><TsIcon name="arrowLeft" :size="18" /><span>{{ lang === 'en' ? 'Back to the moon' : '返回月读' }}</span></a>
+    <div class="room-site-links">
+      <a class="room-home-link" :aria-label="lang === 'en' ? 'Back to home' : '返回月读'" href="/hub" @click.prevent="emit('go', '/hub')"><TsIcon name="arrowLeft" :size="18" /><span>{{ lang === 'en' ? 'Back to the moon' : '返回月读' }}</span></a>
+      <PaymentCenterLink v-if="!shareId" :lang="lang" />
+    </div>
     <div class="room-backdrop" aria-hidden="true"></div>
 
     <header class="room-mobile-header">
@@ -219,36 +259,39 @@ watch(() => props.shareId, loadSharedConversation);
         <summary aria-label="房间功能"><TsIcon name="message" :size="22" /></summary>
         <nav class="room-mobile-tools" aria-label="房间功能">
           <span class="room-tools-heading">这一刻，慢慢聊</span>
-          <button v-if="!shareId" type="button" @click="openHelp"><TsIcon name="helpCircle" :size="18" /><span>开始使用与发现功能</span></button>
-          <button v-if="!shareId" class="room-relationship-trigger" type="button" :aria-expanded="relationshipOpen" @click="openRelationship"><TsIcon name="heart" :size="18" /><span>{{ relationshipTitle }}</span></button>
-          <button type="button" :disabled="mobileSessionBusy" @click="newMobileConversation"><TsIcon name="plus" :size="18" /><span>{{ room.chat.resetting.value ? '正在新建' : '新建会话' }}</span></button>
-          <button type="button" @click="showMobileHistory"><TsIcon name="undo" :size="18" /><span>查看对话开头</span></button>
-          <button v-for="button in mobileTools" :key="button.id" type="button" :aria-pressed="room.panels.activePanels[button.id]" @click="selectMobilePanel(button.id)"><TsIcon :name="button.icon" :size="18" /><span>{{ button.label }}</span></button>
-          <button type="button" :disabled="mobileSessionBusy" aria-label="结束聊天" @click="endMobileConversation"><TsIcon name="book" :size="18" /><span>结束并写日记</span></button>
-          <button type="button" @click="closeMobileTools(); room.music.toggleShell()"><TsIcon name="audioLines" :size="18" /><span>房间音乐</span></button>
-          <button type="button" @click="closeMobileTools(); emit('go', '/growth')"><TsIcon name="sparkles" :size="18" /><span>月契成长</span></button>
-          <button type="button" :aria-pressed="!room.panels.activePanels.chatPanel" @click="closeMobileTools(); room.panels.togglePanel('chatPanel')"><TsIcon :name="room.panels.activePanels.chatPanel ? 'maximize' : 'message'" :size="18" /><span>{{ room.panels.activePanels.chatPanel ? '安静陪伴' : '返回聊天' }}</span></button>
+          <button data-ui-part="navigation" v-if="!shareId" type="button" @click="openHelp"><TsIcon name="helpCircle" :size="18" /><span>开始使用与发现功能</span></button>
+          <button data-ui-part="tool" v-if="!shareId" class="room-relationship-trigger" type="button" :aria-expanded="relationshipOpen" @click="openRelationship"><TsIcon name="heart" :size="18" /><span>{{ relationshipTitle }}</span></button>
+          <button data-ui-part="navigation" type="button" :disabled="mobileSessionBusy" @click="newMobileConversation"><TsIcon name="plus" :size="18" /><span>{{ room.chat.resetting.value ? '正在新建' : '新建会话' }}</span></button>
+          <button data-ui-part="navigation" type="button" @click="showMobileHistory"><TsIcon name="undo" :size="18" /><span>查看对话开头</span></button>
+          <button data-ui-part="navigation" v-for="button in mobileTools" :key="button.id" type="button" :aria-pressed="room.panels.activePanels[button.id]" @click="selectMobilePanel(button.id)"><TsIcon :name="button.icon" :size="18" /><span>{{ button.label }}</span></button>
+          <button data-ui-part="navigation" type="button" :disabled="mobileSessionBusy" aria-label="结束聊天" @click="endMobileConversation"><TsIcon name="book" :size="18" /><span>结束并写日记</span></button>
+          <button data-ui-part="navigation" type="button" @click="closeMobileTools(); room.music.toggleShell()"><TsIcon name="audioLines" :size="18" /><span>房间音乐</span></button>
+          <button data-ui-part="navigation" type="button" @click="closeMobileTools(); emit('go', '/growth')"><TsIcon name="sparkles" :size="18" /><span>月契成长</span></button>
+          <button data-ui-part="navigation" type="button" :aria-pressed="!room.panels.activePanels.chatPanel" @click="closeMobileTools(); room.panels.togglePanel('chatPanel')"><TsIcon :name="room.panels.activePanels.chatPanel ? 'maximize' : 'message'" :size="18" /><span>{{ room.panels.activePanels.chatPanel ? '安静陪伴' : '返回聊天' }}</span></button>
         </nav>
       </details>
       <a class="room-mobile-settings" href="/room/settings" aria-label="房间设置与长期记忆" @click.prevent="emit('go', '/room/settings')"><TsIcon name="settings" :size="20" /><span>设置</span></a>
     </header>
     <RoomStage :live2d="room.live2d" :character-name="room.stageCharacterName.value" :music="room.music" :weather="room.world.weatherCard.value" :scene="backdrop.scene.value" @settings="emit('go', '/room/settings')" />
 
-    <div class="room-conversation-surface">
+    <div ref="conversationSurface" class="room-conversation-surface" :data-detent="detent" :class="{ 'is-resizing': dragTop !== null }" :style="dragTop !== null ? { '--sheet-top': `${dragTop}px` } : undefined">
+      <button data-ui-part="canvas" v-if="mobileRoom" class="room-sheet-handle" type="button" :aria-label="`${lang === 'en' ? 'Resize chat panel' : '调整聊天面板高度'} · ${detent}`" @click="cycleDetent" @keydown="panelKey" @pointerdown="resizePanel" @pointermove="dragPanel" @pointerup="finishPanelDrag" @pointercancel="finishPanelDrag"><span></span></button>
       <section class="room-companion-bar" aria-label="角色与房间工具">
-        <div class="room-companion-identity">
+        <div class="room-companion-identity" :class="{ 'is-ready': room.live2d.ready.value, 'is-offline': room.live2d.error.value }">
           <img :src="'/assets/images/wiki/entries/characters/yachiyo-tsukuyomi.webp'" alt="" width="42" height="42" data-image-bloom="subtle">
           <span class="room-companion-avatar" aria-hidden="true"></span>
           <div><h1>{{ companionName }}</h1><p :class="{ 'is-ready': room.live2d.ready.value }">{{ companionStatus }}</p></div>
         </div>
       </section>
-      <nav v-segmented class="room-desktop-tabs" role="tablist" aria-label="房间工作区">
-        <button v-for="(tab, index) in desktopTabs" :id="`room-tab-${tab.id}`" :key="tab.id" type="button" role="tab" :aria-selected="desktopPanel === tab.id" :aria-controls="tab.id === 'chatPanel' ? 'room-chat-workspace' : 'room-desktop-panel-host'" :tabindex="desktopPanel === tab.id ? 0 : -1" @click="desktopPanel = tab.id" @keydown="changeDesktopTab($event, index)">
-          <TsIcon :name="tab.icon" :size="16" /><span>{{ tab.label }}</span>
-        </button>
-        <button v-if="!shareId" type="button" aria-label="开始使用与发现功能" @click="openHelp"><TsIcon name="helpCircle" :size="18" /></button>
-        <button v-if="!shareId" class="room-relationship-trigger" type="button" :aria-label="relationshipTitle" :title="relationshipTitle" :aria-expanded="relationshipOpen" @click="openRelationship"><TsIcon name="heart" :size="18" /></button>
-        <a class="room-desktop-settings" href="/room/settings" aria-label="房间设置与长期记忆" @click.prevent="emit('go', '/room/settings')"><TsIcon name="settings" :size="18" /><span>设置</span></a>
+      <nav class="room-desktop-tabs" aria-label="房间功能">
+        <div v-segmented class="room-tabs-track" role="tablist" aria-label="房间工作区">
+          <button data-ui-part="navigation" v-for="(tab, index) in desktopTabs" :id="`room-tab-${tab.id}`" :key="tab.id" type="button" role="tab" :aria-selected="desktopPanel === tab.id" :aria-controls="tab.id === 'chatPanel' ? 'room-chat-workspace' : 'room-desktop-panel-host'" :tabindex="desktopPanel === tab.id ? 0 : -1" @click="desktopPanel = tab.id" @keydown="changeDesktopTab($event, index)">
+            <TsIcon :name="tab.icon" :size="16" /><span>{{ tab.label }}</span>
+          </button>
+        </div>
+        <button data-ui-part="tool" v-if="!shareId" class="room-desktop-help" type="button" aria-label="开始使用与发现功能" title="开始使用与发现功能" @click="openHelp"><TsIcon name="helpCircle" :size="18" /></button>
+        <button data-ui-part="tool" v-if="!shareId" class="room-relationship-trigger" type="button" :aria-label="relationshipTitle" :title="relationshipTitle" :aria-expanded="relationshipOpen" @click="openRelationship"><TsIcon name="heart" :size="18" /></button>
+        <a class="room-desktop-settings" href="/room/settings" aria-label="房间设置与长期记忆" title="房间设置与长期记忆" @click.prevent="emit('go', '/room/settings')"><TsIcon name="settings" :size="18" /></a>
       </nav>
       <div id="room-chat-workspace" v-show="mobileRoom || desktopPanel === 'chatPanel'" class="room-chat-workspace" :role="mobileRoom ? undefined : 'tabpanel'" :aria-labelledby="mobileRoom ? undefined : 'room-tab-chatPanel'">
         <RoomChatPanel

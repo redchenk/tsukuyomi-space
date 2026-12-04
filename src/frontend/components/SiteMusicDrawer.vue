@@ -1,18 +1,20 @@
 <script setup>
+import { dismissMenu } from '../runtime/menuMotion';
 import { computed } from 'vue';
-import { useModalDialog } from '../composables/useModalDialog';
+import MobileSheet from './MobileSheet.vue';
 import TsIcon from './TsIcon.vue';
 import SiteMusicLibrary from './SiteMusicLibrary.vue';
 import '../styles/jingyue/music.css';
 const props = defineProps({ music: { type: Object, required: true }, lang: { type: String, default: 'zh' } });
 const tr = (zh, en, ja = zh) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
+function closeMusic(event) {
+  dismissMenu(event.currentTarget.closest('dialog'), () => props.music.toggleShell());
+}
 const active = computed(() => props.music.playing.value || props.music.playPending.value);
-const dialog = useModalDialog(() => props.music.drawer.open);
-function closeBackdrop(event) { if (event.target === dialog.value) props.music.toggleShell(); }
 </script>
 
 <template>
-  <dialog ref="dialog" class="site-music-drawer" aria-label="音乐播放器" @cancel.prevent="music.toggleShell()" @click="closeBackdrop">
+  <MobileSheet :open="music.drawer.open" class="site-music-drawer" :title="tr('音乐播放器', 'Music player', '音楽プレーヤー')" @close="music.toggleShell()">
     <section class="site-music-panel"  aria-label="Music player">
       <div class="site-music-summary">
         <div
@@ -43,10 +45,10 @@ function closeBackdrop(event) { if (event.target === dialog.value) props.music.t
         </div>
 
         <div class="site-music-quick-actions">
-          <button class="site-music-play" type="button" :aria-label="active ? 'Pause music' : 'Play music'" @click.stop="music.togglePlay">
+          <button data-ui-part="media" class="site-music-play" type="button" :aria-label="active ? 'Pause music' : 'Play music'" @click.stop="music.togglePlay">
             <TsIcon :name="active ? 'pause' : 'play'" :size="17" :stroke-width="2.4" />
           </button>
-          <button class="site-music-handle" type="button" :aria-expanded="music.drawer.open ? 'true' : 'false'" :aria-label="music.drawer.open ? 'Collapse music drawer' : 'Expand music drawer'" @click="music.toggleShell">
+          <button data-ui-part="media" class="site-music-handle" type="button" :aria-expanded="music.drawer.open ? 'true' : 'false'" :aria-label="music.drawer.open ? 'Collapse music drawer' : 'Expand music drawer'" @click="music.toggleShell">
             <TsIcon name="x" :size="17" :stroke-width="2.4" />
             <span class="sr-only">{{ music.drawer.open ? 'Collapse music drawer' : 'Expand music drawer' }}</span>
           </button>
@@ -73,19 +75,19 @@ function closeBackdrop(event) { if (event.target === dialog.value) props.music.t
         </div>
 
         <div class="site-music-controls">
-          <button class="panel-btn music-icon-btn" type="button" aria-label="Previous" @click="music.prev">
+          <button data-ui="secondary" class="panel-btn music-icon-btn" type="button" aria-label="Previous" @click="music.prev">
             <TsIcon name="skipBack" :size="17" />
           </button>
-          <button class="panel-btn music-icon-btn site-music-main-control" type="button" :aria-label="active ? 'Pause music' : 'Play music'" @click.stop="music.togglePlay">
+          <button data-ui-part="media" class="panel-btn music-icon-btn site-music-main-control" type="button" :aria-label="active ? 'Pause music' : 'Play music'" @click.stop="music.togglePlay">
             <TsIcon :name="active ? 'pause' : 'play'" :size="17" :stroke-width="2.4" />
           </button>
-          <button class="panel-btn music-icon-btn" type="button" aria-label="Next" @click="music.next">
+          <button data-ui="secondary" class="panel-btn music-icon-btn" type="button" aria-label="Next" @click="music.next">
             <TsIcon name="skipForward" :size="17" />
           </button>
-          <button class="music-mini-btn site-music-mini-btn" :class="{ 'is-active': music.drawer.volume }" type="button" aria-label="Volume" @click.stop="music.toggleDrawer('volume')">
+          <button data-ui-part="media" class="music-mini-btn site-music-mini-btn" :class="{ 'is-active': music.drawer.volume }" type="button" aria-label="Volume" @click.stop="music.toggleDrawer('volume')">
             <TsIcon name="volume" :size="17" />
           </button>
-          <button class="music-mini-btn site-music-mini-btn" :class="{ 'is-active': music.drawer.playlist }" type="button" aria-label="Playlist" @click.stop="music.toggleDrawer('playlist')">
+          <button data-ui-part="media" class="music-mini-btn site-music-mini-btn" :class="{ 'is-active': music.drawer.playlist }" type="button" aria-label="Playlist" @click.stop="music.toggleDrawer('playlist')">
             <TsIcon name="list" :size="17" />
           </button>
         </div>
@@ -103,25 +105,25 @@ function closeBackdrop(event) { if (event.target === dialog.value) props.music.t
           </span>
         </label>
 
-        <div v-if="music.drawer.volume" class="music-drawer site-music-subdrawer site-music-volume-drawer" data-material="popover">
+        <MenuTransition><div v-if="music.drawer.volume" class="music-drawer site-music-subdrawer site-music-volume-drawer" data-material="popover">
           <div class="music-volume-inline site-music-volume-inline">
             <TsIcon name="volume" :size="15" />
             <input :value="music.volume.value" type="range" min="0" max="1" step="0.01" aria-label="Volume" @input="music.setVolume($event.target.value)">
             <strong>{{ Math.round(music.volume.value * 100) }}%</strong>
           </div>
-        </div>
+        </div></MenuTransition>
 
-        <div v-if="music.drawer.playlist" class="music-drawer site-music-subdrawer site-music-playlist-drawer" data-material="popover">
+        <MenuTransition><div v-if="music.drawer.playlist" class="music-drawer site-music-subdrawer site-music-playlist-drawer" data-material="popover">
           <div class="music-select-wrap">
             <select :value="music.trackIndex.value" aria-label="Track" @change="music.loadTrack(Number($event.target.value), { play: music.playing.value })">
               <option v-for="(track, index) in music.tracks" :key="track.file || track.id" :value="index">{{ String(index + 1).padStart(2, '0') }} - {{ track.title }}</option>
             </select>
             <TsIcon name="chevronDown" :size="14" />
           </div>
-        </div>
+        </div></MenuTransition>
         <p v-if="music.loading.value || music.playbackError.value || music.preview.value" class="music-playback-status" role="status">{{ music.loading.value ? '正在准备音频…' : music.playbackError.value || '当前为网易云试听片段' }}</p>
         <SiteMusicLibrary :music="music" :lang="lang" />
       </div>
     </section>
-  </dialog>
+  </MobileSheet>
 </template>

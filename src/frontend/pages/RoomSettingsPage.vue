@@ -1,4 +1,9 @@
 <script setup>
+import TsIconButton from '../components/TsIconButton.vue';
+import TsButton from '../components/TsButton.vue';
+import { withRequestTimeout } from '../utils/requestTimeout.mjs';
+import { deepseek, deepseekRequest } from '../services/room/roomDeepseek.mjs';
+import DeepseekTariff from '../components/DeepseekTariff.vue';
 import { roomSettingsNavigation, roomSettingsSearch } from '../constants/room/settingsNavigation';
 import RoomDialogueSettings from '../components/room/RoomDialogueSettings.vue';
 import { readJson, writeJson } from '../services/room/roomStorage';
@@ -77,7 +82,7 @@ const LLM_PRESETS = {
   openaiChat: { label: 'OpenAI Chat', apiUrl: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini' },
   claude: { label: 'Claude (Anthropic)', apiUrl: 'https://api.anthropic.com/v1/messages', model: 'claude-opus-5-5' },
   openrouter: { label: 'OpenRouter', apiUrl: 'https://openrouter.ai/api/v1/chat/completions', model: 'openai/gpt-5.2' },
-  deepseek: { label: 'DeepSeek', apiUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-v4-flash' },
+  deepseek: { label: 'DeepSeek', apiUrl: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash' },
   kimi: { label: 'Kimi', apiUrl: 'https://api.moonshot.cn/v1/chat/completions', model: 'kimi-k2.6' },
   zhipu: { label: '智谱 GLM', apiUrl: 'https://open.bigmodel.cn/api/paas/v4/chat/completions', model: 'glm-5.1' },
   siliconflow: { label: 'SiliconFlow', apiUrl: 'https://api.siliconflow.cn/v1/chat/completions', model: 'deepseek-ai/DeepSeek-V3' },
@@ -168,7 +173,11 @@ const setupLlmMode = ref('ollama');
 const officialSupply = reactive({ dashboard: null });
 const llmModeDrafts = new Map();
 const officialSelectedModel = computed(() => officialSupply.dashboard?.models.find(item => item.id === llm.model));
-function openSettingsMusic() { window.dispatchEvent(new CustomEvent('tsukuyomi:music-open')); }
+function openSettingsMusic(event) {
+  // Safari does not focus buttons on tap; retain the opener for modal dismissal.
+  event.currentTarget.focus({ preventScroll: true });
+  window.dispatchEvent(new CustomEvent('tsukuyomi:music-open'));
+}
 function officialMoney(atoms) { return Number(atoms || 0) / 1e9; }
 const setupCloudProvider = ref('openaiChat');
 const route = useRoute();
@@ -266,7 +275,7 @@ let toastTimer = 0;
 let modelNoticeTimer = 0;
 
 const model = reactive({ scale: 100, xOffset: 0, yOffset: 0 });
-const llm = reactive({ apiUrl: '', apiKey: '', model: '', useProxy: false, visionMode: 'auto', systemPrompt: '', catalogWorkspaceId: '', runtimeConfig: {} });
+const llm = reactive({ apiUrl: '', apiKey: '', model: '', useProxy: false, deepseekApps: false, visionMode: 'auto', systemPrompt: '', catalogWorkspaceId: '', runtimeConfig: {} });
 const selectedModelDeclaration = computed(() => modelCatalog.models.find(item => item.nativeId === llm.model)?.capabilities);
 const tts = reactive({ ...ONECLICK_TTS_DEFAULTS });
 const officialTtsStatus = ref({ online: false });
@@ -806,8 +815,10 @@ async function refreshMemoryChoice(force = false) {
     memoryChoice.visible = force || Boolean(guestRows.length && readMemorySource(accountId).fingerprint !== fingerprint);
     memoryChoice.loading = false;
     if (!memoryChoice.visible) return;
-    const response = await authFetch(noStoreUrl('/api/room/memory/status'), { headers: memoryAuthHeaders(), cache: 'no-store', signal: AbortSignal.timeout(8000) });
-    const result = await parseResponse(response);
+    const { response, result } = await withRequestTimeout(async signal => {
+      const response = await authFetch(noStoreUrl('/api/room/memory/status'), { headers: memoryAuthHeaders(), cache: 'no-store', signal });
+      return { response, result: await parseResponse(response) };
+    }, { timeoutMs: 8000 });
     if (requestId !== memoryChoiceRequestId || String(getSession()?.user?.id || '') !== accountId || memoryPageDisposed) return;
     memoryChoice.cloudCount = response.ok && result.success ? Number(result.data?.count || 0) : null;
     if (response.ok && result.success) memoryContentLimit.value = Number(result.data?.maxContentLength) || 12000;
@@ -1426,13 +1437,14 @@ function loadSettings() {
   model.xOffset = Number(modelSettings.xOffset || 0);
   model.yOffset = Number(modelSettings.yOffset || 0);
 
-  Object.assign(llm, { apiUrl: '', apiKey: '', model: '', useProxy: false, visionMode: 'auto', systemPrompt: '', catalogWorkspaceId: '', runtimeConfig: {}, ...readJson('roomLLMSettings', {}) });
+  Object.assign(llm, { apiUrl: '', apiKey: '', model: '', useProxy: false, deepseekApps: false, visionMode: 'auto', systemPrompt: '', catalogWorkspaceId: '', runtimeConfig: {}, ...readJson('roomLLMSettings', {}) });
   if (isOllamaApi(llm.apiUrl)) {
     llm.apiUrl = normalizeOllamaUrl(llm.apiUrl);
     llm.useProxy = false;
     if (!llm.model) llm.model = 'qwen2.5:7b';
   }
   Object.assign(tts, { ...initialTtsSettings, ...readJson('roomTTSSettings', {}) });
+  if (tts.provider === 'official' && tts.officialFishModel) tts.officialFishModel = fishAudio.officialModel(tts.officialFishModel);
   if (tts.provider === 'gpt-sovits') {
     if (!tts.apiUrl) tts.apiUrl = defaultTtsUrl('gpt-sovits');
     tts.useProxy = ttsUsesProxy(tts);
@@ -1751,6 +1763,7 @@ function normalizedLLMSettings() {
     apiKey: needsApiKey ? String(llm.apiKey || '').trim() : '',
     model: modelName,
     useProxy: needsApiKey ? Boolean(llm.useProxy) : false,
+    deepseekApps: Boolean(llm.deepseekApps),
     visionMode: ['auto', 'llm', 'mcp'].includes(llm.visionMode) ? llm.visionMode : 'auto',
     systemPrompt: String(llm.systemPrompt || '').trim(),
     catalogWorkspaceId: String(llm.catalogWorkspaceId || '').trim(),
@@ -1780,6 +1793,7 @@ function saveLLM(showDialog = true) {
     apiKey: settings.apiKey,
     model: settings.model,
     useProxy: settings.useProxy,
+    deepseekApps: settings.deepseekApps,
     visionMode: settings.visionMode,
     systemPrompt: settings.systemPrompt,
     catalogWorkspaceId: settings.catalogWorkspaceId,
@@ -1820,7 +1834,8 @@ async function testLLM() {
     showToast('请先填写 LLM API Key', 'error');
     return;
   }
-  const requestUrl = settings.useProxy ? apiUrl('/api/chat') : normalizeChatUrl(settings.apiUrl, settings.model);
+  const useDeepseek = deepseek.supported(settings) && (!isOfficialRoomApi(settings.apiUrl) || officialSelectedModel.value?.capabilities?.apps);
+  const requestUrl = useDeepseek ? deepseek.endpoint(settings) : settings.useProxy ? apiUrl('/api/chat') : normalizeChatUrl(settings.apiUrl, settings.model);
   const requestFetch = settings.useProxy
     ? (options) => apiFetch('/api/chat', options)
     : (options) => fetchWithLocalOllamaGuidance(requestUrl, options);
@@ -1829,7 +1844,7 @@ async function testLLM() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
   try {
-    const response = await requestFetch({
+    const response = useDeepseek ? await deepseekRequest(settings, '/chat/completions', { signal: controller.signal, body: { ...deepseek.buildRequest({ settings, message: '请只回复：连接成功', stream: false, features: { readUrl: false } }), max_tokens: 120 } }) : await requestFetch({
       method: 'POST',
       signal: controller.signal,
       headers: settings.useProxy ? { 'Content-Type': 'application/json' } : chatRequestHeaders(settings.apiUrl, settings.apiKey, settings.model, settings.catalogWorkspaceId),
@@ -2356,8 +2371,8 @@ function saveMCP(showDialog = true) {
     try {
       if (!endpoint) throw new Error();
       validateMcpEndpoint(endpoint);
-    } catch (_) {
-      showToast('请填写有效的 MCP 端点，或关闭 MCP', 'error');
+    } catch (error) {
+      showToast(error.code === 'MCP_CSP' ? error.message : '请填写有效的 MCP 端点，或关闭 MCP', 'error');
       return false;
     }
   }
@@ -2495,17 +2510,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="page room-settings-page" :class="{ 'settings-overview': activeSection === 'overview', 'has-savebar': activeSection !== 'overview' || hasUnsavedSettings }">
-    <header class="settings-page-heading">
+  <main data-ui-layout="workspace" class="page room-settings-page" :class="{ 'settings-overview': activeSection === 'overview', 'has-savebar': activeSection !== 'overview' || hasUnsavedSettings }">
+    <header class="settings-page-heading ui-page-header">
       <div>
         <nav class="settings-breadcrumb" aria-label="当前位置">
           <a href="/room" @click.prevent="emit('go', '/room')">私人居所</a
           ><TsIcon name="chevronRight" :size="14" /><span>房间设置</span>
         </nav>
-        <h1>房间设置</h1>
+        <h1 class="ui-page-title">房间设置</h1>
         <p>让房间更合你的心意。</p>
       </div>
-      <div class="settings-heading-actions"><button class="ghost-btn" type="button" aria-label="打开音乐" @click="openSettingsMusic"><TsIcon name="audioLines" :size="18" /></button>
+      <div class="settings-heading-actions ui-actions"><TsIconButton :label="$ui('打开音乐')" icon="audioLines" @click="openSettingsMusic" />
       <a class="ghost-btn" href="/room" @click.prevent="emit('go', '/room')"
         ><TsIcon name="arrowLeft" :size="17" />返回房间</a
       >
@@ -2579,11 +2594,11 @@ onBeforeUnmount(() => {
         class="settings-navigation"
         :class="{ 'is-open': mobileSectionsOpen }"
       >
-        <button class="settings-nav-button" :class="{ active: activeSection === 'overview' }" type="button" @click="selectSettingsSection('overview')"><TsIcon name="grid" :size="18" />全部设置</button>
+        <button data-ui-part="navigation" class="settings-nav-button" :class="{ active: activeSection === 'overview' }" type="button" @click="selectSettingsSection('overview')"><TsIcon name="grid" :size="18" />全部设置</button>
         <nav aria-label="设置分类">
           <section v-for="group in filteredSettingsGroups" :key="group.label">
             <h2>{{ group.label }}</h2>
-            <button
+            <button data-ui-part="navigation"
               v-for="item in group.items"
               :key="item.id"
               type="button"
@@ -2631,12 +2646,12 @@ onBeforeUnmount(() => {
       >
         <section v-if="settingsSearch.trim()" class="settings-results room-settings-card" aria-label="搜索结果">
           <p v-if="!searchResults.length">没有匹配的设置，试试“语音”或“密钥”。</p>
-          <button v-for="item in searchResults" :key="item.label" type="button" @click="openSearchResult(item)"><span><strong>{{ $ui(item.label) }}</strong><small>{{ $ui(settingsNavigation.find(section => section.id === item.section).label) }}</small></span><TsIcon name="arrowRight" :size="18" /></button>
+          <button data-ui-part="row" v-for="item in searchResults" :key="item.label" type="button" @click="openSearchResult(item)"><span><strong>{{ $ui(item.label) }}</strong><small>{{ $ui(settingsNavigation.find(section => section.id === item.section).label) }}</small></span><TsIcon name="arrowRight" :size="18" /></button>
         </section>
         <section v-show="activeSection === 'overview' && !settingsSearch.trim()" class="settings-home" aria-label="设置总览">
           <div class="settings-home-intro"><span class="settings-eyebrow">YOUR ROOM</span><h2>从这里开始</h2><p>八类设置，随时找到你想调整的地方。</p></div>
           <div class="settings-category-grid">
-            <button v-for="item in settingsNavigation" :key="item.id" class="settings-category-card" type="button" :aria-label="$ui(item.label)" @click="selectSettingsSection(item.id)">
+            <button data-ui-part="row" v-for="item in settingsNavigation" :key="item.id" class="settings-category-card" type="button" :aria-label="$ui(item.label)" @click="selectSettingsSection(item.id)">
               <span class="settings-category-icon"><TsIcon :name="item.icon" :size="22" /></span>
               <span><strong>{{ $ui(item.label) }}</strong><small>{{ $ui(item.summary) }}</small></span>
               <span v-if="sectionDirty(item.id)" class="settings-unsaved-mark" aria-label="有未保存修改"></span><TsIcon v-else name="chevronRight" :size="16" />
@@ -2702,13 +2717,14 @@ onBeforeUnmount(() => {
                 每百万 Token：输入 ¥{{ officialMoney(officialSelectedModel.price.rates_per_million_money_atoms.input_uncached) }}，缓存输入 ¥{{ officialMoney(officialSelectedModel.price.rates_per_million_money_atoms.input_cached) }}，输出 ¥{{ officialMoney(officialSelectedModel.price.rates_per_million_money_atoms.output) }}。按实际用量结算，测试连接也会产生用量。
               </p>
               <p v-if="officialSelectedModel">单次输出上限 {{ officialSelectedModel.max_output_tokens }} Token；{{ officialSelectedModel.capabilities?.vision ? '支持文字、图片与工具调用。图片会自动压缩，按实际 Token 用量计费。' : '支持文字聊天和工具调用；图片请配合 MCP 识图。' }}</p>
+              <DeepseekTariff v-if="officialSelectedModel" :model="officialSelectedModel" />
               <div class="settings-official-links">
                 <a class="ghost-btn compact" href="/payments" @click.prevent="emit('go', '/payments')">支付中心</a>
                 <a v-if="!officialSupply.dashboard && !modelCatalog.loading" class="ghost-btn compact" href="/login?redirect=%2Froom%2Fsettings">登录账号</a>
               </div>
             </div>
           </div>
-          <div v-if="setupLlmMode === 'cloud'" class="settings-field">
+          <div v-if="setupLlmMode === 'cloud'" class="settings-field ui-field-group">
             <div class="settings-field-title">
               <span>服务商</span><small>选择后自动填写接口地址</small>
             </div>
@@ -2752,7 +2768,7 @@ onBeforeUnmount(() => {
                   :size="16"
                 />
               </button>
-              <select
+              <select class="ui-field"
                 aria-label="更多服务商"
                 :value="''"
                 @change="applyAdvancedLlmPreset($event.target.value)"
@@ -2788,7 +2804,7 @@ onBeforeUnmount(() => {
               </select>
             </div>
           </div>
-          <div v-if="setupLlmMode === 'cloud'" class="settings-field">
+          <div v-if="setupLlmMode === 'cloud'" class="settings-field ui-field-group">
             <label for="settings-llm-key"
               >API 密钥 <small>API Key</small></label
             >
@@ -2818,7 +2834,7 @@ onBeforeUnmount(() => {
               />密钥保存在当前浏览器，调用时发送给所选服务。
             </p>
           </div>
-          <div class="settings-field">
+          <div class="settings-field ui-field-group">
             <div class="settings-field-title">
               <label for="settings-llm-model">模型 <small>Model</small></label
               ><button
@@ -2832,11 +2848,11 @@ onBeforeUnmount(() => {
                 }}
               </button>
             </div>
-            <select v-if="setupLlmMode === 'site'" id="settings-llm-model" v-model="llm.model" :disabled="modelCatalog.loading || !modelCatalog.models.length">
+            <select class="ui-field" v-if="setupLlmMode === 'site'" id="settings-llm-model" v-model="llm.model" :disabled="modelCatalog.loading || !modelCatalog.models.length">
               <option value="">{{ modelCatalog.loading ? '正在加载站内模型…' : '请选择站内模型' }}</option>
               <option v-for="option in modelCatalog.models" :key="option.id" :value="option.id">{{ option.label }}</option>
             </select>
-            <input v-else autocomplete="off" name="room-setting-llm-model"
+            <input class="ui-field" v-else autocomplete="off" name="room-setting-llm-model"
               id="settings-llm-model"
               v-model="llm.model"
               type="text"
@@ -2925,6 +2941,8 @@ onBeforeUnmount(() => {
                   :disabled="llmProviderKey === 'ollama' || setupLlmMode === 'site'"
                 />使用服务器受限代理</label
               >
+              <label v-if="setupLlmMode !== 'site' && setupLlmMode !== 'ollama'" class="check-row"><input v-model="llm.deepseekApps" type="checkbox" />自定义网关支持 DeepSeek 应用接口</label>
+              <p v-if="llm.deepseekApps && setupLlmMode !== 'site'" class="field-hint">网关须支持 DeepSeek 文件、搜索、OCR 和语音识别接口；自定义网关使用浏览器直连。DeepSeek 官方地址自动启用。</p>
               <p v-if="setupLlmMode === 'site'" class="field-hint">站内直供通过当前网站安全连接，使用登录 Cookie 验证身份。</p>
               <p v-else class="field-hint">
                 关闭时由浏览器直连服务商；开启时请求经过本站后端，仅支持已允许的服务商。Ollama
@@ -3021,7 +3039,7 @@ onBeforeUnmount(() => {
           /></label>
           <p v-if="tts.enabled && isOneclickApiUrl(tts.apiUrl)" class="field-hint">八千代一键包已自动连接，可以直接朗读。请保持启动器运行。</p>
           <div class="tts-source-tabs" role="group" aria-label="语音来源">
-            <button v-for="source in [{ id: 'official', label: '站内直供' }, { id: 'personal', label: '个人 API' }, { id: 'local', label: '本机语音' }]" :key="source.id" type="button" :aria-pressed="ttsSourceGroup === source.id" @click="ttsSourceGroup = source.id">{{ $ui(source.label) }}</button>
+            <button data-ui="choice" v-for="source in [{ id: 'official', label: '站内直供' }, { id: 'personal', label: '个人 API' }, { id: 'local', label: '本机语音' }]" :key="source.id" type="button" :aria-pressed="ttsSourceGroup === source.id" @click="ttsSourceGroup = source.id">{{ $ui(source.label) }}</button>
           </div>
           <OfficialTtsStatus v-if="activeSection === 'tts'" :compact="true" :engine="tts.officialEngine" @status="officialTtsStatus = $event" />
           <div class="settings-section-fields">
@@ -3189,9 +3207,9 @@ onBeforeUnmount(() => {
               role="switch"
               aria-label="开启长期记忆"
           /></label>
-          <div class="settings-field">
+          <div class="settings-field ui-field-group">
             <label for="room-memory-retrieval-limit">每轮记忆参考上限
-              <input id="room-memory-retrieval-limit" v-model.number="memory.retrievalLimit"
+              <input class="ui-field" id="room-memory-retrieval-limit" v-model.number="memory.retrievalLimit"
                 type="number" min="1" :max="MAX_MEMORY_RETRIEVAL_LIMIT" step="1"
                 :disabled="!memory.enabled" />
               <small>{{ uiText('可设置 1 至 {0} 条。实际参考数量取决于相关性和上下文长度；上限越大，每条片段可能越短。', [MAX_MEMORY_RETRIEVAL_LIMIT]) }}</small>
@@ -3397,7 +3415,7 @@ onBeforeUnmount(() => {
                   <summary>评分依据</summary>
                   <p v-for="(fact,index) in item.metadata.analysis.evidence" :key="index">{{ ({identity:'身份信息', safety:'健康与安全', preference:'长期偏好', commitment:'计划与约定', temporary:'临时情况', casual:'日常交流'}[fact.reason] || '对话证据') }}：{{ fact.quote }}（{{ ({explicit:'直接陈述', correction:'明确更正', tentative:'尚不确定', hypothetical:'假设或引述', quoted:'第三方引述'}[fact.modality] || '证据') }}）</p>
                 </details>
-                <button
+                <button data-ui="quiet"
                   class="memory-expand-btn"
                   type="button"
                   @click="toggleMemoryContent(item)"
@@ -3619,7 +3637,7 @@ onBeforeUnmount(() => {
                     : ''
                 }}
               </p>
-              <button
+              <button data-ui="quiet"
                 v-if="item.content.length > 160"
                 class="memory-expand-btn"
                 type="button"
@@ -3676,15 +3694,15 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <div class="form-grid">
-            <label
+            <label class="settings-range"
               >模型大小 <strong>{{ model.scale }}%</strong
               ><input v-model="model.scale" type="range" min="60" max="160"
             /></label>
-            <label
+            <label class="settings-range"
               >水平位置 <strong>{{ model.xOffset }} px</strong
               ><input v-model="model.xOffset" type="range" min="-240" max="240"
             /></label>
-            <label
+            <label class="settings-range"
               >垂直位置 <strong>{{ model.yOffset }} px</strong
               ><input v-model="model.yOffset" type="range" min="-180" max="180"
             /></label>
@@ -3957,7 +3975,7 @@ onBeforeUnmount(() => {
             /></label>
             <p class="field-hint">
               已启用的搜索与当前图片理解支持模型自主调用，每轮最多 3 次模型请求、4 次工具执行。
-              自定义服务可选 Streamable HTTP，支持初始化、会话头及 JSON/SSE 响应；需要服务允许浏览器 CORS。
+              自定义服务可选 Streamable HTTP，支持初始化、会话头及 JSON/SSE 响应；需要服务允许浏览器 CORS。本机 HTTP 支持 localhost 或 127.0.0.1 的 8790、11434 端口，其他端点请使用 HTTPS。
               REST 桥接保留原 meta.auth 格式；Token Plan 使用本站受限桥接 /api/mcp/token-plan。
               工具失败不会当作成功结果，回复不会在工具调用阶段提前保存。
 
@@ -4038,7 +4056,7 @@ onBeforeUnmount(() => {
                 </option>
               </select>
             </label>
-            <label
+            <label class="settings-range"
               >恢复时间 <strong>{{ live2dTest.durationMs }}ms</strong
               ><input
                 v-model="live2dTest.durationMs"
@@ -4196,11 +4214,11 @@ onBeforeUnmount(() => {
     <footer v-else-if="activeSection !== 'overview' || hasUnsavedSettings" class="settings-savebar settings-compact-savebar">
       <div class="settings-savebar-inner">
         <span class="settings-save-state" role="status"><TsIcon :name="hasUnsavedSettings ? 'penLine' : 'check'" :size="16" />{{ hasUnsavedSettings ? '未保存' : '已保存' }}</span>
-        <div class="button-row"><button class="ghost-btn settings-discard" type="button" :disabled="!hasUnsavedSettings || savingSettings || memorySavePending" @click="discardSettings">撤销</button><button class="primary-btn" type="button" :disabled="!hasUnsavedSettings || savingSettings || memorySavePending || memoryChoice.pending" @click="saveAllSettings">{{ savingSettings ? '保存中…' : '保存修改' }}</button></div>
+        <div class="button-row"><button class="ghost-btn settings-discard" type="button" :disabled="!hasUnsavedSettings || savingSettings || memorySavePending" @click="discardSettings">撤销</button><TsButton variant="primary" type="button" :loading="savingSettings" :disabled="!hasUnsavedSettings || memorySavePending || memoryChoice.pending" @click="saveAllSettings">保存修改</TsButton></div>
       </div>
     </footer>
     <Teleport to="body">
-      <div v-if="leaveDialog" class="room-test-modal" role="dialog" aria-modal="true" aria-label="保存修改后离开？" @keydown="handleLeaveKey" @click.self="finishLeave('stay')"><section ref="leaveCard" class="room-test-modal-card"><h2>保存修改后离开？</h2><p>所有分类的未保存修改会一起处理。</p><div class="button-row"><button class="ghost-btn" type="button" :disabled="savingSettings" @click="finishLeave('stay')">继续编辑</button><button class="ghost-btn" type="button" :disabled="savingSettings" @click="finishLeave('discard')">放弃并离开</button><button class="primary-btn" type="button" :disabled="savingSettings" @click="finishLeave('save')">保存并离开</button></div></section></div>
+      <div v-if="leaveDialog" class="room-test-modal" role="dialog" aria-modal="true" aria-label="保存修改后离开？" @keydown="handleLeaveKey" @click.self="finishLeave('stay')"><section ref="leaveCard" class="room-test-modal-card"><h2>保存修改后离开？</h2><p>所有分类的未保存修改会一起处理。</p><div class="button-row ui-modal-footer"><button class="ghost-btn" type="button" :disabled="savingSettings" @click="finishLeave('stay')">继续编辑</button><button class="ghost-btn" type="button" :disabled="savingSettings" @click="finishLeave('discard')">放弃并离开</button><button class="primary-btn" type="button" :disabled="savingSettings" @click="finishLeave('save')">保存并离开</button></div></section></div>
       <div
         v-if="testDialog.visible"
         class="room-test-modal"

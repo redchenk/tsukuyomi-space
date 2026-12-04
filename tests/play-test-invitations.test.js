@@ -52,7 +52,7 @@ test('one SMTP acceptance records sent and marks invited; retries and separate p
  assert.deepEqual(deliveries,['once@example.test']);
  assert.equal((await api(id,'invite',payload(p))).data.alreadySent,true);
  const fresh=(await api(id,'invitation-preview')).data;assert.equal((await api(id,'invite',payload(fresh))).data.alreadySent,true);assert.equal(deliveries.length,1);
- const persisted=new (require('better-sqlite3'))(config.dbPath,{readonly:true});assert.equal(persisted.prepare('SELECT status FROM play_test_invitations WHERE application_id=?').get(id).status,'sent');persisted.close();
+ const persisted=(db.dialect === 'postgres' ? new (require('../backend/db/postgres/connection').PostgresConnection)(process.env.DATABASE_URL) : new (require('better-sqlite3'))(config.dbPath,{readonly:true}));assert.equal(persisted.prepare('SELECT status FROM play_test_invitations WHERE application_id=?').get(id).status,'sent');persisted.close();
 });
 test('legacy manual registration can send exactly one invitation when explicitly requested',async()=>{
  const p=(await api('legacy','invitation-preview')).data;assert.equal((await api('legacy','invite',payload(p))).data.delivery.status,'sent');assert.equal(deliveries.filter(x=>x==='legacy@example.test').length,1);
@@ -104,7 +104,7 @@ test('only super admins can save validated invitation URLs; persistence and conc
  }
  assert.equal((await api('invitation-settings','',{actionUrl:closedUrl,previousActionUrl:'old'})).status,409);
  const saved=await saveLink(' '+closedUrl+'/?hl=zh-CN ');assert.equal(saved.status,200);assert.equal(saved.data.actionUrl,closedUrl);assert.equal(saved.data.track,'closed');
- const persisted=new (require('better-sqlite3'))(config.dbPath,{readonly:true});assert.equal(persisted.prepare('SELECT invitation_url FROM play_test_settings').get().invitation_url,closedUrl);persisted.close();
+ const persisted=(db.dialect === 'postgres' ? new (require('../backend/db/postgres/connection').PostgresConnection)(process.env.DATABASE_URL) : new (require('better-sqlite3'))(config.dbPath,{readonly:true}));assert.equal(persisted.prepare('SELECT invitation_url FROM play_test_settings').get().invitation_url,closedUrl);persisted.close();
  assert.deepEqual(require('../backend/services/play-testing').settings(),publicBefore);
  await saveLink(content.actionUrl);
 });

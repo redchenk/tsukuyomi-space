@@ -13,7 +13,7 @@ const CONTENT_SECURITY_POLICY = [
     "img-src 'self' data: blob: https: http://localhost:9880 http://127.0.0.1:9880",
     "font-src 'self' data:",
     "media-src 'self' data: blob: https: http://localhost:9880 http://127.0.0.1:9880",
-    "connect-src 'self' https: wss: http://localhost:11434",
+    "connect-src 'self' https: wss: http://localhost:11434 http://127.0.0.1:11434 http://localhost:8790 http://127.0.0.1:8790",
     "frame-src https:",
     "frame-ancestors 'self'",
     "form-action 'self'",
@@ -29,7 +29,7 @@ function securityHeaders(req, res, next) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(self)');
     res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
     res.setHeader('Origin-Agent-Cluster', '?1');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');

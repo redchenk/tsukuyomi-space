@@ -72,11 +72,14 @@ test('historical ranges keep today separate and completed late requests stay on 
     assert.equal(report.rows[0].date, '2026-10-29'); assert.equal(report.from, '2026-09-30');
 });
 test('reporting is read-only, does not leak identities or fingerprints, and uses an indexed date range', () => {
-    const before = db.prepare('SELECT total_changes() n').get().n;
+    const pg = db.dialect === 'postgres';
+    if (pg) db.query('BEGIN READ ONLY');
+    const before = pg ? null : db.prepare('SELECT total_changes() n').get().n;
     const result = JSON.stringify(dailyUsage({ days: '90', now }));
-    assert.equal(db.prepare('SELECT total_changes() n').get().n, before);
+    if (pg) db.query('COMMIT');
+    else assert.equal(db.prepare('SELECT total_changes() n').get().n, before);
     assert.doesNotMatch(result, /usage-user|usage-super|request_id|fingerprint|pricing|money_atoms|audio|content/);
-    assert.ok(db.prepare("EXPLAIN QUERY PLAN SELECT request_id FROM billing_requests WHERE created_at >= ? AND created_at < ?").all('2026-10-01', '2026-11-01').some(row => row.detail.includes('billing_requests_created_at')));
+    assert.ok(db.prepare((pg ? "EXPLAIN " : "EXPLAIN QUERY PLAN ") + "SELECT request_id FROM billing_requests WHERE created_at >= ? AND created_at < ?").all('2026-10-01', '2026-11-01').some(row => String(row.detail || row['QUERY PLAN']).includes('billing_requests_created_at')));
 });
 test('admin API is authenticated, rejects invalid ranges and never caches the report', async () => {
     const call = (query = '', token) => fetch(base + '/api/admin/official-usage' + query, { headers: token ? { Authorization: `Bearer ${token}` } : {} });

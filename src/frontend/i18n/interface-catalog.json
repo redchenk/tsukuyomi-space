@@ -1,4 +1,148 @@
 {
+  "切换四季，试试每一次点按的手感。": {
+    "en": "Switch seasons and try the controls in each palette.",
+    "ja": "季節を切り替えて、ボタンの手応えを試せます。"
+  },
+  "下一季": {
+    "en": "Next season",
+    "ja": "次の季節"
+  },
+  "月白樱粉 · 四季配色与界面组件": {
+    "en": "Moon white and sakura · Seasonal colours and interface components",
+    "ja": "月白と桜色 · 四季の配色とUIコンポーネント"
+  },
+  "预览图库": {
+    "en": "Preview gallery",
+    "ja": "ギャラリーのプレビュー"
+  },
+  "预览广场": {
+    "en": "Preview plaza",
+    "ja": "広場のプレビュー"
+  },
+  "四季配色": {
+    "en": "Seasonal palette",
+    "ja": "四季の配色"
+  },
+  "季节": {
+    "en": "Season",
+    "ja": "季節"
+  },
+  "夜间模式": {
+    "en": "Night mode",
+    "ja": "夜間モード"
+  },
+  "操作与表单": {
+    "en": "Actions and forms",
+    "ja": "操作とフォーム"
+  },
+  "按钮与尺寸": {
+    "en": "Buttons and sizes",
+    "ja": "ボタンとサイズ"
+  },
+  "收藏": {
+    "en": "Favourite",
+    "ja": "お気に入り"
+  },
+  "筛选与提交": {
+    "en": "Filters and submission",
+    "ja": "絞り込みと送信"
+  },
+  "试用长按钮文字": {
+    "en": "Try a long button label",
+    "ja": "長いボタンラベルを試す"
+  },
+  "春樱": {
+    "en": "Spring blossom",
+    "ja": "春桜"
+  },
+  "夏海": {
+    "en": "Summer sea",
+    "ja": "夏の海"
+  },
+  "秋枫": {
+    "en": "Autumn maple",
+    "ja": "秋もみじ"
+  },
+  "月白纸面": {
+    "en": "Paper",
+    "ja": "月白の背景"
+  },
+  "卡片底色": {
+    "en": "Surface",
+    "ja": "カードの背景"
+  },
+  "正文": {
+    "en": "Text",
+    "ja": "本文"
+  },
+  "辅助文字": {
+    "en": "Secondary text",
+    "ja": "補助テキスト"
+  },
+  "当季强调": {
+    "en": "Seasonal accent",
+    "ja": "季節のアクセント"
+  },
+  "危险操作": {
+    "en": "Destructive action",
+    "ja": "破壊的な操作"
+  },
+  "月读设计系统": {
+    "en": "Tsukuyomi design system",
+    "ja": "月読デザインシステム"
+  },
+  "按钮、输入框和页面布局的实际组件。切换语言和内容宽度，可以检查长标签、选中和键盘焦点。": {
+    "en": "Explore the components used on the site. Change the language and content width to check long labels, selection and keyboard focus.",
+    "ja": "サイトで使うボタン、入力欄、レイアウトを確認できます。言語や幅を変えて、長いラベルや選択状態、キーボードフォーカスをお試しください。"
+  },
+  "示例语言": {
+    "en": "Sample language",
+    "ja": "サンプルの言語"
+  },
+  "窄栏预览": {
+    "en": "Narrow column",
+    "ja": "狭い幅で表示"
+  },
+  "忙碌状态": {
+    "en": "Busy state",
+    "ja": "処理中の状態"
+  },
+  "操作层级": {
+    "en": "Button hierarchy",
+    "ja": "操作の優先度"
+  },
+  "筛选与表单": {
+    "en": "Filters and form",
+    "ja": "絞り込みとフォーム"
+  },
+  "引用本词条": {
+    "en": "Cite this entry",
+    "ja": "この項目を引用"
+  },
+  "正文连续可见 10 秒计入阅读，同一读者间隔 30 分钟可再次计入。": {
+    "en": "Reads require 10 visible seconds. Re-reading can count after a 30-minute interval.",
+    "ja": "記事が10秒間連続で表示されると閲読を記録します。同じ読者は30分間隔で再度計上されます。"
+  },
+  "月读聊天室": {
+    "en": "Moon Chat",
+    "ja": "月読チャット"
+  },
+  "请求失败": {
+    "en": "Request failed",
+    "ja": "リクエストに失敗しました"
+  },
+  "这篇故事没有分节标题，可以直接阅读。": {
+    "en": "This story has no headings. You can read it directly.",
+    "ja": "この記事には見出しがありません。そのままお読みください。"
+  },
+  "留言操作": {
+    "en": "Message actions",
+    "ja": "メッセージの操作"
+  },
+  "更多留言操作": {
+    "en": "More message actions",
+    "ja": "その他のメッセージ操作"
+  },
   "编辑参考角色卡": {
     "en": "Edit reference card",
     "ja": "参考カードを編集"
@@ -5226,10 +5370,6 @@
   "已启用": {
     "en": "Enabled",
     "ja": "有効"
-  },
-  "已启用的搜索与当前图片理解支持模型自主调用，每轮最多 3 次模型请求、4 次工具执行。 自定义服务可选 Streamable HTTP，支持初始化、会话头及 JSON/SSE 响应；需要服务允许浏览器 CORS。 REST 桥接保留原 meta.auth 格式；Token Plan 使用本站受限桥接 /api/mcp/token-plan。 工具失败不会当作成功结果，回复不会在工具调用阶段提前保存。": {
-    "en": "Enabled search and image understanding can be called by the model, with up to 3 model requests and 4 tool executions per turn. Custom services can use Streamable HTTP with initialization, session headers and JSON/SSE responses; browser CORS must be allowed. REST bridges keep the original meta.auth format. Token Plan uses /api/mcp/token-plan. Tool failures are not treated as successes, and replies are not saved early during tool calls.",
-    "ja": "検索と画像理解はモデルが呼び出せます。1 ターン最大 3 回のモデル要求・4 回のツール実行に制限します。カスタムサービスは初期化・セッションヘッダー・JSON/SSE 対応の Streamable HTTP を選べます。ブラウザーの CORS 許可が必要です。REST は従来の meta.auth 形式を維持し、Token Plan は /api/mcp/token-plan を使います。ツールの失敗は成功として扱わず、実行中に返信を先行保存しません。"
   },
   "已复制": {
     "en": "Copied",
@@ -13038,5 +13178,889 @@
   "点击正文中带颜色的词条可快速查看解释；这里保留完整词条位置，方便复制链接和交叉阅读。": {
     "en": "Select a colored term in the text to see its definition. Full entries remain here for linking and cross-reference.",
     "ja": "本文中の色付き用語を選ぶと説明を確認できます。リンクのコピーや参照用に、完全な用語一覧をここに掲載しています。"
+  },
+  "已启用的搜索与当前图片理解支持模型自主调用，每轮最多 3 次模型请求、4 次工具执行。 自定义服务可选 Streamable HTTP，支持初始化、会话头及 JSON/SSE 响应；需要服务允许浏览器 CORS。本机 HTTP 支持 localhost 或 127.0.0.1 的 8790、11434 端口，其他端点请使用 HTTPS。 REST 桥接保留原 meta.auth 格式；Token Plan 使用本站受限桥接 /api/mcp/token-plan。 工具失败不会当作成功结果，回复不会在工具调用阶段提前保存。": {
+    "en": "Enabled search and image understanding can be called by the model, with up to 3 model requests and 4 tool executions per turn. Custom services can use Streamable HTTP with initialization, session headers and JSON/SSE responses; browser CORS must be allowed. Local HTTP supports localhost or 127.0.0.1 on ports 8790 and 11434; use HTTPS for other endpoints. REST bridges keep the original meta.auth format. Token Plan uses /api/mcp/token-plan. Tool failures are not treated as successes, and replies are not saved early during tool calls.",
+    "ja": "検索と画像理解はモデルが呼び出せます。1 ターン最大 3 回のモデル要求・4 回のツール実行に制限します。カスタムサービスは初期化・セッションヘッダー・JSON/SSE 対応の Streamable HTTP を選べます。ブラウザーの CORS 許可が必要です。ローカル HTTP は localhost または 127.0.0.1 の 8790・11434 ポートに対応し、その他は HTTPS を使用してください。REST は従来の meta.auth 形式を維持し、Token Plan は /api/mcp/token-plan を使います。ツールの失敗は成功として扱わず、実行中に返信を先行保存しません。"
+  },
+  "传输完成，正在云端保存…": {
+    "en": "Transfer complete, saving to cloud…",
+    "ja": "転送完了、クラウドに保存中…"
+  },
+  "本站允许 localhost 或 127.0.0.1 的 8790、11434 端口连接本机 MCP；其他端点请使用 HTTPS": {
+    "en": "Local MCP allows localhost or 127.0.0.1 on ports 8790 and 11434. Use HTTPS for other endpoints.",
+    "ja": "ローカル MCP は localhost または 127.0.0.1 の 8790・11434 ポートに対応しています。その他は HTTPS を使用してください。"
+  },
+  "浏览器安全策略 CSP 阻止了 MCP 连接，请检查端点地址及本站允许的端口": {
+    "en": "The browser CSP blocked the MCP connection. Check the endpoint and the ports allowed by this site.",
+    "ja": "ブラウザーの CSP が MCP 接続をブロックしました。接続先と許可ポートを確認してください。"
+  },
+  "无法连接 MCP，请检查服务是否启动、CORS 配置和浏览器本地网络访问权限": {
+    "en": "Cannot connect to MCP. Check that the service is running, allows CORS, and has browser local-network permission.",
+    "ja": "MCP に接続できません。サービスの起動状態、CORS 設定、ブラウザーのローカルネットワーク権限を確認してください。"
+  },
+  "图片云同步服务暂不可用，请联系管理员检查存储凭据或权限；原图仍保留在当前消息中": {
+    "en": "Image cloud sync is unavailable. Ask the administrator to check storage credentials or permissions. The original image is still attached to this message.",
+    "ja": "画像のクラウド同期を利用できません。管理者にストレージの認証情報と権限の確認を依頼してください。元の画像はこのメッセージに保持されています。"
+  },
+  "搜索与阅读链接 ¥{0}/次 · OCR 与文件解析 ¥{1}/页 · 语音识别 ¥{2}/小时（不足 1 秒按 1 秒）。": {
+    "en": "Search and link reading ¥{0}/call · OCR and document parsing ¥{1}/page · Speech recognition ¥{2}/hour (rounded up to whole seconds).",
+    "ja": "検索・リンク閲覧 ¥{0}/回 · OCR・文書解析 ¥{1}/ページ · 音声認識 ¥{2}/時間（1 秒未満は切り上げ）。"
+  },
+  "对话能力": {
+    "en": "Chat tools",
+    "ja": "会話ツール"
+  },
+  "深度思考": {
+    "en": "Think deeply",
+    "ja": "深く考える"
+  },
+  "联网搜索": {
+    "en": "Web search",
+    "ja": "ウェブ検索"
+  },
+  "阅读链接": {
+    "en": "Read links",
+    "ja": "リンクを読む"
+  },
+  "添加文件": {
+    "en": "Add file",
+    "ja": "ファイルを追加"
+  },
+  "提取文字": {
+    "en": "Extract text",
+    "ja": "文字を抽出"
+  },
+  "结束录音": {
+    "en": "Finish recording",
+    "ja": "録音を終了"
+  },
+  "语音输入": {
+    "en": "Voice input",
+    "ja": "音声入力"
+  },
+  "添加对话文件": {
+    "en": "Add a conversation file",
+    "ja": "会話にファイルを追加"
+  },
+  "OCR 提取文字": {
+    "en": "Extract text with OCR",
+    "ja": "OCR で文字を抽出"
+  },
+  "正在录音，点击「结束录音」转成文字（最长 2 分钟）": {
+    "en": "Recording. Select Finish recording to transcribe (up to 2 minutes).",
+    "ja": "録音中です。「録音を終了」で文字に変換します（最長 2 分）。"
+  },
+  "正在思考": {
+    "en": "Thinking",
+    "ja": "思考中"
+  },
+  "思考过程": {
+    "en": "Reasoning",
+    "ja": "思考の過程"
+  },
+  "正在查阅资料": {
+    "en": "Checking sources",
+    "ja": "資料を確認中"
+  },
+  "已查阅 {0} 项资料": {
+    "en": "Checked {0} sources",
+    "ja": "{0} 件の資料を確認済み"
+  },
+  "· 未成功": {
+    "en": "· Failed",
+    "ja": "· 失敗"
+  },
+  "· 完成": {
+    "en": "· Done",
+    "ja": "· 完了"
+  },
+  "回答来源": {
+    "en": "Answer sources",
+    "ja": "回答の出典"
+  },
+  "本轮达到输出上限，已保留收到的内容。可继续追问。": {
+    "en": "The output limit was reached. The received text is saved; you can ask a follow-up.",
+    "ja": "出力上限に達しました。受信した内容は保存済みです。続きを質問できます。"
+  },
+  "搜索：{0}": {
+    "en": "Search: {0}",
+    "ja": "検索：{0}"
+  },
+  "阅读：{0}": {
+    "en": "Read: {0}",
+    "ja": "閲覧：{0}"
+  },
+  "网页": {
+    "en": "Web page",
+    "ja": "ウェブページ"
+  },
+  "聊天接口已切换，请重新添加文件。": {
+    "en": "The chat endpoint changed. Please add your files again.",
+    "ja": "チャットの接続先が変わりました。ファイルを再度追加してください。"
+  },
+  "请阅读这些文件。": {
+    "en": "Please read these files.",
+    "ja": "これらのファイルを読んでください。"
+  },
+  "处理失败，请重试。": {
+    "en": "Processing failed. Please try again.",
+    "ja": "処理に失敗しました。もう一度お試しください。"
+  },
+  "每次最多附加 5 个文件。": {
+    "en": "You can attach up to 5 files per turn.",
+    "ja": "1 回につき最大 5 ファイルまで添付できます。"
+  },
+  "文件不能超过 100 MB。": {
+    "en": "Files must be no larger than 100 MB.",
+    "ja": "ファイルは 100 MB 以下にしてください。"
+  },
+  "OCR 未返回可读取的页面。": {
+    "en": "OCR returned no readable pages.",
+    "ja": "OCR から読み取れるページが返されませんでした。"
+  },
+  "部分页面文字被截断，请分段识别。": {
+    "en": "Some pages were truncated. Please split the document.",
+    "ja": "一部のページが途中で切れています。文書を分割して認識してください。"
+  },
+  "文件上传未完成，请重试。": {
+    "en": "The file upload did not complete. Please try again.",
+    "ja": "ファイルのアップロードが完了しませんでした。もう一度お試しください。"
+  },
+  "没有录到声音，请重试。": {
+    "en": "No audio was recorded. Please try again.",
+    "ja": "音声を録音できませんでした。もう一度お試しください。"
+  },
+  "语音接口没有返回文字。": {
+    "en": "Speech recognition returned no text.",
+    "ja": "音声認識からテキストが返されませんでした。"
+  },
+  "无法使用麦克风，请检查浏览器权限和 HTTPS 连接。": {
+    "en": "The microphone is unavailable. Check browser permissions and your HTTPS connection.",
+    "ja": "マイクを使用できません。ブラウザーの権限と HTTPS 接続を確認してください。"
+  },
+  "自定义网关支持 DeepSeek 应用接口": {
+    "en": "My gateway supports DeepSeek application APIs",
+    "ja": "独自ゲートウェイが DeepSeek アプリ API に対応している"
+  },
+  "网关须支持 DeepSeek 文件、搜索、OCR 和语音识别接口；自定义网关使用浏览器直连。DeepSeek 官方地址自动启用。": {
+    "en": "The gateway must support DeepSeek files, search, OCR and speech recognition. Custom gateways use a direct browser connection. Official DeepSeek endpoints are enabled automatically.",
+    "ja": "ゲートウェイは DeepSeek のファイル、検索、OCR、音声認識 API に対応する必要があります。独自ゲートウェイはブラウザーから直接接続します。DeepSeek 公式アドレスでは自動で有効になります。"
+  },
+  "账号已切换，请重新发送。": {
+    "en": "Your account changed. Please send again.",
+    "ja": "アカウントが変わりました。再送してください。"
+  },
+  "请先配置自己的 DeepSeek API Key。": {
+    "en": "Configure your own DeepSeek API key first.",
+    "ja": "先にご自身の DeepSeek API キーを設定してください。"
+  },
+  "桥接上传每个文件最多 8 MB，请压缩文件或使用自己的 API 直连。": {
+    "en": "Bridged uploads support up to 8 MB per file. Compress the file or connect directly with your own API.",
+    "ja": "中継アップロードは 1 ファイル 8 MB までです。圧縮するか、ご自身の API に直接接続してください。"
+  },
+  "自定义网关请使用直连；受限桥接仅支持 DeepSeek 官方域名。": {
+    "en": "Use a direct connection for custom gateways. The restricted bridge supports only the official DeepSeek domain.",
+    "ja": "独自ゲートウェイは直接接続してください。制限付き中継は DeepSeek 公式ドメインのみに対応しています。"
+  },
+  "账号已切换，旧请求不会写入新会话。": {
+    "en": "Your account changed. The old request will not be saved to the new conversation.",
+    "ja": "アカウントが変わりました。以前のリクエストは新しい会話に保存されません。"
+  },
+  "聊天请求预留 ¥{0}，工具按服务上限预留，按实际用量结算并释放余款。多步思考按整轮累计计费；超过预留或用量不完整时转入待核对。文档先提取文字，再加入对话，按实际识别页数收费。": {
+    "en": "¥{0} is reserved per chat request. Tools reserve their service maximum; the remainder is released after final usage is settled. Multi-step reasoning is billed for the whole turn. Incomplete usage or charges above the reserve require review. Documents are converted to text and charged per recognized page.",
+    "ja": "チャットごとに ¥{0} を確保し、ツールはサービスの上限分を確保します。最終使用量の精算後に残額を解放します。複数ステップの思考はターン全体で課金され、確保額の超過や使用量の不足は確認待ちになります。文書はテキストに変換され、認識したページ数で課金されます。"
+  },
+  "DeepSeek 对话与工具": {
+    "en": "DeepSeek chat and tools",
+    "ja": "DeepSeek の会話とツール"
+  },
+  "开放 DeepSeek 应用能力": {
+    "en": "Enable DeepSeek application features",
+    "ja": "DeepSeek アプリ機能を有効にする"
+  },
+  "使用已保存的 DeepSeek 密钥，与其他站内模型并行提供。工具费按倍率收取；下方 Token 售价已含加价。": {
+    "en": "Uses the stored DeepSeek key alongside other site models. Tool fees use the multiplier; the token prices below already include markup.",
+    "ja": "保存済みの DeepSeek キーを使い、他のサイト内モデルと並行して提供します。ツール料金には倍率を適用し、以下のトークン価格には加算分が含まれます。"
+  },
+  "工具倍率分子": {
+    "en": "Tool multiplier numerator",
+    "ja": "ツール倍率の分子"
+  },
+  "工具倍率分母": {
+    "en": "Tool multiplier denominator",
+    "ja": "ツール倍率の分母"
+  },
+  "每次预留金额（元）": {
+    "en": "Chat reservation (CNY)",
+    "ja": "チャットの確保額（元）"
+  },
+  "DeepSeek 未缓存输入 / 百万 Token": {
+    "en": "DeepSeek uncached input / million tokens",
+    "ja": "DeepSeek キャッシュなし入力 / 100 万トークン"
+  },
+  "DeepSeek 缓存输入 / 百万 Token": {
+    "en": "DeepSeek cached input / million tokens",
+    "ja": "DeepSeek キャッシュ入力 / 100 万トークン"
+  },
+  "DeepSeek 输出 / 百万 Token": {
+    "en": "DeepSeek output / million tokens",
+    "ja": "DeepSeek 出力 / 100 万トークン"
+  },
+  "工具基准价为 2026-11-13 版本，包含语音识别限时折扣。供应商调价时须更新价目版本；预留不足或用量缺失的请求转入待核对。": {
+    "en": "Tool base prices are versioned 2026-11-13, including the temporary ASR discount. Update the tariff when supplier prices change. Insufficient reservations or missing usage require review.",
+    "ja": "ツール基準価格は 2026-11-13 版で、音声認識の期間限定割引を含みます。提供元の価格変更時は料金表の更新が必要です。確保額の不足や使用量の欠落は確認待ちになります。"
+  },
+  "移除文件": {
+    "en": "Remove file",
+    "ja": "ファイルを削除"
+  },
+  "正在听，请说话…": {
+    "en": "Listening…",
+    "ja": "お話しください…"
+  },
+  "添加图片或文件": {
+    "en": "Add image or file",
+    "ja": "画像・ファイルを追加"
+  },
+  "语音": {
+    "en": "Voice",
+    "ja": "音声"
+  },
+  "文件读取失败，请换一个文件再试": {
+    "en": "Could not read the file. Try another file.",
+    "ja": "ファイルを読み込めません。別のファイルをお試しください。"
+  },
+  "{0} 字 · 只发送前段": {
+    "en": "{0} characters · beginning only",
+    "ja": "{0} 文字・冒頭のみ"
+  },
+  "{0} 字": {
+    "en": "{0} characters",
+    "ja": "{0} 文字"
+  },
+  "这个浏览器不支持语音输入，可以用输入法自带的语音键": {
+    "en": "This browser does not support dictation. Try your keyboard's voice input.",
+    "ja": "このブラウザは音声入力に対応していません。キーボードの音声入力をお試しください。"
+  },
+  "没有麦克风权限，请在浏览器设置里允许后再试": {
+    "en": "Allow microphone access in your browser settings and try again.",
+    "ja": "ブラウザ設定でマイクへのアクセスを許可してください。"
+  },
+  "没有找到可用的麦克风": {
+    "en": "No available microphone found.",
+    "ja": "利用できるマイクが見つかりません。"
+  },
+  "没有听到声音，再试一次吧": {
+    "en": "No speech detected. Please try again.",
+    "ja": "音声を検出できませんでした。もう一度お試しください。"
+  },
+  "语音识别服务暂时连不上，可以用输入法自带的语音键": {
+    "en": "Speech recognition is unavailable. Try your keyboard's voice input.",
+    "ja": "音声認識に接続できません。キーボードの音声入力をお試しください。"
+  },
+  "语音输入没有成功，请再试一次": {
+    "en": "Voice input failed. Please try again.",
+    "ja": "音声入力に失敗しました。もう一度お試しください。"
+  },
+  "正在准备语音": {
+    "en": "Preparing audio",
+    "ja": "音声を準備中"
+  },
+  "停止播放": {
+    "en": "Stop playback",
+    "ja": "再生を停止"
+  },
+  "暂时只支持文本类文件，例如 txt、md、csv、json 或代码文件": {
+    "en": "Use a text file such as TXT, Markdown, CSV, JSON or source code.",
+    "ja": "TXT、Markdown、CSV、JSON、ソースコードなどのテキストファイルを選んでください。"
+  },
+  "文件超过 1 MB，请删减后再上传": {
+    "en": "The file exceeds 1 MB. Please reduce its size.",
+    "ja": "ファイルが 1 MB を超えています。サイズを小さくしてください。"
+  },
+  "这个文件看起来不是纯文本，暂时无法读取": {
+    "en": "This file does not appear to be plain text.",
+    "ja": "このファイルはプレーンテキストではないようです。"
+  },
+  "这个文件是空的": {
+    "en": "This file is empty.",
+    "ja": "ファイルが空です。"
+  },
+  "增长报表": {
+    "en": "Growth report",
+    "ja": "成長レポート"
+  },
+  "观察窗口": {
+    "en": "Reporting period",
+    "ja": "集計期間"
+  },
+  "近": {
+    "en": "Last",
+    "ja": "直近"
+  },
+  "天": {
+    "en": "days",
+    "ja": "日間"
+  },
+  "首访分组": {
+    "en": "Group first visits by",
+    "ja": "初回訪問の分類"
+  },
+  "正在读取增长数据…": {
+    "en": "Loading growth data…",
+    "ja": "成長データの読み込み中…"
+  },
+  "北京时间": {
+    "en": "Beijing time",
+    "ja": "北京時間"
+  },
+  "起采集 · 截至": {
+    "en": "through",
+    "ja": "から集計・最終更新"
+  },
+  "。今天和未满周期的窗口显示已采集部分，留存仅纳入已走完整个观察窗口的人。": {
+    "en": ". Partial periods show data collected so far. Retention includes completed observation windows only.",
+    "ja": "。本日および未完の期間は収集済みの分を表示します。継続率は観測期間を終えた利用者のみを対象とします。"
+  },
+  "首次会话激活": {
+    "en": "First-session activation",
+    "ja": "初回セッションの利用開始"
+  },
+  "首次成功耗时 · 中位 / P75": {
+    "en": "Time to first success · median / P75",
+    "ja": "初回成功までの時間 · 中央値 / P75"
+  },
+  "秒": {
+    "en": "seconds",
+    "ja": "秒"
+  },
+  "首次激活后回访": {
+    "en": "Retention after first activation",
+    "ja": "初回利用後の再訪"
+  },
+  "首次观察到的访客 · 按": {
+    "en": "Newly observed visitors by",
+    "ja": "初観測の訪問者の分類："
+  },
+  "新访客": {
+    "en": "New visitors",
+    "ja": "新規訪問者"
+  },
+  "首次会话激活率": {
+    "en": "First-session activation rate",
+    "ja": "初回セッション利用開始率"
+  },
+  "激活后七日内回访": {
+    "en": "Returned within seven days",
+    "ja": "利用開始から7日以内の再訪"
+  },
+  "暂无首访记录": {
+    "en": "No first visits recorded",
+    "ja": "初回訪問の記録はありません"
+  },
+  "首访尚未激活 · 最后观察到的步骤": {
+    "en": "Unactivated first visits · last observed step",
+    "ja": "初回未達 · 最後に観測した操作"
+  },
+  "暂无记录": {
+    "en": "No records yet",
+    "ja": "記録はまだありません"
+  },
+  "人": {
+    "en": "people",
+    "ja": "人"
+  },
+  "有效使用人数": {
+    "en": "Active users by activity",
+    "ja": "行動別の利用者数"
+  },
+  "每类在所选窗口内去重，一个人可以出现在多类。全站活跃按身份去重。": {
+    "en": "Each activity counts distinct users in the selected period. Site-wide totals count each identity once.",
+    "ja": "選択期間内の利用者を行動別に集計します。サイト全体では同じ利用者を一度だけ数えます。"
+  },
+  "尚无核心行为": {
+    "en": "No qualifying activity yet",
+    "ja": "対象となる行動はありません"
+  },
+  "文章阅读": {
+    "en": "Article readership",
+    "ja": "記事の閲覧"
+  },
+  "正文可见时记录浏览。连续可见 10 秒计为有效阅读，同读者同文章 30 分钟无有效阅读后可再计。累计包含旧口径。作者本人、管理员和已识别机器人排除。": {
+    "en": "Views count visible article opens. A read requires 10 continuous visible seconds and can count again after 30 minutes without a qualified read of that article. Totals include legacy counts. Authors, administrators and recognized bots are excluded.",
+    "ja": "記事を表示すると閲覧を記録します。10秒連続表示で有効な閲読となり、同じ記事の有効な閲読から30分経過後は再計上できます。累計は旧方式を含み、本人・管理者・識別済みボットは除外します。"
+  },
+  "文章 · 按新增阅读量取前 50": {
+    "en": "Top 50 articles by new reads",
+    "ja": "新規閲読数の上位50記事"
+  },
+  "浏览次数": {
+    "en": "Page views",
+    "ja": "閲覧回数"
+  },
+  "新增阅读量": {
+    "en": "New reads",
+    "ja": "新規閲読数"
+  },
+  "有效读者": {
+    "en": "Engaged web readers",
+    "ja": "有効なウェブ読者"
+  },
+  "累计阅读量": {
+    "en": "Lifetime reads",
+    "ja": "累計閲読数"
+  },
+  "暂无新口径阅读记录": {
+    "en": "No reads recorded with the new rules yet",
+    "ja": "新方式の閲読記録はまだありません"
+  },
+  "24 小时内获得回应": {
+    "en": "Responses within 24 hours",
+    "ja": "24時間以内の返信"
+  },
+  "分母为已满 24 小时的首次频道发言或发布文章。管理员按账号角色分类，同一条内容可能收到多类回应。": {
+    "en": "Includes first channel posts and published articles at least 24 hours old. Staff are identified by account role. One item may receive multiple reply types.",
+    "ja": "24時間以上経過した初回発言と公開記事を対象にします。管理者はアカウント権限で分類し、同じ投稿に複数種類の返信があり得ます。"
+  },
+  "真人回应率": {
+    "en": "Human response rate",
+    "ja": "人からの返信率"
+  },
+  "普通成员回应": {
+    "en": "Member responses",
+    "ja": "一般会員の返信"
+  },
+  "管理员回应": {
+    "en": "Staff responses",
+    "ja": "管理者の返信"
+  },
+  "AI 回应": {
+    "en": "AI responses",
+    "ja": "AIの返信"
+  },
+  "首次公共发言": {
+    "en": "First public post",
+    "ja": "最初の公開発言"
+  },
+  "发布文章": {
+    "en": "Published article",
+    "ja": "記事公開"
+  },
+  "暂无已满 24 小时的样本": {
+    "en": "No samples have completed 24 hours",
+    "ja": "24時間経過した対象はありません"
+  },
+  "每日有效活跃与统计口径": {
+    "en": "Daily active users and definitions",
+    "ja": "日別の利用者数と定義"
+  },
+  "匿名身份按浏览器估算，登录后按账号。会话连续 30 分钟无观测活动后结束。阅读、问答、公开发言、作品发布或游戏有效使用计入活跃。来源只保存渠道标签和来源域名。": {
+    "en": "Anonymous visitors are estimated by browser and signed-in visitors by account. Sessions expire after 30 minutes without observed activity. Qualifying reads, conversations, posts, publications and game activity count. Attribution stores channel labels and referrer hosts.",
+    "ja": "匿名はブラウザ、ログイン後はアカウントで集計します。観測活動が30分途絶えるとセッションが終了します。閲読・対話・発言・作品公開・ゲーム利用が対象です。流入元はチャネル名と参照元ドメインを保存します。"
+  },
+  "活跃人数": {
+    "en": "Active users",
+    "ja": "利用者数"
+  },
+  "读取失败": {
+    "en": "Could not load report",
+    "ja": "読み込めませんでした"
+  },
+  "媒介": {
+    "en": "Medium",
+    "ja": "メディア"
+  },
+  "活动": {
+    "en": "Campaign",
+    "ja": "キャンペーン"
+  },
+  "渠道内容编号": {
+    "en": "Campaign content ID",
+    "ja": "コンテンツ識別子"
+  },
+  "落地页": {
+    "en": "Landing page",
+    "ja": "ランディングページ"
+  },
+  "设备": {
+    "en": "Device",
+    "ja": "端末"
+  },
+  "首次体验": {
+    "en": "First experience",
+    "ja": "初回体験"
+  },
+  "有效阅读": {
+    "en": "Qualified read",
+    "ja": "有効な閲読"
+  },
+  "打开文章": {
+    "en": "Opened an article",
+    "ja": "記事表示"
+  },
+  "私人问答（已同步）": {
+    "en": "Private conversation (synced)",
+    "ja": "個人対話（同期済み）"
+  },
+  "私人问答（游客本机）": {
+    "en": "Private conversation (local guest)",
+    "ja": "個人対話（ゲストの端末）"
+  },
+  "公共发言": {
+    "en": "Channel post",
+    "ja": "公開発言"
+  },
+  "发布像素画": {
+    "en": "Pixel art published",
+    "ja": "ピクセル作品公開"
+  },
+  "公开图库投稿": {
+    "en": "Gallery publication",
+    "ja": "ギャラリー投稿"
+  },
+  "五子棋终局": {
+    "en": "Gomoku game finished",
+    "ja": "五目並べ終局"
+  },
+  "辉夜快跑达到 100 分": {
+    "en": "Runner reached 100 points",
+    "ja": "ランゲームで100点到達"
+  },
+  "登录页": {
+    "en": "Login page",
+    "ja": "ログインページ"
+  },
+  "注册页": {
+    "en": "Registration page",
+    "ja": "登録ページ"
+  },
+  "需要配置": {
+    "en": "Configuration needed",
+    "ja": "設定が必要"
+  },
+  "已尝试生成": {
+    "en": "Generation attempted",
+    "ja": "応答生成を開始"
+  },
+  "需要登录": {
+    "en": "Sign-in required",
+    "ja": "ログインが必要"
+  },
+  "额度不足": {
+    "en": "Insufficient credit",
+    "ja": "残高不足"
+  },
+  "生成超时": {
+    "en": "Generation timed out",
+    "ja": "生成タイムアウト"
+  },
+  "生成失败": {
+    "en": "Generation failed",
+    "ja": "生成失敗"
+  },
+  "仅观察到访问": {
+    "en": "Visit only",
+    "ja": "訪問のみ"
+  },
+  "直接或来源未知": {
+    "en": "Direct or unknown",
+    "ja": "直接または不明"
+  },
+  "移动端": {
+    "en": "Mobile",
+    "ja": "モバイル"
+  },
+  "桌面端": {
+    "en": "Desktop",
+    "ja": "デスクトップ"
+  },
+  "有效 DAU": {
+    "en": "Active users today",
+    "ja": "本日のアクティブ利用者"
+  },
+  "有效 WAU": {
+    "en": "Active users in 7 days",
+    "ja": "7日間のアクティブ利用者"
+  },
+  "有效 MAU": {
+    "en": "Active users in 30 days",
+    "ja": "30日間のアクティブ利用者"
+  },
+  "次日": {
+    "en": "Day 1",
+    "ja": "翌日"
+  },
+  "第七天": {
+    "en": "Day 7",
+    "ja": "7日目"
+  },
+  "七日内任一天": {
+    "en": "Any of days 1–7",
+    "ja": "1〜7日目のいずれか"
+  },
+  "7 日访问人天": {
+    "en": "7-day visitor-days",
+    "ja": "7日間の延べ訪問者数"
+  },
+  "30 日访问人天": {
+    "en": "30-day visitor-days",
+    "ja": "30日間の延べ訪問者数"
+  },
+  "累计访问人天": {
+    "en": "Total visitor-days",
+    "ja": "累積延べ訪問者数"
+  },
+  "未激活": {
+    "en": "Unactivated",
+    "ja": "未達"
+  },
+  "未标注": {
+    "en": "Unspecified",
+    "ja": "未指定"
+  },
+  "去重访客 · 今天 / 7 天 / 30 天": {
+    "en": "Unique visitors · today / 7 days / 30 days",
+    "ja": "ユニーク訪問者 · 本日 / 7日間 / 30日間"
+  },
+  "访问人数": {
+    "en": "Unique visitors",
+    "ja": "訪問者数"
+  },
+  "正文加载失败": {
+    "en": "Article failed to load",
+    "ja": "記事の読み込みに失敗"
+  },
+  "私人房间": {
+    "en": "Private room",
+    "ja": "個人ルーム"
+  },
+  "公共聊天室": {
+    "en": "Public chat",
+    "ja": "公開チャット"
+  },
+  "今日活跃": {
+    "en": "Active today",
+    "ja": "今日のアクティブ"
+  },
+  "7 日活跃": {
+    "en": "7-day active",
+    "ja": "7 日間のアクティブ"
+  },
+  "30 日活跃": {
+    "en": "30-day active",
+    "ja": "30 日間のアクティブ"
+  },
+  "概览": {
+    "en": "Overview",
+    "ja": "概要"
+  },
+  "获客": {
+    "en": "Acquisition",
+    "ja": "流入"
+  },
+  "社区回应": {
+    "en": "Responses",
+    "ja": "コミュニティの返信"
+  },
+  "更新于 {0}（北京时间）": {
+    "en": "Updated {0} (UTC+8)",
+    "ja": "{0} 更新（UTC+8）"
+  },
+  "{0} 天": {
+    "en": "{0} days",
+    "ja": "{0} 日"
+  },
+  "去重访客": {
+    "en": "Unique visitors",
+    "ja": "訪問者数"
+  },
+  "访问与活跃趋势": {
+    "en": "Visitors and activity",
+    "ja": "訪問者数とアクティブ数の推移"
+  },
+  "{0} · 访客 {1} · 活跃 {2}": {
+    "en": "{0} · {1} visitors · {2} active",
+    "ja": "{0} · 訪問 {1} · アクティブ {2}"
+  },
+  "每日明细": {
+    "en": "Daily figures",
+    "ja": "日別の内訳"
+  },
+  "已激活 {0} 人 / 首访 {1} 人": {
+    "en": "{0} activated / {1} first-time visitors",
+    "ja": "初回訪問 {1} 人のうち {0} 人が利用"
+  },
+  "首次成功耗时 · 中位数": {
+    "en": "Time to first success · median",
+    "ja": "初回成功までの時間・中央値"
+  },
+  "首次成功耗时 · P75": {
+    "en": "Time to first success · P75",
+    "ja": "初回成功までの時間・P75"
+  },
+  "{0} 秒": {
+    "en": "{0} s",
+    "ja": "{0} 秒"
+  },
+  "等待完整样本": {
+    "en": "Awaiting a full cohort",
+    "ja": "観測期間の完了待ち"
+  },
+  "首访渠道": {
+    "en": "First-visit acquisition",
+    "ja": "初回訪問の流入元"
+  },
+  "按新增阅读量取前 50": {
+    "en": "Top 50 by new reads",
+    "ja": "新規閲読数上位 50 件"
+  },
+  "自 {0}（北京时间）起采集。当前窗口仅展示已经采集的数据。": {
+    "en": "Measurement started {0} (UTC+8). The current window shows available observations.",
+    "ja": "{0}（UTC+8）より集計。現在の期間には収集済みのデータを表示します。"
+  },
+  "历史访问人天": {
+    "en": "Historical visitor-days",
+    "ja": "過去の延べ訪問日数"
+  },
+  "官方服务用量": {
+    "en": "Official service usage",
+    "ja": "公式サービスの利用量"
+  },
+  "建站以来": {
+    "en": "Since launch",
+    "ja": "開設以来"
+  },
+  "新口径自 {0}（北京时间）起采集。": {
+    "en": "The current metrics have been collected since {0} (UTC+8).",
+    "ja": "現行の指標は {0}（UTC+8）から集計しています。"
+  },
+  "历史趋势": {
+    "en": "Historical trends",
+    "ja": "過去の推移"
+  },
+  "指标": {
+    "en": "Metrics",
+    "ja": "指標"
+  },
+  "网站访问与创作": {
+    "en": "Visits and publishing",
+    "ja": "訪問と投稿"
+  },
+  "文章推荐": {
+    "en": "Article recommendations",
+    "ja": "記事のおすすめ"
+  },
+  "时间粒度": {
+    "en": "Date breakdown",
+    "ja": "集計期間"
+  },
+  "按月汇总": {
+    "en": "Monthly totals",
+    "ja": "月別集計"
+  },
+  "建站日 {0} · 截至 {1}（北京时间）": {
+    "en": "Launched {0} · Through {1} (UTC+8)",
+    "ja": "開設日 {0} · {1} 現在（UTC+8）"
+  },
+  "月份": {
+    "en": "Month",
+    "ja": "月"
+  },
+  "合计": {
+    "en": "Total",
+    "ja": "合計"
+  },
+  "已发布文章": {
+    "en": "Published articles",
+    "ja": "公開記事"
+  },
+  "访问始于 {0}，同一身份每天计一次，跨日累加。注册与发文按仍保留的普通账号和已发布文章统计。": {
+    "en": "Visit records start on {0}. Each identity counts once per day. Registration and publication totals cover member accounts and published articles still present.",
+    "ja": "訪問記録は {0} からです。同じ訪問者を1日1回数えて合算します。登録数と投稿数は現存する一般アカウントと公開記事が対象です。"
+  },
+  "推荐记录始于 {0}。这里统计推荐位曝光及归因到这些曝光的阅读、点赞和收藏。": {
+    "en": "Recommendation records start on {0}. Counts include impressions and the reads, likes and bookmarks attributed to them.",
+    "ja": "おすすめの記録は {0} からです。表示回数と、その表示に紐づいた閲読・いいね・ブックマークを集計します。"
+  },
+  "横线表示没有可用记录。月份合计只累加已知值，选择月份可查看缺失日期。": {
+    "en": "A dash means no record is available. Monthly totals include only recorded values. Select a month to see missing dates.",
+    "ja": "横線は記録がないことを示します。月別合計は記録済みの値のみを足しています。月を選ぶと記録のない日を確認できます。"
+  },
+  "新口径自 {0}（北京时间）起采集。图中最多显示最近 30 天。": {
+    "en": "The current metrics start at {0} (UTC+8). The chart shows up to the latest 30 days.",
+    "ja": "現行指標の集計開始は {0}（UTC+8）です。グラフは直近最大30日間を表示します。"
+  },
+  "已发布文章累计阅读": {
+    "en": "Lifetime reads of published articles",
+    "ja": "公開記事の累計閲読数"
+  },
+  "累计值包含历次统计口径。旧计数器仅保存总量，无法拆回每天。": {
+    "en": "Lifetime counts include previous counting methods. Earlier counters only kept totals, so daily reads are unavailable.",
+    "ja": "累計には以前の集計方式も含まれます。旧カウンターは合計値のみを保存したため、日別の閲読数は復元できません。"
+  },
+  "全部 {0} 篇文章": {
+    "en": "All {0} articles",
+    "ja": "全 {0} 記事"
+  },
+  "按现存文章、频道发言及回复时间回溯，覆盖已满 24 小时的样本。": {
+    "en": "Includes surviving articles and first channel posts with a full 24-hour reply window, using recorded reply times.",
+    "ja": "現存する記事・初回チャンネル投稿と返信時刻をもとに、24時間が経過した対象を集計しています。"
+  },
+  "普通账号注册数": {
+    "en": "Member registrations",
+    "ja": "一般アカウント登録数"
+  },
+  "访问人天": {
+    "en": "Visitor-days",
+    "ja": "延べ訪問者数"
+  },
+  "注册账号": {
+    "en": "Registrations",
+    "ja": "登録数"
+  },
+  "推荐曝光": {
+    "en": "Impressions",
+    "ja": "おすすめ表示"
+  },
+  "归因阅读": {
+    "en": "Attributed reads",
+    "ja": "表示経由の閲読"
+  },
+  "归因点赞": {
+    "en": "Attributed likes",
+    "ja": "表示経由のいいね"
+  },
+  "归因收藏": {
+    "en": "Attributed bookmarks",
+    "ja": "表示経由の保存"
+  },
+  "有访问记录的天数：{0}": {
+    "en": "Days with visit records: {0}",
+    "ja": "訪問記録のある日数：{0}"
+  },
+  "最早记录 {0}": {
+    "en": "First record {0}",
+    "ja": "最初の記録 {0}"
+  },
+  "聊天设置": {
+    "en": "Chat settings",
+    "ja": "チャット設定"
+  },
+  "查看未完成的回复": {
+    "en": "View the unfinished reply",
+    "ja": "途中までの返信を見る"
+  },
+  "当前模型无法读取这些附件，请选择支持文件的模型后重新发送。": {
+    "en": "This model cannot read these attachments. Choose a model with file support and send them again.",
+    "ja": "このモデルでは添付ファイルを読み込めません。ファイルに対応したモデルを選んで、もう一度送信してください。"
+  },
+  "未署名": {
+    "en": "Unsigned",
+    "ja": "署名なし"
+  },
+  "点赞操作失败，请稍后重试": {
+    "en": "Could not update your like. Try again later.",
+    "ja": "いいねの更新に失敗しました。しばらくしてからもう一度お試しください。"
   }
 }
