@@ -13,8 +13,8 @@ module.exports = {
                 invitee.user_id AS invitee_user_id,
                 invitee.referred_by_user_id AS inviter_user_id,
                 COALESCE(
-                    strftime('%Y-%m-%d', invitee.referral_qualified_at, '+8 hours'),
-                    strftime('%Y-%m-%d', 'now', '+8 hours')
+                    date(invitee.referral_qualified_at, '+8 hours'),
+                    date('now', '+8 hours')
                 ) AS event_date
             FROM user_growth_profiles invitee
             LEFT JOIN user_growth_events reward

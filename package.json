@@ -124,5 +124,8 @@
     "mem0ai": {
       "redis": "$redis"
     }
+  },
+  "optionalDependencies": {
+    "pg-native": "3.9.1"
   }
 }

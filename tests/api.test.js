@@ -421,7 +421,7 @@ describe('database initialization', () => {
     });
 
     it('creates core tables and seeds defaults', () => {
-        const tables = db.prepare(`
+        const tables = db.prepare(db.dialect === 'postgres' ? "SELECT tablename AS name FROM pg_tables WHERE schemaname=current_schema() ORDER BY tablename" : `
             SELECT name FROM sqlite_master
             WHERE type = 'table'
             ORDER BY name
@@ -440,7 +440,7 @@ describe('database initialization', () => {
         assert.equal(db.prepare('SELECT COUNT(*) AS count FROM articles WHERE published_at IS NULL').get().count, 0);
         assert.equal(db.prepare('SELECT role FROM users WHERE username = ?').get('admin').role, 'admin');
         assert.equal(db.prepare('SELECT role FROM users WHERE username = ?').get('staff-admin').role, 'admin');
-        const friendLinkColumns = db.prepare('PRAGMA table_info(friend_links)').all().map(column => column.name);
+        const friendLinkColumns = db.prepare(db.dialect === 'postgres' ? "SELECT column_name AS name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='friend_links'" : 'PRAGMA table_info(friend_links)').all().map(column => column.name);
         for (const column of ['monitor_status', 'response_time_ms', 'has_backlink', 'screenshot_url', 'screenshot_storage_key', 'last_checked_at']) {
             assert.ok(friendLinkColumns.includes(column), `${column} friend link column should exist`);
         }
@@ -4161,7 +4161,7 @@ describe('admin API permissions', () => {
         const keys = ['ossProvider', 'ossAccessKeyId', 'ossAccessKeySecret', 'siteTitle'];
         const old = keys.map(key => db.prepare('SELECT * FROM site_settings WHERE key = ?').get(key));
         const id = 'LTAI' + 'a'.repeat(20), secret = 's'.repeat(30);
-        const save = db.prepare('INSERT OR REPLACE INTO site_settings (key,value,updated_at) VALUES (?,?,CURRENT_TIMESTAMP)');
+        const save = db.prepare('INSERT INTO site_settings (key,value,updated_at) VALUES (?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at');
         save.run('ossProvider', 'aliyun'); save.run('ossAccessKeyId', id); save.run('ossAccessKeySecret', secret);
         const title = db.prepare("SELECT value FROM site_settings WHERE key='siteTitle'").get()?.value;
         try {
@@ -4186,7 +4186,7 @@ describe('admin API permissions', () => {
             assert.equal(typeof response.body.data.ossCredentialsConfigured, 'boolean');
         } finally {
             for (let i = 0; i < keys.length; i++) {
-                if (old[i]) db.prepare('INSERT OR REPLACE INTO site_settings (key,value,updated_at) VALUES (?,?,?)').run(old[i].key, old[i].value, old[i].updated_at);
+                if (old[i]) db.prepare('INSERT INTO site_settings (key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at').run(old[i].key, old[i].value, old[i].updated_at);
                 else db.prepare('DELETE FROM site_settings WHERE key=?').run(keys[i]);
             }
         }

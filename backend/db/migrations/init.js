@@ -37,6 +37,13 @@ function loadMigrations() {
 }
 
 function runMigrations() {
+    if (db.dialect === 'postgres') {
+        const row = db.prepare('SELECT version FROM site_pg_baseline').get();
+        if (row?.version !== '061-pg-1') throw new Error('Expected PostgreSQL baseline 061-pg-1');
+        const latest = loadMigrations().at(-1);
+        if (latest?.version !== '061') throw new Error('A PostgreSQL migration is required for the current site release');
+        return;
+    }
     ensureMigrationTable();
 
     const applied = new Set(

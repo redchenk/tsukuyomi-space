@@ -27,6 +27,7 @@ async function setup(overrides = {}) {
   const saved = [];
   const requests = [];
   const context = {
+    roomDialogue: require('../shared/room-dialogue.cjs'),
     deepseek: require('../shared/deepseek-chat.cjs'),
     roomChatRuntime: require('../shared/room-chat-runtime.cjs'), readRoomDialogueSettings: () => ({}),
     agentProtocol: require('../shared/agent-protocol.cjs'), llmProtocol: require('../shared/llm-protocol.cjs'),

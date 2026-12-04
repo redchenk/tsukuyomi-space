@@ -12,11 +12,11 @@ function history(now) {
   const lowerBound = launched ?? '0001-01-01';
   const visits = historicalVisitDays(lowerBound, through);
   const accounts = db.prepare(`
-    SELECT date(created_at,'+8 hours') day, COUNT(*) accounts FROM users
+    SELECT date(created_at,'+8 hours') AS day, COUNT(*) accounts FROM users
     WHERE role='user' AND date(created_at,'+8 hours') BETWEEN ? AND ? GROUP BY day ORDER BY day
   `).all(lowerBound, through);
   const articles = db.prepare(`
-    SELECT id, title, COALESCE(view_count,0) views, date(COALESCE(published_at,created_at),'+8 hours') day
+    SELECT id, title, COALESCE(view_count,0) views, date(COALESCE(published_at,created_at),'+8 hours') AS day
     FROM articles WHERE COALESCE(status,'published')='published' AND date(COALESCE(published_at,created_at),'+8 hours')<=?
     ORDER BY views DESC, id
   `).all(through);

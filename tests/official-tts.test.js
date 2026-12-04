@@ -1,3 +1,4 @@
+const { rejectInsert } = require('./helpers/reject-insert.cjs');
 const assert = require('node:assert/strict');
 const { test, before, after } = require('node:test');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), crypto = require('node:crypto');
@@ -102,13 +103,13 @@ test('super admin uses zero-charge admission and still records a voice', async (
 test('invalid audio, network failure and settlement failure release funds', async () => {
     for (const failure of ['bad','error','settlement']) {
         configure(); mode='ready';await call('/status');mode=failure;
-        if(failure==='settlement') db.exec("CREATE TRIGGER fail_voice_charge BEFORE INSERT ON billing_usage_records BEGIN SELECT RAISE(ABORT,'fixture'); END");
+        const removeFailure = failure === 'settlement' ? rejectInsert(db, 'fail_voice_charge', 'billing_usage_records', null, 'fixture') : null;
         const balance=wallet.wallet('one').balance_atoms;
         const a=await submit();assert.equal(a.status,202,JSON.stringify(a.data));
         const result=await done(a.data.data.id);assert.equal(result.state,'failed');
         assert.equal(wallet.wallet('one').balance_atoms,balance);assert.equal(wallet.wallet('one').held_atoms,'0');
         assert.equal(result.chargedAtoms,'0');
-        if(failure==='settlement')db.exec('DROP TRIGGER fail_voice_charge');
+        removeFailure?.();
     }
     mode='ready';configure();
 });

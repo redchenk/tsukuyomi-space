@@ -1,0 +1,11 @@
+--- a/tests/openai-egress.test.mjs
++++ b/tests/openai-egress.test.mjs
+@@ -72,7 +72,7 @@
+ test('child exit before resolution becomes a safe failure without raw SSH diagnostics', async () => {
+     const child = fakeChild(); const session = createSession(config, undefined, () => child);
+     const pending = session.lookup('receiver.example.test'); child.emit('exit', 255);
+-    await assert.rejects(pending, error => error.code === 'NETWORK_ERROR' && !error.message.includes('IdentityFile'));
++    await assert.rejects(pending, error => error.code === 'ECONNRESET' && error.message === 'OpenAI egress unavailable');
+     session.close();
+ });
+ test('TLS stays at the website with original SNI and certificate options', async t => {

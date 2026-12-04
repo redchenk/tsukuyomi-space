@@ -1,3 +1,4 @@
+const { rejectInsert } = require('./helpers/reject-insert.cjs');
 const assert = require('node:assert/strict');
 const { test, before, after } = require('node:test');
 const fs = require('node:fs');
@@ -146,11 +147,11 @@ test('first real like/bookmark reward the author at 2/5 XP; self and cancel/re-a
 
 test('transaction failures roll back both the interaction and reward receipt', () => {
     const before = views();
-    db.exec("CREATE TRIGGER fail_article_xp BEFORE INSERT ON user_growth_events WHEN NEW.event_key = 'article_view' BEGIN SELECT RAISE(ABORT, 'test failure'); END");
+    const removeFailure = rejectInsert(db, 'fail_article_xp', 'user_growth_events', "NEW.event_key='article_view'", 'test failure');
     const reader = start('', '', articleId); reader.ip = '192.0.2.5';
     assert.throws(() => engagement.completeRead(reader, now + 12000), /test failure/);
     assert.equal(views(), before);
-    db.exec('DROP TRIGGER fail_article_xp');
+    removeFailure();
     assert.equal(engagement.completeRead(reader, now + 12000).counted, true);
 });
 

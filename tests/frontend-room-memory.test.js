@@ -202,7 +202,7 @@ describe('frontend room memory API client usage', () => {
         assert.match(chat, /startNewSession/);
         assert.match(chat, /requestConversationRevision !== conversationRevision/);
         assert.match(chat, /detail\.action === 'cleared'/);
-        assert.match(chat, /memoryEnabled: readJson/);
+        assert.match(chat, /memoryEnabled: !refusal && readJson\('roomMemorySettings'/);
         assert.match(chat, /startRoomConversationUpdates\(/);
         assert.doesNotMatch(chat, /readJson\('roomChatHistory'/);
         assert.match(panel, /chat-session-new-btn/);
@@ -345,7 +345,7 @@ describe('room Live2D mobile quality parity', () => {
         const textureManager = source('src/live2d/lapptexturemanager.ts');
         const nginx = source('deploy/nginx.conf');
 
-        assert.match(app, /showSitePet = computed\(\(\) => route\.name === 'gomoku' \|\| guideRequested\.value\)/);
+        assert.match(app, /showSitePet = computed\(\(\) => route\.name === 'gomoku' \|\| \(guideRequested\.value && route\.name !== 'chatroom'\)\)/);
         assert.doesNotMatch(app, /onMounted\(\(\) => \{\s*refreshUser\(\);/);
         assert.match(app, /function handlePageShow\(event\) \{\s*if \(!event\?\.persisted\) return;/);
         assert.match(app, /router\.isReady\(\)\.then\(\(\) => \{[\s\S]*initialRouteReady = true;[\s\S]*refreshUser\(\);/);

@@ -113,6 +113,7 @@ class BillingLedger {
   #run(sql, ...values) { return this.#db.prepare(sql).run(...values); }
   #transaction(operation, action) {
     if (this.#db.inTransaction) return action();
+    if (this.#db.dialect === 'postgres') return this.#db.transaction(action)();
     this.#db.exec('BEGIN IMMEDIATE');
     let committed = false;
     try {

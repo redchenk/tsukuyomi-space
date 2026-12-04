@@ -13,22 +13,22 @@ function responseStats(since, now) {
       `WITH firsts AS (
         SELECT user_id, MIN(id) id FROM community_messages WHERE user_id IS NOT NULL AND removed=0 GROUP BY user_id
     ), subjects AS (
-        SELECT 'chat' type,m.id,m.user_id author,m.created_at at FROM firsts f JOIN community_messages m ON m.id=f.id
+        SELECT 'chat' type,m.id,m.user_id author,m.created_at AS at FROM firsts f JOIN community_messages m ON m.id=f.id
         UNION ALL SELECT 'article',id,author_id,1000*unixepoch(COALESCE(published_at,created_at)) FROM articles
             WHERE author_id IS NOT NULL AND COALESCE(status,'published')='published'
     ), replies AS (
-        SELECT 'chat' type, reply_to target,user_id who,created_at at FROM community_messages WHERE removed=0 AND reply_to IS NOT NULL
+        SELECT 'chat' type, reply_to target,user_id who,created_at AS at FROM community_messages WHERE removed=0 AND reply_to IS NOT NULL
         UNION ALL SELECT 'article',m.article_id,CASE WHEN f.message_id IS NULL THEN m.user_id END,1000*unixepoch(m.created_at) FROM messages m
             LEFT JOIN fushi_reply_submissions f ON f.message_id=m.id
             WHERE m.article_id IS NOT NULL AND m.user_id IS NOT NULL AND COALESCE(m.status,'approved')='approved'
     ), matched AS (
-        SELECT s.type,s.id, MAX(r.who IS NOT NULL AND COALESCE(u.role,'')='user') member,
-          MAX(r.who IS NOT NULL AND u.role IN ('admin','super_admin')) staff,
-          MAX(r.target IS NOT NULL AND r.who IS NULL) ai
+        SELECT s.type,s.id, MAX(CASE WHEN r.who IS NOT NULL AND COALESCE(u.role,'')='user' THEN 1 ELSE 0 END) member,
+          MAX(CASE WHEN r.who IS NOT NULL AND u.role IN ('admin','super_admin') THEN 1 ELSE 0 END) staff,
+          MAX(CASE WHEN r.target IS NOT NULL AND r.who IS NULL THEN 1 ELSE 0 END) ai
         FROM subjects s JOIN users a ON a.id=s.author AND a.role='user'
         LEFT JOIN replies r ON r.type=s.type AND r.target=s.id AND r.at BETWEEN s.at AND s.at+86400000 AND (r.who IS NULL OR r.who<>s.author)
         LEFT JOIN users u ON u.id=r.who WHERE s.at BETWEEN ? AND ? GROUP BY s.type,s.id
-    ) SELECT type,COUNT(*) total,SUM(member OR COALESCE(staff,0)) human,SUM(member) member,
+    ) SELECT type,COUNT(*) total,SUM(CASE WHEN member=1 OR COALESCE(staff,0)=1 THEN 1 ELSE 0 END) human,SUM(member) member,
         SUM(COALESCE(staff,0)) staff,SUM(ai) ai FROM matched GROUP BY type`
     )
     .all(since, now - DAY);
@@ -39,13 +39,13 @@ function report({ group = 'source', days = 30, now = Date.now() } = {}) {
   days = days === 'all' ? 'all' : [7, 14, 30].includes(Number(days)) ? Number(days) : 30;
   const today = startOf(dayOf(now));
   const migration = db
-    .prepare("SELECT unixepoch(applied_at)*1000 at FROM schema_migrations WHERE version='061'")
+    .prepare(`SELECT unixepoch(applied_at)*1000 AS "at" FROM schema_migrations WHERE version='061'`)
     .get();
   const began = migration?.at ?? now;
   const lifetime = days === 'all' ? history(now) : null;
   const since = lifetime ? startOf(dayOf(began)) : today - (days - 1) * DAY;
   const activity = db.prepare(`
-      SELECT DISTINCT date(a.at/1000,'unixepoch','+8 hours') day, s.actor
+      SELECT DISTINCT date(a.at/1000,'unixepoch','+8 hours') AS day, s.actor
       FROM growth_actions a JOIN growth_sessions s ON s.id=a.session_id
       WHERE s.actor<>'staff' AND a.at BETWEEN ? AND ? AND a.kind IN (${marks})
     `).all(Math.min(today - 29 * DAY, since), now, ...core);
@@ -69,7 +69,7 @@ function report({ group = 'source', days = 30, now = Date.now() } = {}) {
     .all(...core, ...core, since, now);
   const firstActive = db
     .prepare(
-      `SELECT s.actor, MIN(a.at) at FROM growth_actions a JOIN growth_sessions s ON s.id=a.session_id
+      `SELECT s.actor, MIN(a.at) AS at FROM growth_actions a JOIN growth_sessions s ON s.id=a.session_id
         WHERE s.actor<>'staff' AND a.kind IN (${marks}) GROUP BY s.actor HAVING MIN(a.at) BETWEEN ? AND ?`
     )
     .all(...core, since, now);
@@ -121,7 +121,7 @@ function report({ group = 'source', days = 30, now = Date.now() } = {}) {
     )
     .all(since, now);
   const visitorSql = " FROM growth_visit_days v JOIN growth_sessions s ON s.id=v.session_id WHERE s.actor<>'staff' AND v.day BETWEEN ? AND ?";
-  const visitors = db.prepare("SELECT COUNT(DISTINCT CASE WHEN v.day=? THEN s.actor END) day,COUNT(DISTINCT CASE WHEN v.day>=? THEN s.actor END) week,COUNT(DISTINCT s.actor) month" + visitorSql)
+  const visitors = db.prepare("SELECT COUNT(DISTINCT CASE WHEN v.day=? THEN s.actor END) AS day,COUNT(DISTINCT CASE WHEN v.day>=? THEN s.actor END) AS week,COUNT(DISTINCT s.actor) AS month" + visitorSql)
     .get(dayOf(now),dayOf(today-6*DAY),dayOf(today-29*DAY),dayOf(now));
   const dailyVisitors = new Map(db.prepare("SELECT v.day,COUNT(DISTINCT s.actor) n" + visitorSql + " GROUP BY v.day").all(dayOf(since),dayOf(now)).map(row=>[row.day,row.n]));
   const trend = [];

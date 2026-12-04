@@ -15,7 +15,7 @@ function report(days=7,now=new Date()) {
     const firstExposure=db.prepare(`SELECT COUNT(*) articles,AVG(delay_seconds) meanSeconds FROM (
         SELECT r.article_id,MAX(0,MIN(r.seen_at)/1000-CAST(strftime('%s',a.published_at) AS INTEGER)) delay_seconds
         FROM article_discovery_receipts r JOIN articles a ON a.id=r.article_id
-        WHERE r.day BETWEEN ? AND ? AND a.published_at>=? GROUP BY r.article_id)`).get(since,today,since);
+        WHERE r.day BETWEEN ? AND ? AND a.published_at>=? GROUP BY r.article_id,a.published_at)`).get(since,today,since);
     return {engine:'native-v1',since,through:today,summary:{...summary,qualifiedReadRate:summary.impressions?summary.reads/summary.impressions:0},byPosition,
         firstExposure:{...firstExposure,receiptRetentionDays:7},note:'No historical impressions are inferred from legacy view counts.'};
 }

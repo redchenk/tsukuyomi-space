@@ -40,8 +40,9 @@ async function chunk(s, n, buffer, checksum = hash(buffer), auth = token) { retu
 async function poll(s, auth = token) {
   for (let n = 0; n < 400; n++) {
     const response = await request('GET', `/uploads/${s.id}`, undefined, auth);
+    assert.equal(response.status, 200, JSON.stringify(response));
     if (response.data.completed || response.data.error) return response.data;
-    await new Promise(resolve => setTimeout(resolve, 15));
+    await new Promise(resolve => setTimeout(resolve, 200));
   }
   throw new Error('Finalize did not finish');
 }

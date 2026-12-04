@@ -14042,5 +14042,25 @@
   "最早记录 {0}": {
     "en": "First record {0}",
     "ja": "最初の記録 {0}"
+  },
+  "聊天设置": {
+    "en": "Chat settings",
+    "ja": "チャット設定"
+  },
+  "查看未完成的回复": {
+    "en": "View the unfinished reply",
+    "ja": "途中までの返信を見る"
+  },
+  "当前模型无法读取这些附件，请选择支持文件的模型后重新发送。": {
+    "en": "This model cannot read these attachments. Choose a model with file support and send them again.",
+    "ja": "このモデルでは添付ファイルを読み込めません。ファイルに対応したモデルを選んで、もう一度送信してください。"
+  },
+  "未署名": {
+    "en": "Unsigned",
+    "ja": "署名なし"
+  },
+  "点赞操作失败，请稍后重试": {
+    "en": "Could not update your like. Try again later.",
+    "ja": "いいねの更新に失敗しました。しばらくしてからもう一度お試しください。"
   }
 }

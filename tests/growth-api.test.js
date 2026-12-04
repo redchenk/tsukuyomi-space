@@ -36,7 +36,8 @@ function headers(auth = true, authToken = token) {
 }
 
 async function call(pathname, options = {}) {
-    const response = await fetch(`${baseUrl}${pathname}`, options);
+    // The synchronous 10,000-player fixture pauses this test's in-process HTTP server.
+    const response = await fetch(`${baseUrl}${pathname}`, { ...options, headers: { ...options.headers, Connection: 'close' } });
     return { response, body: await response.json() };
 }
 
@@ -182,8 +183,8 @@ describe('growth API', () => {
         assert.equal(second.body.data.entries[0].rank, 50);
         assert.equal(last.response.status, 200);
         assert.ok(performance.now() - start < 2000, 'bounded index queries should not stall the API');
-        const plan = db.prepare('EXPLAIN QUERY PLAN SELECT user_id FROM kaguya_game_scores WHERE best_score > 0 ORDER BY best_score DESC, updated_at ASC, user_id ASC LIMIT 50 OFFSET 50').all();
-        assert.ok(plan.some((row) => row.detail.includes('idx_kaguya_game_scores_ranking')));
+        const plan = db.prepare((db.dialect === 'postgres' ? 'EXPLAIN ' : 'EXPLAIN QUERY PLAN ') + 'SELECT user_id FROM kaguya_game_scores WHERE best_score > 0 ORDER BY best_score DESC, updated_at ASC, user_id ASC LIMIT 50 OFFSET 50').all();
+        assert.ok(plan.some((row) => String(row.detail || row['QUERY PLAN']).includes('idx_kaguya_game_scores_ranking')));
         assert.ok(!Object.hasOwn(first.body.data.entries[0], 'email'));
     });
 

@@ -15,7 +15,7 @@ const sent = [];
 const send = async (to, campaign) => sent.push({ to, campaign });
 const draft = (audience = { mode: 'selected', userIds: ['mail-user-1'] }, extra = {}) => ({ id: crypto.randomUUID(), subject: '月读空间更新', body: '第一段\n\n第二段 <script> & 特殊文字', actionUrl: '/stage', actionLabel: '看看新内容', audience, ...extra });
 async function call(pathname, { method='GET', body, cookie=adminCookie, token, origin=base } = {}) {
-    const response = await fetch(base+pathname, { method, headers: { 'Content-Type':'application/json', Origin:origin, 'X-Requested-With':'XMLHttpRequest', ...(cookie ? { Cookie:cookie } : {}), ...(token ? { Authorization:`Bearer ${token}` } : {}) }, ...(body ? { body:JSON.stringify(body) } : {}) });
+    const response = await fetch(base+pathname, { method, headers: { Connection:'close', 'Content-Type':'application/json', Origin:origin, 'X-Requested-With':'XMLHttpRequest', ...(cookie ? { Cookie:cookie } : {}), ...(token ? { Authorization:`Bearer ${token}` } : {}) }, ...(body ? { body:JSON.stringify(body) } : {}) });
     return { status:response.status, body:await response.json(), response };
 }
 const api = (suffix='', options) => call('/api/admin/mail-campaigns'+suffix, options);
@@ -132,7 +132,7 @@ test('history and per-recipient results survive new reads and omit full mail bod
     const list=await api(); assert.equal(list.status,200); assert.equal(list.body.data.configured,true);
     assert.ok(list.body.data.campaigns.length); assert.ok(list.body.data.campaigns.every(row=>!Object.hasOwn(row,'body')));
     const detail=await api('/'+list.body.data.campaigns[0].id); assert.equal(detail.status,200); assert.ok(detail.body.data.recipients.length);
-    const reopened=new (require('better-sqlite3'))(config.dbPath,{readonly:true});
+    const reopened = db.dialect === 'postgres' ? new (require('../backend/db/postgres/connection').PostgresConnection)(process.env.DATABASE_URL) : new (require('better-sqlite3'))(config.dbPath,{readonly:true});
     assert.ok(reopened.prepare("SELECT COUNT(*) n FROM mail_campaigns WHERE status!='draft'").get().n); reopened.close();
 });
 test('custom email uses existing MIME artwork, full text, line breaks and a private single recipient',async () => {
