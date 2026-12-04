@@ -17,6 +17,10 @@ async function open(page) {
   await page.goto('/room'); await expect(page.locator('#loadingOverlay')).toHaveCount(0);
   await expect(page.locator('.room-entry-splash')).toHaveCount(0);
 }
+async function openChatTools(page) {
+  const trigger = page.locator('.chat-attach-menu summary');
+  if (await trigger.isVisible()) await trigger.click();
+}
 test('DeepSeek streams citations and keeps signed sources and file context across reloads', async ({ page }, info) => {
   await setup(page); const requests = [];
   await page.route('**/api/chat/deepseek/files', r => r.fulfill({ json: { id: 'file-fixture-document', purpose: 'user_data' } }));
@@ -27,7 +31,7 @@ test('DeepSeek streams citations and keeps signed sources and file context acros
       server_tool_calls: [{ index: 0, calls: [{ id: 'read-1', type: 'deepseek_read_url', kind: 'read_link', action: { type: 'read_link', url: 'https://example.com' }, status: 'completed', signature: 'opaque-fixture-signature' }] }]
     }) });
   });
-  await open(page);
+  await open(page); await openChatTools(page);
   await page.getByRole('button', { name: '联网搜索', exact: true }).click();
   await page.getByLabel('添加对话文件').setInputFiles({ name: '春日.txt', mimeType: 'text/plain', buffer: Buffer.from('春日的一份材料') });
   await expect(page.locator('.room-file-list')).toContainText('春日.txt');
@@ -56,7 +60,9 @@ test('OCR puts recognized text into the composer and never sends it automaticall
   await setup(page); let chats = 0;
   await page.route('**/api/chat/deepseek/v1/tools/ocr', r => r.fulfill({ json: { page_count: 1, pages: [{ index: 0, text: '识别到的文字', finish_reason: 'stop' }] } }));
   await page.route('**/api/chat/deepseek/chat/completions', r => { chats++; return r.fulfill({ body: reply('你好'), contentType: 'text/event-stream' }); });
-  await open(page); await page.getByLabel('OCR 提取文字').setInputFiles({ name: 'example.pdf', mimeType: 'application/pdf', buffer: Buffer.from('fixture') });
+  await open(page); await openChatTools(page);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '提取文字', exact: true }).click()]);
+  await chooser.setFiles({ name: 'example.pdf', mimeType: 'application/pdf', buffer: Buffer.from('fixture') });
   await expect(page.locator('#chatInput')).toHaveValue('识别到的文字'); expect(chats).toBe(0);
 });
 test('refused content is removed and is never persisted as a successful turn', async ({ page }) => {
@@ -113,6 +119,7 @@ test('official DeepSeek binds tools and chat to the signed-in account and restor
   });
   await open(page); await page.getByLabel('添加对话文件').setInputFiles({ name: 'cloud.pdf', mimeType: 'application/pdf', buffer: Buffer.from('fixture') });
   await expect(page.getByRole('button', { name: '移除 cloud.pdf' })).toBeVisible();
+  await openChatTools(page);
   await page.getByRole('button', { name: '深度思考', exact: true }).click();
   await page.getByRole('button', { name: '联网搜索', exact: true }).click();
   await page.locator('#chatInput').fill('读这份官方文件'); await page.locator('#sendChatBtn').click();
@@ -185,4 +192,30 @@ test('mobile message actions remain visible above the composer on a short screen
   }
   await page.keyboard.press('Escape');
   await expect(message.locator('.room-message-options')).not.toHaveAttribute('open');
+});
+
+test('mobile Room tools fit a narrow screen and return focus to the composer menu', async ({ page }, info) => {
+  test.skip(!info.project.name.includes('mobile'), 'Mobile composer');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await setup(page); await open(page);
+  const menu = page.locator('.chat-attach-menu');
+  const trigger = menu.locator('summary'), panel = menu.locator('.chat-attach-options');
+  await expect(panel).toBeHidden();
+  await expect(page.locator('.room-deepseek-toolbar')).toHaveCount(0);
+  await trigger.click();
+  for (const name of ['深度思考','联网搜索','阅读链接','提取文字','上传图片','上传文件']) {
+    const button = panel.getByRole('button', { name, exact: true });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => button.evaluate(el => {
+      const b = el.getBoundingClientRect();
+      return b.height >= 44 && b.width >= 44 && el.contains(document.elementFromPoint(b.x+b.width/2, b.y+b.height/2));
+    })).toBe(true);
+  }
+  const read = panel.getByRole('button', {name:'阅读链接'});
+  const before = await read.getAttribute('aria-pressed');
+  await read.click(); await expect(read).toHaveAttribute('aria-pressed',String(before !== 'true'));
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden(); await expect(trigger).toBeFocused();
+  await trigger.click(); await expect(read).toHaveAttribute('aria-pressed',String(before !== 'true'));
+  await page.locator('#chatInput').click(); await expect(panel).toBeHidden();
 });

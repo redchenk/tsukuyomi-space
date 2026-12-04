@@ -32,7 +32,7 @@ function settings(engine = 'default', env = environment(readPrivate())) {
     if (env[prefix + 'ENABLED'] !== 'true') return null;
     if (alternate || env.OFFICIAL_TTS_PROTOCOL === 'fish-audio') {
         const voice = (env[prefix + 'VOICE'] || fishAudio.yachiyoVoice).trim();
-        const model = fishAudio.officialModel(env[prefix + 'MODEL'] || fishAudio.productionModel);
+        const model = fishAudio.officialModel(env[prefix + 'MODEL'] || fishAudio.defaultOfficialModel);
         const key = (env[prefix + 'API_KEY'] || '').trim();
         const language = env[prefix + 'LANGUAGE'] || 'auto';
         if (!key || !voice || !['auto','zh','ja','en','ko','yue'].includes(language)) throw new Error('Missing Fish Audio configuration');
@@ -66,7 +66,7 @@ function settings(engine = 'default', env = environment(readPrivate())) {
 const languages = ['auto', 'ja', 'zh', 'en', 'ko', 'yue'];
 function view(stored = readPrivate()) {
     const env = environment(stored);
-    const model = fishAudio.officialModel(env.OFFICIAL_TTS_FISH_MODEL || fishAudio.productionModel);
+    const model = fishAudio.officialModel(env.OFFICIAL_TTS_FISH_MODEL || fishAudio.defaultOfficialModel);
     return {
         revision: crypto.createHmac('sha256', config.jwtSecret).update(JSON.stringify(env)).digest('hex'),
         primary: { enabled: env.OFFICIAL_TTS_ENABLED === 'true', protocol: env.OFFICIAL_TTS_PROTOCOL || 'gpt-sovits',

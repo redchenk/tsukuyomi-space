@@ -52,7 +52,7 @@ test('official voice disables offline, enables online, binds account and replays
 test('Fish settings keep a personal voice distinct from official Fish', async ({ page }) => {
     await page.route('**/api/tts/official/status*', route => route.fulfill({json:{success:true,data:{
         online:new URL(route.request().url()).searchParams.get('engine')==='fish-audio', supportsEmotion:true, language:'auto',
-        models:['s2.1-pro','drama-3'], defaultModel:'s2.1-pro'
+        models:['s3-pro-free','drama-3'], defaultModel:'s3-pro-free'
     }}}));
     await page.goto('/login');
     await expect(page.locator('#boot-splash')).toHaveCount(0);
@@ -80,7 +80,12 @@ test('Fish settings keep a personal voice distinct from official Fish', async ({
     await page.getByRole('dialog').getByRole('button',{name:'关闭',exact:true}).click();
     await page.locator('#room-tts-settings').getByRole('button', { name: '站内直供', exact: true }).click();
     await providers.selectOption('officialFish');
-    await card.locator('[name="room-setting-official-fish-model"]').selectOption('drama-3');
+    const officialModel = card.locator('[name="room-setting-official-fish-model"]');
+    await expect(officialModel).toHaveValue('');
+    await expect(officialModel.locator('option:checked')).toContainText('s3-pro-free');
+    await card.getByRole('button',{name:'仅保存设置'}).click();
+    expect(await page.evaluate(()=>JSON.parse(localStorage.roomTTSSettings).officialFishModel)).toBe('');
+    await officialModel.selectOption('drama-3');
     await expect(card.locator('input[type="password"]')).toHaveCount(0);
     await card.getByRole('button',{name:'仅保存设置'}).click();
     const stored=await page.evaluate(()=>JSON.parse(localStorage.roomTTSSettings));

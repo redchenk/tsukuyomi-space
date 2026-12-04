@@ -26,6 +26,11 @@ const imageInputRef = ref(null);
 const documentInputRef = ref(null);
 const ocrInputRef = ref(null);
 const deepseekInput = computed(() => props.chat.deepseekInput);
+const chatToolSwitches = [
+  { key: 'thinking', label: '深度思考', icon: 'sparkles' },
+  { key: 'search', label: '联网搜索', icon: 'search' },
+  { key: 'readUrl', label: '阅读链接', icon: 'external' }
+];
 const deepseekBusy = computed(() => deepseekInput.value?.working.value || deepseekInput.value?.recording.value);
 const recordingVoice = computed(() => deepseekInput.value?.supported() ? deepseekInput.value.recording.value : voice.listening.value);
 const attachMenuRef = ref(null);
@@ -83,7 +88,10 @@ let followingLatestMessage = true;
 function closeMessageMenus(event) {
   if (!props.mobile || (event.type === 'keydown' && event.key !== 'Escape')) return;
   const attachMenu = attachMenuRef.value;
-  if (attachMenu?.open && !(event.type === 'pointerdown' && attachMenu.contains(event.target))) attachMenu.open = false;
+  if (attachMenu?.open && !(event.type === 'pointerdown' && attachMenu.contains(event.target))) {
+    attachMenu.open = false;
+    if (event.type === 'keydown') attachMenu.querySelector('summary')?.focus();
+  }
   for (const menu of transcriptRef.value?.querySelectorAll('.room-message-options[open]') || []) {
     if (event.type === 'pointerdown' && menu.contains(event.target)) continue;
     menu.open = false;
@@ -645,13 +653,11 @@ function endChatStatusLabel() {
       <div v-if="chat.diaryRecordingError?.value" class="chat-generation-notice" role="alert">{{ chat.diaryRecordingError.value }}</div>
       <div v-if="chat.memorySaveError?.value" class="chat-generation-notice" role="status">{{ chat.memorySaveError.value }}</div>
       <UploadProgress v-if="chat.imageUploadState" class="room-image-upload" :state="chat.imageUploadState" @dismiss="chat.dismissImageUpload()" />
-      <div v-if="deepseekInput?.supported()" class="room-deepseek-toolbar" aria-label="对话能力">
-        <button data-ui="secondary" type="button" :aria-pressed="deepseekInput.features.value.thinking" :disabled="generationBusy" @click="deepseekInput.toggle('thinking')">深度思考</button>
-        <button data-ui="secondary" type="button" :aria-pressed="deepseekInput.features.value.search" :disabled="generationBusy" @click="deepseekInput.toggle('search')">联网搜索</button>
-        <button data-ui="secondary" type="button" :aria-pressed="deepseekInput.features.value.readUrl" :disabled="generationBusy" @click="deepseekInput.toggle('readUrl')">阅读链接</button>
+      <div v-if="!mobile && deepseekInput?.supported()" class="room-deepseek-toolbar" aria-label="对话能力">
+        <button v-for="tool in chatToolSwitches" :key="tool.key" data-ui="secondary" type="button" :aria-pressed="deepseekInput.features.value[tool.key]" :disabled="generationBusy" @click="deepseekInput.toggle(tool.key)">{{ $ui(tool.label) }}</button>
         <button data-ui="secondary" type="button" :disabled="generationBusy || deepseekBusy" @click="ocrInputRef?.click()">提取文字</button>
-        <input ref="ocrInputRef" type="file" hidden accept="image/*,.pdf,.doc,.docx,.ppt,.pptx" aria-label="OCR 提取文字" @change="deepseekInput.attach($event.target.files?.[0], true); $event.target.value = ''">
       </div>
+      <input v-if="deepseekInput?.supported()" ref="ocrInputRef" type="file" hidden accept="image/*,.pdf,.doc,.docx,.ppt,.pptx" aria-label="OCR 提取文字" @change="deepseekInput.attach($event.target.files?.[0], true); $event.target.value = ''">
       <p v-if="deepseekInput?.recording.value || deepseekInput?.status.value" class="room-deepseek-notice" role="status">{{ deepseekInput.recording.value ? '正在录音，点击「结束录音」转成文字（最长 2 分钟）' : deepseekInput.status.value }}</p>
       <p v-if="deepseekInput?.error.value" class="room-deepseek-notice" role="alert">{{ deepseekInput.error.value }}</p>
       <ul v-if="deepseekInput?.files.value.length" class="room-file-list"><li v-for="file in deepseekInput.files.value" :key="file.id">{{ file.name }} <button data-ui="secondary" type="button" :aria-label="`移除 ${file.name}`" @click="deepseekInput.remove(file.id)">移除</button></li></ul>
@@ -672,8 +678,16 @@ function endChatStatusLabel() {
         <input ref="documentInputRef" id="chatFileInput" aria-label="添加对话文件" type="file" :accept="deepseekInput?.supported() ? '*/*' : DOCUMENT_ACCEPT" hidden @change="attachDocument($event.target.files?.[0]); $event.target.value = ''">
         <textarea id="chatInput" ref="composerRef" v-model="chat.input.value" rows="1" :aria-label="englishRoom ? 'Message' : '输入消息'" enterkeyhint="send" :placeholder="recordingVoice ? '正在听，请说话…' : englishRoom ? 'Message, Enter to send' : `和${characterName}说点什么…`" @keydown="handleComposerKeydown"></textarea>
         <details v-menu-details ref="attachMenuRef" class="chat-attach-menu" :open="!mobile" @toggle="attachmentsOpen = $event.target.open">
-          <summary aria-label="添加图片或文件"><TsIcon name="plus" :size="22" :stroke-width="2" /></summary>
-          <div class="chat-attach-options">
+          <summary :aria-label="deepseekInput?.supported() ? $ui('对话工具和附件') : $ui('添加图片或文件')"><TsIcon name="plus" :size="22" :stroke-width="2" /></summary>
+          <div class="chat-attach-options" :class="{ 'has-chat-tools': mobile && deepseekInput?.supported() }">
+            <template v-if="mobile && deepseekInput?.supported()">
+              <button v-for="tool in chatToolSwitches" :key="tool.key" data-ui-part="tool" class="panel-btn chat-attach-btn" type="button" :aria-pressed="deepseekInput.features.value[tool.key]" :disabled="generationBusy" @click="deepseekInput.toggle(tool.key)">
+                <TsIcon :name="tool.icon" :size="18" /><span>{{ $ui(tool.label) }}</span>
+              </button>
+              <button data-ui-part="tool" class="panel-btn chat-attach-btn" type="button" :disabled="generationBusy || deepseekBusy" @click="closeAttachMenu(); ocrInputRef?.click()">
+                <TsIcon name="scan" :size="18" /><span>提取文字</span>
+              </button>
+            </template>
             <button data-ui-part="tool" id="attachImageBtn" class="panel-btn chat-attach-btn" type="button" :disabled="generationBusy || chat.imageUploadState?.active" title="&#19978;&#20256;&#22270;&#29255;" aria-label="&#19978;&#20256;&#22270;&#29255;" @click="pickImage">
               <TsIcon name="image" :size="20" :stroke-width="1.9" />
               <span>&#22270;&#29255;</span>

@@ -113,9 +113,13 @@ async function statusFor(cfg, userId) {
     if (!base.supportsEmotion) return { ...base, online, reason, checkedAt };
     const permitted = userId && auth.hasOfficialApiUnlimited(userId) ? fishAudio.officialModels : cfg.publicModels;
     const verifiedDefault = reason === 'credit_unavailable' && hasRecentFishAudio(cfg);
-    const models = online && paid ? permitted : verifiedDefault ? [cfg.model] : [];
+    let models = [];
+    if (online) models = paid ? permitted : permitted.filter(id => id === fishAudio.defaultOfficialModel);
+    else if (verifiedDefault) models = [cfg.model];
     const defaultModel = models.includes(cfg.model) ? cfg.model : models[0];
-    const statusReason = online && !paid ? 'insufficient_credit' : reason;
+    let statusReason = reason;
+    if (online && !models.length) statusReason = 'insufficient_credit';
+    if (verifiedDefault && defaultModel === fishAudio.defaultOfficialModel) statusReason = 'ready';
     return { ...base, online: models.length > 0, reason: statusReason, checkedAt, models, defaultModel };
 }
 function audioPath(id) { return path.join(cacheDir, `${id}.audio`); }
@@ -228,7 +232,7 @@ async function synthesize(text, cfg, timeout, emotion = '') {
 async function create(userId, input) {
     if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(k => !['text','requestKey','engine','emotion','fishModel'].includes(k))) fail(400, 'INVALID_REQUEST', '语音参数无效');
     if (typeof input.text !== 'string' || !input.text.trim() || [...input.text].length > MAX_TEXT || !/^[a-zA-Z0-9_-]{16,100}$/.test(input.requestKey || '')) fail(400, 'INVALID_REQUEST', `每条语音最多 ${MAX_TEXT} 字，请提供有效请求编号`);
-    if (input.fishModel !== undefined && !fishAudio.models.includes(input.fishModel)) fail(400, 'INVALID_REQUEST', '不支持的 Fish Audio 模型');
+    if (input.fishModel !== undefined && !fishAudio.officialModels.includes(fishAudio.officialModel(input.fishModel))) fail(400, 'INVALID_REQUEST', '不支持的 Fish Audio 模型');
     if ((input.engine !== undefined && input.engine !== 'fish-audio')
         || (input.emotion !== undefined && !fishAudio.validStyle(input.emotion))) fail(400, 'INVALID_REQUEST', '语音音源或情感无效');
     sweep();

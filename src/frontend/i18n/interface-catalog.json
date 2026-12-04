@@ -13207,6 +13207,14 @@
     "en": "Search and link reading ¥{0}/call · OCR and document parsing ¥{1}/page · Speech recognition ¥{2}/hour (rounded up to whole seconds).",
     "ja": "検索・リンク閲覧 ¥{0}/回 · OCR・文書解析 ¥{1}/ページ · 音声認識 ¥{2}/時間（1 秒未満は切り上げ）。"
   },
+  "对话工具和附件": {
+    "en": "Chat tools and attachments",
+    "ja": "会話ツールと添付"
+  },
+  "跟随站内默认": {
+    "en": "Use site default",
+    "ja": "サイトの既定値を使用"
+  },
   "对话能力": {
     "en": "Chat tools",
     "ja": "会話ツール"

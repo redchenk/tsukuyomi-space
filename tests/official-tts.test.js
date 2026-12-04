@@ -157,7 +157,7 @@ test('optional official Fish uses server credentials, emotion-aware idempotency 
     const args={engine:'fish-audio',emotion:'happy',requestKey};
     const job=await submit(args,'two');assert.equal(job.status,202,JSON.stringify(job.data));assert.equal((await done(job.data.data.id,'two')).state,'ready');
     const posted=calls.findLast(c=>c.url==='https://api.fish.audio/v1/tts');assert.equal(posted.options.headers.Authorization,'Bearer server-test-key');
-    assert.equal(posted.options.headers.model,'s2.1-pro');assert.equal(JSON.parse(posted.options.body).text,'[happy] こんにちは。');
+    assert.equal(posted.options.headers.model,'s3-pro-free');assert.equal(JSON.parse(posted.options.body).text,'[happy] こんにちは。');
     assert.equal((await submit(args,'two')).data.data.id,job.data.data.id);
     assert.equal((await submit({...args,emotion:'sad'},'two')).status,409);
     assert.equal((await submit({...args,engine:'evil'},'two')).status,400);
@@ -186,7 +186,7 @@ test('Fish model choices follow the authenticated account, engine and available 
     configure({OFFICIAL_TTS_FISH_ENABLED:true, OFFICIAL_TTS_FISH_API_KEY:'model-test', OFFICIAL_TTS_FISH_VOICE:'a'.repeat(32),
         OFFICIAL_TTS_FISH_MODELS:'s2.1-pro-free,s2-pro'});
     const statusPath='/status?engine=fish-audio';
-    assert.deepEqual((await call(statusPath,{user:'guest'})).data.data.models,['s2.1-pro','s2-pro']);
+    assert.deepEqual((await call(statusPath,{user:'guest'})).data.data.models,['s3-pro-free','s2.1-pro','s2-pro']);
     const req={engine:'fish-audio',emotion:'happy',fishModel:'drama-3',requestKey:crypto.randomUUID()};
     assert.equal((await submit(req,'two')).status,403);
     db.prepare("UPDATE users SET role='super_admin' WHERE id='one'").run();
@@ -202,9 +202,17 @@ test('Fish model choices follow the authenticated account, engine and available 
             assert.equal((await submit({...req,fishModel:model==='s1'?'s2-pro':'s1',requestKey})).status,409);
         }
         mode='no-credit';
-        assert.deepEqual((await call(statusPath)).data.data.models,[]);
-        assert.equal((await call(statusPath)).data.data.reason,'insufficient_credit');
-        assert.equal((await submit(req)).status,503);
+        const capacity = (await call(statusPath)).data.data;
+        assert.deepEqual(capacity.models,['s3-pro-free']);
+        assert.equal(capacity.defaultModel,'s3-pro-free');
+        assert.equal(capacity.reason,'ready');
+        assert.equal((await submit(req)).status,403);
+        const free = await submit({engine:'fish-audio',requestKey:crypto.randomUUID()});
+        assert.equal((await done(free.data.data.id,'one')).state,'ready');
+        assert.equal(calls.findLast(c=>c.url==='https://api.fish.audio/v1/tts').options.headers.model,'s3-pro-free');
+        configure({OFFICIAL_TTS_FISH_ENABLED:true,OFFICIAL_TTS_FISH_API_KEY:'paid-only',
+            OFFICIAL_TTS_FISH_MODEL:'s2.1-pro',OFFICIAL_TTS_FISH_VOICE:'a'.repeat(32)});
+        assert.equal((await call(statusPath,{user:'two'})).data.data.reason,'insufficient_credit');
     } finally {
         mode='ready';db.prepare("UPDATE users SET role='user' WHERE id='one'").run();
     }

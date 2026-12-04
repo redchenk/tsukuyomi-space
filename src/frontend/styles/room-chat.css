@@ -456,6 +456,24 @@ html[data-theme="dark"] .room-shell .room-chat-panel .chat-message-failed { colo
   .room-shell .room-conversation-layout .room-chat-panel .chat-attach-options .chat-attach-btn svg { color: var(--chat-accent); }
   .room-shell .room-conversation-layout .room-chat-panel .chat-attach-options .chat-attach-btn:active { background: color-mix(in srgb, var(--chat-ink) 7%, transparent); }
 
+  .room-shell .room-conversation-layout .room-chat-panel .chat-attach-options.has-chat-tools {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px;
+    width: min(260px, calc(100vw - 32px)); max-height: min(172px, 45dvh); overflow-y: auto;
+    padding: 6px; border: 1px solid var(--chat-line); border-radius: 18px;
+    background: var(--chat-surface); box-shadow: var(--chat-shadow);
+  }
+  .room-shell .room-conversation-layout .room-chat-panel .chat-attach-menu:not([open]) > .has-chat-tools { display: none; }
+  .room-shell .room-conversation-layout .room-chat-panel .has-chat-tools .chat-attach-btn {
+    display: flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%;
+    padding: 0 10px; border: 0; border-radius: 12px; background: transparent; box-shadow: none;
+    color: var(--chat-ink); font-size: 14px;
+  }
+  .room-shell .room-conversation-layout .room-chat-panel .has-chat-tools .chat-attach-btn > span {
+    display: inline; position: static; width: auto; height: auto; clip: auto; overflow: visible; white-space: nowrap;
+  }
+  .room-shell .room-conversation-layout .room-chat-panel .has-chat-tools .chat-attach-btn[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--chat-accent) 16%, var(--chat-surface)); color: var(--chat-accent); font-weight: 650;
+  }
   .room-shell .room-conversation-layout .chat-attachment-tray { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 16px 6px; pointer-events: auto; }
   .room-shell .room-conversation-layout .chat-image-preview { position: relative; display: inline-flex; flex: 0 0 auto; max-height: none; margin: 0; padding: 0; border: 0; background: none; }
   .room-shell .room-conversation-layout .chat-image-preview img { width: 56px; height: 56px; border: 2px solid var(--chat-surface); border-radius: 14px; object-fit: cover; box-shadow: var(--chat-shadow); }

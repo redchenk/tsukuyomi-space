@@ -22,6 +22,8 @@ await publish(directory, async () => {
   }
   const fish=requireSite('./shared/fish-audio.cjs');
   const {fetchFishAudio}=requireSite('./backend/services/fish-audio-transport');
+  // Match the model a Room request without an explicit override would use.
+  if (data.online && cfg.publicModels.includes(data.defaultModel)) cfg.model=data.defaultModel;
   const at=recentFishSuccess(cfg);
   const business=at ? {state:'up', evidence:'completed_voice',at} : null;
   const sampled=await sample(directory,fishProbeKey(cfg),business,async()=>{
@@ -39,7 +41,7 @@ await publish(directory, async () => {
     const ok=length>=256 && fish.isMp3(bytes) && hasMp3Frames(bytes) && /audio\/|octet-stream/i.test(audio.headers.get('content-type')||'');
     return {state:ok?'up':'down',evidence:ok?'generated_audio':'invalid_audio'};
   },undefined,{preserveResultWhileSampling:true});
-  if (sampled.state==='up' && billingUnavailable) {
+  if (sampled.state==='up' && billingUnavailable && cfg.model!==fish.defaultOfficialModel) {
     return {...sampled,state:'degraded',evidence:'audio_ok_credit_unavailable'};
   }
   return sampled;

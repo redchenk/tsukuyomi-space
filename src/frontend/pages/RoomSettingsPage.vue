@@ -1729,7 +1729,7 @@ function applyTtsPreset(name) {
   const connectedUrl = preset.provider === 'gpt-sovits' && isOneclickApiUrl(tts.apiUrl) ? tts.apiUrl : '';
   if (tts.provider !== preset.provider && [tts.provider, preset.provider].includes('fish-audio')) tts.apiKey = '';
   tts.officialEngine = preset.officialEngine || '';
-  tts.officialFishModel = preset.provider === 'official' ? capacityFor(tts.officialEngine).defaultModel || '' : '';
+  tts.officialFishModel = '';
   if (preset.provider === 'fish-audio' || preset.provider === 'official') tts.fishStyle ||= 'auto';
   tts.provider = preset.provider;
   tts.apiUrl = connectedUrl || preset.apiUrl;
@@ -1885,7 +1885,7 @@ function saveTTS(showDialog = true) {
     if (tts.enabled && !props.user?.id) { showToast('请登录后使用官方语音', 'error'); return false; }
     const settings = { enabled: Boolean(tts.enabled), provider: 'official', useProxy: true,
       officialAccount: props.user?.id || '', officialEngine: tts.officialEngine || '', supportsEmotion: Boolean(selectedOfficialTts.value.supportsEmotion),
-      officialFishModel: tts.officialFishModel || selectedOfficialTts.value.defaultModel || '',
+      officialFishModel: tts.officialFishModel || '',
       fishStyle: tts.fishStyle, textLang: selectedOfficialTts.value.language || 'auto' };
     if (!persistSettings('roomTTSSettings', settings, '官方语音设置')) return false;
     rememberSaved('tts');
@@ -3050,7 +3050,8 @@ onBeforeUnmount(() => {
             <p v-if="ttsSourceGroup === 'official' && !user?.id" class="field-hint">官方语音需要登录账号。<a href="/login?redirect=/room/settings?section=tts">前往登录</a></p>
             <p v-if="presetGroup(TTS_PRESETS[ttsPresetKey]) !== ttsSourceGroup" class="field-hint">选择音源后切换；当前配置仍保留。</p>
             <p v-if="tts.provider === 'official' && selectedOfficialTts.language === 'ja'" class="field-hint">官方音色采用日语朗读。中文回复会先通过当前聊天模型翻译为日语，翻译按该模型的规则计费。</p>
-            <label v-if="tts.enabled && fishControls && tts.provider === 'official'">Fish Audio 模型<select name="room-setting-official-fish-model" :value="tts.officialFishModel || selectedOfficialTts.defaultModel" @change="tts.officialFishModel = $event.target.value">
+            <label v-if="tts.enabled && fishControls && tts.provider === 'official'">Fish Audio 模型<select name="room-setting-official-fish-model" :value="tts.officialFishModel || ''" @change="tts.officialFishModel = $event.target.value">
+              <option value="">{{ $ui('跟随站内默认') }}{{ selectedOfficialTts.defaultModel ? ' · ' + selectedOfficialTts.defaultModel : '' }}</option>
               <option v-if="tts.officialFishModel && !selectedOfficialTts.models?.includes(tts.officialFishModel)" :value="tts.officialFishModel" disabled>{{ tts.officialFishModel }}</option>
               <option v-for="id in selectedOfficialTts.models" :key="id" :value="id">{{ id }}</option>
             </select></label>

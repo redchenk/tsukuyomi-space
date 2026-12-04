@@ -6,7 +6,8 @@ const models = ['s2.1-pro', 'drama-3', 's2-pro', 's2.1-pro-free', 's1'];
 // The official service keeps existing Room settings compatible with the production tier.
 const retiredOfficialModel = 's2.1-pro-free';
 const productionModel = 's2.1-pro';
-const officialModels = models.filter(id => id !== retiredOfficialModel);
+const defaultOfficialModel = 's3-pro-free';
+const officialModels = [defaultOfficialModel, ...models.filter(id => id !== retiredOfficialModel)];
 function officialModel(id) { return id === retiredOfficialModel ? productionModel : id; }
 const styles = {
     happy: '开心', calm: '平静', excited: '兴奋', sad: '难过', angry: '生气', surprised: '惊讶',
@@ -22,7 +23,7 @@ function resolveStyle(setting = 'auto', emotion) {
     return validStyle(emotion) ? emotion : Object.hasOwn(expressions, emotion) ? expressions[emotion] : '';
 }
 function validate(model, voice) {
-    if (!models.includes(model)) throw Object.assign(new Error('请选择支持情感提示的 Fish Audio 模型'), { status: 400 });
+    if (model !== defaultOfficialModel && !models.includes(model)) throw Object.assign(new Error('请选择支持情感提示的 Fish Audio 模型'), { status: 400 });
     if (voice && !/^[0-9a-f]{32}$/i.test(voice)) throw Object.assign(new Error('Fish Audio 音色 ID 应为 32 位十六进制字符'), { status: 400 });
 }
 function request(text, { apiKey, model = models[0], voice = '', emotion = '' }) {
@@ -40,4 +41,4 @@ function isMp3(bytes) {
     return bytes?.length >= 4 && ((bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33)
         || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0));
 }
-module.exports = { isMp3, endpoint, yachiyoVoice, models, officialModels, officialModel, retiredOfficialModel, productionModel, styles, validStyle, resolveStyle, validate, request };
+module.exports = { isMp3, endpoint, yachiyoVoice, models, defaultOfficialModel, officialModels, officialModel, retiredOfficialModel, productionModel, styles, validStyle, resolveStyle, validate, request };
