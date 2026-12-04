@@ -81,6 +81,26 @@ test('first visit, deduped actives, mature retention, session boundary and sourc
   assert.ok(!JSON.stringify(r).includes('private-slug'));
   assert.equal(db.prepare("SELECT COUNT(*) n FROM growth_actions WHERE kind='article_read'").get().n, 2);
 });
+test('article readers count distinct actors across legacy IDs and dated read keys', () => {
+  const article = Number(db.prepare("INSERT INTO articles(title,slug) VALUES('Read key fixture','read-key-fixture')").run().lastInsertRowid);
+  const second = Number(db.prepare("INSERT INTO articles(title,slug) VALUES('Unread fixture','unread-fixture')").run().lastInsertRowid);
+  const firstDay = '2026-10-02';
+  const at = Date.parse(firstDay + 'T00:01:00+08:00');
+  const daily = db.prepare('INSERT INTO article_read_daily(day,article_id,opens,reads) VALUES(?,?,4,3)');
+  daily.run(firstDay,article);
+  daily.run(firstDay,second);
+  const reader = req(crypto.randomUUID(),'fixture',{ id: 'repeat-reader' });
+  record(reader,'article_read',String(article),at);
+  record(reader,'article_read',article + ':' + firstDay,at+1);
+  record(reader,'article_read',article + ':2026-10-03',at+DAY);
+  record(req(crypto.randomUUID()),'article_read',article + ':' + firstDay,at);
+  for (const key of [article + 'junk', second + ':invalid', '9'.repeat(60)]) {
+    record(req(crypto.randomUUID()),'article_read',key,at);
+  }
+  const rows = report({days:7,now:at+DAY}).articles;
+  assert.equal(rows.find(row=>row.id===article).readers,2);
+  assert.equal(rows.find(row=>row.id===second).readers,0);
+});
 test('reply window excludes self and counts AI, staff and human separately', () => {
   const add = db.prepare('INSERT INTO users(id,username,email,password_hash,role) VALUES(?,?,?,?,?)');
   for (const [id, role] of [

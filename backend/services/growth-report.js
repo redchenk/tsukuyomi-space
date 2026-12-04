@@ -133,11 +133,17 @@ function report({ group = 'source', days = 30, now = Date.now() } = {}) {
     .prepare(
       `WITH totals AS (
         SELECT article_id,SUM(opens) opens,SUM(reads) reads FROM article_read_daily WHERE day BETWEEN ? AND ? GROUP BY article_id
+    ), read_keys AS (
+        SELECT substr(a.object_key,1,instr(a.object_key || ':', ':')-1) AS article_key, a.object_key, a.at, s.actor
+        FROM growth_actions a JOIN growth_sessions s ON s.id=a.session_id
+        WHERE a.kind='article_read' AND a.at BETWEEN ? AND ? AND s.actor<>'staff'
     ), readers AS (
-        SELECT CAST(a.object_key AS INTEGER) article_id,COUNT(DISTINCT s.actor) n FROM growth_actions a JOIN growth_sessions s ON s.id=a.session_id
-        WHERE a.kind='article_read' AND a.at BETWEEN ? AND ? AND s.actor<>'staff' GROUP BY CAST(a.object_key AS INTEGER)
+        -- Older events use the article ID alone. Daily keys use the same Hong Kong date as the writer.
+        SELECT article_key,COUNT(DISTINCT actor) n FROM read_keys
+        WHERE object_key=article_key OR object_key=article_key || ':' || date(at/1000,'unixepoch','+8 hours')
+        GROUP BY article_key
     ) SELECT ar.id,ar.title,ar.view_count total,t.opens,t.reads,COALESCE(r.n,0) readers FROM totals t JOIN articles ar ON ar.id=t.article_id
-      LEFT JOIN readers r ON r.article_id=t.article_id ORDER BY reads DESC,opens DESC,ar.id LIMIT 50`
+      LEFT JOIN readers r ON r.article_key=CAST(t.article_id AS TEXT) ORDER BY reads DESC,opens DESC,ar.id LIMIT 50`
     )
     .all(dayOf(since), dayOf(now), since, now);
   return {
