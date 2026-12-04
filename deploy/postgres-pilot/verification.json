@@ -1,0 +1,250 @@
+{
+  "verified_at": "2026-12-04T20:39:24+08:00",
+  "public_trial": "https://192.3.99.214",
+  "scope": "Main site PostgreSQL, synthetic isolated data, no paid upstream, real payment or production OAuth credentials.",
+  "source_files_sha256_verified": 1121,
+  "runtime_access": {
+    "database_host_port": null,
+    "test_network_internal": true,
+    "runtime_role": "site_runtime",
+    "schema_create": false
+  },
+  "schema": {
+    "business_tables": 99,
+    "foreign_keys": 103,
+    "business_triggers": 35
+  },
+  "postgres_version": "17.12 (Debian 17.12-1.pgdg12+1)",
+  "main_site": {
+    "frontend_files": 55,
+    "frontend_cases": 524,
+    "other_files": 78,
+    "other_cases": 864,
+    "suites": {
+      "account-deletion.test.js": 8,
+      "api.test.js": 138,
+      "article-discovery.test.js": 11,
+      "article-engagement.test.js": 10,
+      "article-growth-task.test.js": 7,
+      "article-ranking.test.js": 6,
+      "article-summary.test.js": 7,
+      "asset-uploads.test.js": 14,
+      "community-chat.test.js": 3,
+      "deepseek-chat.test.cjs": 6,
+      "deepseek-proxy.test.cjs": 3,
+      "drift-api.test.js": 12,
+      "drift-daily-prompts.test.js": 10,
+      "drift-submission.test.js": 7,
+      "email-notification-api.test.js": 9,
+      "friend-link-avatar.test.js": 4,
+      "friend-link-monitor.test.js": 8,
+      "fushi-egress.test.js": 8,
+      "fushi-mcp.test.js": 69,
+      "fushi-network.test.js": 17,
+      "github-oauth.test.js": 13,
+      "gomoku-companion.test.mjs": 13,
+      "gomoku.test.mjs": 9,
+      "google-oauth-provider.test.js": 4,
+      "google-oauth.test.js": 12,
+      "growth-api.test.js": 7,
+      "growth-report.test.js": 4,
+      "html-sanitizer.test.js": 3,
+      "kaguya-runtime.test.js": 7,
+      "llm-agent-protocol.test.js": 22,
+      "login-location-alert.test.js": 5,
+      "mail-campaigns.test.js": 14,
+      "mail.test.js": 9,
+      "mailer-smtp.test.js": 2,
+      "mailer-template.test.js": 8,
+      "markdown.test.js": 11,
+      "mcp-protocol.test.js": 9,
+      "message-moderation.test.js": 1,
+      "music-playback-order.test.js": 8,
+      "native-app-release.test.js": 9,
+      "netease-music.test.js": 12,
+      "notice-markdown.test.js": 7,
+      "official-api-entitlement.test.js": 1,
+      "official-tts.test.js": 14,
+      "official-usage.test.js": 5,
+      "oss-settings.test.js": 4,
+      "partner-oauth.test.js": 14,
+      "payments.test.js": 12,
+      "pinned-connection.test.js": 9,
+      "pixel-color.test.js": 3,
+      "play-test-invitations.test.js": 11,
+      "play-testing.test.js": 8,
+      "plaza-pagination.test.js": 9,
+      "public-service-health.test.mjs": 4,
+      "qq-native.test.js": 9,
+      "qq-oauth-binding.test.js": 11,
+      "render-article.test.js": 12,
+      "room-continuity.test.cjs": 6,
+      "room-diary-conversation.test.js": 4,
+      "room-local-intelligence.test.js": 12,
+      "room-mem0.test.js": 12,
+      "room-memory-import.test.js": 12,
+      "room-model-catalog-api.test.js": 3,
+      "room-model-catalog.test.js": 11,
+      "room-model-runtime.test.js": 14,
+      "room-official-api.test.mjs": 8,
+      "room-refusals.test.cjs": 19,
+      "room-relationship.test.js": 7,
+      "room-wire-frames.test.cjs": 4,
+      "security-boundaries.test.js": 9,
+      "security-hardening.test.js": 27,
+      "seo-geo.test.js": 13,
+      "site-knowledge.test.cjs": 9,
+      "terminal-official-services.test.js": 3,
+      "test-discovery.test.cjs": 1,
+      "text-moderation.test.js": 7,
+      "tts-gpt-sovits.test.js": 3,
+      "user-growth.test.js": 8
+    }
+  },
+  "independent_gateway_cases": 232,
+  "python_cases": 107,
+  "sqlite_compatibility_cases": 178,
+  "outbound_disabled_network_suites": {
+    "api.test.js": 138,
+    "github-oauth.test.js": 13,
+    "google-oauth.test.js": 12,
+    "official-tts.test.js": 14,
+    "payments.test.js": 12,
+    "qq-oauth-binding.test.js": 11,
+    "room-official-api.test.mjs": 8
+  },
+  "migration": {
+    "representative": [
+      "Imported and verified 99 tables, 131433 rows and all foreign keys.",
+      "Verified import duration 61 seconds"
+    ],
+    "less_compressible": [
+      "High-entropy UTF-8 synthetic SQLite bytes 468971520",
+      "Imported and verified 99 tables, 131433 rows and all foreign keys.",
+      "Verified import seconds 264; target DB site_entropy_98908_29922",
+      "502077107"
+    ],
+    "rollback_and_retry": [
+      "PASS mid-import constraint failure rolled back all target tables.",
+      "Imported and verified 99 tables, 153 rows and all foreign keys.",
+      "PASS clean retry succeeded and subsequent destructive overwrite was refused."
+    ]
+  },
+  "wallet": {
+    "ledger_discrepancies": 0,
+    "rehearsal_accounts": 406,
+    "concurrent_operations": [
+      "PASS four independent connections per race; 100 funded, 80 settled once, duplicate recharge credited 10 once; exact final balance 30 and hold 0."
+    ],
+    "largest_credit_atoms": "9007199254740993"
+  },
+  "restore": [
+    "Backup seconds 8",
+    "Restore seconds 18",
+    "a488e01c4ecd18d7869a078dd11d03d73275354a978877b1061fcb3df18b0f47  ops/site_restore_20261204_114808_62421/rehearsal.dump",
+    "PASS schema, ownership, keys, triggers, all rows including derived columns, and identity sequences. Restored database site_restore_20261204_114808_62421."
+  ],
+  "connection_recovery": [
+    "PASS existing Node process reports disconnected operation, reconnects with a different backend PID, then commits a new transaction."
+  ],
+  "service_restarts": [
+    "PASS database restart, committed record retained, API recovered in existing process. Elapsed seconds 6.85 failed probes 3",
+    "PASS API process restart, gateway remains in same private network namespace."
+  ],
+  "four_process_read_write_comparison": [
+    {
+      "engine": "sqlite",
+      "clients": 4,
+      "operations": 480,
+      "elapsedSeconds": 1.22,
+      "p50ms": 2,
+      "p95ms": 17.7,
+      "p99ms": 32.6,
+      "maxMs": 308.7,
+      "rows": 120,
+      "errors": [
+        {},
+        {},
+        {},
+        {}
+      ]
+    },
+    {
+      "engine": "postgres",
+      "clients": 4,
+      "operations": 480,
+      "elapsedSeconds": 3.16,
+      "p50ms": 22.9,
+      "p95ms": 50.3,
+      "p99ms": 99.9,
+      "maxMs": 128.5,
+      "rows": 120,
+      "errors": [
+        {},
+        {},
+        {},
+        {}
+      ]
+    }
+  ],
+  "real_embedding_and_worker": [
+    "PASS actual 512D ONNX embedding, PostgreSQL trigger, background worker, owned semantic search, account isolation and eventual vector deletion."
+  ],
+  "tls_keepalive": [
+    "PASS six concurrent browser identities over TLS keep-alive: 36 article reads, 36 view submissions, six distinct persisted rows."
+  ],
+  "dialect": [
+    "PASS case folding, wildcard and literal backslashes, explicit ESCAPE, named parameters, and UTC+8 day boundary agree with SQLite."
+  ],
+  "media_files_sha256_verified": 185,
+  "certificate_renewal_rehearsal": true,
+  "browser": {
+    "client": "Playwright Chromium",
+    "origin": "https://192.3.99.214",
+    "routes": [
+      "/",
+      "/hub",
+      "/stage",
+      "/articles/1",
+      "/payments",
+      "/chatroom",
+      "/room",
+      "/game",
+      "/live2d-studio/",
+      "/terminal"
+    ],
+    "viewports": [
+      [
+        1440,
+        900
+      ],
+      [
+        390,
+        844
+      ]
+    ],
+    "checks": 20,
+    "page_errors": 0,
+    "unexpected_http_errors": 0,
+    "horizontal_overflow_cases": 0,
+    "authenticated_actions": [
+      "PASS browser login and current session",
+      "PASS bookmark mutation, durability after reload and cleanup",
+      "PASS first-party gateway recognizes same logged-in site identity",
+      "PASS public HTTPS upload, finalization, download checksum and cleanup",
+      "PASS separate admin terminal login, dashboard and server session",
+      "PASS no browser exceptions"
+    ]
+  },
+  "domestic_cutover": false,
+  "site_source_revision": "37c1aaab39138c7f714462d5d52a766911016083",
+  "outcome_zh": "隔离环境验收通过。国内站继续运行原版本。",
+  "test_accounting_zh": "主站按每个文件修复后的最后一次完整运行计数。禁止外连的七组测试和 SQLite 兼容性复测单列，与主站套件有重叠。",
+  "testing_notes_zh": [
+    "两个规模演练库和公网演示库彼此独立。公网演示使用独立管理员与站点初始内容。",
+    "高熵样本使用可复现的合成内容，264 秒导入与其他隔离回归有重叠。数据库大小不包含独立的 WAL、备份和媒体目录。",
+    "在同进程生成大量数据的测试中发现闲置 HTTP 连接重置，已修正测试夹具并复跑。真实 HTTPS 的持久连接由并发验收独立覆盖。",
+    "官方网关实际使用的代码对提前结束的中继返回 ECONNRESET。回归测试已按该错误码与脱敏消息核验，未更改网关对外行为。",
+    "此次使用模拟 OAuth、支付 RSA2 测试签名和模拟 AI 上游，未使用真实商户或付费模型密钥。"
+  ]
+}
