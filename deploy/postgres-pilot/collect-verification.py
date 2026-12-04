@@ -13,15 +13,15 @@ def log(name):
     return (OPS / name).read_text(errors='replace')
 
 def counts(text):
-    values = {}
-    for name in ('tests','pass','fail','cancelled','skipped','todo'):
-        found = re.findall(r'^ℹ ' + name + r' (\d+)$',text,re.M)
-        if len(found) != 1:
-            raise ValueError('Incomplete Node report: ' + name)
-        values[name] = int(found[0])
-    if values['tests'] != values['pass'] or any(values[k] for k in ('fail','cancelled','skipped','todo')):
-        raise ValueError('Node report has outstanding cases')
-    return values['pass']
+    keys = ('tests','pass','fail','cancelled','skipped','todo')
+    series = {k:[int(n) for n in re.findall(r'^ℹ '+k+r' (\d+)$',text,re.M)] for k in keys}
+    if not series['tests'] or len({len(items) for items in series.values()}) != 1:
+        raise ValueError('Incomplete Node test report')
+    for total,passed,failed,cancelled,skipped,todo in zip(*(series[k] for k in keys)):
+        if total != passed or any((failed,cancelled,skipped,todo)):
+            raise ValueError('Node report has outstanding cases')
+    # The frontend build emits its own probe before the full frontend suite.
+    return series['pass'][-1]
 
 def suites(dir_name, expected=None):
     files=list((OPS / dir_name).glob('*.log'))
