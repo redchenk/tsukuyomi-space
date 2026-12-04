@@ -79,7 +79,15 @@ NODE
     echo "SQLite backup created: $backup_file"
 }
 
-backup_sqlite
+if [ -n "${DATABASE_URL:-}" ]; then
+    # The database may run in its own container with no host-side PostgreSQL tools.
+    "${SITE_PG_BACKUP_COMMAND:?Configure the native PostgreSQL pre-deployment backup command}"
+elif [ "${SITE_DB_ENGINE:-}" = postgres ]; then
+    echo 'DATABASE_URL is required for a PostgreSQL deployment' >&2
+    exit 1
+else
+    backup_sqlite
+fi
 prune_sqlite_backups "$BACKUP_DIR" "$BACKUP_RETENTION"
 if [ "$DATABASE_BACKUP_DIR" != "$BACKUP_DIR" ]; then
     prune_sqlite_backups "$DATABASE_BACKUP_DIR" "$BACKUP_RETENTION"

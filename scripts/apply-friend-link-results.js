@@ -139,10 +139,23 @@ async function main() {
 }
 
 if (require.main === module) {
-    main().catch(error => {
-        console.error(error?.stack || error);
-        process.exitCode = 1;
-    });
+    // The scheduled monitor starts this CLI with an empty environment.
+    const runtime = '/etc/tsukuyomi-space-cli/postgresql.env';
+    if (!process.env.DATABASE_URL && fs.existsSync(runtime)) {
+        const settings = require('node:util').parseEnv(fs.readFileSync(runtime, 'utf8'));
+        if (!settings.DATABASE_URL) throw new Error('Missing database URL in the CLI configuration');
+        const child = require('node:child_process').spawnSync(process.execPath, process.argv.slice(1), {
+            env: { ...process.env, ...settings },
+            stdio: 'inherit'
+        });
+        if (child.error) throw child.error;
+        process.exitCode = child.status ?? 1;
+    } else {
+        main().catch(error => {
+            console.error(error?.stack || error);
+            process.exitCode = 1;
+        });
+    }
 }
 
 module.exports = {
