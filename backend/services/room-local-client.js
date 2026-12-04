@@ -38,4 +38,6 @@ function vector(value) {
     return value;
 }
 
-module.exports = { enabled, MODEL, sourceHash, request, vector };
+function localVectorStorage() { return process.env.ROOM_VECTOR_BACKEND || 'sqlite-vec'; }
+
+module.exports = { enabled, MODEL, sourceHash, request, vector, localVectorStorage };

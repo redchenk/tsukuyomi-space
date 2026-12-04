@@ -60,3 +60,32 @@ test('a name fast path does not discard other facts in the same source turn', as
   assert.ok(result.memories.some(row => row.context.includes('花生过敏')));
   assert.ok(result.continuity.some(row => row.content.includes('我叫月核')));
 });
+
+test('separate accounts retain explicit communication preferences across chats and corrections', async () => {
+  const { extract } = require('../shared/room-continuity.cjs');
+  for (const text of ['这次请简短回答。','我可能喜欢你简短回答。','如果以后简短回答会怎样？','她说以后简短回答。']) {
+    assert.ok(!extract(text).some(fact => fact.key.startsWith('style:')));
+  }
+  const [old] = save('style-old', '以后回答简短一些。');
+  memory.captureChatTurn('other', { turnId: 'style-other', userMessage: '我喜欢你详细回答。', assistantMessage: '收到。' });
+  assert.ok((await retrieve()).continuity.some(fact => fact.content.includes('简短')));
+  const [fresh] = save('style-correct', '以后回答详细一点。');
+  db.prepare("INSERT INTO room_memory_facts(id,user_id,memory_id,turn_id,attribute,value,quote,confidence,importance,source_order,active) VALUES(?,?,?,?,?,?,?,?,?,?,1)")
+    .run('async-style','owner',old,'style-old','preference','简短','以后回答简短一些。',0.9,0.8,1);
+  const result = await memory.retrieveChatMemories('owner', '简短回答', 6, { sourceOnly: true });
+  assert.ok(result.continuity.some(fact => fact.content.includes('详细一点')));
+  assert.ok(![...result.memories.map(row => row.context), ...result.continuity.map(row => row.content)].join('\n').includes('简短'));
+  assert.ok(!(await memory.retrieveChatMemories('other','你好',6,{ sourceOnly:true })).continuity.some(fact => fact.content.includes('详细一点')));
+  await memory.deleteMemory('owner', fresh);
+  assert.ok(!(await retrieve()).continuity.some(fact => /回答简短|回答详细/.test(fact.content)));
+});
+
+test('editing a saved style replaces its evidence and removing it clears the anchor', async () => {
+  const [id] = save('style-manual', '以后说话温柔一点。');
+  await memory.updateMemory('owner', id, { content: '以后说话直接一点。' });
+  const facts = (await retrieve()).continuity.map(row => row.content).join('\n');
+  assert.match(facts, /直接一点/);
+  assert.doesNotMatch(facts, /温柔一点/);
+  await memory.updateMemory('owner', id, { content: '我今天去散步了。' });
+  assert.ok(!(await retrieve()).continuity.some(row => row.content.includes('直接一点')));
+});

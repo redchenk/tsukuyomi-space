@@ -142,7 +142,7 @@ export async function retrieveGuestMemories(query, limit, options = {}) {
       : owned.map(row => ({ ...row, score: lexicalScore(query, row.content) }))
         .filter(row => row.score > 0).sort((a, b) => b.score - a.score || b.updatedAt.localeCompare(a.updatedAt));
     const result = selected.slice(0, normalizeMemoryRetrievalLimit(limit)).map(row => ({ ...row,
-      context: memoryExcerpt(row.content, query), continuity: anchored.has(row.id), source: 'indexeddb',
+      context: row.continuityRetired?.length ? continuity.fromRecord(row).map(fact => fact.quote).join('\n') : memoryExcerpt(row.content, query), continuity: anchored.has(row.id), source: 'indexeddb',
       retrievalRevision: JSON.stringify([row.summary, row.content, row.importance, row.confidence, row.manuallyEdited, row.sourceTurnId, row.continuityRetired]) }));
     result.continuity = anchors.map(row => ({ id: row.id, content: row.context, sourceTurnId: row.sourceTurnId }));
     return result;

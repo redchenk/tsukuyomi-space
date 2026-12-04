@@ -1,4 +1,4 @@
-"""Private ONNX embeddings + account-partitioned sqlite-vec. No cloud calls."""
+"""Private ONNX embeddings and account-scoped semantic search. No cloud calls."""
 import os
 os.umask(0o077)
 os.environ.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
@@ -42,6 +42,15 @@ CREATE TABLE IF NOT EXISTS points(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,sour
 CREATE INDEX IF NOT EXISTS points_owner ON points(user_id,source_id);
 CREATE VIRTUAL TABLE IF NOT EXISTS embeddings USING vec0(user_id TEXT PARTITION KEY,embedding FLOAT[512] distance_metric=cosine,chunk_size=64);
 """)
+storage = os.environ.get('ROOM_VECTOR_BACKEND', 'sqlite-vec')
+pg = None
+if storage == 'pgvector':
+    from pgvector_store import PgVectors, PRIVATE
+    pg = PgVectors(os.environ['ROOM_VECTOR_DSN'])
+    pg.check_ready(conn, PRIVATE)
+elif storage != 'sqlite-vec':
+    raise ValueError('UNKNOWN_VECTOR_BACKEND')
+
 LABELS = {
     'identity': ('name', ['我叫小月，这是我的名字。', '我的生日是十月三日。', '我是一个大学生，学习计算机专业。']),
     'safety': ('health', ['我对花生过敏，吃了以后会起红疹。', '我不能吃海鲜，会过敏。', '我的身体不舒服，医生让我注意健康。']),
@@ -149,12 +158,15 @@ def handle(route, body):
             if knowledge is None:
                 from knowledge_store import KnowledgeStore
                 knowledge = KnowledgeStore(os.environ.get('SITE_KNOWLEDGE_DB', str(Path(DB).with_name('knowledge.db'))),
-                    lambda text, query: embed(text, query, opportunistic=True), sqlite_vec.load)
+                    lambda text, query: embed(text, query, opportunistic=True), sqlite_vec.load, pg)
         return knowledge.handle(route, body)
     if route in ('/embed', '/search', '/analyze'):
         last_foreground = time.monotonic()
     if route == "/health":
-        return {"model": MODEL, "dimension": 512, "storage": "sqlite-vec", "ready": True}
+        if pg:
+            with pg.transaction() as db:
+                db.execute('SELECT 1')
+        return {"model": MODEL, "dimension": 512, "storage": storage, "ready": True}
     if route == "/embed":
         return {"vector": embed(body.get("text"), body.get("query") is True), "model": MODEL}
     if route == '/analyze':
@@ -178,9 +190,14 @@ def handle(route, body):
                 cursor = conn.execute("INSERT INTO points(id,user_id,source_id,source_hash,chunk_id,payload) VALUES(?,?,?,?,?,?)",
                     (body["id"], owner, payload["sourceId"], payload["sourceHash"], int(payload["chunkId"]), json.dumps(payload, ensure_ascii=False)))
                 conn.execute("INSERT INTO embeddings(rowid,user_id,embedding) VALUES(?,?,?)", (cursor.lastrowid, owner, blob))
+            if pg:
+                pg.flush(conn, PRIVATE)
             return {"saved": True}
         if route == "/search":
             limit = max(1, min(40, int(body.get("limit", 20))))
+            if pg:
+                pg.flush(conn, PRIVATE)
+                return {"results": pg.search_private(owner, vector(body["vector"]), limit)}
             rows = conn.execute("SELECT p.id,p.payload,v.distance FROM embeddings v JOIN points p ON p.rowid=v.rowid WHERE v.embedding MATCH ? AND v.user_id=? AND k=? ORDER BY v.distance", (vector(body["vector"]), owner, limit)).fetchall()
             results = []
             for pid, raw, distance in rows:
@@ -203,11 +220,30 @@ def handle(route, body):
             with conn:
                 conn.execute("DELETE FROM embeddings WHERE rowid IN (SELECT rowid FROM points WHERE " + where + ")", args)
                 deleted = conn.execute("DELETE FROM points WHERE " + where, args).rowcount
+            if pg:
+                pg.flush(conn, PRIVATE)
             return {"deleted": deleted}
         if route == "/list":
+            if pg:
+                pg.flush(conn, PRIVATE)
+                return {"results": pg.list_private(owner, max(1, min(100, int(body.get("limit", 100)))))}
             rows = conn.execute("SELECT id,payload FROM points WHERE user_id=? ORDER BY rowid DESC LIMIT ?", (owner, min(100, int(body.get("limit", 100))))).fetchall()
             return {"results": [{"id": pid, "payload": json.loads(raw)} for pid, raw in rows]}
     raise ValueError("UNKNOWN_ROUTE")
+
+def replay_changes():
+    while True:
+        time.sleep(10)
+        try:
+            with lock:
+                pg.retire_sources(conn)
+                pg.flush(conn, PRIVATE)
+            if knowledge:
+                with knowledge.lock:
+                    pg.flush(knowledge.connection(), "knowledge")
+        except (pg.database_error, sqlite3.OperationalError):
+            continue  # Durable changes remain pending until the DB is available.
+
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
@@ -256,4 +292,6 @@ if __name__ == "__main__":
     Path(SOCKET).unlink(missing_ok=True)
     with Server(SOCKET, Handler) as server:
         os.chmod(SOCKET, 0o600)
+        if pg:
+            threading.Thread(target=replay_changes, daemon=True).start()
         server.serve_forever(poll_interval=1)

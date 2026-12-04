@@ -193,14 +193,19 @@ function captureChatTurn(userId, { turnId, userMessage, assistantMessage, opener
         const row = ids.map(id => db.prepare('SELECT rowid AS source_order,* FROM room_memories WHERE id=? AND user_id=?').get(id, userId))
             .find(row => row?.content.includes(fact.quote));
         if (!row) continue;
-        const attribute = `continuity:${fact.key}`;
-        db.prepare('UPDATE room_memory_facts SET active=0 WHERE user_id=? AND attribute=? AND source_order<?').run(userId, attribute, row.source_order);
-        if (fact.key === 'name') db.prepare("UPDATE room_memory_facts SET active=0 WHERE user_id=? AND attribute='name' AND source_order<?").run(userId, row.source_order);
-        db.prepare('INSERT OR IGNORE INTO room_memory_facts(id,user_id,memory_id,turn_id,attribute,value,quote,confidence,importance,source_order,active,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,1,?)')
-            .run(`continuity:${row.id}:${fact.key}`, userId, row.id, turnId, attribute, fact.value, fact.quote, 1, 0.9, row.source_order, row.created_at);
+        saveContinuityFact(userId, row, turnId, fact);
     }
     require('./room-local-analysis').enqueueTurn(userId, { turnId, userMessage, assistantMessage }, ids);
     return ids;
+}
+
+function saveContinuityFact(userId, row, turnId, fact) {
+    const attribute = `continuity:${fact.key}`;
+    db.prepare('UPDATE room_memory_facts SET active=0 WHERE user_id=? AND attribute=? AND source_order<?').run(userId, attribute, row.source_order);
+    if (fact.key === 'name') db.prepare("UPDATE room_memory_facts SET active=0 WHERE user_id=? AND attribute='name' AND source_order<?").run(userId, row.source_order);
+    const newer = db.prepare('SELECT 1 AS present FROM room_memory_facts WHERE user_id=? AND attribute=? AND source_order>? LIMIT 1').get(userId, attribute, row.source_order);
+    db.prepare('INSERT OR IGNORE INTO room_memory_facts(id,user_id,memory_id,turn_id,attribute,value,quote,confidence,importance,source_order,active,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(`continuity:${row.id}:${fact.key}`, userId, row.id, turnId, attribute, fact.value, fact.quote, 1, 0.9, row.source_order, newer ? 0 : 1, row.created_at);
 }
 
 function ownedMemoryRows(userId, ids) {
@@ -234,8 +239,8 @@ async function retrieveChatMemories(userId, query, limit, options = {}) {
     // similarity. Join the owned source so deletion immediately removes them.
     const anchorFacts = db.prepare(`SELECT f.*,m.content FROM room_memory_facts f JOIN room_memories m ON m.id=f.memory_id AND m.user_id=f.user_id
         WHERE f.user_id=? AND f.active=1 AND f.confidence>=0.8
-        AND (f.attribute IN ('name','continuity:name') OR f.attribute LIKE 'continuity:cue:%')
-        ORDER BY CASE WHEN f.attribute IN ('name','continuity:name') THEN 0 ELSE 1 END, f.source_order DESC LIMIT 40`).all(userId);
+        AND (f.attribute IN ('name','continuity:name') OR f.attribute LIKE 'continuity:cue:%' OR f.attribute LIKE 'continuity:style:%')
+        ORDER BY CASE WHEN f.attribute IN ('name','continuity:name') THEN 0 WHEN f.attribute LIKE 'continuity:style:%' THEN 1 ELSE 2 END, f.source_order DESC LIMIT 40`).all(userId);
     const anchorKeys = new Set();
     const anchors = new Map();
     for (const fact of anchorFacts) {
@@ -243,7 +248,7 @@ async function retrieveChatMemories(userId, query, limit, options = {}) {
         if (anchorKeys.has(key)) continue;
         anchorKeys.add(key);
         if (excluded.has(fact.turn_id) || !fact.content.includes(fact.quote)) continue;
-        if (anchors.size < 4) anchors.set(fact.memory_id, [...(anchors.get(fact.memory_id) || []), fact.quote]);
+        if (anchors.size < 4 || anchors.has(fact.memory_id)) anchors.set(fact.memory_id, [...new Set([...(anchors.get(fact.memory_id) || []), fact.quote])]);
     }
     const candidates = snapshot
         ? snapshotIds.flatMap(id => { const row = db.prepare('SELECT * FROM room_memories WHERE id=? AND user_id=?').get(id, userId); return row ? [row] : []; })
@@ -269,7 +274,10 @@ async function retrieveChatMemories(userId, query, limit, options = {}) {
             if (facts.length && !facts.some(fact => fact.active)) return [];
             const semanticFacts = facts.filter(fact => !fact.attribute.startsWith('continuity:'));
             // Fast-path names do not summarize the rest of a source turn.
-            const context = semanticFacts.length ? facts.filter(fact => fact.active).map(fact => fact.quote).join('\n')
+            const retired = facts.filter(fact => !fact.active && fact.attribute.startsWith('continuity:')).map(fact => fact.quote);
+            const currentQuotes = facts.filter(fact => fact.active && !retired.some(quote => fact.quote.includes(quote) || quote.includes(fact.quote))).map(fact => fact.quote);
+            if (retired.length && !currentQuotes.length) return [];
+            const context = semanticFacts.length || retired.length ? [...new Set(currentQuotes)].join('\n')
                 : semanticChunks.get(row.id) || memoryExcerpt(row.content, query);
             // The snapshot is revalidated against the owned source on every
             // retry. Index refreshes do not change the version; edits, source
@@ -1001,6 +1009,13 @@ function listMemoriesForManagement(userId, { limit = 80, offset = 0, type = '', 
 async function searchPersonaMemories(query, limit = 5) {
     const text = cleanText(query, 1000);
     if (!text) return [];
+    if (localIntelligence.enabled && localIntelligence.localVectorStorage() === 'pgvector' && !milvusStore.status().enabled) {
+        const { sources } = await require('./site-knowledge').search(text.slice(0, 400), { scope: 'character', allowSpoilers: false });
+        return sources.slice(0, Math.max(1, Math.min(12, Number(limit) || 5))).map(item => ({
+            id: item.id, type: 'site-character', summary: `站内角色资料《${item.title}》：${item.content}`,
+            content: item.content, url: item.url, revision: item.revision
+        }));
+    }
     const vector = await createMemoryEmbedding(text);
     const results = await milvusStore.searchPersonaMemories({
         vector,
@@ -1235,7 +1250,6 @@ async function updateMemory(userId, id, payload = {}) {
     if (localIntelligence.enabled) {
         oldMetadata.analysis = { state: 'manual', version: 'user-edit' };
     }
-    db.prepare('DELETE FROM room_memory_facts WHERE memory_id=? AND user_id=?').run(id, userId);
     // Commit the edit before any remote embedding await. Otherwise a turn
     // replacement can retire this row while the user's PATCH is in flight.
     // Vector sync will upgrade the local embedding when configured.
@@ -1245,12 +1259,21 @@ async function updateMemory(userId, id, payload = {}) {
     });
     const vectorJson = JSON.stringify(vector);
     const metadataJson = JSON.stringify(metadata);
-    db.prepare(`
-        UPDATE room_memories
-        SET memory_type = ?, summary = ?, content = ?, embedding = ?, importance = ?, metadata = ?,
-            updated_at = CURRENT_TIMESTAMP, vector_synced_at = NULL, vector_sync_error = ''
-        WHERE id = ? AND user_id = ?
-    `).run(type, summary, content, vectorJson, importance, metadataJson, id, userId);
+    db.transaction(() => {
+        db.prepare('DELETE FROM room_memory_facts WHERE memory_id=? AND user_id=?').run(id, userId);
+        db.prepare(`
+            UPDATE room_memories
+            SET memory_type = ?, summary = ?, content = ?, embedding = ?, importance = ?, metadata = ?,
+                updated_at = CURRENT_TIMESTAMP, vector_synced_at = NULL, vector_sync_error = ''
+            WHERE id = ? AND user_id = ?
+        `).run(type, summary, content, vectorJson, importance, metadataJson, id, userId);
+        const row = db.prepare('SELECT rowid AS source_order,* FROM room_memories WHERE id=? AND user_id=?').get(id, userId);
+        const userText = content.startsWith('用户：') ? content.slice(3).split('\n八千代：')[0] : content;
+        if (!row) return;
+        for (const fact of continuity.extract(userText).filter(item => item.key.startsWith('style:'))) {
+            saveContinuityFact(userId, row, 'manual:' + row.id, fact);
+        }
+    })();
     if (embeddingStatus().configuredProvider === 'remote') {
         // Upgrade the immediately saved local vector without holding up PATCH.
         // Compare against the edit we just wrote so a later edit or sync cannot
@@ -1303,7 +1326,7 @@ function memoryStats(userId) {
         JOIN room_memories m ON m.id=i.memory_id WHERE i.user_id=? AND i.model=?
         AND NOT EXISTS(SELECT 1 FROM room_memory_jobs j WHERE j.memory_id=i.memory_id)`)
         .get(userId, localIntelligence.MODEL).count : 0;
-    const vectorStore = localIntelligence.enabled ? { enabled: true, backend: 'sqlite-vec', model: localIntelligence.MODEL } : milvusStore.status();
+    const vectorStore = localIntelligence.enabled ? { enabled: true, backend: localIntelligence.localVectorStorage(), model: localIntelligence.MODEL } : milvusStore.status();
     const vectorSync = vectorStore.enabled
         ? db.prepare(`
             SELECT
@@ -1345,6 +1368,7 @@ function memoryStats(userId) {
 
 module.exports = {
     captureChatTurn,
+    saveContinuityFact,
     retrieveChatMemories,
     reconcileMem0,
     createEmbedding,

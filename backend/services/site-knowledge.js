@@ -11,6 +11,7 @@ function createKnowledgeSearch({ db, request = local.request, enabled = () => pr
             if (!item || (!allowSpoilers && item.spoiler) || (scope === 'guide' && item.kind === 'wiki')) continue;
             const id = item.document_id;
             if (typeof id !== 'string' || !/^\/(?!\/)[^\s\\]{0,500}$/.test(item.url || '')) continue;
+            if (scope === 'character' && (item.kind !== 'wiki' || !id.startsWith('wiki:character/'))) continue;
             if (!revisions.has(id)) {
                 if (id.startsWith('article:')) {
                     const row = db.prepare(`SELECT id,title,slug,content_format,content,updated_at FROM articles
@@ -29,7 +30,7 @@ function createKnowledgeSearch({ db, request = local.request, enabled = () => pr
     async function search(query, { allowSpoilers = false, scope = 'all' } = {}) {
         if (!enabled()) return { sources: [], mode: 'disabled' };
         if (typeof query !== 'string' || !query.trim() || query.length > 400) return { sources: [], mode: 'invalid' };
-        query = query.trim(); scope = scope === 'guide' ? 'guide' : 'all';
+        query = query.trim(); scope = ['guide', 'character'].includes(scope) ? scope : 'all';
         const key = crypto.createHash('sha256').update(JSON.stringify([query, allowSpoilers, scope])).digest('hex');
         const cached = cache.get(key);
         // Every cache hit rechecks published state and full content revision.

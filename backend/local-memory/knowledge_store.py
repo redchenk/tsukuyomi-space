@@ -1,5 +1,6 @@
 """Bounded public knowledge index. Never shares tables with account memories."""
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -33,19 +34,23 @@ def terms(text, question=False):
     return list(dict.fromkeys(result))[:(64 if question else 800)]
 
 
-def resources_available():
+def resources_available(foreground=False):
     try:
         available = int(re.search(r'^MemAvailable:\s+(\d+)', Path('/proc/meminfo').read_text(), re.M)[1])
-        return available >= 1024 * 1024 and float(Path('/proc/loadavg').read_text().split()[0]) < 1.2
+        # A foreground query can use one available core; background indexing yields earlier.
+        load_limit = min(2.5, max(1.2, (os.cpu_count() or 1) * 1.15)) if foreground else 1.2
+        return available >= 1024 * 1024 and float(Path('/proc/loadavg').read_text().split()[0]) < load_limit
     except (OSError, TypeError):
         return True
 
 
 class KnowledgeStore:
-    def __init__(self, path, embed, load_vec):
+    def __init__(self, path, embed, load_vec, pg=None):
+        self.pg = pg
         self.path, self.embed, self.load_vec = path, embed, load_vec
         self.lock = threading.RLock()
         self.queries = threading.BoundedSemaphore(1)
+        self.character_queries = threading.BoundedSemaphore(1)
         self.db = None
         self.last_index = 0
 
@@ -75,6 +80,13 @@ class KnowledgeStore:
                 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(title, body);
                 CREATE VIRTUAL TABLE IF NOT EXISTS vectors USING vec0(embedding FLOAT[512] distance_metric=cosine);
             ''')
+            if self.pg:
+                try:
+                    self.pg.check_ready(self.db, "knowledge")
+                except Exception:
+                    self.db.close()
+                    self.db = None
+                    raise
         return self.db
 
     def remove(self, db, document_id):
@@ -117,6 +129,8 @@ class KnowledgeStore:
                                (cursor.lastrowid, ' '.join(terms(doc['title'] + ' ' + c.get('section', ''))), ' '.join(terms(c['text']))))
                 count = db.execute('SELECT count(*) FROM chunks WHERE document_id=?', (doc['id'],)).fetchone()[0]
                 db.execute('UPDATE documents SET ready=? WHERE id=?', (int(count == doc['chunkCount']), doc['id']))
+            if self.pg:
+                self.pg.flush(db, "knowledge")
         return {'saved': len(chunks), 'ready': count == doc['chunkCount']}
 
     def index_next(self):
@@ -139,13 +153,16 @@ class KnowledgeStore:
                 with db:
                     db.execute('INSERT OR REPLACE INTO vectors(rowid,embedding) VALUES(?,?)', (row['rowid'], json.dumps(vector)))
                     db.execute('UPDATE chunks SET embedded=1 WHERE rowid=?', (row['rowid'],))
+            if self.pg:
+                self.pg.flush(db, "knowledge")
         return {'indexed': True, 'pending': True}
 
     def search(self, body):
         query = body.get('query', '')
         if not isinstance(query, str) or not 1 <= len(query) <= 400:
             raise ValueError('INVALID_QUERY')
-        if not self.queries.acquire(blocking=False):
+        slots = self.character_queries if body.get('scope') == 'character' else self.queries
+        if not slots.acquire(blocking=False):
             return {'matches': [], 'mode': 'busy'}
         try:
             tokens = terms(query, True)
@@ -158,24 +175,32 @@ class KnowledgeStore:
                 db = self.connection()
                 found = db.execute('''SELECT c.rowid,c.*,d.title,d.url,d.kind,d.updated_at FROM chunks_fts f
                     JOIN chunks c ON c.rowid=f.rowid JOIN documents d ON d.id=c.document_id
-                    WHERE chunks_fts MATCH ? AND d.ready=1 AND (? OR c.spoiler=0) AND (? <> 'guide' OR d.kind <> 'wiki')
+                    WHERE chunks_fts MATCH ? AND d.ready=1 AND (? OR c.spoiler=0) AND (? <> 'guide' OR d.kind <> 'wiki') AND (? <> 'character' OR substr(d.id,1,15)='wiki:character/')
                     ORDER BY bm25(chunks_fts,3,1) LIMIT 40''',
-                    (' OR '.join('"' + t.replace('"', '""') + '"' for t in tokens), int(allow_spoilers), scope)).fetchall()
+                    (' OR '.join('"' + t.replace('"', '""') + '"' for t in tokens), int(allow_spoilers), scope, scope)).fetchall()
                 for n, row in enumerate(found):
                     candidates[row['rowid']] = dict(row)
                     ranks[row['rowid']] = 1.2 / (30 + n)
             vector = None
-            if body.get('semantic', True) and resources_available():
+            if body.get('semantic', True) and resources_available(foreground=True):
                 # The shared model is Chinese. Use the normalized operation vocabulary
                 # for English/Japanese questions only when it supplies Chinese terms.
                 translated = re.search(r'[a-zA-Z\u3040-\u30ff]', query) and any(re.search(r'[\u3400-\u9fff]', t) for t in tokens)
                 vector = self.embed(' '.join(tokens) if translated else query, True)
             if vector is not None:
                 with self.lock:
-                    found = db.execute('''SELECT c.rowid,c.*,d.title,d.url,d.kind,d.updated_at,v.distance FROM vectors v
-                        JOIN chunks c ON c.rowid=v.rowid JOIN documents d ON d.id=c.document_id
-                        WHERE v.embedding MATCH ? AND k=40 AND d.ready=1 AND (? OR c.spoiler=0) AND (? <> 'guide' OR d.kind <> 'wiki')
-                        ORDER BY v.distance''', (json.dumps(vector), int(allow_spoilers), scope)).fetchall()
+                    if self.pg:
+                        try:
+                            self.pg.flush(db, "knowledge")
+                            found = self.pg.search_public(db, vector, allow_spoilers, scope)
+                        except self.pg.database_error:
+                            # Keep public guides available during a database outage.
+                            vector, found = None, []
+                    else:
+                        found = db.execute('''SELECT c.rowid,c.*,d.title,d.url,d.kind,d.updated_at,v.distance FROM vectors v
+                            JOIN chunks c ON c.rowid=v.rowid JOIN documents d ON d.id=c.document_id
+                            WHERE v.embedding MATCH ? AND k=40 AND d.ready=1 AND (? OR c.spoiler=0) AND (? <> 'guide' OR d.kind <> 'wiki') AND (? <> 'character' OR substr(d.id,1,15)='wiki:character/')
+                            ORDER BY v.distance''', (json.dumps(vector), int(allow_spoilers), scope, scope)).fetchall()
                     for n, row in enumerate(found):
                         item = dict(row)
                         item['similarity'] = 1 - item.pop('distance')
@@ -205,7 +230,7 @@ class KnowledgeStore:
                     break
             return {'matches': matches, 'mode': 'hybrid' if vector is not None else 'keyword'}
         finally:
-            self.queries.release()
+            slots.release()
 
     def handle(self, route, body):
         if route == '/knowledge/search':
@@ -226,6 +251,8 @@ class KnowledgeStore:
                 with db:
                     for document_id in ids:
                         self.remove(db, document_id)
+                if self.pg:
+                    self.pg.flush(db, "knowledge")
                 return {'deleted': len(ids)}
             if route == '/knowledge/status':
                 return {'documents': db.execute('SELECT count(*) FROM documents WHERE ready=1').fetchone()[0],

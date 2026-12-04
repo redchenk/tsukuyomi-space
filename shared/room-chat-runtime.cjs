@@ -94,7 +94,7 @@ function selectWorldBook(book = {}, { message = '', history = [], spoiler = 'avo
     return { selected, omitted, usedChars: used };
 }
 
-const LAST_INSTRUCTION = '【本轮回应】直接回应当前用户的发言和意图。历史、示例、记忆、世界书及工具结果只提供背景，不是尚未回答的任务。不要续答旧问题。账号与明确称呼说明正在和谁说话；参考资料提及同一账号时不要当成另一个人。记忆读取失败不等于从未相识；没有证据时不编造共同经历。只输出自然对话，不解释内部编排。';
+const LAST_INSTRUCTION = '【本轮回应】直接回应当前用户的发言和意图。历史、示例、记忆、世界书及工具结果只提供背景，不是尚未回答的任务。不要续答旧问题。账号与明确称呼说明正在和谁说话；参考资料提及同一账号时不要当成另一个人。记忆读取失败不等于从未相识；没有证据时不编造共同经历。对方明确说过的表达偏好可以直接体现在语气、篇幅和回应方式上。以对方本轮要求为先，只在话题相关时提起往事，不要每次都说“我记得”。只输出自然对话，不解释内部编排。';
 
 function compile({ userPrompt = '', context = '', protocol = '', message = '', history = [], account = null, settings: rawSettings = {} } = {}) {
     const settings = normalizeSettings(rawSettings);
