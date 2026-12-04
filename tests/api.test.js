@@ -95,7 +95,8 @@ function tamperToken(token) {
 }
 
 async function request(pathname, options = {}) {
-    const response = await fetch(`${baseUrl}${pathname}`, options);
+    // Bulk synchronous fixture writes can exceed the loopback server's keep-alive interval.
+    const response = await fetch(`${baseUrl}${pathname}`, { ...options, headers: { ...options.headers, Connection: 'close' } });
     const contentType = response.headers.get('content-type') || '';
     const body = contentType.includes('application/json') ? await response.json() : await response.text();
     return { response, body };
