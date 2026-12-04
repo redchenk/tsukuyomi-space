@@ -30,18 +30,8 @@ options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
 session = ort.InferenceSession(str(ROOT / "model_optimized.onnx"), sess_options=options, providers=["CPUExecutionProvider"])
 tokenizer = Tokenizer.from_file(str(ROOT / "tokenizer.json"))
 tokenizer.enable_truncation(max_length=512)
-conn = sqlite3.connect(DB, check_same_thread=False, timeout=1)
-conn.enable_load_extension(True)
-sqlite_vec.load(conn)
-conn.enable_load_extension(False)
-conn.executescript("""
-PRAGMA journal_mode=WAL;
-PRAGMA cache_size=-4096;
-PRAGMA mmap_size=0;
-CREATE TABLE IF NOT EXISTS points(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,source_id TEXT NOT NULL,source_hash TEXT NOT NULL,chunk_id INTEGER NOT NULL,payload TEXT NOT NULL);
-CREATE INDEX IF NOT EXISTS points_owner ON points(user_id,source_id);
-CREATE VIRTUAL TABLE IF NOT EXISTS embeddings USING vec0(user_id TEXT PARTITION KEY,embedding FLOAT[512] distance_metric=cosine,chunk_size=64);
-""")
+from private_index import open_index
+conn = open_index(DB)
 storage = os.environ.get('ROOM_VECTOR_BACKEND', 'sqlite-vec')
 pg = None
 if storage == 'pgvector':

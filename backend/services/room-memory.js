@@ -200,12 +200,18 @@ function captureChatTurn(userId, { turnId, userMessage, assistantMessage, opener
 }
 
 function saveContinuityFact(userId, row, turnId, fact) {
-    const attribute = `continuity:${fact.key}`;
-    db.prepare('UPDATE room_memory_facts SET active=0 WHERE user_id=? AND attribute=? AND source_order<?').run(userId, attribute, row.source_order);
-    if (fact.key === 'name') db.prepare("UPDATE room_memory_facts SET active=0 WHERE user_id=? AND attribute='name' AND source_order<?").run(userId, row.source_order);
-    const newer = db.prepare('SELECT 1 AS present FROM room_memory_facts WHERE user_id=? AND attribute=? AND source_order>? LIMIT 1').get(userId, attribute, row.source_order);
-    db.prepare('INSERT OR IGNORE INTO room_memory_facts(id,user_id,memory_id,turn_id,attribute,value,quote,confidence,importance,source_order,active,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
-        .run(`continuity:${row.id}:${fact.key}`, userId, row.id, turnId, attribute, fact.value, fact.quote, 1, 0.9, row.source_order, newer ? 0 : 1, row.created_at);
+    db.transaction(() => {
+        // Concurrent turns and historical backfill must agree on the latest source order.
+        if (db.dialect === 'postgres') {
+            db.prepare('SELECT pg_advisory_xact_lock(hashtext(?),hashtext(?))').get('room_continuity', userId);
+        }
+        const attribute = `continuity:${fact.key}`;
+        db.prepare('UPDATE room_memory_facts SET active=0 WHERE user_id=? AND attribute=? AND source_order<?').run(userId, attribute, row.source_order);
+        if (fact.key === 'name') db.prepare("UPDATE room_memory_facts SET active=0 WHERE user_id=? AND attribute='name' AND source_order<?").run(userId, row.source_order);
+        const newer = db.prepare('SELECT 1 AS present FROM room_memory_facts WHERE user_id=? AND attribute=? AND source_order>? LIMIT 1').get(userId, attribute, row.source_order);
+        db.prepare('INSERT OR IGNORE INTO room_memory_facts(id,user_id,memory_id,turn_id,attribute,value,quote,confidence,importance,source_order,active,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
+            .run(`continuity:${row.id}:${fact.key}`, userId, row.id, turnId, attribute, fact.value, fact.quote, 1, 0.9, row.source_order, newer ? 0 : 1, row.created_at);
+    })();
 }
 
 function ownedMemoryRows(userId, ids) {
