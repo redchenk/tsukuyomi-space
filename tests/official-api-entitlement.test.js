@@ -16,6 +16,7 @@ test('official API entitlement follows verified database roles and linked creden
     const module = { exports: {} };
     new vm.Script(readFileSync(require.resolve('../backend/repositories/auth-repository'), 'utf8'))
         .runInNewContext({ module, exports: module.exports, require: name => {
+            if (name === 'node:crypto') return require(name);
             assert.equal(name, '../db'); return { prepare: db.prepare.bind(db), transaction: fn => fn };
         } });
     const check = module.exports.hasOfficialApiUnlimited;
