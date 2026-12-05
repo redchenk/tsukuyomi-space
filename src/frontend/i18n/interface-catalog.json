@@ -119,9 +119,9 @@
     "en": "Cite this entry",
     "ja": "この項目を引用"
   },
-  "正文连续可见 10 秒计入阅读，同一读者间隔 30 分钟可再次计入。": {
-    "en": "Reads require 10 visible seconds. Re-reading can count after a 30-minute interval.",
-    "ja": "記事が10秒間連続で表示されると閲読を記録します。同じ読者は30分間隔で再度計上されます。"
+  "正文累计可见 3 秒计入阅读。同一读者上次计入满 5 分钟后，再读可计一次。": {
+    "en": "A read counts after 3 seconds of visible reading time. Returning to this article can count again 5 minutes after your last counted read.",
+    "ja": "本文の表示時間が合計3秒になると閲読を記録します。前回の計上から5分後に読み返すと再度計上されます。"
   },
   "月读聊天室": {
     "en": "Moon Chat",
@@ -13595,9 +13595,9 @@
     "en": "Article readership",
     "ja": "記事の閲覧"
   },
-  "正文可见时记录浏览。连续可见 10 秒计为有效阅读，同读者同文章 30 分钟无有效阅读后可再计。累计包含旧口径。作者本人、管理员和已识别机器人排除。": {
-    "en": "Views count visible article opens. A read requires 10 continuous visible seconds and can count again after 30 minutes without a qualified read of that article. Totals include legacy counts. Authors, administrators and recognized bots are excluded.",
-    "ja": "記事を表示すると閲覧を記録します。10秒連続表示で有効な閲読となり、同じ記事の有効な閲読から30分経過後は再計上できます。累計は旧方式を含み、本人・管理者・識別済みボットは除外します。"
+  "正文可见时记录浏览。正文累计可见 3 秒计为有效阅读。同一读者上次计入满 5 分钟后，再读同一篇可计一次。累计包含旧口径。作者本人、管理员和已识别机器人排除。": {
+    "en": "Views count visible article opens. A read counts after 3 seconds of visible reading time. A return visit can count again 5 minutes after the last counted read of that article. Totals include legacy counts. Authors, administrators and recognized bots are excluded.",
+    "ja": "記事を表示すると閲覧を記録します。本文の表示時間が合計3秒になると有効な閲読となります。前回の計上から5分後に同じ記事を読み返すと再度計上されます。累計は旧方式を含み、本人・管理者・識別済みボットは除外します。"
   },
   "文章 · 按新增阅读量取前 50": {
     "en": "Top 50 articles by new reads",

@@ -6,7 +6,8 @@ const growth = require('./user-growth');
 const { getClientIp } = require('../middleware/security');
 
 const measurement = require('./growth-measurement');
-const READ_SECONDS = 10;
+const READ_SECONDS = 3;
+const READ_WINDOW_MS = 5 * 60 * 1000;
 const COOKIE = 'tsukuyomi_reader';
 const RATES = { like: 2, bookmark: 5 };
 const digest = value => crypto.createHmac('sha256', config.jwtSecret).update(`article-reader:${value}`).digest('hex');
@@ -76,20 +77,21 @@ const countRead = db.transaction(({ articleId, user, device, network, ticket, no
     db.prepare('DELETE FROM article_read_tickets WHERE expires < ?').run(now);
     const receipt = db.prepare('INSERT OR IGNORE INTO article_read_tickets VALUES (?,?)').run(ticket, now + 3600000);
     if (!receipt.changes) return { counted: false, reason: 'already_read', viewCount };
-    db.prepare('DELETE FROM article_read_windows WHERE last_seen < ?').run(now - measurement.WINDOW);
+    db.prepare('DELETE FROM article_read_windows WHERE last_seen < ?').run(now - READ_WINDOW_MS);
     const account = user ? 'account:' + digest(user) : '';
     const browser = 'device:' + device;
     const get = db.prepare('SELECT last_seen,owner FROM article_read_windows WHERE article_id=? AND reader=?');
     const deviceWindow = get.get(articleId, browser);
-    const anonymousNetwork = 'recent-network:' + network;
-    const resetWindow = !account && !deviceWindow ? get.get(articleId, anonymousNetwork) : null;
-    const previous = Math.max(resetWindow?.last_seen || 0, account ? get.get(articleId, account)?.last_seen || 0 : 0,
-        !account || !deviceWindow?.owner || deviceWindow.owner === account ? deviceWindow?.last_seen || 0 : 0);
+    const accountSeen = account ? get.get(articleId, account)?.last_seen || 0 : 0;
+    const sameReader = !account || !deviceWindow?.owner || deviceWindow.owner === account;
+    const previous = Math.max(accountSeen, sameReader ? deviceWindow?.last_seen || 0 : 0);
+    const counted = !previous || now - previous >= READ_WINDOW_MS;
+    // Carry the credited time across a login or a new device. Refreshes keep the same deadline.
+    const windowStart = counted ? now : previous;
     const save = db.prepare(`INSERT INTO article_read_windows(article_id,reader,last_seen,owner) VALUES(?,?,?,?)
         ON CONFLICT(article_id,reader) DO UPDATE SET last_seen=excluded.last_seen,owner=excluded.owner`);
-    save.run(articleId,browser,now,account || deviceWindow?.owner || '');
-    if (account) save.run(articleId,account,now,account);
-    else save.run(articleId,anonymousNetwork,now,'');
+    save.run(articleId,browser,windowStart,account || deviceWindow?.owner || '');
+    if (account) save.run(articleId,account,windowStart,account);
     const author = user && user === article.author_id;
     const keys = [browser, ...(account ? [account] : [])];
     const fallback = 'network:' + growth.hongKongDate(new Date(now)) + ':' + network;
@@ -99,7 +101,6 @@ const countRead = db.transaction(({ articleId, user, device, network, ticket, no
     for (const key of [...keys,fallback]) remember.run(articleId,key,now);
     if (author) return { counted:false, reason:'author', viewCount };
     if (!rewarded) reward(article.author_id,'view',articleId + ':' + device,article.id,1,now);
-    const counted = !previous || now - previous >= measurement.WINDOW;
     if (counted) db.prepare('UPDATE articles SET view_count=COALESCE(view_count,0)+1 WHERE id=?').run(articleId);
     measurement.record(req,'article_read',articleId + ':' + growth.hongKongDate(new Date(now)),now);
     if (counted) articleTotal(articleId,now,0,1);

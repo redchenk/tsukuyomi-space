@@ -1,37 +1,65 @@
-import { onBeforeUnmount, onMounted, watch } from 'vue';
+import { watch } from 'vue';
 import { discoveryReadToken } from '../services/articleDiscovery.mjs';
 import { authFetch, parseResponse } from '../api/client';
 
-// Count only while this article is actually open and the tab stays visible.
 export function useQualifiedArticleRead(article, reading) {
-  let timer = 0;
-  let revision = 0;
-  let completed = false;
-  let retries = 0;
-  function cancel() { clearTimeout(timer); timer = 0; revision += 1; }
-  function schedule() {
-    cancel();
-    if (completed || document.visibilityState !== 'visible' || !article.value?.id || !reading.value?.token) return;
-    const current = revision;
-    const id = article.value.id;
-    const token = reading.value.token;
-    timer = setTimeout(async () => {
-      if (current !== revision || document.visibilityState !== 'visible') return;
+  watch(() => reading.value?.token, (token, _, onCleanup) => {
+    const id = article.value?.id;
+    if (!token || !id) return;
+
+    let remaining = (Number(reading.value.seconds) || 3) * 1000;
+    let visibleSince = 0;
+    let timer = null;
+    let pending = false;
+    let finished = false;
+    let retries = 0;
+
+    async function submit() {
+      if (document.visibilityState !== 'visible') {
+        updateTimer();
+        return;
+      }
+      timer = null;
+      pending = true;
       try {
         const response = await authFetch(`/api/articles/${encodeURIComponent(id)}/read`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, discoveryToken: discoveryReadToken(id) })
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, discoveryToken: discoveryReadToken(id) })
         });
         const result = await parseResponse(response);
-        if (current !== revision) return;
+        if (finished) return;
         if (!result.success || result.data?.reason === 'too_soon') throw new Error('Read not recorded');
-        completed = true;
+        finished = true;
         if (Number.isFinite(result.data?.viewCount) && article.value?.id === id) article.value.view_count = result.data.viewCount;
       } catch (_) {
-        if (current === revision && retries++ < 2) schedule();
+        if (finished) return;
+        pending = false;
+        if (++retries > 2) {
+          finished = true;
+          return;
+        }
+        remaining = 1000;
+        updateTimer();
       }
-    }, Math.max(10, Number(reading.value.seconds) || 10) * 1000);
-  }
-  watch(() => reading.value?.token, () => { completed = false; retries = 0; schedule(); });
-  onMounted(() => document.addEventListener('visibilitychange', schedule));
-  onBeforeUnmount(() => { cancel(); document.removeEventListener('visibilitychange', schedule); });
+    }
+
+    function updateTimer() {
+      if (timer !== null) {
+        clearTimeout(timer);
+        remaining = Math.max(0, remaining - (performance.now() - visibleSince));
+        timer = null;
+      }
+      if (finished || pending || document.visibilityState !== 'visible') return;
+      visibleSince = performance.now();
+      timer = setTimeout(submit, remaining);
+    }
+
+    document.addEventListener('visibilitychange', updateTimer);
+    onCleanup(() => {
+      finished = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', updateTimer);
+    });
+    updateTimer();
+  }, { immediate: true });
 }

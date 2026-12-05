@@ -623,7 +623,7 @@ watch(() => route.hash, revealCommentHash);
             <span v-else>{{ article.author_nickname || (lang === 'en' ? 'Uncredited' : lang === 'ja' ? '署名なし' : '未署名') }}</span>
             <UserLevelBadge v-if="userLevel(article.author_id)" :level="userLevel(article.author_id)" :lang="lang" compact />
             <span>{{ articleReadingTime }}</span>
-            <span title="正文连续可见 10 秒计入阅读，同一读者间隔 30 分钟可再次计入。">{{ Number(article.view_count || 0).toLocaleString('zh-CN') }} {{ readerCopy.views }}</span>
+            <span title="正文累计可见 3 秒计入阅读。同一读者上次计入满 5 分钟后，再读可计一次。">{{ Number(article.view_count || 0).toLocaleString('zh-CN') }} {{ readerCopy.views }}</span>
           </div>
           <section v-if="article.excerpt?.trim()" class="article-excerpt" :aria-label="t.editorFieldExcerpt">
             <h2>{{ t.editorFieldExcerpt }}</h2>
