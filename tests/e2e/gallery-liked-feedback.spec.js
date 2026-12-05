@@ -107,7 +107,7 @@ test('a failed gallery like stays unliked and can be retried successfully', asyn
 });
 
 test('gallery titles distinguish legacy phone uploads and retain meaningful names', async ({ page }) => {
-    await page.route('**/api/assets/gallery?**', async route => {
+    await page.route(/\/(?:api|en-api)\/(?:live\/[^/]+\/)?assets\/gallery(?:\/public)?\?/, async route => {
         const response = await route.fetch();
         const body = await response.json();
         const assets = body.data.assets;
