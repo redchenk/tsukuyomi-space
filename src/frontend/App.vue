@@ -78,7 +78,7 @@ const {
 const entryActive = computed(() => entryPhase.value !== 'idle');
 const isAuthRoute = computed(() => route.name === 'login' || route.name === 'register');
 const isLive2DRoute = computed(() => route.name === 'live2d');
-const isRoomRoute = computed(() => route.name === 'room' || route.name === 'roomShared');
+const isRoomRoute = computed(() => route.name === 'room' || (route.name === 'roomShared' && route.query.continue === '1'));
 const isImmersiveRoute = computed(() => isAccessRoute.value || isAuthRoute.value || isLive2DRoute.value || isRoomRoute.value || route.name === 'chatroom');
 const guideRequested = ref(false);
 const showSitePet = computed(() => route.name === 'gomoku' || (guideRequested.value && route.name !== 'chatroom'));

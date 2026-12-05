@@ -1,14 +1,16 @@
 <script setup>
 import { computed } from 'vue';
+import { useRoute } from 'vue-router';
 import { navigationCopy } from '../services/siteNavigation';
 import TsIcon from './TsIcon.vue';
 
 const props = defineProps({ lang: { type: String, required: true } });
+const route = useRoute();
 const copy = computed(() => navigationCopy(props.lang));
 </script>
 
 <template>
-  <RouterLink data-ui="accent" class="payment-center-link" to="/payments" :aria-label="copy.payments + ' · ' + copy.topUp" :title="copy.descriptions.payments">
+  <RouterLink :data-ui="route.name === 'payments' ? 'accent' : 'secondary'" class="payment-center-link" to="/payments" :aria-label="copy.payments + ' · ' + copy.topUp" :title="copy.descriptions.payments">
     <TsIcon name="creditCard" :size="17" />
     <span class="payment-full-label">{{ copy.payments }}</span>
     <span class="payment-short-label">{{ copy.topUp }}</span>

@@ -356,6 +356,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <Teleport :to="gameInteraction ? '#gomoku-companion' : 'body'" :disabled="!gameInteraction">
   <div class="site-pet-wrap" :class="routeName ? `site-pet-route-${routeName}` : ''" :inert="entryActive">
     <SitePetGameBubble v-if="gameInteraction" v-show="gameBubbleVisible" :interaction="gameInteraction" :expanded="gameBubbleExpanded"
       @expand="gameBubbleExpanded = true" @close="closeGameBubble" @go="navigate" />
@@ -364,6 +365,7 @@ onBeforeUnmount(() => {
       :style="petStyle" @click="activatePet"></button>
   </div>
 
+  </Teleport>
   <Teleport to="body">
     <MenuTransition>
       <div v-if="dialogOpen" class="site-guide-backdrop" @mousedown.self="closeGuide">

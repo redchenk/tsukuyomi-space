@@ -12,23 +12,26 @@ const invitation = ref(null), confirmed = ref(false), sending = ref(false), invi
 const invitationUrl = ref(''), savedInvitationUrl = ref(''), previewUrl = ref(''), savingLink = ref(false);
 const previewChanged = computed(() => previewUrl.value.trim() !== invitation.value?.actionUrl);
 const dialog = useModalDialog(() => Boolean(invitation.value));
+const accessStatus = ref(0);
 let disposed = false;
 const labels = { pending: '待处理', invited: '已发邀请' };
 const deliveryLabels = { sending: '正在发送', sent: '邮件服务已接收', failed: '发送失败', unknown: '发送结果待核实' };
 async function request(path = '', data, method = 'POST') {
   const response = await authFetch(`/api/admin/play-testing${path}`, { cache: 'no-store', ...(data === undefined ? {} : { method, headers: { 'Content-Type':'application/json' }, body: JSON.stringify(data) }) });
   const result = await parseResponse(response);
-  if (!response.ok || !result.success) throw new Error(result.message || '操作失败，请重试');
+  if (!response.ok || !result.success) throw Object.assign(new Error(result.message || '操作失败，请重试'), { status: response.status });
   return result.data;
 }
 function query(page = state.page) { return new URLSearchParams({ ...filter, search: filter.search.trim(), page }); }
 async function load(page = 1) {
   if (busy.value) return;
-  busy.value = true; error.value = '';
+  busy.value = true; error.value = ''; accessStatus.value = 0;
   try {
     const [list, config, mailSettings] = await Promise.all([request(`?${query(page)}`), request('/settings'), request('/invitation-settings')]);
     if (!disposed) { Object.assign(state,list); Object.assign(settings,config,{ confirmPublished:false }); invitationUrl.value = savedInvitationUrl.value = mailSettings.actionUrl; authorized.value = true; }
-  } catch (cause) { if (!disposed) { error.value = cause.message; state.items = []; authorized.value = false; } }
+  } catch (cause) { if (!disposed) { if ([401, 403].includes(cause.status)) accessStatus.value = cause.status;
+    else error.value = cause.message;
+    state.items = []; authorized.value = false; } }
   finally { if (!disposed) { busy.value = false; loading.value = false; } }
 }
 async function action(fn, success) {
@@ -106,8 +109,8 @@ onMounted(() => load()); onUnmounted(() => { disposed = true; });
 <template>
   <main data-ui-layout="content" class="page apply-page"><div class="apply-container">
     <header><p class="apply-eyebrow">TSUKUYOMI · TEST APPLICATIONS</p><h1 class="ui-page-title">Google Play 测试申请</h1><p class="apply-lead">只有超级管理员可以查看邮箱。发送邀请邮件后自动登记；Google 实际测试资格以 Play Console 为准。</p><RouterLink to="/terminal">返回数据终端</RouterLink> · <RouterLink to="/apply">打开公开报名页</RouterLink></header>
-    <p v-if="loading" role="status">正在读取申请…</p><p v-if="error" class="apply-error" role="alert">{{ error }}</p><p v-if="message" class="apply-note" role="status">{{ message }}</p>
-    <p v-if="!loading && !authorized">请先在<RouterLink to="/terminal">数据终端</RouterLink>登录超级管理员账号，再返回本页。<TsButton class="apply-button" :disabled="busy" @click="load()">重试</TsButton></p>
+    <p v-if="loading" role="status">正在读取申请…</p><p v-if="error" class="apply-error" role="alert">{{ error }}</p><button v-if="!loading && error && !authorized" class="ghost-btn" @click="load()">重试</button><p v-if="message" class="apply-note" role="status">{{ message }}</p>
+    <p v-if="!loading && accessStatus"><span v-if="accessStatus === 403">当前账号没有管理权限。</span>请先在<RouterLink to="/terminal">数据终端</RouterLink>登录超级管理员账号，再返回本页。<TsButton class="apply-button" :disabled="busy" @click="load()">重试</TsButton></p>
     <template v-if="authorized">
       <form class="play-invitation-settings" @submit.prevent="saveInvitationLink()">
         <label for="invitation-url">邀请邮件链接</label>

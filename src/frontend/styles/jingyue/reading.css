@@ -1,0 +1,160 @@
+/* Shared editorial type, spacing and sidebars. */
+:root {
+  --read-heading: var(--ui-heading);
+  --read-section: clamp(1.375rem, 1.1rem + .75vw, 1.75rem);
+  --read-prose: 1.0625rem;
+  --read-group: 1.125rem;
+  --read-item: 1rem;
+  --read-description: .875rem;
+  --read-meta: .8125rem;
+  --read-body-leading: 1.8;
+  --read-detail-leading: 1.65;
+  --read-measure: 47.5rem;
+  --read-ink: var(--ink);
+  --read-secondary: var(--muted);
+  --read-rule: var(--line);
+  --read-pair-gap: var(--ui-unit);
+  --read-item-pad: calc(var(--ui-unit) * 2);
+  --read-icon-gap: calc(var(--ui-unit) * 3);
+  --read-card-pad: calc(var(--ui-unit) * 5);
+  --read-group-gap: calc(var(--ui-unit) * 6);
+}
+/* A stronger secondary ink preserves the distinction without thinning the glyphs. */
+@supports (color: color-mix(in srgb, black 20%, white)) {
+  :root { --read-secondary: color-mix(in srgb, var(--muted) 82%, var(--ink)); }
+}
+.reading-demo, .plaza-side, .friend-link-side, .uc-support {
+  font-family: var(--sans);
+}
+.read-group-title, .plaza-side .plaza-disclosure-heading,
+.friend-link-side .friend-link-panel-head h2, .uc-page .uc-support h2 {
+  font: 600 var(--read-group)/1.45 var(--sans);
+  color: var(--read-ink);
+  letter-spacing: normal;
+  text-align: start;
+}
+.read-name, .plaza-side .plaza-friend-name, .friend-link-side .friend-link-history-item strong {
+  display: block;
+  font: 500 var(--read-item)/1.5 var(--sans);
+  letter-spacing: normal;
+  color: var(--read-ink);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.read-description, .plaza-side .plaza-friend-desc, .plaza-side .plaza-rules p,
+.plaza-side .plaza-activity-item, .plaza-side .plaza-topic-empty, .friend-link-side .friend-link-requirements,
+.uc-page .uc-support :is(.uc-support-card, .uc-room-link) p {
+  font: 400 var(--read-description)/var(--read-detail-leading) var(--sans);
+  color: var(--read-secondary);
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.read-meta, .plaza-side :is(.plaza-topic-chip, .plaza-disclosure-heading, .plaza-activity-item) small,
+.uc-page .uc-support .uc-growth-value, .friend-link-side .friend-link-history-item small {
+  font: 400 var(--read-meta)/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--read-secondary);
+}
+.plaza-side { gap: var(--read-group-gap); }
+.plaza-side .plaza-disclosure-heading {
+  min-block-size: var(--ui-touch); padding: 0; border: 0; background: transparent;
+}
+.read-list, .plaza-side .plaza-friends {
+  display: grid; gap: 0; border-block-start: 1px solid var(--read-rule);
+}
+.read-row, .plaza-side .plaza-friend-card {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: start; gap: var(--read-icon-gap);
+  min-block-size: var(--ui-touch); padding-block: var(--read-item-pad);
+  text-decoration: none; color: var(--read-ink);
+}
+.read-row + .read-row, .plaza-side .plaza-friend-card + .plaza-friend-card { border-block-start: 1px solid var(--read-rule); }
+.read-row > svg, .plaza-side .plaza-friend-card > svg {
+  color: var(--read-secondary); width: 1.125rem; height: 1.125rem; margin-block-start: .2rem;
+}
+.read-row > svg:last-child, .plaza-side .plaza-friend-card > svg:last-child { width: .875rem; }
+.read-row > span, .plaza-side .plaza-friend-card > div { min-inline-size: 0; }
+.read-row .read-description, .plaza-side .plaza-friend-desc { display: block; margin-block-start: var(--read-pair-gap); }
+/* Short descriptions often wrap with just one Chinese character on the last line. */
+.reading-demo .read-description, .plaza-side .plaza-friend-desc,
+.uc-page .uc-support .uc-support-card p { text-wrap: balance; }
+.read-row:is(:hover,:focus-visible) .read-name, .plaza-side .plaza-friend-card:is(:hover,:focus-visible) .plaza-friend-name { text-decoration: underline; text-underline-offset: .18em; }
+.plaza-side .plaza-friend-actions { margin-block-start: var(--read-icon-gap); }
+.uc-page .uc-support .uc-support-card, .friend-link-side .friend-link-side-panel { padding: var(--read-card-pad); }
+.uc-page .uc-support h2, .friend-link-side .friend-link-panel-head { margin-block: 0 var(--read-icon-gap); }
+
+
+.friend-link-side .friend-link-requirements { display: grid; gap: var(--read-icon-gap); padding: 0; margin: 0; list-style: none; }
+.friend-link-side .friend-link-requirements li { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: var(--read-icon-gap); min-height: 0; border: 0; font: 400 var(--read-description)/var(--read-detail-leading) var(--sans); color: var(--read-secondary); }
+.friend-link-side .friend-link-requirements svg { margin-block-start: .18rem; }
+
+/* All content routes share the same hierarchy. Scene titles and work surfaces
+   retain their own dimensions so text never displaces a canvas or chat input. */
+.route-view[data-ui-layout="content"] { font-family:var(--sans); letter-spacing:normal; }
+.route-view[data-ui-layout="content"] :is(.ui-page-title,h1) { font:500 var(--read-heading)/1.25 var(--display); text-wrap:balance; overflow-wrap:anywhere; }
+.route-view[data-ui-layout="content"] :where(h2) { font:500 var(--read-section)/1.35 var(--display); text-wrap:balance; }
+.route-view[data-ui-layout="content"] :where(.ui-heading p,.help-text,.form-hint,.apply-hint) { color:var(--read-secondary); font:400 var(--read-description)/var(--read-detail-leading) var(--sans); }
+.route-view :where(time,.notification-head time) { font-variant-numeric:tabular-nums; }
+.page :is(.article-content,.wiki-entry-section,.privacy-section) > p { font:400 var(--read-prose)/var(--read-body-leading) var(--sans); max-inline-size:var(--read-measure); }
+.gallery-workspace .gallery-card-title { font:500 var(--read-item)/1.5 var(--sans); }
+.gallery-source-name { font:400 var(--read-meta)/1.5 var(--sans); color:var(--read-secondary); overflow-wrap:anywhere; }
+.game-heading h1,.gomoku-header h1 { font:500 var(--read-heading)/1.25 var(--display); margin:0; }
+.game-toolbar,.game-heading { flex-wrap:wrap; }
+.share-reader { max-width:var(--read-measure); }
+.share-reader p { white-space:pre-wrap; overflow-wrap:anywhere; font:400 var(--read-prose)/var(--read-body-leading) var(--sans); }
+.share-reader .ui-panel h2 { font:600 var(--read-group)/1.5 var(--sans); margin:0 0 .5rem; }
+.editor-cover-settings > summary,.live2d-more-controls > summary,.wiki-mobile-contents > summary,.gallery-filter-disclosure > summary {
+  cursor:pointer; min-height:var(--ui-touch); align-content:center; font:500 var(--read-description)/1.5 var(--sans);
+}
+.editor-cover-settings[open] > summary { margin-bottom:.75rem; }
+.editor-jump,.home-latest-link { justify-self:start; }
+.home-latest-link { display:inline-flex; align-items:center; min-height:var(--ui-touch); gap:.375rem; margin-top:.25rem; color:inherit; text-underline-offset:.24em; }
+.home-journal { scroll-margin-top:calc(var(--header-height) + 1rem); }
+.wiki-mobile-contents,.gallery-filter-disclosure > summary { display:none; }
+.live2d-control-panel { max-block-size:calc(100dvh - 2rem); overflow:auto; overscroll-behavior:contain; }
+.live2d-controls-body { display:grid; gap:.75rem; }
+.ps-theme .ps-btn[data-ui="primary"] > span { color:inherit; }
+.terminal-page :is(.terminal-shell,.terminal-layout,.terminal-panel,.terminal-table-wrap) { min-width:0; max-width:100%; }
+.terminal-page .terminal-table-wrap { overflow-x:auto; }
+@media(max-width:1080px) {
+  .article-page .article-social-actions { display:none; }
+}
+@media(max-width:860px) {
+  .wiki-entry-layout .wiki-entry-toc { display:none; }
+  .wiki-mobile-contents { display:block; position:sticky; top:calc(var(--header-height) + .25rem); z-index:4; padding:0 1rem; border:1px solid var(--line); background:var(--surface); border-radius:var(--r-control); align-self:start; max-height:48dvh; overflow:auto; }
+  .wiki-mobile-contents nav { display:grid; padding-bottom:.5rem; }
+  .wiki-mobile-contents nav a { min-height:2.75rem; display:flex; align-items:center; color:var(--accent-ink); }
+  .wiki-entry-article [id] { scroll-margin-top:calc(var(--header-height) + 4rem); }
+  .live2d-page .live2d-control-panel { max-block-size:min(46dvh,24rem); }
+  .live2d-start-help > strong,.live2d-start-help > p:first-of-type { display:none; }
+  .live2d-start-help p { margin:.25rem 0; }
+  #gomoku-companion .site-pet-wrap { position:relative; inset:auto; width:100%; display:flex; align-items:flex-end; gap:.5rem; padding-block:.5rem; }
+  #gomoku-companion .site-pet { width:3rem; flex:none; }
+  #gomoku-companion .site-pet-game-bubble { position:static; width:auto; flex:1; max-height:40dvh; }
+  #gomoku-companion .site-pet-game-bubble::after { display:none; }
+  .auth-page :is(.auth-card-footer a,.auth-home-link) { display:inline-flex; min-height:var(--ui-touch); align-items:center; }
+  .terminal-page .terminal-layout { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:680px) {
+  .gallery-filter-disclosure > summary { display:list-item; }
+  .gallery-workspace .gallery-heading,.gallery-workspace .gallery-main,.gallery-workspace .gallery-discovery,.plaza-page .plaza-layout { gap:.75rem; }
+  .gallery-workspace .gallery-breadcrumb { display:none; }
+  .gallery-workspace .ui-page-header,.plaza-page .plaza-intro { min-height:0; padding:.75rem 1rem; gap:.5rem; }
+  .gallery-workspace .ui-page-header .ui-heading,.plaza-page .ui-heading { gap:.25rem; }
+  .gallery-workspace .gallery-heading .ui-heading p,.plaza-intro .ui-heading p { display:none; }
+  .plaza-page .plaza-composer-locked { display:flex; gap:.5rem; align-items:center; justify-content:space-between; }
+  .plaza-composer-locked .plaza-compose-icon,.plaza-composer-locked .plaza-guest-copy p { display:none; }
+  .plaza-page .plaza-guest-copy h2 { margin:0; font:500 var(--read-item)/1.5 var(--sans); }
+  .plaza-page .plaza-compose-panel { padding:.5rem .75rem; }
+  .plaza-page .plaza-section-head { margin:0; }
+  .gallery-workspace .gallery-discovery-top { gap:.5rem; }
+  .gallery-discovery .gallery-random-button { padding-inline:.65rem; }
+  .gallery-workspace .gallery-dropzone { padding:.5rem .75rem; }
+  .gallery-workspace .gallery-dropzone p { margin:0; }
+}
+@media(max-width:680px) {
+  .gallery-workspace .gallery-heading .ui-page-header { display:flex; flex-flow:row wrap; align-items:center; justify-content:space-between; padding:.5rem .75rem; }
+  .gallery-workspace .gallery-result-title { align-items:baseline; gap:.5rem; }
+  .gallery-workspace .gallery-discovery { padding-block:.5rem; }
+  .gallery-workspace .gallery-thumb { aspect-ratio:1; }
+}

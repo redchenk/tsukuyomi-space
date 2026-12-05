@@ -1,9 +1,14 @@
 <script setup>
+import '../styles/jingyue/reading-preview.css';
 import { computed, ref } from 'vue';
 import { interfaceLanguage } from '../i18n/runtime';
 import TsButton from '../components/TsButton.vue';
 import TsIcon from '../components/TsIcon.vue';
 
+import ReadingSpecimen from '../components/ReadingSpecimen.vue';
+import DesignFoundations from '../components/DesignFoundations.vue';
+import DesignSwatches from '../components/DesignSwatches.vue';
+import TsToggle from '../components/TsToggle.vue';
 import ThemeLens from '../components/ThemeLens.vue';
 import TsPageHeader from '../components/TsPageHeader.vue';
 import { siteArt } from '../data/siteArt';
@@ -24,7 +29,22 @@ const seasonIndex = computed(() => seasonKeys.indexOf(selection.value.artwork));
 function nextSeason() {
   setPreference({ mode: seasonKeys[(seasonIndex.value + 1) % seasonKeys.length] });
 }
-const swatches = { paper: '月白纸面', surface: '卡片底色', ink: '正文', muted: '辅助文字', accent: '当季强调', danger: '危险操作' };
+const sections = [
+  ['reading-spec','辅助栏对照'], ['foundations','字体'], ['space-title','间距'],
+  ['palette','颜色 Token'], ['controls','组件与状态']
+];
+function jumpToSection(id) {
+  const target = document.getElementById(id);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'start' });
+}
+const messageStates = [
+  { label: '访客', title: '登录后查看站内信', detail: '登录后可以阅读回复和系统通知。', action: '前往登录', to: '/login?redirect=/notifications' },
+  { label: '无权限', title: '这个入口仅对管理成员开放', detail: '你仍可以返回广场，查看公开内容。', action: '返回广场', to: '/plaza' },
+  { label: '加载失败', title: '站内信暂时没能载入', detail: '连接恢复后可以重新读取，已读状态会保留。', action: '重试示例' },
+  { label: '空列表', title: '还没有站内信', detail: '收到第一条回复或系统通知后，它会出现在这里。' }
+];
+const messageState = ref(messageStates[0]);
 const favourite = ref(false);
 function toggleFavourite() {
   favourite.value = !favourite.value;
@@ -49,13 +69,19 @@ function selectLanguage(event) {
 
 <template>
   <main data-ui-layout="content" class="ui-page ui-stack samples-page">
-    <section class="samples-palette">
-      <TsPageHeader class="samples-hero" title="月读设计系统" description="切换四季，试试每一次点按的手感。" :art="siteArt.galleryCover">
-        <template #actions>
-          <TsButtonLink to="/gallery" variant="primary" size="lg">预览图库<TsIcon name="arrowRight" :size="16" /></TsButtonLink>
-          <TsButtonLink to="/plaza" variant="secondary" size="lg">预览广场</TsButtonLink>
-        </template>
-      </TsPageHeader>
+    <TsPageHeader class="samples-hero" title="月读设计系统" description="月白纸面与四季插画承托作品，宋体标出章节，黑体照顾每一行信息。" :art="siteArt.galleryCover">
+      <template #actions>
+        <TsButtonLink to="/plaza" variant="primary">查看广场实页<TsIcon name="arrowRight" :size="16" /></TsButtonLink>
+        <TsButton variant="secondary" :aria-pressed="theme === 'dark'" @click="emit('toggle-theme', $event)">{{ theme === 'dark' ? '切为浅色' : '切为深色' }}</TsButton>
+      </template>
+    </TsPageHeader>
+    <nav class="spec-nav" aria-label="展示页目录">
+      <a v-for="[id, title] in sections" :key="id" :href="'#' + id" @click.prevent="jumpToSection(id)">{{ title }}</a>
+    </nav>
+    <ReadingSpecimen :theme="theme" />
+    <DesignFoundations />
+    <section id="palette" tabindex="-1" class="samples-palette spec-foundations">
+      <h2>颜色 Token</h2><p>纸面、正文、说明和操作各有固定用途。切换季节或深浅色，可查看该主题实际使用的色值。</p>
         <div class="samples-instrument">
           <div class="samples-plate">
             <div class="samples-plate-caption">
@@ -72,11 +98,9 @@ function selectLanguage(event) {
             <TsToggle :pressed="theme === 'dark'" aria-label="夜间模式" @click="emit('toggle-theme', $event)"><ThemeLens :dark="theme === 'dark'" />夜间模式</TsToggle>
           </div>
         </div>
-      <ul class="samples-swatches"><li v-for="(name, token) in swatches" :key="token">
-        <span aria-hidden="true" :style="{ backgroundColor: 'var(--' + token + ')' }"></span>{{ $ui(name) }}
-      </li></ul>
+      <DesignSwatches />
     </section>
-    <section>
+    <section id="controls" tabindex="-1">
       <div class="samples-section-head"><h2>操作与表单</h2>
         <div class="ui-actions samples-controls">
           <label>示例语言 <select class="ui-field" :value="language" @change="selectLanguage"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option></select></label>
@@ -84,6 +108,7 @@ function selectLanguage(event) {
           <label><input type="checkbox" v-model="busy"> 忙碌状态</label>
         </div>
       </div>
+      <p class="spec-component-note">同一操作区只强调一个主动作。切换忙碌状态、输入长文字，或用 Tab 键查看焦点。</p>
       <div class="ui-grid" :lang="language" :class="{ 'samples-narrow': narrow }">
         <section class="ui-panel ui-stack">
           <h3>按钮与尺寸</h3>
@@ -100,6 +125,19 @@ function selectLanguage(event) {
             <div class="ui-modal-footer"><TsButton variant="primary" type="submit" :loading="busy"><TsIcon name="check" :size="18" /><span>{{ customLabel || t.long }}</span></TsButton></div>
           </form>
         </section>
+      </div>
+    </section>
+    <section class="spec-foundations" aria-labelledby="state-title">
+      <h2 id="state-title">状态卡片</h2>
+      <p>只在成功读取后显示空列表。遇到访问限制或加载失败，卡片说明原因并提供可执行的下一步。</p>
+      <div class="ui-actions spec-state-tabs" role="group" aria-label="卡片状态">
+        <TsFilterChip v-for="state in messageStates" :key="state.label" :selected="messageState.label === state.label" @click="messageState = state">{{ state.label }}</TsFilterChip>
+      </div>
+      <div class="read-support-card spec-state-card" aria-live="polite">
+        <h3 class="read-group-title">{{ messageState.title }}</h3>
+        <p class="read-description">{{ messageState.detail }}</p>
+        <TsButtonLink v-if="messageState.to" :to="messageState.to">{{ messageState.action }}</TsButtonLink>
+        <TsButton v-else-if="messageState.action" @click="messageState = messageStates[3]">{{ messageState.action }}</TsButton>
       </div>
     </section>
     <output class="samples-feedback" aria-live="polite">{{ feedback }}</output>
@@ -127,9 +165,6 @@ function selectLanguage(event) {
 .samples-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-stack); margin-bottom: 1.25rem; }
 .samples-section-head h2, .ui-panel h3 { font: 500 clamp(1.25rem, 1rem + .8vw, 1.75rem)/1.4 var(--serif); }
 .samples-palette { padding-bottom: var(--ui-stack); border-bottom: 1px solid var(--line); }
-.samples-swatches { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 6.5rem),1fr)); gap: var(--ui-gap); padding: 0; margin: 0; list-style: none; }
-.samples-swatches li { color: var(--muted); font-size: var(--ui-control-type); }
-.samples-swatches span { display: block; height: 2.25rem; border-radius: var(--r-control); box-shadow: inset 0 0 0 1px var(--line); margin-bottom: .375rem; }
 .samples-controls label { display: inline-flex; align-items: center; gap: var(--ui-gap); }
 .samples-controls { column-gap: var(--ui-stack); }
 .samples-narrow { inline-size: min(100%, 20rem); }
