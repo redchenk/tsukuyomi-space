@@ -106,9 +106,13 @@ function handleImageError(event, asset) {
 }
 
 function imageTitle(asset) {
-  const name = String(asset.metadata?.title || asset.metadata?.alt || asset.metadata?.fileName || '').trim().replace(/\.(?:png|jpe?g|webp|gif|avif|heic)$/i, '');
-  const generated = /^(?:(?:img|image|dsc|pxl|screenshot|截屏|屏幕截图|微信图片|mmexport)[_ .-]*\d|\d{7,}|[\da-f]{20,}(?:-|$))/i;
-  if (name && !generated.test(name)) return name;
+  const metadata = asset.metadata || {};
+  const generated = /^(?:(?:img|image|dsc|pxl|screenshot|截屏|屏幕截图|微信图片|mmexport)[_ .-]*\d|\d{7,}|[\da-f]{20,}(?:-|$)|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$)/i;
+  const placeholder = /^(?:图库图片|图片|gallery image|image)$/i;
+  for (const field of [metadata.title, metadata.fileName, metadata.alt]) {
+    const name = String(field || '').trim().replace(/\.(?:png|jpe?g|webp|gif|avif|heic)$/i, '');
+    if (name && !generated.test(name) && !placeholder.test(name)) return name;
+  }
   return [uploaderName(asset), imageDate(asset)].filter(Boolean).join(' · ');
 }
 

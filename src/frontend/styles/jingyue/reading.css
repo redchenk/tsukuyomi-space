@@ -116,6 +116,9 @@
 .ps-theme .ps-btn[data-ui="primary"] > span { color:inherit; }
 .terminal-page :is(.terminal-shell,.terminal-layout,.terminal-panel,.terminal-table-wrap) { min-width:0; max-width:100%; }
 .terminal-page .terminal-table-wrap { overflow-x:auto; }
+@media(max-width:1080px) {
+  .article-page .article-social-actions { display:none; }
+}
 @media(max-width:860px) {
   .wiki-entry-layout .wiki-entry-toc { display:none; }
   .wiki-mobile-contents { display:block; position:sticky; top:calc(var(--header-height) + .25rem); z-index:4; padding:0 1rem; border:1px solid var(--line); background:var(--surface); border-radius:var(--r-control); align-self:start; max-height:48dvh; overflow:auto; }
@@ -129,7 +132,6 @@
   #gomoku-companion .site-pet { width:3rem; flex:none; }
   #gomoku-companion .site-pet-game-bubble { position:static; width:auto; flex:1; max-height:40dvh; }
   #gomoku-companion .site-pet-game-bubble::after { display:none; }
-  .article-page .article-social-actions { display:none; }
   .auth-page :is(.auth-card-footer a,.auth-home-link) { display:inline-flex; min-height:var(--ui-touch); align-items:center; }
   .terminal-page .terminal-layout { grid-template-columns:minmax(0,1fr); }
 }

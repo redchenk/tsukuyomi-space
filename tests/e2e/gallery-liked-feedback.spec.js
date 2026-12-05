@@ -105,3 +105,27 @@ test('a failed gallery like stays unliked and can be retried successfully', asyn
     await expectRedLike(button);
     await expect(button.locator('.gallery-like-count')).toHaveText('1');
 });
+
+test('gallery titles distinguish legacy phone uploads and retain meaningful names', async ({ page }) => {
+    await page.route('**/api/assets/gallery?**', async route => {
+        const response = await route.fetch();
+        const body = await response.json();
+        const assets = body.data.assets;
+        const examples = [
+            { fileName: 'Image_1796391248762_332.jpg' },
+            { fileName: '1A4AE9AA-59F8-433C-9229-944EF8666FB1.png' },
+            { fileName: '月下的窗.png' },
+            { fileName: 'IMG_6325.png', title: '创作者题名' }
+        ];
+        const sample = assets[0] || { collection: 'gallery' };
+        body.data.assets = examples.map((details, index) => ({
+            ...sample, id: 'title-example-' + index, owner_nickname: '月下旅人',
+            created_at: '2026-12-05T08:00:00Z', metadata: { alt: '图库图片', ...details }
+        }));
+        await route.fulfill({ response, json: body });
+    });
+    await page.goto('/gallery');
+    await expect(page.locator('.gallery-card-title')).toHaveText([
+        '月下旅人 · 2026-12-05', '月下旅人 · 2026-12-05', '月下的窗', '创作者题名'
+    ]);
+});
