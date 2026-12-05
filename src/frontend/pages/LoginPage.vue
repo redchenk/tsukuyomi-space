@@ -75,6 +75,12 @@ const oauthProviderName = computed(() => ({ github: 'GitHub', google: 'Google', 
 const oauthNeedsPassword = computed(() => !(['github', 'google'].includes(oauth.provider) && oauth.profile?.hasEmailMatch && oauth.email.trim().toLowerCase() === oauth.profile?.email));
 const oauthCopy = computed(() => isEnglish.value ? { title: 'Verify your email', subtitle: `${oauthProviderName.value} authorization completed. Verify your email to create an account or link an existing account.`, hint: `A verification code is required, even for a ${oauthProviderName.value} verified email.`, note: 'A registered email links your existing account and keeps its password.', email: 'Email to link', enter: 'Link email and continue', loading: 'Reading authorization', completing: 'Completing sign-in' } : isJapanese.value ? { title: 'メールを確認', subtitle: `${oauthProviderName.value} の認証が完了しました。メールを確認して登録または既存アカウントに連携します。`, hint: `${oauthProviderName.value} で確認済みのメールでも確認コードが必要です。`, note: '登録済みのメールは既存アカウントに連携し、パスワードは変更しません。', email: '連携するメール', enter: 'メールを連携して続行', loading: '認証情報を読み込み中', completing: 'ログイン処理中' } : { title: '绑定邮箱', subtitle: `${oauthProviderName.value} 授权已完成，请验证邮箱来完成账号绑定。邮箱若已注册，会绑定到已有账号。`, hint: `请验证可接收验证码的邮箱，${oauthProviderName.value} 已验证邮箱也需验证码`, note: '邮箱已注册时绑定到已有账号并保留原密码；未注册时创建新账号。', email: '绑定邮箱', enter: '绑定邮箱并进入', loading: '正在读取授权信息', completing: '正在完成登录' });
 const oauthRequiresEmailBinding = computed(() => ['github', 'google'].includes(oauth.provider) || oauth.mode === 'email' || Boolean(oauth.profile?.requiresEmailBinding));
+const activeForm = computed(() => hasOAuthTicket.value ? oauth : forgotMode.value ? forgot : login);
+const submittingLabel = computed(() => {
+  if (hasOAuthTicket.value) return oauthCopy.value.completing;
+  if (forgotMode.value) return props.t.resettingPassword;
+  return isEnglish.value ? 'Signing in' : '正在登录';
+});
 const authTitle = computed(() => (
   hasOAuthTicket.value
     ? (oauthRequiresEmailBinding.value ? oauthCopy.value.title : `${oauthProviderName.value} 登录确认`)
@@ -519,15 +525,24 @@ onMounted(() => {
       </aside>
 
       <section class="auth-form-stage">
-        <section v-if="hasOAuthTicket" class="auth-card oauth-panel" data-material="content" :aria-busy="oauth.loading || oauth.submitting">
+        <section class="auth-card" :class="{ 'oauth-panel': hasOAuthTicket }" data-material="content" :aria-busy="activeForm.submitting || (hasOAuthTicket && oauth.loading)">
           <div class="auth-card-head">
-            <span class="auth-kicker"><TsIcon name="shield" :size="14" /> OAuth</span>
+            <span class="auth-kicker"><TsIcon :name="hasOAuthTicket ? 'shield' : 'moon'" :size="14" /> {{ hasOAuthTicket ? 'OAuth' : 'Tsukuyomi Gate' }}</span>
             <h1 class="ui-page-title">{{ authTitle }}</h1>
             <p class="panel-subtitle">{{ authSubtitle }}</p>
           </div>
 
-          <StatusLoader v-if="oauth.loading" :label="oauthCopy.loading" />
-          <template v-else>
+          <div class="auth-feedback">
+            <div
+              role="status" aria-atomic="true"
+              :class="activeForm.message && ['form-message', activeForm.type]"
+              :tabindex="activeForm.message ? 0 : undefined"
+            >{{ activeForm.message }}</div>
+            <StatusLoader v-if="activeForm.submitting" :label="submittingLabel" compact />
+          </div>
+
+          <StatusLoader v-if="hasOAuthTicket && oauth.loading" :label="oauthCopy.loading" />
+          <template v-else-if="hasOAuthTicket">
             <div v-if="oauth.profile" class="oauth-profile">
               <img v-if="oauth.profile.avatar" :src="oauth.profile.avatar" :alt="oauth.profile.nickname">
               <div v-else class="oauth-avatar">{{ oauthProviderName }}</div>
@@ -536,9 +551,6 @@ onMounted(() => {
                 <span>{{ oauthProfileHint }}</span>
               </div>
             </div>
-
-            <div v-if="oauth.message" class="form-message" :class="oauth.type">{{ oauth.message }}</div>
-            <StatusLoader v-if="oauth.submitting" :label="oauthCopy.completing" compact />
 
             <form v-field-validation v-if="oauth.profile && oauth.mode === 'email'" class="oauth-email-form" :aria-busy="oauth.submitting" @submit.prevent="submitOAuthEmailBind">
               <div class="oauth-bind-note">
@@ -644,18 +656,7 @@ onMounted(() => {
             <button class="ghost-btn oauth-back-btn" type="button" @click="clearOAuthFlow">返回普通登录</button>
             <a class="auth-home-link" href="/" @click.prevent="go('/')">{{ authHomeLabel }}</a>
           </template>
-        </section>
-
-        <section v-else class="auth-card" data-material="content" :aria-busy="forgotMode ? forgot.submitting : login.submitting">
-          <div class="auth-card-head">
-            <span class="auth-kicker"><TsIcon name="moon" :size="14" /> Tsukuyomi Gate</span>
-            <h1 class="ui-page-title">{{ authTitle }}</h1>
-            <p class="panel-subtitle">{{ authSubtitle }}</p>
-          </div>
-          <div v-if="forgotMode && forgot.message" class="form-message" :class="forgot.type">{{ forgot.message }}</div>
-          <div v-else-if="!forgotMode && login.message" class="form-message" :class="login.type">{{ login.message }}</div>
-
-          <form v-field-validation v-if="forgotMode" class="forgot-password-form" :aria-busy="forgot.submitting" @submit.prevent="submitForgotPassword">
+          <form v-field-validation v-else-if="forgotMode" class="forgot-password-form" :aria-busy="forgot.submitting" @submit.prevent="submitForgotPassword">
             <div class="form-group ui-field-group">
               <label for="forgotEmail">{{ t.email }}</label>
               <div class="auth-input-shell">
@@ -694,7 +695,6 @@ onMounted(() => {
               </div>
             </div>
             <button class="primary-btn" type="submit" :disabled="forgot.submitting" :aria-busy="forgot.submitting">{{ t.resetAndLogin }}</button>
-            <StatusLoader v-if="forgot.submitting" :label="t.resettingPassword" compact />
           </form>
 
           <template v-else>
@@ -742,7 +742,6 @@ onMounted(() => {
               <div class="auth-form-tools" aria-hidden="true"></div>
             </div>
             <TsButton variant="primary" size="lg" type="submit" :loading="login.submitting">{{ t.login }}</TsButton>
-            <StatusLoader v-if="login.submitting" :label="isEnglish ? 'Signing in' : '正在登录'" compact />
           </form>
           <div class="oauth-login-section">
             <div class="auth-divider"><span>{{ isEnglish ? 'Other sign-in options' : '其他方式登录' }}</span></div>
@@ -767,7 +766,7 @@ onMounted(() => {
           </div>
           </template>
 
-          <div v-if="forgotMode" class="auth-card-footer forgot-password-footer">
+          <div v-if="forgotMode && !hasOAuthTicket" class="auth-card-footer forgot-password-footer">
             <button data-ui="quiet" class="auth-inline-link" type="button" @click="closeForgotPassword">
               <TsIcon name="arrowLeft" :size="14" />
               <span>{{ t.backToLogin }}</span>

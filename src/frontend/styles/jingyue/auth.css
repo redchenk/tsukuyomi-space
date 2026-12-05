@@ -11,6 +11,32 @@
 .auth-kicker { display: flex; gap: 7px; align-items: center; color: var(--accent); font-size: 12px; letter-spacing: .05em; }
 .auth-card h1 { font: 600 32px/1.5 var(--serif); margin: 12px 0; }
 .panel-subtitle { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+.auth-page-login .panel-subtitle { margin-block-end: 0; }
+/* Loading and result messages share a two-line slot above the form. */
+.auth-feedback {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  align-items: center;
+  block-size: 3.5em;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+.auth-feedback > * { grid-area: 1 / 1; }
+.auth-feedback .form-message {
+  max-block-size: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: .25em .75em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.auth-page-login .form-group:has(> .ts-field-error) { margin-block-end: 0; }
+.auth-page-login .form-group > .ts-field-error {
+  display: block;
+  min-block-size: 1.5em;
+  font-size: .875rem;
+  line-height: 1.5;
+}
 .auth-input-shell { position: relative; display: flex; align-items: center; width: 100%; }
 .auth-input-shell input { width: 100%; min-width: 0; padding-left: 42px; min-height: 48px; }
 .auth-field-icon { position: absolute; left: 14px; color: var(--muted); pointer-events: none; }

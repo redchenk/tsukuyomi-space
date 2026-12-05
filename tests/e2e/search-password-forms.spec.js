@@ -82,3 +82,50 @@ for (const width of [1280, 390]) {
     expect(updates).toHaveLength(1);
   });
 }
+
+for (const width of [390, 1280]) {
+  test(`login feedback keeps the form in place at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/login');
+    await expect(page.locator('#boot-splash')).toHaveCount(0);
+    const card = page.locator('.auth-card');
+    const submit = card.getByRole('button', { name: '登录', exact: true });
+    const account = page.locator('#loginAccount');
+    const password = page.locator('#loginPassword');
+    const positions = () => card.locator('h1, form, #loginAccount, #loginPassword, .auth-card-footer')
+      .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top + window.scrollY));
+
+    await expect(account).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const initial = await positions();
+    await submit.click();
+    await expect(account).toHaveAttribute('aria-invalid', 'true');
+    expect(await positions()).toEqual(initial);
+    await account.fill('e2e-user');
+    await password.fill('e2e-password');
+
+    let releaseResponse;
+    const waiting = new Promise(resolve => { releaseResponse = resolve; });
+    const message = '密码错误，请检查输入后重试。'.repeat(12);
+    await page.route('**/api/auth/login', async route => {
+      await waiting;
+      await route.fulfill({ status: 401, json: { success: false, message } });
+    }, { times: 1 });
+    try {
+      await submit.click();
+      await expect(submit).toBeDisabled();
+      expect(await positions()).toEqual(initial);
+    } finally {
+      releaseResponse();
+    }
+    const error = card.locator('.form-message.error');
+    await expect(error).toContainText(message);
+    expect(await error.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
+    expect(await positions()).toEqual(initial);
+
+    await submit.click();
+    await expect(card.locator('.form-message.success')).toBeVisible();
+    expect(await positions()).toEqual(initial);
+    await expect(page).toHaveURL(/\/hub$/);
+  });
+}
