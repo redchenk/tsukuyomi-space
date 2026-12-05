@@ -190,7 +190,8 @@ test('real seasonal themes preserve colour contrast, button sizes and busy geome
           return [style.color, style.backgroundColor];
         };
         const colours = [actual('[data-ui="primary"]'),actual('[data-ui="secondary"]'),actual('[data-ui="danger"]'),
-          actual('[data-ui="choice"][aria-pressed="true"]'),[paint('muted'), paint('paper')],[paint('ink'), paint('surface')]];
+          actual('[data-ui="choice"][aria-pressed="true"]'),[paint('muted'), paint('paper')],[paint('ink'), paint('surface')],
+          [paint('read-secondary'), paint('surface')], [paint('read-secondary'), paint('paper')]];
         return { accent: paint('accent'), contrast: colours.map(([fg,bg]) => {
           const values = [luminance(fg), luminance(bg)].sort((a,b) => b-a);
           return (values[0] + .05) / (values[1] + .05);
@@ -506,4 +507,32 @@ test('header menus unfold from their trigger, stagger content, reverse and honor
   expect(await search.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.id.startsWith('menu-')).length)).toBe(0);
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
+});
+
+test('reading specimens keep the reading order, text sizes and live colour values', async ({ page }) => {
+  test.skip(process.env.DESIGN_PREVIEW !== '1', 'Requires the local design preview.');
+  await page.goto('/design-system');
+  const comparison = page.locator('#reading-spec');
+  const example = comparison.locator('.reading-demo');
+  await expect(example.locator('.read-group-title')).toHaveCSS('font-size', '18px');
+  await expect(example.locator('.read-name').first()).toHaveCSS('font-size', '16px');
+  await expect(example.locator('.read-description').first()).toHaveCSS('margin-top', '4px');
+  await expect(example.locator('.read-row').first()).toHaveCSS('padding-top', '8px');
+  await page.setViewportSize({width: 390, height: 844});
+  await comparison.getByRole('button', {name:'试读窄栏'}).click();
+  await expect(example).toHaveCSS('width','220px');
+  await expect(example.locator('.read-description').first()).toHaveCSS('font-size','14px');
+  await comparison.getByRole('button', {name:'收录条件'}).click();
+  await expect(example.getByText('建议添加本站友链')).toBeVisible();
+  await comparison.getByRole('button', {name:'账号帮助'}).click();
+  await expect(example.getByText('进入支付中心')).toHaveAttribute('href','/payments');
+  const secondary = page.locator('[data-swatch="read-secondary"] + strong + code + small');
+  await expect(secondary).toHaveText(/^#[0-9A-F]{6}$/);
+  const before = await secondary.textContent();
+  await page.locator('.samples-palette').getByRole('button',{name:'夜间模式'}).click();
+  await expect(secondary).not.toHaveText(before);
+  await page.getByRole('button', {name:'加载失败'}).click();
+  await page.getByRole('button', {name:'重试示例'}).click();
+  await expect(page.getByRole('heading',{name:'还没有站内信'})).toBeVisible();
+  expect(await layout(page)).toEqual([]);
 });

@@ -14,6 +14,10 @@ import { initializeSeasonTheme } from './composables/useSeasonTheme';
 import { installControlMotion } from './runtime/controlMotion';
 import './styles/global.css';
 
+if (import.meta.env.DEV || import.meta.env.VITE_DESIGN_PREVIEW === '1') {
+  import('./styles/jingyue/reading-preview.css');
+}
+
 initializePerformanceProfile();
 configureAssetCssVars();
 initializeSeasonTheme();
