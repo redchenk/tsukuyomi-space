@@ -1,4 +1,5 @@
 <script setup>
+import { useMediaQuery } from '../composables/useMediaQuery';
 import { siteArt } from '../data/siteArt';
 import TsIconButton from '../components/TsIconButton.vue';
 import LikeButton from '../components/LikeButton.vue';
@@ -73,6 +74,7 @@ const manageScopeLabel = computed(() => {
   return canManageAllImages.value ? '全部图库' : '我的图库';
 });
 const shownImages = computed(() => state.images);
+const narrowGallery = useMediaQuery('(max-width: 680px)');
 const filters = computed(() => [
   { value: '', label: t('全部图片', 'All images') },
   { value: 'wallpaper', label: t('壁纸', 'Wallpapers') },
@@ -104,7 +106,10 @@ function handleImageError(event, asset) {
 }
 
 function imageTitle(asset) {
-  return String(imageName(asset) || t('图库影像', 'Gallery image')).replace(/\.(?:png|jpe?g|webp|gif|avif|heic)$/i, '');
+  const name = String(asset.metadata?.title || asset.metadata?.alt || asset.metadata?.fileName || '').trim().replace(/\.(?:png|jpe?g|webp|gif|avif|heic)$/i, '');
+  const generated = /^(?:(?:img|image|dsc|pxl|screenshot|截屏|屏幕截图|微信图片|mmexport)[_ .-]*\d|\d{7,}|[\da-f]{20,}(?:-|$))/i;
+  if (name && !generated.test(name)) return name;
+  return [uploaderName(asset), imageDate(asset)].filter(Boolean).join(' · ');
 }
 
 function imageTags(asset) {
@@ -576,7 +581,8 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
             </button>
           </div>
         </div>
-        <div class="gallery-discovery-bottom">
+        <details class="gallery-filter-disclosure" :open="!narrowGallery">
+          <summary>{{ t('标签、排序与视图', 'Tags, sorting and layout') }}</summary><div class="gallery-discovery-bottom">
           <div class="gallery-filter-group" :aria-label="t('按名称与描述筛选', 'Filter by name and description')">
             <TsFilterChip v-for="filter in filters" :key="filter.value" class="gallery-filter-button" type="button" :selected="state.category === filter.value" @click="selectFilter(filter.value)">
               <TsIcon v-if="!filter.value" name="image" :size="15" />
@@ -611,6 +617,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
             </div>
           </div>
         </div>
+        </details>
       </section>
       <LoadingSkeleton v-if="state.loading" variant="gallery" :count="12" :label="t('正在读取图库…', 'Loading gallery…')" />
       <div v-else-if="state.loadError" class="panel gallery-empty ui-empty" role="alert">
@@ -708,6 +715,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
           <p v-if="state.likeError" class="gallery-like-error" role="alert">{{ state.likeError }}</p>
           <div class="gallery-viewer-info">
             <h2>{{ imageTitle(state.selected) }}</h2>
+            <small v-if="state.selected.metadata?.fileName" class="gallery-source-name">{{ state.selected.metadata.fileName }}</small>
             <div class="gallery-viewer-meta">
               <a v-if="uploaderPath(state.selected)" class="gallery-uploader gallery-lightbox-uploader" :href="uploaderPath(state.selected)" @click.prevent="go(uploaderPath(state.selected)); closeViewer()">
                 <span class="gallery-uploader-avatar" aria-hidden="true">

@@ -70,7 +70,6 @@ for (const language of (process.env.UI_ENGLISH_EDITION === '1' ? ['en'] : ['zh',
 }
 
 test('catalogue demonstrates shared actions, focus, busy state and wrapping', async ({ page }, info) => {
-  test.skip(process.env.DESIGN_PREVIEW !== '1', 'The catalogue is available in development and design-preview builds.');
   await page.goto('/design-system');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   const sample = page.locator('.samples-page');
@@ -158,7 +157,6 @@ test('signed-in wallet and profile actions fit in the dark theme', async ({ page
 });
 
 test('real seasonal themes preserve colour contrast, button sizes and busy geometry', async ({ page }, info) => {
-  test.skip(process.env.DESIGN_PREVIEW !== '1', 'Requires the local component catalogue.');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/design-system');
   const sample = page.locator('.samples-page');
@@ -233,7 +231,7 @@ test('double text size at a fixed viewport on editorial pages', async ({ page })
   const articleLink = page.locator('.journal-row a[href^="/articles/"]').first();
   await expect(articleLink).toBeVisible();
   const article = await articleLink.getAttribute('href');
-  for (const route of ['/gallery', '/plaza', '/stage', article, '/payments', ...(process.env.DESIGN_PREVIEW === '1' ? ['/design-system'] : [])]) {
+  for (const route of ['/gallery', '/plaza', '/stage', article, '/payments', '/design-system']) {
     await page.goto(route);
     await expect(page.locator('#boot-splash')).toHaveCount(0);
     await expect(page.locator('main h1').first()).toBeVisible();
@@ -253,7 +251,6 @@ test('double text size at a fixed viewport on editorial pages', async ({ page })
 });
 
 test('liquid controls follow a pointer and emit one set of rings per native activation', async ({ page }, info) => {
-  test.skip(process.env.DESIGN_PREVIEW !== '1', 'Requires the local component catalogue.');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/design-system');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
@@ -318,7 +315,6 @@ test('liquid controls follow a pointer and emit one set of rings per native acti
 });
 
 test('season display follows the real preference and the payment control opens the wallet', async ({ page }) => {
-  test.skip(process.env.DESIGN_PREVIEW !== '1', 'Requires the local component catalogue.');
   await page.goto('/design-system');
   const palette = page.locator('.samples-palette');
   const next = palette.locator('.samples-plate-controls button');
@@ -340,7 +336,6 @@ test('season display follows the real preference and the payment control opens t
 });
 
 test('text stays legible on the painted liquid surfaces in all eight palettes', async ({ page }) => {
-  test.skip(process.env.DESIGN_PREVIEW !== '1', 'Uses the local component catalogue.');
   test.setTimeout(90000);
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.setViewportSize({width:1180,height:850});
@@ -510,7 +505,6 @@ test('header menus unfold from their trigger, stagger content, reverse and honor
 });
 
 test('reading specimens keep the reading order, text sizes and live colour values', async ({ page }) => {
-  test.skip(process.env.DESIGN_PREVIEW !== '1', 'Requires the local design preview.');
   await page.goto('/design-system');
   const comparison = page.locator('#reading-spec');
   const example = comparison.locator('.reading-demo');

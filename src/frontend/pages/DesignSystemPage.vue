@@ -1,4 +1,5 @@
 <script setup>
+import '../styles/jingyue/reading-preview.css';
 import { computed, ref } from 'vue';
 import { interfaceLanguage } from '../i18n/runtime';
 import TsButton from '../components/TsButton.vue';

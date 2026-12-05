@@ -90,6 +90,7 @@ watch(() => props.lang, load);
           <input id="home-chat" v-model="draft" maxlength="2000" autocomplete="off" :placeholder="tr('和八千代说点什么…', 'Say something to Yachiyo…', '八千代に話しかけて…')">
           <button data-ui-part="tool" type="submit" :aria-label="tr('带着这句话进入房间', 'Enter the room with your message')"><TsIcon name="arrowRight" :size="22" /></button>
         </form>
+        <a class="home-latest-link" href="#under-the-moon" @click.prevent="$el.querySelector('#under-the-moon')?.scrollIntoView({ block: 'start' })">{{ tr('看最新创作', 'Explore new creations', '新着作品を見る') }} <TsIcon name="arrowDown" :size="16" /></a>
         <p v-if="draftError" class="hero-draft-error" role="alert">{{ draftError }}</p>
         <div class="hero-suggestions"><button data-ui-part="tool" v-for="text in suggestions" :key="text" @click="enterRoom(text)">{{ text }}<TsIcon name="arrowUpRight" :size="13" /></button></div>
       </div>

@@ -584,8 +584,9 @@ watch(currentArticleId, initEditor);
       <form v-field-validation v-else class="editor-form" :aria-busy="editor.submitting" @submit.prevent="handleEditorSubmit">
         <div v-if="editor.message" class="form-message" :class="editor.messageType">{{ editor.message }}</div>
 
-        <div class="form-group ui-field-group">
-          <label>{{ t.editorFieldCover }}</label>
+        <a class="editor-jump ghost-btn" href="#editorContent" @click.prevent="editorContentInput?.focus()">直接写正文</a>
+        <details class="editor-cover-settings">
+          <summary>{{ t.editorFieldCover }}</summary>
           <UploadProgress :state="coverPreparation.state" @dismiss="coverPreparation.clear" />
           <div class="editor-cover-upload" :class="{ 'has-image': editor.coverImageBase64 }">
             <input
@@ -616,7 +617,7 @@ watch(currentArticleId, initEditor);
             </button>
           </div>
           <button class="ghost-btn editor-asset-library-btn" type="button" :disabled="coverPreparation.state.active || editor.submitting" @click="openAssetPicker('cover')">从附件库选择封面</button>
-        </div>
+        </details>
 
         <div class="form-group ui-field-group">
           <label for="editorTitle">{{ t.editorFieldTitle }}</label>
