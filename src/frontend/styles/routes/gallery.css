@@ -106,3 +106,4 @@
 }
 @media (prefers-reduced-motion: reduce) { .gallery-thumb img { transition: none; } .gallery-thumb:hover img { transform: none; } }
 }
+.gallery-source-name { display: block; font: 400 var(--ui-control-type)/1.5 var(--sans); color: var(--muted); overflow-wrap: anywhere; }

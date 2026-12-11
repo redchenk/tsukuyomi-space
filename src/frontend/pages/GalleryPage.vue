@@ -114,7 +114,14 @@ function handleImageError(event, asset, preview = false) {
 }
 
 function imageTitle(asset) {
-  return String(imageName(asset) || t('图库影像', 'Gallery image')).replace(/\.(?:png|jpe?g|webp|gif|avif|heic)$/i, '');
+  const metadata = asset.metadata || {};
+  const generated = /^(?:(?:img|image|dsc|pxl|screenshot|截屏|屏幕截图|微信图片|mmexport)[_ .-]*\d|\d{7,}|[\da-f]{20,}(?:-|$)|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$)/i;
+  const placeholder = /^(?:图库图片|图片|gallery image|image)$/i;
+  for (const field of [metadata.title, metadata.fileName, metadata.alt]) {
+    const name = String(field || '').trim().replace(/\.(?:png|jpe?g|webp|gif|avif|heic)$/i, '');
+    if (name && !generated.test(name) && !placeholder.test(name)) return name;
+  }
+  return [uploaderName(asset), imageDate(asset)].filter(Boolean).join(' · ');
 }
 
 function imageTags(asset) {
@@ -732,6 +739,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
           <p v-if="state.likeError" class="gallery-like-error" role="alert">{{ state.likeError }}</p>
           <div class="gallery-viewer-info">
             <h2>{{ imageTitle(state.selected) }}</h2>
+            <small v-if="state.selected.metadata?.fileName" class="gallery-source-name">{{ state.selected.metadata.fileName }}</small>
             <div class="gallery-viewer-meta">
               <a v-if="uploaderPath(state.selected)" class="gallery-uploader gallery-lightbox-uploader" :href="uploaderPath(state.selected)" @click.prevent="go(uploaderPath(state.selected)); closeViewer()">
                 <span class="gallery-uploader-avatar" aria-hidden="true">

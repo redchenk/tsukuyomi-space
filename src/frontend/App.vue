@@ -17,7 +17,7 @@ import { animateRouteEnter, cancelRouteMotion } from './utils/motion';
 import { focusRouteHeading, installRouteLinks, routeViewKey } from './utils/routeNavigation';
 import { loadAccessPage, warmRoutePath } from './router';
 import { useAccessTransition } from './composables/useAccessTransition';
-import { useRoomEntryTransition } from './composables/useRoomEntryTransition';
+import { isRoom, useRoomEntryTransition } from './composables/useRoomEntryTransition';
 import RoomEntrySplash from './components/RoomEntrySplash.vue';
 import './styles/access-transition.css';
 import { forcedSiteLanguage } from './utils/siteVariant';
@@ -78,7 +78,7 @@ const {
 const entryActive = computed(() => entryPhase.value !== 'idle');
 const isAuthRoute = computed(() => route.name === 'login' || route.name === 'register');
 const isLive2DRoute = computed(() => route.name === 'live2d');
-const isRoomRoute = computed(() => route.name === 'room' || route.name === 'roomShared');
+const isRoomRoute = computed(() => isRoom(route));
 const isImmersiveRoute = computed(() => isAccessRoute.value || isAuthRoute.value || isLive2DRoute.value || isRoomRoute.value || route.name === 'chatroom');
 const guideRequested = ref(false);
 const showSitePet = computed(() => route.name === 'gomoku' || (guideRequested.value && route.name !== 'chatroom'));
@@ -253,9 +253,10 @@ function goBack(fallback = '/hub') { routeHistory.back(resolveNavigationPath(fal
 
 function scheduleRouteProgress(to, from) {
   if (typeof window === 'undefined' || !from?.name || to.fullPath === from.fullPath) return;
-  const routeOwnsLoading = ['access', 'accessAlias', 'room', 'roomShared', 'live2d'].includes(String(from.name))
-    || ['room', 'roomShared', 'live2d'].includes(String(to.name));
-  routeMotionImmediate = routeHistory.beforeNavigation(to) || ['access', 'accessAlias', 'login', 'register', 'room', 'roomShared', 'live2d', 'pixel', 'game', 'gomoku', 'kaguyaRun']
+  const routeOwnsLoading = isRoom(from) || isRoom(to)
+    || ['access', 'accessAlias', 'live2d'].includes(String(from.name)) || to.name === 'live2d';
+  routeMotionImmediate = routeHistory.beforeNavigation(to) || isRoom(from) || isRoom(to)
+    || ['access', 'accessAlias', 'login', 'register', 'live2d', 'pixel', 'game', 'gomoku', 'kaguyaRun']
     .some(name => name === to.name || name === from.name);
   if (routeOwnsLoading) return;
   window.clearTimeout(routeProgressTimer);

@@ -72,3 +72,4 @@
     .editor-workbench .markdown-toolbar { overscroll-behavior-inline: contain; }
   }
 }
+.editor-jump { justify-self: start; align-self: start; }

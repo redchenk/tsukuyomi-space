@@ -1,4 +1,180 @@
 {
+  "月白纸面与四季插画承托作品，宋体标出章节，黑体照顾每一行信息。": {
+    "en": "Moon-white pages and seasonal illustrations frame each work. Serif headings mark chapters, and sans serif keeps details easy to read.",
+    "ja": "月白の紙面と四季の挿絵が作品を彩ります。章には明朝体、案内や本文には読みやすいゴシック体を使います。"
+  },
+  "查看广场实页": {
+    "en": "Open the plaza",
+    "ja": "広場を開く"
+  },
+  "切为浅色": {
+    "en": "Switch to light mode",
+    "ja": "ライトモードに切り替え"
+  },
+  "切为深色": {
+    "en": "Switch to dark mode",
+    "ja": "ダークモードに切り替え"
+  },
+  "展示页目录": {
+    "en": "Showcase contents",
+    "ja": "見本ページの目次"
+  },
+  "颜色 Token": {
+    "en": "Colour tokens",
+    "ja": "カラートークン"
+  },
+  "纸面、正文、说明和操作各有固定用途。切换季节或深浅色，可查看该主题实际使用的色值。": {
+    "en": "Each colour has a role for backgrounds, text, descriptions or actions. Change the season or theme to inspect its actual values.",
+    "ja": "背景、本文、説明、操作にはそれぞれ専用の色があります。季節やテーマを切り替えると実際の色の値を確認できます。"
+  },
+  "同一操作区只强调一个主动作。切换忙碌状态、输入长文字，或用 Tab 键查看焦点。": {
+    "en": "Each action group highlights one primary action. Try the busy state, enter long text or press Tab to check focus.",
+    "ja": "操作グループで強調する主操作は一つです。処理中の状態や長い入力、Tab キーでのフォーカスを試せます。"
+  },
+  "状态卡片": {
+    "en": "Status cards",
+    "ja": "状態カード"
+  },
+  "只在成功读取后显示空列表。遇到访问限制或加载失败，卡片说明原因并提供可执行的下一步。": {
+    "en": "An empty list appears after a successful load. If access is restricted or loading fails, the card explains why and offers a next step.",
+    "ja": "読み込みが成功したときだけ空の一覧を表示します。権限不足や読み込み失敗時には理由と次にできる操作を示します。"
+  },
+  "卡片状态": {
+    "en": "Card states",
+    "ja": "カードの状態"
+  },
+  "登录后可以阅读回复和系统通知。": {
+    "en": "Sign in to read replies and system messages.",
+    "ja": "ログインすると返信やシステム通知を読めます。"
+  },
+  "无权限": {
+    "en": "Access restricted",
+    "ja": "権限がありません"
+  },
+  "这个入口仅对管理成员开放": {
+    "en": "Only administrators can access this page",
+    "ja": "このページは管理メンバー専用です"
+  },
+  "你仍可以返回广场，查看公开内容。": {
+    "en": "You can return to the plaza to browse public posts.",
+    "ja": "広場に戻って公開投稿を閲覧できます。"
+  },
+  "站内信暂时没能载入": {
+    "en": "Your inbox could not be loaded",
+    "ja": "受信箱を読み込めませんでした"
+  },
+  "连接恢复后可以重新读取，已读状态会保留。": {
+    "en": "Try again once connected. Your read status is saved.",
+    "ja": "接続が戻ったら再読み込みできます。既読状態は保持されます。"
+  },
+  "空列表": {
+    "en": "Empty list",
+    "ja": "空の一覧"
+  },
+  "还没有站内信": {
+    "en": "No messages yet",
+    "ja": "メッセージはまだありません"
+  },
+  "收到第一条回复或系统通知后，它会出现在这里。": {
+    "en": "Your first reply or system message will appear here.",
+    "ja": "最初の返信やシステム通知が届くと、ここに表示されます。"
+  },
+  "标签、排序与视图": {
+    "en": "Tags, sorting and layout",
+    "ja": "タグ・並び順・表示"
+  },
+  "在房间继续对话": {
+    "en": "Continue the conversation in the room",
+    "ja": "部屋で会話を続ける"
+  },
+  "暂时无法查看这段分享": {
+    "en": "This shared conversation could not be opened",
+    "ja": "共有された会話を開けませんでした"
+  },
+  "进入八千代房间": {
+    "en": "Enter Yachiyo’s room",
+    "ja": "八千代の部屋に入る"
+  },
+  "正在读取分享": {
+    "en": "Loading the shared conversation",
+    "ja": "共有された会話を読み込み中"
+  },
+  "直接写正文": {
+    "en": "Jump to the editor",
+    "ja": "本文を書く"
+  },
+  "辅助栏排版": {
+    "en": "Sidebar typography",
+    "ja": "サイドバーの組版"
+  },
+  "先读名称，再读说明。图标、计数和箭头让出同一条文字起始线。": {
+    "en": "Read the name first, then the description. Icons, counts and arrows leave both text lines aligned.",
+    "ja": "名前を先に、説明を次に読めるようにします。アイコン、件数、矢印の位置を調整し、文字の始点をそろえます。"
+  },
+  "辅助栏示例": {
+    "en": "Sidebar examples",
+    "ja": "サイドバーの見本"
+  },
+  "现行样式": {
+    "en": "Previous style",
+    "ja": "従来のスタイル"
+  },
+  "现行界面截图": {
+    "en": "Screenshot of the previous interface",
+    "ja": "従来の画面のスクリーンショット"
+  },
+  "二版规范": {
+    "en": "Revised design",
+    "ja": "改訂版のデザイン"
+  },
+  "恢复原宽": {
+    "en": "Restore width",
+    "ja": "元の幅に戻す"
+  },
+  "试读窄栏": {
+    "en": "Try a narrow column",
+    "ja": "狭い幅で試す"
+  },
+  "广场周边": {
+    "en": "Around the plaza",
+    "ja": "広場の周辺"
+  },
+  "浏览友链": {
+    "en": "Browse partner sites",
+    "ja": "リンク集を見る"
+  },
+  "申请友链": {
+    "en": "Submit a partner site",
+    "ja": "相互リンクを申請"
+  },
+  "收录条件": {
+    "en": "Listing requirements",
+    "ja": "掲載条件"
+  },
+  "新版试读宽度": {
+    "en": "Revised preview width",
+    "ja": "新版プレビューの幅"
+  },
+  "字体与阅读层级": {
+    "en": "Typography and reading hierarchy",
+    "ja": "書体と読みやすさの階層"
+  },
+  "页名与章节用宋体。条目、操作和说明用黑体，中文按自然字距排。长文每行约 38–44 个汉字。": {
+    "en": "Page and chapter headings use serif type. Entries, actions and descriptions use sans serif with natural Chinese spacing. Long-form text fits about 38–44 Chinese characters per line.",
+    "ja": "ページ名と章見出しには明朝体、項目名・操作・説明にはゴシック体を使います。中国語は自然な字間とし、長文は一行およそ38〜44字です。"
+  },
+  "间距": {
+    "en": "Spacing",
+    "ja": "余白"
+  },
+  "以 4 px 为一格。名称和说明离得最近，条目之间其次，分组之间最远。": {
+    "en": "Spacing uses a 4 px unit. Keep a name closest to its description, leave more room between entries and the most between groups.",
+    "ja": "余白は4 pxを基本にします。名前と説明の間は狭く、項目間は広く、グループ間はさらに広くします。"
+  },
+  "当前主题颜色": {
+    "en": "Current theme colours",
+    "ja": "現在のテーマカラー"
+  },
   "请先登录管理员账号": {
     "en": "Sign in with an administrator account first",
     "ja": "先に管理者アカウントでログインしてください"

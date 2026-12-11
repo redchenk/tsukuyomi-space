@@ -586,6 +586,7 @@ watch(currentArticleId, initEditor);
         <div v-if="editor.message" class="form-message" :class="editor.messageType" role="status">{{ editor.message }}</div>
 
         <div class="form-group ui-field-group">
+          <a class="editor-jump ghost-btn" href="#editorContent" @click.prevent="editorContentInput?.focus()">{{ $ui('直接写正文') }}</a>
           <div class="editor-cover-heading">
             <label for="editorCover">{{ t.editorFieldCover }}</label>
             <button class="editor-asset-library-btn" data-ui="quiet" type="button" :disabled="coverPreparation.state.active || editor.submitting" @click="openAssetPicker('cover')"><TsIcon name="image" :size="17" />从附件库选择封面</button>

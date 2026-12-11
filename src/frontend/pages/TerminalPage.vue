@@ -402,7 +402,7 @@ async function logout() {
 
 function initialPanel(fallback) {
   const panel = new URLSearchParams(window.location.search).get('panel');
-  return ['messages', 'notifications', 'analytics', ...(canManageAccounts.value ? ['mail','payments','official-services'] : [])].includes(panel) ? panel : fallback;
+  return ['articles', 'messages', 'notifications', 'analytics', ...(canManageAccounts.value ? ['mail','payments','official-services'] : [])].includes(panel) ? panel : fallback;
 }
 
 async function loadPanel(panel = terminal.activePanel) {
