@@ -295,6 +295,13 @@ function renderStageHtml(articles = []) {
 </html>`;
 }
 
+function editorialDate(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '';
+    return new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric' }).format(date);
+}
+
 function renderTopicLandingHtml(topic, articles = [], galleryAssets = []) {
     const title = topic.title.includes(SITE_NAME) ? topic.title : `${topic.title} | ${SITE_NAME}`;
     const url = absoluteUrl(topic.path);
@@ -302,7 +309,7 @@ function renderTopicLandingHtml(topic, articles = [], galleryAssets = []) {
     const articleCards = articles.slice(0, 12).map(article => `
       <a class="card" href="${escapeAttr(articlePath(article))}">
         ${article.cover_image ? `<img src="${escapeAttr(article.cover_image)}" alt="${escapeAttr(article.title)}" loading="lazy" decoding="async">` : ''}
-        <span class="meta">${escapeHtml(article.category || '文章')} · ${escapeHtml(article.published_at || article.created_at || article.publish_date || '')}</span>
+        <span class="meta">${escapeHtml(article.category || '文章')} · ${editorialDate(article.published_at || article.created_at || article.publish_date)}</span>
         <h2>${escapeHtml(article.title)}</h2>
         <p>${escapeHtml(articleSearch(article).description)}</p>
       </a>
@@ -364,14 +371,11 @@ function renderTopicLandingHtml(topic, articles = [], galleryAssets = []) {
   <meta name="twitter:description" content="${escapeHtml(topic.description)}">
   <meta name="twitter:image" content="${escapeHtml(primaryImage)}">
   <script type="application/ld+json">${safeJsonForHtml(schema)}</script>
-  <style>
-    body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#24324a;background:#f6f9ff;line-height:1.72}
-    main{width:min(1120px,calc(100% - 32px));margin:48px auto}.hero,.section{padding:30px;border:1px solid rgba(132,167,205,.32);border-radius:24px;background:rgba(255,255,255,.84);box-shadow:0 24px 80px rgba(79,109,150,.13)}.section{margin-top:22px}
-    h1{margin:0 0 12px;font-size:clamp(2rem,5vw,3.7rem);line-height:1.12}h2{margin:0 0 14px}.lead{font-size:1.05rem;color:#43536e}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}.action{display:inline-flex;padding:10px 15px;border-radius:999px;background:#4d59ad;color:white;text-decoration:none}.points{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:20px}.point{padding:14px;border-radius:16px;background:rgba(126,151,235,.1);border:1px solid rgba(132,167,205,.24)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.card{display:grid;gap:10px;min-height:210px;padding:16px;border:1px solid rgba(132,167,205,.28);border-radius:18px;background:rgba(255,255,255,.76);color:inherit;text-decoration:none;overflow:hidden}.card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px}.card h2{font-size:1.08rem;margin:0}.card p{margin:0;color:#62708a}.meta{color:#536179;font-size:.82rem}.images{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.image-card{margin:0;overflow:hidden;border-radius:16px;background:#fff}.image-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
-  </style>
+  <link rel="stylesheet" href="/editorial/document.css">
+  <script src="/editorial/theme.js"></script>
 </head>
 <body>
-  <main>
+  <main><nav class="site-path" aria-label="站内导航"><a href="/hub">月读空间</a><a href="/stage">主舞台</a><a href="/wiki">百科</a></nav>
     <section class="hero">
       <h1>${escapeHtml(topic.title)}</h1>
       <p class="lead">${escapeHtml(topic.description)}</p>
@@ -505,9 +509,11 @@ function renderArticleSpaHtml(indexHtml, article) {
         .replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/i, () => `<script type="application/ld+json">${schema}</script>`);
 }
 
-function renderNotFoundHtml() {
-    return `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex,nofollow"><title>文章不存在 | 月读空间</title></head><body><main><h1>文章不存在</h1><p>这篇文章可能已经离开月读空间。</p><a href="/stage">返回主舞台</a></main></body></html>`;
+function renderNotFoundHtml(kind = 'article') {
+    const share = kind === 'share';
+    const title = share ? '这段分享已失效' : '文章不存在';
+    const message = share ? '分享可能已撤回，或链接不完整。可以向分享者索取新链接。' : '这篇文章可能已移除，你仍然可以浏览主舞台上的其他作品。';
+    return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${title} | 月读空间</title><link rel="stylesheet" href="/editorial/document.css"><script src="/editorial/theme.js"></script></head><body><main><nav class="site-path"><a href="/hub">月读空间</a></nav><section class="hero"><h1>${title}</h1><p class="lead">${message}</p><div class="actions"><a class="action" href="${share ? '/room' : '/stage'}">${share ? '进入八千代房间' : '返回主舞台'}</a><a href="/hub">返回大厅</a></div></section></main></body></html>`;
 }
 
 module.exports = {

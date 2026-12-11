@@ -366,14 +366,16 @@ function serveStaticFiles(app) {
     const useFrontendDist = config.enableFrontendDist && fs.existsSync(path.join(frontendDistRoot, 'index.html'));
     const frontendIndexHtml = useFrontendDist ? fs.readFileSync(path.join(frontendDistRoot, 'index.html'), 'utf8') : '';
 
+    app.get('/editorial/document.css', (req, res) => res.sendFile(path.resolve(__dirname, '../seo/editorial-document.css')));
+    app.get('/editorial/theme.js', (req, res) => res.sendFile(path.resolve(__dirname, '../seo/editorial-theme.js')));
     app.get('/robots.txt', sendRobots);
     app.get('/sitemap.xml', sendSitemap);
     app.get('/sitemap-images.xml', sendImageSitemap);
     app.get('/room/shared/:shareKey', (req, res) => {
         const shareKey = String(req.params.shareKey || '');
-        if (!/^[A-Za-z0-9_-]{20,80}$/.test(shareKey)) return res.status(404).send('Not found');
+        if (!/^[A-Za-z0-9_-]{20,80}$/.test(shareKey)) return res.status(404).type('html').send(renderNotFoundHtml('share'));
         const share = roomShareRepository.findActiveShare(shareKey);
-        if (!share) return res.status(404).send('Not found');
+        if (!share) return res.status(404).type('html').send(renderNotFoundHtml('share'));
         if (!frontendIndexHtml) return res.status(503).send('Frontend build is missing. Run npm run build:web.');
         res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         setNoStore(res);
@@ -512,7 +514,7 @@ function serveStaticFiles(app) {
         if (req.method !== 'GET' && req.method !== 'HEAD') return next();
         if (req.path.startsWith('/api') || path.extname(req.path)) return next();
 
-        const vueRoutes = new Set(['/chatroom', '/drift', '/admin/drift', '/apply', '/admin/play-testing', '/privacy', '/delete-account', '/admin/account-deletions', '/', '/access', '/hub', '/login', '/register', '/stage', '/article', '/wiki', '/room', '/live2d', '/room/settings', '/room-settings', '/plaza', '/friend-links', '/friend-links/apply', '/reality', '/download', '/editor', '/attachments', '/gallery', '/gallery/manage', '/user-center', '/payments', '/payments/', '/growth', '/notifications', '/admin', '/terminal', '/pixel', '/pixel/', '/game', '/game/gomoku', '/game/kaguya-run']);
+        const vueRoutes = new Set(['/design-system', '/chatroom', '/drift', '/admin/drift', '/apply', '/admin/play-testing', '/privacy', '/delete-account', '/admin/account-deletions', '/', '/access', '/hub', '/login', '/register', '/stage', '/article', '/wiki', '/room', '/live2d', '/room/settings', '/room-settings', '/plaza', '/friend-links', '/friend-links/apply', '/reality', '/download', '/editor', '/attachments', '/gallery', '/gallery/manage', '/user-center', '/payments', '/payments/', '/growth', '/notifications', '/admin', '/terminal', '/pixel', '/pixel/', '/game', '/game/gomoku', '/game/kaguya-run']);
         const wikiEntryRoute = req.path.startsWith('/wiki/characters/') || req.path.startsWith('/wiki/terms/');
         if (vueRoutes.has(req.path) || ['/fushi/connect', '/fushi/astrbot/callback'].includes(req.path) || req.path.startsWith('/users/') || wikiEntryRoute) {
             if (!useFrontendDist) {

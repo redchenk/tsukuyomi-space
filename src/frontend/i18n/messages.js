@@ -50,7 +50,7 @@ export const i18n = {
         gameLeaderboardUnavailable: '积分榜暂时无法加载',
         gameLoginToRank: '登录后自动记录最高分',
         gameRank: '排名',
-        reality: '现实回廊',
+        reality: '现实锚点',
         realityDesc: '现实世界连接入口',
         terminal: '数据终端',
         terminalDesc: '管理员控制台',

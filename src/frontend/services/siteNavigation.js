@@ -2,7 +2,7 @@ const copy = {
   zh: {
     payments: '支付中心', topUp: '充值',
     search: '搜索月读空间', searchHint: '搜索页面、文章…', account: '账号菜单', enterRoom: '进入房间',
-    explore: '探索', exploreTitle: '还有一些值得逛逛的地方', discover: '阅读与发现', create: '创作与游玩', spaces: '更多空间', friendLinks: '友情链接',
+    explore: '探索', exploreTitle: '还有一些值得逛逛的地方', discover: '阅读与发现', create: '创作与游玩', spaces: '更多空间', friendLinks: '友链',
     rss: 'RSS 订阅', download: '应用下载', downloadCta: '下载 App', menuLabels: { discover: '发现', create: '创作', spaces: '空间' },
     shortcuts: '页面入口', articles: '公开文章', searchTitle: '想找些什么？', close: '关闭搜索',
     loading: '正在查找文章…', empty: '没有找到匹配内容，换个关键词试试。', failed: '文章暂时加载失败，页面入口仍可使用。',
@@ -40,7 +40,7 @@ const aliases = {
   drift: '星海来信 漂流瓶 私信 回信 starlit letters bottle drift tide', rss: 'rss 订阅 订閱 フィード feed subscribe subscription', hub: '中枢 大厅 首页 home hub', room: '房间 私人居所 八千代 yachiyo chat room',
   stage: '文章 主舞台 创作 article stage', plaza: '广场 留言 评论 community plaza',
   wiki: '百科 角色 音乐 wiki', gallery: '图库 图片 插画 gallery', pixel: '像素 工坊 pixel arena',
-  game: '游戏中心 五子棋 八千代 辉夜快跑 game center gomoku yachiyo kaguya run 五目並べ ゲーム', friendLinks: '友链 友情链接 friends', reality: '现实 关于 感谢 about',
+  game: '游戏中心 五子棋 八千代 辉夜快跑 game center gomoku yachiyo kaguya run 五目並べ ゲーム', friendLinks: '友链 友情链接 friends', reality: '现实回廊 现实锚点 关于 感谢 about',
   notifications: '通知 站内信 inbox notifications', account: '用户 个人中心 account profile',
   growth: '成长 月契 bond growth', attachments: '附件 上传 attachment', agentOs: 'agent os 智能 工作空间',
   download: '下载 原生 应用 安装 flutter app download windows macos android linux ios インストール アプリ ダウンロード'
