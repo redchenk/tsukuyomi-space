@@ -13,7 +13,9 @@ async function layout(page) {
     const buttons = document.querySelectorAll('button, input[type="submit"], [role="button"], [data-ui], a.menu-link, .site-search-result, summary');
     for (const button of buttons) {
       if (!button.getClientRects().length || button.matches('[class*="scrim"], .gomoku-cell')) continue;
-      if (getComputedStyle(button).borderRadius !== '999px') problems.push('button shape: ' + button.outerHTML.slice(0, 120));
+      const radius = button.dataset.uiShape === 'card'
+        ? getComputedStyle(button).getPropertyValue('--r-media').trim() : '999px';
+      if (getComputedStyle(button).borderRadius !== radius) problems.push('button shape: ' + button.outerHTML.slice(0, 120));
     }
     for (const el of document.querySelectorAll(selector)) {
       const bounds = el.getBoundingClientRect();
@@ -58,6 +60,10 @@ for (const language of (process.env.UI_ENGLISH_EDITION === '1' ? ['en'] : ['zh',
       await page.goto(route, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('#boot-splash')).toHaveCount(0);
       await expect(page.locator('main:visible, [role="main"]:visible').first()).toBeVisible();
+      if (route === '/gallery') {
+        await page.locator('.gallery-more-tags summary').click();
+        await expect(page.locator('.gallery-tag-options button').first()).toBeVisible();
+      }
       for (const width of [320, 390, 768, 1081, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -70,7 +76,6 @@ for (const language of (process.env.UI_ENGLISH_EDITION === '1' ? ['en'] : ['zh',
 }
 
 test('catalogue demonstrates shared actions, focus, busy state and wrapping', async ({ page }, info) => {
-  test.skip(process.env.DESIGN_PREVIEW !== '1', 'The catalogue is available in development and design-preview builds.');
   await page.goto('/design-system');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   const sample = page.locator('.samples-page');
@@ -158,7 +163,6 @@ test('signed-in wallet and profile actions fit in the dark theme', async ({ page
 });
 
 test('real seasonal themes preserve colour contrast, button sizes and busy geometry', async ({ page }, info) => {
-  test.skip(process.env.DESIGN_PREVIEW !== '1', 'Requires the local component catalogue.');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/design-system');
   const sample = page.locator('.samples-page');
@@ -190,7 +194,8 @@ test('real seasonal themes preserve colour contrast, button sizes and busy geome
           return [style.color, style.backgroundColor];
         };
         const colours = [actual('[data-ui="primary"]'),actual('[data-ui="secondary"]'),actual('[data-ui="danger"]'),
-          actual('[data-ui="choice"][aria-pressed="true"]'),[paint('muted'), paint('paper')],[paint('ink'), paint('surface')]];
+          actual('[data-ui="choice"][aria-pressed="true"]'),[paint('muted'), paint('paper')],[paint('ink'), paint('surface')],
+          [paint('read-secondary'), paint('surface')], [paint('read-secondary'), paint('paper')]];
         return { accent: paint('accent'), contrast: colours.map(([fg,bg]) => {
           const values = [luminance(fg), luminance(bg)].sort((a,b) => b-a);
           return (values[0] + .05) / (values[1] + .05);
@@ -232,7 +237,7 @@ test('double text size at a fixed viewport on editorial pages', async ({ page })
   const articleLink = page.locator('.journal-row a[href^="/articles/"]').first();
   await expect(articleLink).toBeVisible();
   const article = await articleLink.getAttribute('href');
-  for (const route of ['/gallery', '/plaza', '/stage', article, '/payments', ...(process.env.DESIGN_PREVIEW === '1' ? ['/design-system'] : [])]) {
+  for (const route of ['/gallery', '/plaza', '/stage', article, '/payments', '/design-system']) {
     await page.goto(route);
     await expect(page.locator('#boot-splash')).toHaveCount(0);
     await expect(page.locator('main h1').first()).toBeVisible();
@@ -252,7 +257,6 @@ test('double text size at a fixed viewport on editorial pages', async ({ page })
 });
 
 test('liquid controls follow a pointer and emit one set of rings per native activation', async ({ page }, info) => {
-  test.skip(process.env.DESIGN_PREVIEW !== '1', 'Requires the local component catalogue.');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/design-system');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
@@ -317,7 +321,6 @@ test('liquid controls follow a pointer and emit one set of rings per native acti
 });
 
 test('season display follows the real preference and the payment control opens the wallet', async ({ page }) => {
-  test.skip(process.env.DESIGN_PREVIEW !== '1', 'Requires the local component catalogue.');
   await page.goto('/design-system');
   const palette = page.locator('.samples-palette');
   const next = palette.locator('.samples-plate-controls button');
@@ -339,7 +342,6 @@ test('season display follows the real preference and the payment control opens t
 });
 
 test('text stays legible on the painted liquid surfaces in all eight palettes', async ({ page }) => {
-  test.skip(process.env.DESIGN_PREVIEW !== '1', 'Uses the local component catalogue.');
   test.setTimeout(90000);
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.setViewportSize({width:1180,height:850});
@@ -506,4 +508,31 @@ test('header menus unfold from their trigger, stagger content, reverse and honor
   expect(await search.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.id.startsWith('menu-')).length)).toBe(0);
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
+});
+
+test('reading specimens keep the reading order, text sizes and live colour values', async ({ page }) => {
+  await page.goto('/design-system');
+  const comparison = page.locator('#reading-spec');
+  const example = comparison.locator('.reading-demo');
+  await expect(example.locator('.read-group-title')).toHaveCSS('font-size', '18px');
+  await expect(example.locator('.read-name').first()).toHaveCSS('font-size', '16px');
+  await expect(example.locator('.read-description').first()).toHaveCSS('margin-top', '4px');
+  await expect(example.locator('.read-row').first()).toHaveCSS('padding-top', '8px');
+  await page.setViewportSize({width: 390, height: 844});
+  await comparison.getByRole('button', {name:'试读窄栏'}).click();
+  await expect(example).toHaveCSS('width','220px');
+  await expect(example.locator('.read-description').first()).toHaveCSS('font-size','14px');
+  await comparison.getByRole('button', {name:'收录条件'}).click();
+  await expect(example.getByText('建议添加本站友链')).toBeVisible();
+  await comparison.getByRole('button', {name:'账号帮助'}).click();
+  await expect(example.getByText('进入支付中心')).toHaveAttribute('href','/payments');
+  const secondary = page.locator('[data-swatch="read-secondary"] + strong + code + small');
+  await expect(secondary).toHaveText(/^#[0-9A-F]{6}$/);
+  const before = await secondary.textContent();
+  await page.locator('.samples-palette').getByRole('button',{name:'夜间模式'}).click();
+  await expect(secondary).not.toHaveText(before);
+  await page.getByRole('button', {name:'加载失败'}).click();
+  await page.getByRole('button', {name:'重试示例'}).click();
+  await expect(page.getByRole('heading',{name:'还没有站内信'})).toBeVisible();
+  expect(await layout(page)).toEqual([]);
 });

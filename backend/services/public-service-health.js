@@ -50,6 +50,6 @@ function render(result) {
         const r=result.services[key];
         return '<section><h2>'+({llm:'官方 LLM 对话',tts:'官方 TTS 语音'})[key]+' · '+labels[r.state]+'</h2><p>'+explanations[r.evidence]+'</p><p>最近实测 '+date(r.observedAt)+'</p><p>采集时间 '+date(r.checkedAt)+'</p></section>';
     });
-    return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="60"><title>官方服务实时检测 | 月读空间</title><style>body{font:1rem/1.65 system-ui,sans-serif;max-width:44rem;margin:3rem auto;padding:0 1.3rem;color:#223642}section{border-top:1px solid #cbd9df}h2{font-size:1.2rem}a{color:#245b75}</style><h1>官方服务实时检测</h1><p>时间为北京时间。页面每分钟刷新。近期没有有效样本时显示待验证。</p>'+cards.join('')+'<p><a href="https://status.yachiyo.hk/">查看站点故障与恢复记录</a></p></html>';
+    return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="60"><title>官方服务实时检测 | 月读空间</title><link rel="stylesheet" href="/editorial/document.css"><script src="/editorial/theme.js"></script><body><main class="health-document"><nav class="site-path"><a href="/hub">月读空间</a></nav><h1>官方服务实时检测</h1><p>时间为北京时间。页面每分钟刷新。近期没有有效样本时显示待验证。</p>'+cards.join('')+'<p><a href="https://status.yachiyo.hk/">查看站点故障与恢复记录</a></p></main></body></html>';
 }
 module.exports={snapshot,render,sanitize};

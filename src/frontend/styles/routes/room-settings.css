@@ -9,4 +9,53 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  .settings-detail-toolbar { max-width: none; }
+  .settings-search:focus-within {
+    border-color: var(--ui-focus);
+    outline: 2px solid var(--ui-focus);
+    outline-offset: 2px;
+  }
+  .settings-detail-toolbar .settings-search input { font-size: inherit; outline: none; }
+  .settings-category-card {
+    transition: background-color var(--ui-transition-time), border-color var(--ui-transition-time);
+    overflow-wrap: anywhere;
+  }
+  .settings-category-card:focus-visible {
+    background: var(--settings-soft);
+    border-color: var(--ui-focus);
+  }
+  .settings-category-card small { line-height: 1.55; }
+  .room-settings-page .settings-results {
+    padding-block: var(--ui-gap);
+    gap: 0;
+  }
+  .settings-results p[role="status"] { padding-block: var(--ui-stack); color: var(--muted); }
+  .settings-results button { gap: var(--ui-gap); }
+  .settings-results button:last-child { border-bottom: 0; }
+  .settings-results button:is(:hover, :focus-visible) strong { color: var(--accent); }
+  .settings-results button > span { min-width: 0; overflow-wrap: anywhere; }
+  .settings-results button .ts-icon { color: var(--muted); }
+  .room-settings-page .settings-main :focus-visible { scroll-margin-block: 6rem; }
+  @media (min-width: 901px) {
+    .settings-navigation {
+      max-block-size: calc(100dvh - 120px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    .settings-workspace { row-gap: var(--ui-stack); }
+    .settings-detail-toolbar { margin-bottom: 0; }
+    .settings-home { padding: 0; }
+    .settings-home-intro h2 { margin: .375rem 0; font-family: var(--display); font-weight: 600; }
+    .settings-home-intro p, .settings-category-card small { font-size: var(--ui-control-type); }
+    .settings-category-grid { margin-block: var(--ui-stack); gap: var(--ui-stack); }
+    .settings-category-card { padding: 1rem 1.25rem; }
+  }
+  @media (max-width: 900px) {
+    .settings-detail-toolbar { top: calc(var(--header-height) + var(--safe-t, 0px) + var(--ui-gap)); }
+    .settings-home { padding-top: 0; }
+    .settings-category-grid { margin-top: 0; }
+    .settings-category-card { min-height: 6.5rem; padding: .75rem .875rem; }
+    .settings-category-icon { margin-bottom: .375rem; }
+    .settings-heading-actions { flex-wrap: wrap; }
+  }
 }

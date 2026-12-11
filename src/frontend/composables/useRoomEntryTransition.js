@@ -4,7 +4,7 @@ import { playMoonlightEntry } from '../utils/moonlightEntryMotion';
 import { lockPageScroll } from '../utils/pageScrollLock';
 import { routeViewKey } from '../utils/routeNavigation';
 
-const isRoom = route => ['room', 'roomShared'].includes(route.name);
+export const isRoom = route => route.name === 'room' || (route.name === 'roomShared' && route.query.continue === '1');
 
 export function useRoomEntryTransition({ route, router }) {
   const splash = ref(null);

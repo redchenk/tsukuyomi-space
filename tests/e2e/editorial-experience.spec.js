@@ -256,7 +256,11 @@ test('gallery lightbox replaces the list thumbnail with the full image', async (
     await page.goto('/gallery');
     const thumbnail = page.locator('.gallery-thumb img').first();
     await expect(thumbnail).toHaveAttribute('src', '/e2e-gallery-preview.svg');
-    await thumbnail.click();
+    // The accessible open button covers the entire thumbnail, including its center.
+    await expect(page.locator('#boot-splash')).toHaveCount(0);
+    await thumbnail.scrollIntoViewIfNeeded();
+    const box = await thumbnail.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     const fullImage = page.locator('.gallery-viewer-image > img');
     await expect(fullImage).toHaveAttribute('src', '/e2e-gallery-original.svg');
     await expect(fullImage).toHaveJSProperty('complete', true);

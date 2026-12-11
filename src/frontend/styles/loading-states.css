@@ -45,17 +45,16 @@ div.ts-status-loader {
     padding: 0;
 }
 
-.ts-status-loader-icon {
-    flex: none;
-    animation: ts-loader-spin 0.9s linear infinite;
-}
-
 div.ts-status-loader-progress {
     display: block;
     width: 100%;
     height: 2px;
     overflow: hidden;
-    border-radius: 999px;
+    border-radius: var(--r-pill);
+}
+
+.ts-status-loader.has-progress .ts-status-loader-progress {
+    background: var(--line);
 }
 
 .ts-status-loader-progress > span {
@@ -63,7 +62,7 @@ div.ts-status-loader-progress {
     width: 0;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, var(--pink, #ff6b9d), var(--cyan, #7edbe8));
+    background: var(--accent);
     transition: width 180ms ease-out;
 }
 
@@ -74,10 +73,19 @@ div.ts-status-loader-progress {
 
 .ts-skeleton {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.9rem;
     width: 100%;
     min-width: 0;
+}
+
+/* Reserve space immediately. One animation per list avoids flashing dozens
+   of independent placeholders during fast filter changes. */
+@media (prefers-reduced-motion: no-preference) {
+    :root:not([data-performance="reduced"]) .ts-skeleton {
+        animation: ts-skeleton-enter var(--fast) ease-out var(--skeleton-delay, 200ms) backwards,
+            ts-skeleton-pulse 1.8s ease-in-out calc(var(--skeleton-delay, 200ms) + var(--fast)) infinite;
+    }
 }
 
 .ts-skeleton-item {
@@ -86,9 +94,9 @@ div.ts-status-loader-progress {
     min-width: 0;
     min-height: 6rem;
     overflow: hidden;
-    border: 1px solid var(--ts-material-border, rgba(132, 153, 196, 0.16));
-    border-radius: 8px;
-    background: var(--ts-readable-card-bg, rgba(255, 255, 255, 0.06));
+    border: 1px solid var(--line);
+    border-radius: var(--r-media);
+    background: var(--surface);
 }
 
 .ts-skeleton-body {
@@ -102,21 +110,20 @@ div.ts-status-loader-progress {
 .ts-skeleton-block {
     display: block;
     min-height: 0.75rem;
-    border-radius: 6px;
-    background: color-mix(in srgb, var(--ts-text, #202b46) 12%, transparent);
-    animation: ts-skeleton-pulse 1.45s ease-in-out infinite;
+    border-radius: var(--r-control);
+    background: color-mix(in srgb, var(--ink) 11%, transparent);
 }
 
 .ts-skeleton-media {
     height: 100%;
     min-height: 6rem;
     border-radius: 0;
-    background: color-mix(in srgb, var(--ts-text, #202b46) 9%, transparent);
+    background: var(--soft);
 }
 
 .ts-skeleton-kicker {
     width: 28%;
-    min-width: 3.5rem;
+    min-width: min(3.5rem, 100%);
     height: 0.6rem;
 }
 
@@ -142,6 +149,7 @@ div.ts-status-loader-progress {
 .ts-skeleton-actions .ts-skeleton-block {
     width: 4.5rem;
     height: 1.8rem;
+    border-radius: var(--r-button);
 }
 
 .ts-skeleton[data-skeleton-variant="cards"],
@@ -154,24 +162,60 @@ div.ts-status-loader-progress {
     grid-template-columns: 1fr;
 }
 
-.ts-skeleton[data-skeleton-variant="stage"] .ts-skeleton-item {
-    grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
-    min-height: 12rem;
-}
-
-.ts-skeleton[data-skeleton-variant="stage"] .ts-skeleton-media {
-    min-height: 12rem;
-}
-
 .ts-skeleton[data-skeleton-variant="hub"] {
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: clamp(28px, 4vw, 48px);
+    align-items: start;
 }
 
 .ts-skeleton[data-skeleton-variant="hub"] .ts-skeleton-item {
-    grid-template-columns: 1fr;
-    min-height: 255px;
+    display: block;
+    padding: clamp(12px, 1.5vw, 20px);
 }
+
+.ts-skeleton[data-skeleton-variant="hub"] .ts-skeleton-media {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: var(--r-control);
+}
+
+.ts-skeleton[data-skeleton-variant="hub"] .ts-skeleton-item:first-child .ts-skeleton-body {
+    padding: 1.25rem 0 0;
+    min-height: 11rem;
+}
+
+.ts-skeleton[data-skeleton-variant="hub"] .ts-skeleton-item:nth-child(2) {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.ts-skeleton-stories > .ts-skeleton-kicker { margin-block: .375rem 1.5rem; }
+.ts-skeleton-stories .ts-skeleton-body {
+    border-block-start: 1px solid var(--line);
+    padding: 1.75rem 0;
+    gap: .875rem;
+}
+
+.home-messages .ts-skeleton[data-skeleton-variant="list"] .ts-skeleton-item {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 1rem 1.25rem;
+    align-items: start;
+    column-gap: 1rem;
+}
+
+.home-messages .ts-skeleton-item::before {
+    content: '';
+    width: 2.5rem;
+    aspect-ratio: 1;
+    border-radius: var(--r-pill);
+    background: var(--soft);
+}
+
+.home-messages .ts-skeleton-body { padding: 0; }
+.home-messages :is(.ts-skeleton-actions, .ts-skeleton-title) { display: none; }
 
 .ts-skeleton[data-skeleton-variant="stats"] {
     grid-column: 1 / -1;
@@ -253,7 +297,7 @@ div.ts-status-loader-progress {
     display: block;
     width: 7rem;
     min-height: 2.4rem;
-    border-radius: 999px;
+    border-radius: var(--r-pill);
 }
 
 .ts-skeleton[data-skeleton-variant="topics"] .ts-skeleton-body {
@@ -264,16 +308,13 @@ div.ts-status-loader-progress {
     display: none;
 }
 
-[aria-busy="true"] {
+/* A pending list does not disable its search field or surrounding actions. */
+:is(button, [role="button"])[aria-busy="true"] {
     cursor: progress;
 }
 
-[aria-busy="true"] :where(button, input, textarea, select) {
-    cursor: progress;
-}
-
-@keyframes ts-loader-spin {
-    to { transform: rotate(360deg); }
+@keyframes ts-skeleton-enter {
+    from { opacity: 0; }
 }
 
 @keyframes ts-loader-progress {
@@ -282,8 +323,7 @@ div.ts-status-loader-progress {
 }
 
 @keyframes ts-skeleton-pulse {
-    0%, 100% { opacity: 0.54; }
-    50% { opacity: 1; }
+    50% { opacity: 0.72; }
 }
 
 @media (max-width: 520px) {
@@ -293,34 +333,26 @@ div.ts-status-loader-progress {
         grid-template-columns: 1fr;
     }
 
-    .ts-skeleton[data-skeleton-variant="stage"] .ts-skeleton-item {
-        grid-template-columns: 1fr;
-    }
-
-    .ts-skeleton[data-skeleton-variant="stage"] .ts-skeleton-media {
-        aspect-ratio: 16 / 9;
-        min-height: 0;
-    }
-
-    .ts-skeleton[data-skeleton-variant="hub"] {
-        grid-template-columns: 1fr;
-    }
 }
 
-@media (min-width: 521px) and (max-width: 980px) {
-    .ts-skeleton[data-skeleton-variant="hub"] {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 860px) {
+    .ts-skeleton[data-skeleton-variant="hub"] { gap: 32px; }
+}
+@media (max-width: 600px) {
+    .ts-skeleton[data-skeleton-variant="hub"] { grid-template-columns: minmax(0, 1fr); }
+    .ts-skeleton-stories .ts-skeleton-body { padding-block: 1.5rem; }
+}
+
+@media (forced-colors: active) {
+    .ts-skeleton-block, .ts-status-loader-progress > span {
+        forced-color-adjust: none;
+        background: GrayText;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .ts-status-loader-icon,
-    .ts-skeleton-block,
     .ts-status-loader-progress.indeterminate > span {
         animation: none;
-    }
-
-    .ts-status-loader-progress.indeterminate > span {
         width: 100%;
         opacity: 0.62;
         transform: none;

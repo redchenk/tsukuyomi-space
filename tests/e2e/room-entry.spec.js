@@ -223,12 +223,60 @@ test('leaving during renderer download cannot initialize a stale room after navi
   await expect(page.locator('.room-entry-splash')).toHaveCount(0);
 });
 
-test('shared room links use the same readiness and reveal flow', async ({ page }) => {
+const publicTurn = {
+  shareKey: 'entry-fixture', title: '窗边的月亮', author: '旅人',
+  userMessage: '今晚能看见月亮吗？', assistantMessage: '我们一起到窗边看看。'
+};
+
+test('shared room links open the reader before the same readiness and reveal flow', async ({ page }) => {
   await controlledRenderer(page);
+  let requests = 0;
+  await page.route(/\/api\/room\/shares\/entry-fixture(?:\?|$)/, route => {
+    requests++;
+    return route.fulfill({ json: { success: true, data: publicTurn } });
+  });
   await openHub(page);
   await page.evaluate(() => document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/room/shared/entry-fixture'));
+  const reader = page.locator('.share-reader');
+  await expect(reader.locator('h1')).toHaveText(publicTurn.title);
+  await expect(reader).toContainText(publicTurn.userMessage);
+  await expect(reader).toContainText(publicTurn.assistantMessage);
+  await expect(page.locator('.room-entry-splash, .room-page')).toHaveCount(0);
+  expect(await page.evaluate(() => window.roomInitCount || 0)).toBe(0);
+  expect(requests).toBe(1);
+  await reader.getByRole('link', { name: '在房间继续对话' }).click();
+  await expect(page).toHaveURL(/\/room\/shared\/entry-fixture\?continue=1$/);
   await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'loading');
   await completeRenderer(page);
   await expect(page.locator('.room-entry-splash')).toHaveCount(0);
-  await expect(page.locator('[data-route-name="roomShared"] .room-conversation-layout')).toBeVisible();
+  const room = page.locator('[data-route-name="roomShared"] .room-conversation-layout');
+  await expect(room).toBeVisible();
+  await expect(room).toContainText(publicTurn.assistantMessage);
+  expect(requests).toBe(2);
+  await page.goBack();
+  await expect(reader.locator('h1')).toHaveText(publicTurn.title);
+  await expect(page.locator('.room-entry-splash, .room-page')).toHaveCount(0);
+});
+
+test('direct shared room reader releases boot, survives a retry and wraps long text', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  // Serve the SPA shell without creating a persistent public share in the database.
+  await page.route('**/room/shared/entry-fixture', async route => {
+    const response = await route.fetch({ url: new URL('/hub', route.request().url()).href });
+    await route.fulfill({ response });
+  });
+  let failedOnce = false;
+  const longReply = 'https://example.org/' + 'x'.repeat(120);
+  await page.route(/\/api\/room\/shares\/entry-fixture(?:\?|$)/, route => {
+    if (failedOnce) return route.fulfill({ json: { success: true, data: { ...publicTurn, assistantMessage: longReply } } });
+    failedOnce = true;
+    return route.fulfill({ status: 503, json: { success: false } });
+  });
+  await page.goto('/room/shared/entry-fixture');
+  await expect(page.locator('#boot-splash, .room-entry-splash')).toHaveCount(0);
+  const reader = page.locator('.share-reader');
+  await reader.getByRole('alert').getByRole('button', { name: '重试' }).press('Enter');
+  await expect(reader).toContainText(longReply);
+  await expect(reader.locator('h1')).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

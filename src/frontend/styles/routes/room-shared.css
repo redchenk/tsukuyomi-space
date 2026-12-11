@@ -1,0 +1,21 @@
+.share-reader {
+  max-inline-size: var(--ui-reading);
+  padding-block-start: var(--ui-page-start);
+}
+.share-reader article > section {
+  padding-block-start: var(--ui-stack);
+  border-block-start: 1px solid var(--ui-fine-rule);
+}
+.share-reader h2 {
+  margin-block-end: .5rem;
+  color: var(--muted);
+  font: 600 1rem/1.5 var(--sans);
+}
+.share-reader p {
+  white-space: pre-wrap;
+  font: 400 var(--ui-prose)/1.85 var(--sans);
+}
+.share-reader .ui-actions { margin-block-start: .5rem; }
+@media (max-width: 30rem) {
+  .share-reader .ui-actions > * { flex: 1 1 100%; }
+}

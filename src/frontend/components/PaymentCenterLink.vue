@@ -22,8 +22,12 @@ const copy = computed(() => navigationCopy(props.lang));
 @media (max-width: 680px) {
   .payment-center-link { --ui-action-height: var(--ui-touch); --ui-action-inset: .5rem; }
 }
-@media (max-width: 380px), (min-width: 1081px) and (max-width: 1220px) {
+@media (max-width: 430px), (min-width: 1081px) and (max-width: 1220px) {
   .payment-full-label { display: none; }
   .payment-short-label { display: inline; }
+}
+@media (max-width: 380px) {
+  .payment-center-link { --ui-action-inset: 6px; }
+  .payment-center-link svg { display: none; }
 }
 </style>

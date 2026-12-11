@@ -1,1 +1,24 @@
 @import url("../../../../assets/css/vue/pages/notifications.css") layer(pages);
+
+@layer pages {
+  .notifications-page .notifications-shell { min-width: 0; grid-template-columns: minmax(0, 1fr); gap: var(--ui-stack); }
+  .notifications-shell .notifications-hero {
+    padding: 0 0 var(--ui-stack);
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .notifications-hero h1 { margin: 0; }
+  .notifications-shell .notifications-count {
+    background: var(--ts-accent-soft); color: var(--accent-ink);
+    font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  .notifications-shell :is(.notification-card, .notifications-status, .notifications-empty) {
+    box-shadow: none; border-color: var(--line); border-radius: var(--r-media);
+  }
+  .notifications-shell .notification-card.unread { background: var(--paper-tint); border-color: var(--accent-line); }
+  .notification-main, .notifications-hero .ui-heading { overflow-wrap: anywhere; }
+  .notifications-shell .notification-head { flex-wrap: wrap; gap: .375rem 1rem; }
+}

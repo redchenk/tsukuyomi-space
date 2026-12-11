@@ -1,1 +1,22 @@
 @import url("../../../../assets/css/vue/pages/live2d.css") layer(pages);
+
+@layer pages {
+  .live2d-control-panel {
+    max-height: calc(100dvh - 3rem - var(--safe-t) - var(--safe-b));
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--r-media);
+    scrollbar-width: thin;
+  }
+  .live2d-controls-body { display: grid; gap: .875rem; }
+  .live2d-control-panel summary { min-height: var(--ui-touch); align-content: center; font-size: var(--ui-control-type); }
+  .live2d-control-panel .live2d-more-controls > summary { border-top: 1px solid var(--control-rim); font-weight: 600; }
+  .live2d-control-panel .live2d-start-help { padding: .75rem; }
+  .live2d-start-help p { margin: .375rem 0; }
+  @media (max-width: 860px) {
+    .live2d-page .live2d-control-panel { max-height: min(46dvh, 25rem); }
+    .live2d-start-help > strong, .live2d-start-help > p:first-of-type { display: none; }
+    .live2d-control-panel .live2d-start-help { padding-block: .375rem; }
+    .live2d-page .live2d-model { bottom: 23dvh; height: 76dvh; }
+  }
+}

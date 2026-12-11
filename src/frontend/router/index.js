@@ -63,11 +63,11 @@ const WikiPage = loadRoute(() => import('../pages/WikiPage.vue'), () => import('
 const WikiEntryPage = loadRoute(() => import('../pages/WikiEntryPage.vue'), () => import('../styles/routes/wiki.css'));
 
 export const routes = [
-  ...(import.meta.env.DEV || import.meta.env.VITE_DESIGN_PREVIEW === '1' ? [{
+  {
     path: '/design-system', name: 'designSystem',
     component: () => import('../pages/DesignSystemPage.vue'),
     meta: { title: '月读设计系统', noindex: true }
-  }] : []),
+  },
   { path: '/chatroom', name: 'chatroom', component: loadRoute(() => import('../pages/CommunityChatPage.vue'), () => import('../styles/routes/chatroom.css')), meta: { title: '月读聊天室', noindex: true } },
   { path: '/drift', name: 'drift', component: loadRoute(() => import('../pages/DriftPage.vue'), () => import('../styles/routes/drift.css')), meta: { title: '星海来信', noindex: true } },
   { path: '/admin/drift', redirect: { path: '/admin', query: { tab: 'drift' } } },
@@ -207,8 +207,8 @@ export const routes = [
   {
     path: '/room/shared/:shareId',
     name: 'roomShared',
-    component: RoomPage,
-    props: true,
+    component: loadRoute(() => import('../pages/RoomSharedPage.vue'), () => import('../styles/routes/room-shared.css')),
+    props: route => ({ shareId: route.params.shareId, continueInRoom: route.query.continue === '1' }),
     meta: {
       title: '与八千代的公开对话',
       description: '进入月读空间八千代房间，查看并继续一段公开分享的对话。',
@@ -394,6 +394,11 @@ export const router = createRouter({
 
 installMobileRouteTransitions(router);
 router.beforeEach(() => { cancelPendingRouteScroll(); });
+// Keep the renderer out of the reader. When continuing, surface chunk failures
+// through the same router error and reload flow as a normal Room visit.
+router.beforeResolve(async to => {
+  if (to.name === 'roomShared' && to.query.continue === '1') await RoomPage();
+});
 // Consent and grant management are server-rendered pages with no SPA analytics.
 router.beforeEach(to => {
   if (/^\/oauth\/(?:authorize|connections)$/.test(to.path)) {
@@ -512,4 +517,4 @@ router.afterEach((to, from, failure) => {
   scheduleRouteWarmup(to);
 });
 
-export { AccessPage as loadAccessPage, HubPage as loadHubPage };
+export { AccessPage as loadAccessPage, HubPage as loadHubPage, RoomPage as loadRoomPage };

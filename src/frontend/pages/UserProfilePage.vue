@@ -266,7 +266,7 @@ watch(username, loadProfile, { immediate: true });
           <div class="creator-actions">
             <TsButton v-if="!viewer.isSelf" :variant="viewer.isFollowing ? 'secondary' : 'primary'" :busy="followLoading" @click="toggleFollow">
               <TsIcon :name="viewer.isFollowing ? 'userCheck' : 'userPlus'" :size="17" />
-              {{ viewer.isFollowing ? tr('取消关注', 'Unfollow', 'フォロー解除') : tr('关注作者', 'Follow author', 'フォローする') }}
+              <span>{{ viewer.isFollowing ? tr('取消关注', 'Unfollow', 'フォロー解除') : tr('关注作者', 'Follow author', 'フォローする') }}</span>
             </TsButton>
             <TsButtonLink v-else to="/user-center" variant="primary"><TsIcon name="penLine" :size="16" />{{ tr('编辑个人资料', 'Edit profile', 'プロフィールを編集') }}</TsButtonLink>
             <TsIconButton icon="copy" :label="tr('复制主页链接', 'Copy profile link', 'プロフィールリンクをコピー')" @click="copyProfile" />
@@ -299,7 +299,7 @@ watch(username, loadProfile, { immediate: true });
                 <TsFilterChip v-for="[key, count] in categories" :key="key" :selected="category === key" @click="category = key">{{ categoryLabel(key) }} {{ count }}</TsFilterChip>
               </div>
               <div class="creator-tools">
-                <label class="creator-search"><TsIcon name="search" :size="16" />
+                <label class="creator-search shelf-field"><TsIcon name="search" :size="16" />
                   <input v-model="search" type="search" :aria-label="tr('搜索本页文章', 'Search articles on this page', 'このページの記事を検索')" :placeholder="tr('搜索标题或摘要', 'Search titles or summaries', 'タイトル・概要を検索')">
                 </label>
                 <div class="creator-sort" role="group" :aria-label="tr('文章排序', 'Sort articles', '並べ替え')">
@@ -309,7 +309,7 @@ watch(username, loadProfile, { immediate: true });
               </div>
             </div>
           </template>
-          <div v-if="!visibleArticles.length" class="creator-panel creator-empty">
+          <div v-if="!visibleArticles.length" class="creator-panel creator-empty" role="status">
             <h3>{{ profileArticles.length ? tr('没有匹配的文章', 'No matching articles', '該当する記事はありません') : tr('暂无公开文章', 'No published articles yet', '公開記事はまだありません') }}</h3>
             <TsButton v-if="profileArticles.length" @click="clearFilters">{{ tr('清除筛选', 'Clear filters', '絞り込みを解除') }}</TsButton>
           </div>

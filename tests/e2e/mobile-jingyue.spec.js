@@ -50,7 +50,11 @@ test('exploration, account, sort and music share a dismissible sheet with focus 
   await ready(page);
   const trigger = page.locator('.mobile-dock > button'), sheet = page.locator('#site-navigation');
   await trigger.click(); await sheetSettled(sheet);
-  await expect(sheet.locator('.explore-tiles a')).toHaveCount(8);
+  const tiles = sheet.locator('.explore-tiles a');
+  await expect(tiles).toHaveCount(9);
+  expect(await tiles.evaluateAll(links => links.map(link => link.pathname))).toEqual([
+    '/stage', '/gallery', '/wiki', '/plaza', '/chatroom', '/drift', '/pixel', '/game', '/room'
+  ]);
   expect((await sheet.boundingBox()).y).toBeGreaterThanOrEqual(16);
   await sheet.locator('.menu-music').click();
   const music = page.locator('.site-music-drawer'); await sheetSettled(music);

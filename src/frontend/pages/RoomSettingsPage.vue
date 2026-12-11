@@ -223,14 +223,14 @@ const searchResults = computed(() => {
 });
 function sectionDirty(id) { return pendingSections.value.includes(id) || (id === 'knowledge' && (hasKnowledgeDraft.value || dialoguePanel.value?.dirty)) || (id === 'memory' && hasMemoryDraft.value); }
 async function openSearchResult(item) {
-  settingsSearch.value = '';
   await selectSettingsSection(item.section);
   const article = settingsPanel.value?.querySelector(`#room-${item.section === 'debug' ? 'live2d-debug' : item.section + '-settings'}`);
   const target = article?.querySelector(item.selector) || article;
   for (let node = target; node && node !== article; node = node.parentElement) if (node.tagName === 'DETAILS') node.open = true;
   await nextTick();
   target?.scrollIntoView({ block: 'center', behavior: 'auto' });
-  target?.setAttribute('tabindex', '-1');
+  // Preserve the tab stop of native fields and buttons when jumping to a result.
+  if (target && target.tabIndex < 0 && !target.hasAttribute('tabindex')) target.tabIndex = -1;
   target?.focus({ preventScroll: true });
   target?.classList.add('settings-search-target');
   setTimeout(() => target?.classList.remove('settings-search-target'), 1800);
@@ -242,6 +242,7 @@ const connectionStatusText = computed(() => ({ idle: llmSetupReady.value ? '尚�
 async function selectSettingsSection(id) {
   if (id !== 'overview' && !settingsNavigation.some(item => item.id === id)) return;
   if (id === 'overview') guidedSetup.value = false;
+  settingsSearch.value = '';
   activeSection.value = id;
   mobileSectionsOpen.value = false;
   if (id === 'memory' && !memory.managerOpen) {
@@ -2587,7 +2588,7 @@ onBeforeUnmount(() => {
     <div class="settings-workspace" :class="{ 'settings-guided': guidedSetup }">
       <div v-if="!guidedSetup" class="settings-detail-toolbar">
         <button type="button" class="ghost-btn" :aria-current="activeSection === 'overview' ? 'page' : undefined" @click="selectSettingsSection('overview')"><TsIcon name="arrowLeft" :size="16" />全部设置</button>
-        <form class="settings-search" role="search" @submit.prevent><TsIcon name="search" :size="17" /><input v-model="settingsSearch" type="search" autocomplete="off" aria-label="搜索设置" placeholder="搜索设置" /></form>
+        <form class="settings-search" role="search" @submit.prevent><TsIcon name="search" :size="17" /><input v-model="settingsSearch" type="search" @keydown.esc="!$event.isComposing && (settingsSearch = '')" autocomplete="off" aria-label="搜索设置" placeholder="搜索设置" /></form>
       </div>
       <aside
         v-if="!guidedSetup" id="settings-navigation"
@@ -2645,13 +2646,13 @@ onBeforeUnmount(() => {
         :aria-label="currentSection.label"
       >
         <section v-if="settingsSearch.trim()" class="settings-results room-settings-card" aria-label="搜索结果">
-          <p v-if="!searchResults.length">没有匹配的设置，试试“语音”或“密钥”。</p>
+          <p v-if="!searchResults.length" role="status">没有匹配的设置，试试“语音”或“密钥”。</p>
           <button data-ui-part="row" v-for="item in searchResults" :key="item.label" type="button" @click="openSearchResult(item)"><span><strong>{{ $ui(item.label) }}</strong><small>{{ $ui(settingsNavigation.find(section => section.id === item.section).label) }}</small></span><TsIcon name="arrowRight" :size="18" /></button>
         </section>
         <section v-show="activeSection === 'overview' && !settingsSearch.trim()" class="settings-home" aria-label="设置总览">
           <div class="settings-home-intro"><span class="settings-eyebrow">YOUR ROOM</span><h2>从这里开始</h2><p>八类设置，随时找到你想调整的地方。</p></div>
           <div class="settings-category-grid">
-            <button data-ui-part="row" v-for="item in settingsNavigation" :key="item.id" class="settings-category-card" type="button" :aria-label="$ui(item.label)" @click="selectSettingsSection(item.id)">
+            <button data-ui-part="row" data-ui-shape="card" v-for="item in settingsNavigation" :key="item.id" class="settings-category-card" type="button" :aria-label="$ui(item.label)" @click="selectSettingsSection(item.id)">
               <span class="settings-category-icon"><TsIcon :name="item.icon" :size="22" /></span>
               <span><strong>{{ $ui(item.label) }}</strong><small>{{ $ui(item.summary) }}</small></span>
               <span v-if="sectionDirty(item.id)" class="settings-unsaved-mark" aria-label="有未保存修改"></span><TsIcon v-else name="chevronRight" :size="16" />

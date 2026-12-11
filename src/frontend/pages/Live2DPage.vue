@@ -16,7 +16,19 @@ import {
   streamingSpeechHoldMs
 } from '../services/room/live2dStreamingSpeechSession';
 
+const props = defineProps({ lang: { type: String, default: 'zh' } });
+const stageCopy = (zh, en, ja) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
+const stageLabels = {
+  Neutral: ['自然','自然'], Smile: ['微笑','笑顔'], Shy: ['害羞','照れる'], Tears: ['流泪','涙'],
+  Nod: ['点头','うなずく'], Shake: ['摇头','首を振る'], Lean: ['前倾','前傾'], Sway: ['摇晃','揺れる'],
+  Left: ['左倾','左へ'], Right: ['右倾','右へ'], Bounce: ['轻跳','弾む'], Hit: ['强调','強調']
+};
 const live2d = useLive2D();
+const wideControls = window.matchMedia('(min-width: 861px) and (min-height: 760px)').matches;
+function actionLabel(label) {
+  const pair = stageLabels[label];
+  return pair ? stageCopy(pair[0], label, pair[1]) : label;
+}
 const booted = ref(false);
 const prompt = ref('Say hello to the audience and choose a bright expression.');
 const liveTopic = ref('late-night AI VTuber test stream');
@@ -562,8 +574,11 @@ onUnmounted(() => {
         <p v-if="actionNotice" role="status">{{ actionNotice }}</p>
         <details><summary>有文字，却没动作或声音？</summary><p>文字、动作与语音分别运行。先用点头按钮检查角色；AI 演出需要配置聊天模型，声音还需要语音服务。没有声音时也可以先试动作。</p><a href="/room/settings?setup=1">配置聊天模型</a> · <a href="/room/settings">语音与其他设置</a></details>
       </section>
+      <details class="live2d-more-controls" :open="wideControls">
+        <summary>{{ stageCopy('演出控制','Performance controls','演出コントロール') }}</summary>
+        <div class="live2d-controls-body">
       <section class="live2d-live-director" :aria-busy="llmState.loading" aria-label="Live director">
-        <input v-model="liveTopic" type="text" spellcheck="false" placeholder="Stream topic">
+        <input v-model="liveTopic" :aria-label="stageCopy('直播主题','Stream topic','配信テーマ')" type="text" spellcheck="false" :placeholder="stageCopy('直播主题','Stream topic','配信テーマ')">
         <div class="live2d-live-actions">
           <button data-ui="secondary"
             class="live2d-action-btn live2d-run-btn"
@@ -573,15 +588,15 @@ onUnmounted(() => {
             @click="liveDirector.running ? stopLiveDirector() : startLiveDirector()"
           >
             <TsIcon :name="liveDirector.running ? 'pause' : 'play'" :size="16" />
-            <span>{{ liveDirector.running ? 'Stop' : 'Start' }}</span>
+            <span>{{ liveDirector.running ? stageCopy('停止','Stop','停止') : stageCopy('开始演出','Start','開始') }}</span>
           </button>
           <label class="live2d-toggle">
             <input v-model="liveDirector.autoVoice" type="checkbox">
-            <span>Voice</span>
+            <span>{{ stageCopy('语音','Voice','音声') }}</span>
           </label>
         </div>
         <div class="live2d-audience-row">
-          <input v-model="audienceInput" type="text" spellcheck="false" placeholder="Audience line" @keydown.enter="sendAudienceLine">
+          <input v-model="audienceInput" :aria-label="stageCopy('观众发言','Audience line','観客のメッセージ')" type="text" spellcheck="false" :placeholder="stageCopy('观众发言','Audience line','観客のメッセージ')" @keydown.enter="sendAudienceLine">
           <button data-ui="icon" class="live2d-icon-btn" type="button" title="Send audience line" aria-label="Send audience line" @click="sendAudienceLine">
             <TsIcon name="send" :size="17" />
           </button>
@@ -600,7 +615,7 @@ onUnmounted(() => {
           :disabled="!live2d.ready.value"
           @click="runExpression(action.expression)"
         >
-          {{ action.label }}
+          {{ actionLabel(action.label) }}
         </button>
       </div>
       <div class="live2d-actions live2d-body-actions">
@@ -612,7 +627,7 @@ onUnmounted(() => {
           :disabled="!live2d.ready.value"
           @click="runBodyPose(action.bodyPose)"
         >
-          {{ action.label }}
+          {{ actionLabel(action.label) }}
         </button>
       </div>
       <div class="live2d-icon-actions">
@@ -627,7 +642,7 @@ onUnmounted(() => {
         <textarea v-model="prompt" rows="3" spellcheck="false" placeholder="Ask LLM to control Live2D"></textarea>
         <div class="live2d-llm-actions">
           <button data-ui="secondary" class="live2d-action-btn live2d-run-btn" type="submit" :disabled="!live2d.ready.value || llmState.loading" :aria-busy="llmState.loading">
-            {{ llmState.loading ? 'Thinking' : 'LLM Act' }}
+            {{ llmState.loading ? stageCopy('思考中','Thinking','思考中') : stageCopy('AI 演出','LLM Act','AI 演出') }}
           </button>
           <button data-ui="icon" class="live2d-icon-btn" type="button" title="Clear history" aria-label="Clear history" @click="resetLLMHistory">
             <TsIcon name="trash" :size="18" />
@@ -640,6 +655,8 @@ onUnmounted(() => {
         <p v-if="llmState.error">{{ llmState.error }}</p>
         <pre v-if="llmState.live2d">{{ JSON.stringify(llmState.live2d, null, 2) }}</pre>
       </div>
+        </div>
+      </details>
     </aside>
 
     <div v-if="live2d.loading.value" class="live2d-loading" aria-busy="true">

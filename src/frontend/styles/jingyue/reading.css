@@ -1,0 +1,159 @@
+/* Content, scenes and workspaces have different space constraints. Keep the
+   reading measure out of editors, stage overlays and the illustrated entry. */
+[data-ui-layout="content"] :where(h1, h2, h3, p, li, dd, figcaption) {
+  overflow-wrap: anywhere;
+  line-break: strict;
+}
+[data-ui-layout="content"] :where(h1, h2, h3, .ui-heading p) { text-wrap: balance; }
+[data-ui-layout="content"] :where(p, li, dd) { text-wrap: pretty; }
+:where(main, dialog) :where(time, [role="timer"], [role="progressbar"]) { font-variant-numeric: tabular-nums; }
+body .page[data-ui-layout="content"]:is(.stage-page, .plaza-page, .gallery-page, .wiki-page, .wiki-entry-page,
+  .article-page, .notifications-page, .friend-link-page, .payments-page, .attachments-page,
+  .privacy-page, .growth-page, .reality-page, .download-page, .apply-page, .game-center-page) {
+  padding-block-start: var(--ui-page-start);
+}
+:is(.article-content, .wiki-entry-article, .privacy-section, .reality-section) :where(p, ul, ol) {
+  max-inline-size: 46em;
+  line-height: 1.85;
+}
+:is(.article-content, .wiki-entry-article, .privacy-section) > p { font-size: var(--ui-prose); }
+:is(.article-content, .wiki-entry-article, .privacy-section, .reality-section-head) h2 {
+  font: 600 var(--ui-subheading)/1.45 var(--display);
+}
+:is(.article-content, .wiki-entry-article, .privacy-section) a {
+  text-underline-offset: .22em;
+  text-decoration-thickness: 1px;
+}
+:is(.ui-heading, .ui-panel, .ui-stack, .ui-actions) > * { min-inline-size: 0; }
+
+/* Align secondary lists to the first line of their text, not its wrapped height. */
+.plaza-side .plaza-disclosure-heading { min-height: var(--ui-touch); padding-block: .375rem; }
+.plaza-side .plaza-friend-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .75rem;
+  padding-block: .875rem;
+}
+.plaza-side .plaza-friend-card + .plaza-friend-card { border-top: 1px solid var(--ui-fine-rule); }
+.plaza-friend-card > svg { margin-top: .2rem; }
+.plaza-friend-card .plaza-friend-name { font: 500 1rem/1.5 var(--sans); }
+.plaza-friend-card .plaza-friend-desc,
+.plaza-side :is(.plaza-activity-item, .plaza-topic-empty, .plaza-rules p),
+.uc-support :is(.uc-support-card, .uc-room-link) p,
+.friend-link-side .friend-link-requirements li {
+  font: 400 var(--ui-control-type)/1.65 var(--sans);
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.plaza-side .plaza-friend-actions { margin-top: .375rem; }
+:where(.uc-page, .friend-link-page) :is(.uc-support-card, .friend-link-side-panel, .friend-link-form-panel, .friend-link-hero) {
+  box-shadow: none;
+}
+.uc-page .uc-empty:not([role="alert"]), .creator-page .creator-empty:not([role="alert"]) {
+  display: grid; justify-items: center; gap: .75rem; padding: var(--ui-section) var(--ui-stack);
+  text-align: center; overflow-wrap: anywhere;
+}
+:is(.download-page, .apply-page) :is(.download-other, .download-web-link, .apply-text-link),
+.auth-page :is(.auth-home-link, .auth-card-footer a),
+.wiki-page .wiki-mobile-toc nav a, .gomoku-options summary {
+  display: inline-flex; align-items: center; min-block-size: var(--ui-touch);
+}
+.auth-page .auth-card-footer { gap: .25rem 1rem; margin-block-start: 1rem; font-size: .8125rem; }
+@media (hover: hover) and (pointer: fine) {
+  :is(.plaza-friend-card, .uc-room-link):hover :is(.plaza-friend-name, strong),
+  :is(.article-author-link, .wiki-entry-toc a, .auth-card-footer a, .footer-link, .article-toc a):hover {
+    color: var(--accent-ink);
+    text-decoration: underline;
+    text-underline-offset: .25em;
+  }
+}
+@media (max-width: 680px) {
+  .article-content :is(h2, h3) { margin-top: 1.5em; }
+  .ui-page-header:not(.ui-page-header-art) > .ui-heading { flex-basis: 12rem; }
+  .wiki-page .wiki-mobile-toc nav { gap: .25rem 1rem; }
+  .wiki-page .wiki-mobile-toc { padding-bottom: .375rem; }
+  .download-page .download-container { margin-top: 0; }
+  .plaza-page .plaza-intro {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .75rem;
+    margin-bottom: 1.25rem;
+  }
+  .plaza-intro > .ui-heading { display: contents; }
+  .plaza-intro .ui-heading p { grid-area: 2 / 1 / 3 / -1; text-wrap: pretty; }
+  .plaza-intro > .ui-actions { grid-area: 1 / 2; }
+  .plaza-page .plaza-layout { gap: 1.25rem; }
+  .plaza-page .plaza-composer-locked { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+  .plaza-composer-locked .plaza-guest-copy { flex: 1 1 11rem; }
+  .plaza-composer-locked .plaza-guest-copy h2 { font: 600 1rem/1.5 var(--sans); }
+  .plaza-page .plaza-compose-panel { padding: .875rem; }
+  .plaza-page .plaza-composer-locked .primary-btn { width: auto; }
+  .gallery-workspace .gallery-main { gap: 1rem; }
+  .gallery-workspace .gallery-card-meta { margin-block-start: .25rem; }
+  .gallery-workspace .gallery-card-actions { margin-block-start: 0; }
+  .gallery-workspace .gallery-breadcrumb { margin-block-end: .75rem; }
+  .gallery-workspace:not(.gallery-page-manage) .gallery-breadcrumb { display: none; }
+  .gallery-workspace .gallery-discovery { gap: .625rem; padding-block: 0 .75rem; }
+  .gallery-workspace .gallery-result-title { gap: .125rem .625rem; }
+  .gallery-workspace .gallery-filter-group { gap: .125rem; }
+  :root .gallery-workspace .gallery-filter-button[data-ui] { --ui-action-inset: .5rem; }
+  .gallery-workspace .gallery-more-tags summary { min-height: var(--ui-touch); padding-inline: .5rem; }
+}
+@media (max-width: 640px) {
+  .gallery-workspace .ui-page-header-art {
+    display: flex; align-items: center; min-height: 0;
+    gap: .75rem; padding: 0 .875rem .875rem;
+  }
+  .gallery-workspace .ui-header-art {
+    flex: none; width: calc(100% + 1.75rem); margin-inline: -.875rem; height: clamp(4.5rem, 20vw, 6rem);
+  }
+  .gallery-workspace .ui-page-header-art > .ui-heading { min-width: 0; flex: 1 1 max-content; }
+  .gallery-workspace .ui-page-header-art .ui-actions { gap: .5rem; --ui-action-inset: .625rem; }
+  .gallery-workspace .ui-page-header-art .ui-heading p { display: none; }
+}
+@media (min-width: 20em) and (max-width: 680px) {
+  .gallery-workspace .gallery-discovery { grid-template-columns: minmax(0, 1fr) auto; }
+  .gallery-workspace :is(.gallery-discovery-top, .gallery-discovery-bottom) { display: contents; }
+  .gallery-workspace .gallery-view-options { grid-area: 1 / 2; }
+  .gallery-workspace :is(.gallery-discovery-actions, .gallery-filter-group) { grid-column: 1 / -1; }
+  .gallery-workspace .gallery-sort-control select { min-block-size: var(--ui-touch); }
+}
+@media (max-width: 360px) {
+  .plaza-page .plaza-intro { display: flex; }
+  .plaza-intro > .ui-heading { display: grid; }
+  .plaza-page .plaza-composer-locked .primary-btn { width: 100%; }
+}
+
+/* Older layouts reserved space for a fixed header. The header is now sticky. */
+.apply-page .apply-container { margin-block-start: 0; width: min(100%, 70rem); }
+.apply-page :is(.apply-hint, .apply-check, .apply-card-intro) { font-size: .875rem; }
+.reality-page .reality-container { padding-top: 0; }
+.reality-page .reality-hero { min-height: 0; gap: 1rem; padding-inline: 0; padding-bottom: var(--ui-section); }
+.reality-hero .ui-actions { column-gap: 1.5rem; }
+.reality-hero .reality-hero-actions { flex-wrap: wrap; }
+main:is(.fushi-connect, .fushi-callback)[data-ui-layout] {
+  margin-top: var(--ui-page-start); background: var(--surface);
+  display: grid; gap: 1rem;
+}
+.growth-page :is(.growth-overview, .growth-task) { box-shadow: none; }
+.attachments-page .attachments-hero p { max-width: 42em; font-size: .9375rem; margin-top: .625rem; }
+.attachments-page .attachments-search-tools :is(input, select) { min-height: var(--ui-touch); }
+/* Long-form policy headings need breathing room above the first panel. */
+body .page.privacy-page[data-ui-layout="content"] { padding-block-start: max(2.5rem, var(--ui-page-start)); }
+.privacy-page .privacy-section, .payments-page .payments-notice { line-height: 1.8; }
+.download-page :is(.download-beta-note a, .download-resource-links a, .download-release-actions a, .download-platform-details summary),
+.apply-page .apply-jump a, .wiki-entry-page .wiki-entry-toc a {
+  min-block-size: var(--ui-touch); align-content: center;
+}
+.download-page .download-beta-note a { display: inline-flex; align-items: center; }
+@media (max-width: 680px) {
+  .gallery-workspace .gallery-uploader, .journal-row .journal-author, .article-page .article-author-link {
+    min-block-size: var(--ui-compact); align-items: center;
+  }
+  .gomoku-options details summary { min-height: var(--ui-touch); }
+}
+:is(.payments-notice, .attachments-empty) > p { margin-block: .5rem 1rem; }
+@media (max-width: 680px) {
+  .growth-page, .attachments-page { width: 100%; }
+  .reality-hero .ui-actions { gap: .25rem 1rem; }
+  .friend-link-hero .friend-link-hero-icon { display: none; }
+}

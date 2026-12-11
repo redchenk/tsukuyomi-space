@@ -270,7 +270,8 @@ watch(currentUserId, (nextUserId, previousUserId) => {
       </header>
 
       <div ref="stage" class="game-stage" :aria-busy="loading">
-        <div v-if="loading" class="game-loading" role="status" :aria-label="copy.loading">
+        <div v-if="loading" class="game-loading" role="status">
+          {{ copy.loading }}
           <span aria-hidden="true"></span>
         </div>
         <iframe

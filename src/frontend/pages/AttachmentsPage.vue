@@ -21,6 +21,8 @@ const state = reactive({
   loadError: '',
   assets: [],
   search: '',
+  appliedSearch: '',
+  requestedPage: 1,
   type: 'all',
   scope: 'mine',
   page: 1,
@@ -76,12 +78,21 @@ function markdownFor(asset) {
   return `[${alt}](${url})`;
 }
 
-async function loadAssets(page = 1) {
+function resetFilters() {
+  state.type = 'all';
+  state.search = '';
+  loadAssets(1);
+}
+
+async function loadAssets(page = 1, search = state.search.trim()) {
   if (!isAuthed.value) return;
   const loadSequence = ++assetLoadSequence;
   assetLoadController?.abort();
   const controller = new AbortController();
   assetLoadController = controller;
+  state.requestedPage = page;
+  state.appliedSearch = search;
+  state.totalPages = 1;
   state.loading = true;
   state.loadError = '';
   try {
@@ -89,7 +100,7 @@ async function loadAssets(page = 1) {
       page: String(page),
       limit: String(assetPageSize()),
       type: state.type,
-      search: state.search.trim()
+      search
     });
     if (canManageAllAssets.value && state.scope === 'all') params.set('scope', 'all');
     const response = await authFetch(noStoreUrl(`/api/assets?${params}`), {
@@ -243,7 +254,7 @@ onBeforeUnmount(() => {
 
       <section class="panel attachments-toolbar ui-panel">
         <div class="attachments-search-tools">
-        <input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="attachments-page-state-search-query" v-model="state.search" type="search" placeholder="搜索文件名、路径或备注" @keydown.enter="loadAssets(1)">
+        <input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="attachments-page-state-search-query" v-model="state.search" type="search" aria-label="搜索文件名、路径或备注" placeholder="搜索文件名、路径或备注" @keydown.enter="loadAssets(1)">
         <select v-model="state.type" aria-label="附件类型" @change="loadAssets(1)">
           <option value="all">全部</option>
           <option value="image">图片</option>
@@ -253,7 +264,7 @@ onBeforeUnmount(() => {
           <option value="file">文件</option>
         </select>
         <button class="ghost-btn" type="button" @click="loadAssets(1)">搜索</button>
-        <button class="ghost-btn" type="button" @click="state.search = ''; loadAssets(1)">重置</button>
+        <button class="ghost-btn" type="button" @click="resetFilters">重置</button>
         </div>
         <div v-if="canManageAllAssets" class="attachments-scope-tools">
           <button class="chip" type="button" :class="{ active: state.scope === 'mine' }" @click="state.scope = 'mine'; loadAssets(1)">我的附件</button>
@@ -272,10 +283,19 @@ onBeforeUnmount(() => {
       <div v-if="state.message" class="form-message" :class="state.messageType">{{ state.message }}</div>
 
       <LoadingSkeleton v-if="state.loading" variant="gallery" :count="8" label="正在加载附件" />
-      <section v-else-if="state.loadError" class="attachments-status error" role="alert">{{ state.loadError }}</section>
-      <section v-else-if="!state.assets.length" class="panel attachments-empty ui-panel">
-        <h2>还没有附件</h2>
-        <p>上传图片后，它会出现在这里，并只对你自己的账号可见。</p>
+      <section v-else-if="state.loadError" class="attachments-status ui-empty" role="alert">
+        <p>{{ state.loadError }}</p>
+        <button class="ghost-btn" type="button" @click="loadAssets(state.requestedPage, state.appliedSearch)">重试</button>
+      </section>
+      <section v-else-if="!state.assets.length" class="panel attachments-empty ui-panel ui-empty" role="status">
+        <template v-if="state.appliedSearch || state.type !== 'all'">
+          <h2>没有匹配的附件</h2>
+          <button class="ghost-btn" type="button" @click="resetFilters">清除筛选</button>
+        </template>
+        <template v-else>
+          <h2>还没有附件</h2>
+          <button class="primary-btn" type="button" :disabled="state.uploading" @click="fileInput?.click()">上传文件</button>
+        </template>
       </section>
       <section v-else class="attachments-grid">
         <article v-for="asset in state.assets" :key="asset.id" class="attachments-card">
@@ -308,9 +328,9 @@ onBeforeUnmount(() => {
       </section>
 
       <div v-if="state.totalPages > 1" class="attachments-pager">
-        <button class="ghost-btn" type="button" :disabled="state.page <= 1" @click="loadAssets(state.page - 1)">上一页</button>
+        <button class="ghost-btn" type="button" :disabled="state.page <= 1" @click="loadAssets(state.page - 1, state.appliedSearch)">上一页</button>
         <span>{{ state.page }} / {{ state.totalPages || 1 }}</span>
-        <button class="ghost-btn" type="button" :disabled="state.page >= state.totalPages" @click="loadAssets(state.page + 1)">下一页</button>
+        <button class="ghost-btn" type="button" :disabled="state.page >= state.totalPages" @click="loadAssets(state.page + 1, state.appliedSearch)">下一页</button>
       </div>
     </template>
   </main>

@@ -30,6 +30,8 @@ const englishSite = isEnglishSite();
 const siteLanguage = computed(() => englishSite ? 'en' : props.lang);
 const { hydrateUserLevels, userLevel } = useUserLevels();
 const fileInput = ref(null);
+const searchInput = ref(null);
+const tagMenu = ref(null);
 const imageUpload = useUploadProgress();
 const viewer = ref(null);
 const session = ref(getSession());
@@ -48,6 +50,9 @@ const state = reactive({
   loadError: '',
   images: [],
   search: '',
+  appliedSearch: '',
+  requestedPage: 1,
+  previewFailed: false,
   dragActive: false,
   page: 1,
   totalPages: 1,
@@ -73,6 +78,7 @@ const manageScopeLabel = computed(() => {
   return canManageAllImages.value ? '全部图库' : '我的图库';
 });
 const shownImages = computed(() => state.images);
+const hasFilters = computed(() => Boolean(state.appliedSearch || state.category));
 const filters = computed(() => [
   { value: '', label: t('全部图片', 'All images') },
   { value: 'wallpaper', label: t('壁纸', 'Wallpapers') },
@@ -95,16 +101,27 @@ function reliableImageUrl(asset) {
   return asset?.access_url || asset?.display_url || asset?.markdown_url || asset?.url || asset?.preview_url;
 }
 
-function handleImageError(event, asset) {
-  const image = event?.currentTarget;
+function handleImageError(event, asset, preview = false) {
+  const image = event.currentTarget;
   const fallback = asset?.fallback_url || reliableImageUrl(asset);
-  if (!image || image.dataset.fallbackAttempted === 'true' || !fallback) return;
-  image.dataset.fallbackAttempted = 'true';
-  image.src = fallback;
+  if (fallback && image.dataset.fallbackAttempted !== 'true' && image.getAttribute('src') !== fallback) {
+    image.dataset.fallbackAttempted = 'true';
+    image.src = fallback;
+    return;
+  }
+  if (preview) state.previewFailed = true;
+  else image.hidden = true;
 }
 
 function imageTitle(asset) {
-  return String(imageName(asset) || t('图库影像', 'Gallery image')).replace(/\.(?:png|jpe?g|webp|gif|avif|heic)$/i, '');
+  const metadata = asset.metadata || {};
+  const generated = /^(?:(?:img|image|dsc|pxl|screenshot|截屏|屏幕截图|微信图片|mmexport)[_ .-]*\d|\d{7,}|[\da-f]{20,}(?:-|$)|[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$)/i;
+  const placeholder = /^(?:图库图片|图片|gallery image|image)$/i;
+  for (const field of [metadata.title, metadata.fileName, metadata.alt]) {
+    const name = String(field || '').trim().replace(/\.(?:png|jpe?g|webp|gif|avif|heic)$/i, '');
+    if (name && !generated.test(name) && !placeholder.test(name)) return name;
+  }
+  return [uploaderName(asset), imageDate(asset)].filter(Boolean).join(' · ');
 }
 
 function imageTags(asset) {
@@ -306,7 +323,7 @@ watch(() => Boolean(state.selected), async (open) => {
     if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
   }
 });
-watch(() => state.selected?.id, () => { state.likeError = ''; });
+watch(() => state.selected?.id, () => { state.likeError = ''; state.previewFailed = false; });
 
 watch(currentUserId, () => {
   state.likedResults = {};
@@ -319,7 +336,7 @@ watch(currentUserId, () => {
 let galleryLoadedAt = 0;
 let galleryActive = true;
 let galleryWasDeactivated = false;
-async function loadImages(page = 1, { background = false } = {}) {
+async function loadImages(page = 1, { background = false, search = state.search.trim() } = {}) {
   const requestId = ++listRequestId;
   const atStart = { ...state.likedResults };
   if (isManageMode.value && !isAuthed.value) {
@@ -330,13 +347,17 @@ async function loadImages(page = 1, { background = false } = {}) {
     state.loading = false;
     return;
   }
-  if (!background) state.loading = true;
-  state.loadError = '';
+  if (!background) {
+    state.loading = true;
+    state.loadError = '';
+    state.appliedSearch = search;
+    state.requestedPage = page;
+  }
   try {
     const params = new URLSearchParams({
       page: String(page),
       limit: '12',
-      search: state.search.trim(),
+      search,
       category: state.category,
       sort: state.sort
     });
@@ -353,6 +374,7 @@ async function loadImages(page = 1, { background = false } = {}) {
     if (!result.success) throw new Error(result.message || '图库读取失败');
     const images = await personalizeImages(result.data?.assets || []);
     if (requestId !== listRequestId) return;
+    state.loadError = '';
     state.images = images.map(asset => applyImageLikes(asset, atStart));
     hydrateUserLevels(state.images.map((asset) => asset.owner_id)).catch(() => {});
     state.page = result.data?.pagination?.page || 1;
@@ -463,9 +485,10 @@ async function deleteImage(asset) {
   }
 }
 
-function resetSearch() {
+function resetSearch(all = true) {
   state.search = '';
-  state.category = '';
+  if (all) state.category = '';
+  searchInput.value?.focus({ preventScroll: true });
   loadImages(1);
 }
 
@@ -482,7 +505,7 @@ onMounted(async () => {
 onActivated(() => {
   galleryActive = true;
   session.value = getSession();
-  if (!state.loading && Date.now() - galleryLoadedAt > 30000) loadImages(state.page, { background: true });
+  if (!state.loading && Date.now() - galleryLoadedAt > 30000) loadImages(state.requestedPage, { background: true, search: state.appliedSearch });
   if (galleryWasDeactivated) openLinkedImage();
 });
 onDeactivated(() => {
@@ -509,11 +532,11 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
 
 <template>
   <main data-ui-layout="content" class="page gallery-page gallery-workspace" :class="{ 'gallery-page-manage': isManageMode }" :aria-busy="state.loading || state.uploading">
-    <section v-if="isManageMode && !isAuthed" class="panel gallery-empty ui-panel">
+    <section v-if="isManageMode && !isAuthed" class="panel gallery-empty ui-empty ui-panel">
       <span class="gallery-kicker">GALLERY</span>
       <h1 class="ui-page-title">{{ t('我的图库', 'My gallery') }}</h1>
       <p>{{ t('登录后上传图片、管理自己的图库，或复制图片 Markdown。公开图库无需登录即可浏览。', 'Sign in to upload images, manage your gallery and copy image Markdown. The public gallery is open to everyone.') }}</p>
-      <div class="gallery-empty-actions">
+      <div class="gallery-empty-actions ui-actions">
         <button class="primary-btn" type="button" @click="go('/login')">{{ t('去登录', 'Sign in') }}</button>
         <button class="ghost-btn" type="button" @click="go('/gallery')">{{ t('查看公开图库', 'Browse gallery') }}</button>
       </div>
@@ -559,21 +582,21 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
         <div class="gallery-discovery-top">
           <div class="gallery-result-title">
             <h2>{{ isManageMode ? t('管理图片', 'Manage images') : t('发现图片', 'Discover images') }}</h2>
-            <span role="status">{{ state.loading ? t('读取中…', 'Loading…') : t(`共 ${state.total} 张图片`, `${state.total} images`) }}</span>
+            <span v-if="!state.loadError" role="status">{{ state.loading ? t('读取中…', 'Loading…') : t(`共 ${state.total} 张图片`, `${state.total} images`) }}</span>
           </div>
           <div class="gallery-discovery-actions">
             <form autocomplete="off" class="gallery-search-field shelf-field" role="search" @submit.prevent="loadImages(1)">
               <TsIcon name="search" :size="17" />
-              <input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="gallery-page-state-search-query" v-model="state.search" type="search" maxlength="80" :aria-label="t('搜索图库', 'Search gallery')" :placeholder="t('搜索图库', 'Search gallery')">
-              <button data-ui="icon" v-if="state.search" class="gallery-icon-button" type="button" :aria-label="t('清空搜索', 'Clear search')" @click="state.search = ''; loadImages(1)">
+              <input ref="searchInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="gallery-page-state-search-query" v-model="state.search" type="search" maxlength="80" :aria-label="t('搜索图库', 'Search gallery')" :placeholder="t('搜索图库', 'Search gallery')">
+              <button data-ui="icon" v-if="state.search || state.appliedSearch" class="gallery-icon-button" type="button" :aria-label="t('清空搜索', 'Clear search')" @click="resetSearch(false)">
                 <TsIcon name="x" :size="15" />
               </button>
               <TsIconButton class="gallery-icon-button" type="submit" :label="t('搜索', 'Search')" icon="arrowRight" />
             </form>
-            <button v-if="!isManageMode" class="ghost-btn gallery-random-button" type="button" :disabled="state.randomLoading" @click="browseRandom">
+            <TsButton v-if="!isManageMode" class="ghost-btn gallery-random-button" :aria-label="t('随机看看', 'Surprise me')" :loading="state.randomLoading" @click="browseRandom">
               <TsIcon name="compass" :size="17" />
-              {{ state.randomLoading ? t('寻找中…', 'Finding…') : t('随机看看', 'Surprise me') }}
-            </button>
+              <span>{{ t('随机看看', 'Surprise me') }}</span>
+            </TsButton>
           </div>
         </div>
         <div class="gallery-discovery-bottom">
@@ -582,12 +605,12 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
               <TsIcon v-if="!filter.value" name="image" :size="15" />
               {{ filter.label }}
             </TsFilterChip>
-            <details v-menu-details class="gallery-more-tags">
+            <details v-menu-details class="gallery-more-tags" @toggle="$event.currentTarget.open && tagMenu?.scrollIntoView({ block: 'nearest' })">
               <summary>
                 {{ t('更多标签', 'More tags') }}
                 <TsIcon name="chevronDown" :size="13" />
               </summary>
-              <div class="gallery-tag-options">
+              <div ref="tagMenu" class="gallery-tag-options">
                 <p>{{ t('按图片名称、标签与描述查找', 'Search image names, tags and descriptions') }}</p>
                 <button data-ui="choice" v-for="tag in extraTags" :key="tag" type="button" @click="selectTag(tag, $event)">{{ tag }}</button>
               </div>
@@ -612,23 +635,27 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
           </div>
         </div>
       </section>
-      <LoadingSkeleton v-if="state.loading" variant="gallery" :count="12" :label="t('正在读取图库…', 'Loading gallery…')" />
+      <LoadingSkeleton v-if="state.loading" variant="gallery" class="gallery-grid" :class="{ 'gallery-grid-spacious': state.columns === 3 }" :count="12" :label="t('正在读取图库…', 'Loading gallery…')" />
       <div v-else-if="state.loadError" class="panel gallery-empty ui-empty" role="alert">
         <TsIcon name="image" :size="30" />
         <h2>{{ t('图片暂时没能加载', 'Unable to load images') }}</h2>
         <p>{{ state.loadError }}</p>
-        <button class="ghost-btn" type="button" @click="loadImages(state.page)">{{ t('重新加载', 'Try again') }}</button>
+        <TsButton @click="loadImages(state.requestedPage, { search: state.appliedSearch })"><TsIcon name="refresh" :size="16" />{{ t('重新加载', 'Try again') }}</TsButton>
       </div>
-      <div v-else-if="!shownImages.length" class="panel gallery-empty ui-empty">
-        <TsIcon name="image" :size="30" />
-        <h2>{{ state.search || state.category ? t('没有找到匹配的图片', 'No matching images') : t('还没有图片', 'No images yet') }}</h2>
-        <p>{{ state.search || state.category ? t('筛选会匹配图片的名称、标签和描述。试试其他关键词，或查看全部图片。', 'Filters match image names, tags and descriptions. Try another keyword, or browse all images.') : t('从「上传图片」开始，分享喜欢的画面。', 'Upload an image to share a favourite moment.') }}</p>
-        <button v-if="state.search || state.category" class="ghost-btn" type="button" @click="resetSearch">{{ t('查看全部图片', 'Show all images') }}</button>
+      <div v-else-if="!shownImages.length" class="panel gallery-empty ui-empty" role="status">
+        <TsIcon :name="hasFilters ? 'search' : 'image'" :size="30" />
+        <h2>{{ hasFilters ? t('没有找到匹配的图片', 'No matching images') : t('还没有图片', 'No images yet') }}</h2>
+        <p>{{ hasFilters ? t('筛选会匹配图片的名称、标签和描述。试试其他关键词，或查看全部图片。', 'Filters match image names, tags and descriptions. Try another keyword, or browse all images.') : t('从「上传图片」开始，分享喜欢的画面。', 'Upload an image to share a favourite moment.') }}</p>
+        <TsButton v-if="hasFilters || state.page > 1" @click="resetSearch()">{{ t('查看全部图片', 'Show all images') }}</TsButton>
+        <TsButton v-else :loading="state.uploading" @click="isAuthed ? fileInput?.click() : go('/login')">
+          <TsIcon name="upload" :size="17" />{{ t('上传图片', 'Upload image') }}
+        </TsButton>
       </div>
       <div v-else class="gallery-grid" :class="{ 'gallery-grid-spacious': state.columns === 3 }">
         <article v-for="asset in shownImages" :key="asset.id" class="gallery-card">
           <div class="gallery-thumb">
-            <img :src="imageUrl(asset)" :alt="imageName(asset)" loading="lazy" decoding="async" data-image-bloom @error="handleImageError($event, asset)" @load="rememberDimensions($event, asset)">
+            <img :key="imageUrl(asset)" :src="imageUrl(asset)" :alt="imageName(asset)" loading="lazy" decoding="async" data-image-bloom @error="handleImageError($event, asset)" @load="rememberDimensions($event, asset)">
+            <TsIcon class="gallery-placeholder" name="image" :size="28" />
             <span v-if="imageTags(asset).length" class="gallery-image-tag">{{ imageTags(asset)[0] }}</span>
             <TsButton class="gallery-open" variant="secondary" data-hit-area="parent" :aria-label="t(`查看大图：${imageTitle(asset)}`, `View image: ${imageTitle(asset)}`)" @click="state.selected = asset"><TsIcon name="maximize" :size="18" /></TsButton>
           </div>
@@ -666,7 +693,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
           </div>
         </article>
       </div>
-      <footer class="gallery-results-footer">
+      <footer v-if="!state.loadError && shownImages.length" class="gallery-results-footer">
         <p>
           <TsIcon name="maximize" :size="15" />
           {{ t('点击图片查看大图，下载与图片信息都在预览中。', 'Open an image for a full preview, details and downloads.') }}
@@ -702,12 +729,17 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
           </div>
         </header>
         <div class="gallery-viewer-image">
-          <img :key="state.selected.id" :src="reliableImageUrl(state.selected)" :alt="imageName(state.selected)" decoding="async" data-image-bloom @error="handleImageError($event, state.selected)" @load="rememberDimensions($event, state.selected)">
+          <div v-if="state.previewFailed" class="gallery-preview-error" role="alert">
+            <p>{{ t('图片暂时没能加载', 'Unable to load images') }}</p>
+            <TsButton @click="state.previewFailed = false"><TsIcon name="refresh" :size="16" />{{ t('重新加载', 'Try again') }}</TsButton>
+          </div>
+          <img v-else :key="state.selected.id" :src="reliableImageUrl(state.selected)" :alt="imageName(state.selected)" decoding="async" data-image-bloom @error="handleImageError($event, state.selected, true)" @load="rememberDimensions($event, state.selected)">
         </div>
         <footer class="gallery-viewer-footer">
           <p v-if="state.likeError" class="gallery-like-error" role="alert">{{ state.likeError }}</p>
           <div class="gallery-viewer-info">
             <h2>{{ imageTitle(state.selected) }}</h2>
+            <small v-if="state.selected.metadata?.fileName" class="gallery-source-name">{{ state.selected.metadata.fileName }}</small>
             <div class="gallery-viewer-meta">
               <a v-if="uploaderPath(state.selected)" class="gallery-uploader gallery-lightbox-uploader" :href="uploaderPath(state.selected)" @click.prevent="go(uploaderPath(state.selected)); closeViewer()">
                 <span class="gallery-uploader-avatar" aria-hidden="true">

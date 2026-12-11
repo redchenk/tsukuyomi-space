@@ -5,14 +5,14 @@
 .article-shell { width: 100%; }
 .article-back { border: 0; padding-left: 0; color: var(--muted); margin-bottom: 30px; }
 .article-progress { position: fixed; left: 0; right: 0; top: 0; height: 3px; transform-origin: left; background: var(--accent); z-index: 100; }
-.article-hero { max-width: 800px; margin: 0 auto 40px; }
-.article-kicker { color: var(--accent); font-size: 14px; margin-bottom: 20px; }
+.article-hero { max-width: 800px; margin: 0 auto var(--ui-section); }
+.article-kicker { color: var(--accent); font-size: 14px; }
 .article-hero h1 { font: 600 clamp(30px, 3.8vw, 48px)/1.45 var(--serif); letter-spacing: .02em; text-wrap: balance; }
-.article-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 24px; font-size: 13px; color: var(--muted); }
+.article-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: .25rem; font-size: 13px; color: var(--muted); }
 .article-author-link { color: var(--ink); }
-.article-excerpt { color: var(--muted); font-size: 17px; line-height: 1.9; margin-top: 28px; padding-left: 20px; border-left: 2px solid var(--accent); }
+.article-excerpt { color: var(--muted); font-size: 17px; line-height: 1.9; margin-top: .625rem; padding-left: 1rem; border-left: 2px solid var(--accent); }
 .article-excerpt h2 { display: none; }
-.article-social-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
+.article-social-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: .75rem; }
 .article-task-feedback { color: var(--accent); font-size: 13px; padding-top: 12px; }
 .article-cover { display: block; width: 100%; aspect-ratio: 2/1; object-fit: cover; border-radius: var(--r-media); margin-bottom: 48px; }
 .article-reading-layout { display: grid; grid-template-columns: minmax(0, 760px); justify-content: center; }
@@ -56,6 +56,11 @@
 @media (max-width: 600px) { .article-hero h1 { font-size: 31px; } .article-back { margin-bottom: 22px; } .article-meta { gap: 10px 14px; } .article-excerpt { font-size: 16px; } .article-cover { aspect-ratio: 4/3; margin-bottom: 28px; border-radius: var(--r-control); } .article-content { font-size: 16px; } .article-content h2 { font-size: 25px; } .comment-login { flex-wrap: wrap; } }
 }
 
+@media (max-width: 1080px) {
+  /* The bottom reader bar already contains these three actions. */
+  .article-page:has(~ .article-reading-tools) .article-social-actions { display: none; }
+  .article-page .article-hero { margin-bottom: 1.25rem; }
+}
 .comment-author-link { display: inline-flex; align-items: center; gap: 10px; }
 .comment-author-name { min-inline-size: 0; overflow-wrap: anywhere; text-align: start; }
 :root .comment-header .comment-author-link > .user-level-badge { flex: none; white-space: nowrap; }

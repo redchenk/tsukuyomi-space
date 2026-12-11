@@ -720,6 +720,8 @@ body .page.arena-page.pixel-studio.is-focus-mode { padding-top: 10px; }
   .ps-theme .ps-dock-size, .ps-color-chips { width: 40px; }
   .ps-toolbar { padding-inline: 4px; }
   .ps-toolbar-sep { margin: 0 2px; }
+  .ps-bar { padding-inline: 4px; gap: 2px; }
+  .ps-doc-button { gap: 4px; padding-inline: 4px; }
   .ps-bar .ps-icon-btn { width: 36px; }
 }
 
