@@ -251,7 +251,7 @@ Content-Type: application/json
 
 {
     "username": "admin",
-    "password": "admin123"
+    "password": "<管理员密码>"
 }
 ```
 
@@ -843,16 +843,7 @@ if (response.ok) {
 
 ---
 
-## 默认管理员账号
-
-```
-用户名：admin
-密码：admin123
-```
-
-⚠️ **重要**: 首次登录后请修改默认密码！
-
----
+首次在生产环境创建管理员账号时，通过 `ADMIN_PASSWORD` 配置密码。
 
 **文档版本:** v2.0.0
 **最后更新:** 2026-04-01

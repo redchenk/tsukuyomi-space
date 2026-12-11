@@ -41,8 +41,6 @@
 
 ## 回调与订单状态
 
-异步通知地址固定为 `${PAYMENT_PUBLIC_BASE_URL}/api/payments/alipay/notify`，由下单请求携带。回跳地址为 `${PAYMENT_PUBLIC_BASE_URL}/payments?order=订单号`。开发设置中的“应用网关”和“授权回调地址”与此支付通知不是同一个概念，无需为通过检测随意填写不存在的接口。
-
 反向代理/CDN 应允许支付宝对通知地址发送 `application/x-www-form-urlencoded` POST，不缓存、不加网页登录或 JS 人机挑战，不重写表单内容。仅此精确 POST 路径使用 RSA2 校验替代浏览器 CSRF；其他 API 的认证、Origin 和写入保护仍生效。请同时确保 `/api/payments/*` 和 `/api/admin/payments/*` 不被缓存，页面路由 `/payments` 可回落到前端 SPA。
 
 - 下单仅接受商品编号和幂等请求编号，不接受客户端金额、账号 ID 或交付额度。订单金额和商品名称保存快照，之后调价不会修改旧订单。

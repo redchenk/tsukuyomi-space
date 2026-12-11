@@ -224,29 +224,27 @@ test('User-provided source media resolves into article images and primary-page c
   const data = read('src/frontend/data/cosmicKaguyaWiki.js');
   const page = read('src/frontend/pages/WikiPage.vue');
   const parser = read('src/frontend/utils/mediaWikiArticle.js');
-  const manifest = read('src/frontend/data/sourceMediaAssets.js');
+  const namesByAsset = require('../src/frontend/data/sourceMediaNames.json');
+  const { findSourceMedia, sourceMediaCount } = loadBundledModule('src/frontend/data/sourceMediaAssets.js');
   const entryStyles = read('src/frontend/styles/routes/wiki.css') + read('src/frontend/styles/jingyue/wiki-source.css');
   const mediaDir = path.join(root, 'assets/images/wiki/content');
   const mediaFiles = fs.readdirSync(mediaDir).filter((file) => file.endsWith('.webp'));
-  const normalize = (name) => name
-    .replace(/\.[^.]+$/, '')
-    .normalize('NFKC')
-    .toLocaleLowerCase()
-    .replace(/[\p{P}\p{S}\s]/gu, '');
-  const manifestList = manifest.match(/const sourceMediaFileNames = \[([\s\S]*?)\];/)?.[1] || '';
-  const manifestNames = [...manifestList.matchAll(/'([^']+)'\s*,?/g)].map((match) => match[1]);
-  const mediaKeys = new Set(manifestNames.map(normalize));
   const sourceRefs = fs.readdirSync(path.join(root, 'src/frontend/data/wiki-sources'))
     .filter((file) => file.endsWith('.mediawiki'))
     .flatMap((file) => [...read(`src/frontend/data/wiki-sources/${file}`).matchAll(/\[\[(?:File|文件):\s*([^|\]]+)/gi)].map((match) => match[1].trim()));
-  const matchedRefs = new Set(sourceRefs.filter((name) => mediaKeys.has(normalize(name))).map(normalize));
-
-  assert.equal(manifestNames.length, 59);
-  assert.equal(mediaFiles.length, manifestNames.length);
-  assert.deepEqual(mediaFiles.sort(), manifestNames.map((_name, index) => `source-${String(index + 1).padStart(3, '0')}.webp`));
-  assert.equal(matchedRefs.size, 52);
-  assert.match(manifest, /export function findSourceMedia/);
-  assert.match(manifest, /\/assets\/images\/wiki\/content\/\$\{assetFileName\}/);
+  const resolvedRefs = new Set(sourceRefs.map(findSourceMedia).filter(Boolean));
+  assert.equal(sourceMediaCount, Object.keys(namesByAsset).length, 'normalized names must be unique');
+  assert.deepEqual(mediaFiles.sort(), Object.keys(namesByAsset).sort());
+  const expectedFiles = Array.from({ length: sourceMediaCount }, (_, i) =>
+    'source-' + String(i + 1).padStart(3, '0') + '.webp');
+  assert.deepEqual(mediaFiles, expectedFiles);
+  for (const [asset, name] of Object.entries(namesByAsset)) {
+    assert.match(asset, /^source-\d{3}\.webp$/);
+    assert.equal(findSourceMedia(name), '/assets/images/wiki/content/' + asset);
+  }
+  assert.equal(findSourceMedia('辉夜姬-两根牙刷.webp'), '/assets/images/wiki/content/source-039.webp');
+  assert.equal(findSourceMedia('未登记图片.webp'), null);
+  assert.ok(resolvedRefs.size >= 52, 'published article references must continue to resolve');
   assert.match(parser, /import \{ findSourceMedia \}/);
   assert.match(parser, /wiki-source-media-resolved/);
   assert.match(entryStyles, /\.wiki-source-media-resolved > img/);

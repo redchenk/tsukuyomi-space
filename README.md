@@ -117,7 +117,6 @@ Fushi 社区助手的 MCP 2.0 工具与审核后 webhook 事件接口沿用现�
 | [文章排序](docs/article-ranking.md) | 文章排序与读者互动指标 |
 | [文章封面](docs/FEATURE_COVER_IMAGE.md) | 封面图片功能说明 |
 
-
 ## 技术栈
 
 - 前端：Vue 3、Vite、CSS3、原生 JavaScript、Live2D Cubism、Anime.js、Lucide 图标
@@ -201,16 +200,6 @@ Room 页面正在向个人 Agent 方向演进，当前能力包括：
 - Room 音乐播放卡片读取服务器静态目录 `/assets/music/` 下的歌曲文件；音乐资源体积较大，不提交到 Git，部署时单独上传。
 - 全站播放器也支持网易云 App 扫码登录、搜索点歌及个人歌单；未登录时使用固定网站曲目。账号会话加密存于服务器，不缓存歌曲文件，播放遵循账号会员及地区权限。配置、隐私与回滚见[网易云播放器说明](docs/NETEASE-MUSIC.md)。
 - Room 天气卡片会优先使用用户浏览器定位获取所在地天气，并作为聊天上下文的一部分。
-
-Room 相关设置主要保存在浏览器本地，包括：
-
-- `roomLLMSettings`
-- `roomTTSSettings`
-- `roomMCPSettings`
-- `roomMemorySettings`
-- `roomKnowledgeSettings`
-- `roomMusicTrackIndex`
-- `roomMusicVolume`
 
 从 HTTPS 站点连接本机 Ollama 时，需要允许浏览器访问本地网络，并为 Ollama 配置可信来源后完整重启：
 

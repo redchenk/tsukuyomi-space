@@ -83,3 +83,39 @@ test('reduced-motion presentation skips artificial waiting and keeps the full tu
   await presenter.finish('来了。\n\n今天想说什么？');
   assert.deepEqual(parts, ['来了。', '今天想说什么？']);
 });
+
+test('a fenced Markdown example retains indentation, literal markers and blank lines', async () => {
+  const { splitRoomReply } = await presentation();
+  for (const marker of ['~', '`']) {
+    const fence = marker.repeat(4);
+    const body = [
+      '   ' + fence + 'md',
+      '代码。🙂 What?!',
+      '',
+      marker.repeat(3),
+      fence + 'suffix',
+      'text ' + fence,
+      (marker === '~' ? '`' : '~').repeat(5),
+      ('一段，' + 'x'.repeat(32)).repeat(100),
+      '  ' + fence + marker
+    ].join('\n');
+    assert.deepEqual(splitRoomReply('Before!\n\n' + body + '\n\nAfter? Yes.'), ['Before!', body, 'After?', 'Yes.']);
+    assert.deepEqual(splitRoomReply(body.replaceAll('\n', '\r\n')), [body]);
+  }
+});
+
+test('streamed prefixes remain one code bubble through closure and replay', async () => {
+  const { createRoomReplyPresenter, splitRoomReply } = await presentation();
+  const block = '~~~js\nalpha。\n\nbeta!?\n~~~';
+  let latest;
+  const presenter = createRoomReplyPresenter({ immediate: true, onUpdate(value) { latest = value; } });
+  for (let end = 3; end <= block.length; end++) {
+    const prefix = block.slice(0, end);
+    presenter.update(prefix);
+    assert.deepEqual(latest, [prefix.trimEnd()]);
+  }
+  const saved = block + '\n\nDone! Next.';
+  await presenter.finish(saved);
+  assert.deepEqual(latest, [block, 'Done!', 'Next.']);
+  assert.deepEqual(splitRoomReply(saved), latest);
+});

@@ -1,15 +1,11 @@
 # Room Long-Term Memory
 
-Room memory is now stored server-side for signed-in users and indexed with Milvus when the vector backend is enabled. The SQLite table remains the editable source of truth, while Milvus provides fast vector search and persona-corpus retrieval.
-
 ## User Isolation
 
 - Every signed-in user's memories are stored with `user_id = req.user.id`.
 - Milvus collection `tsukuyomi_room_memories` uses `user_id` as a partition key when the running Milvus version supports it.
 - All Milvus searches and deletes also include `scope == "user"` and `user_id == "<current user>"` filters.
 - Persona corpus memories use `scope == "persona"` and the reserved user id `__yachiyo_persona__`, so they are never mixed into another user's private memory records.
-
-Guests still fall back to the browser-local Room memory behavior.
 
 ## Vector Store
 
@@ -62,7 +58,3 @@ The Room chat context fetches the most relevant persona chunks from `/api/room/p
 - Search fuses Milvus cosine similarity with SQLite similarity, importance, recency, access, and memory type signals. Every Milvus id is resolved again through `WHERE user_id = ?` before it can enter an LLM prompt.
 - Milvus connection errors enter a short retry cooldown (`ROOM_MEMORY_MILVUS_RETRY_COOLDOWN_MS`, default 30s), so Room chat does not wait on every message while Milvus is starting.
 - `/api/room/memory/status` includes vector store, embedding, pending sync, failed sync, and deletion-queue status for the authenticated account.
-
-## Reply Length
-
-Room does not send an application-level output limit to OpenAI Responses or OpenAI-compatible chat APIs. Anthropic-compatible APIs require a `max_tokens` protocol field, so Room uses a high default of 16384 (`ROOM_ANTHROPIC_MAX_TOKENS`) instead of the previous short cap.
