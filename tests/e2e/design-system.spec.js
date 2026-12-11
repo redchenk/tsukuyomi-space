@@ -13,7 +13,9 @@ async function layout(page) {
     const buttons = document.querySelectorAll('button, input[type="submit"], [role="button"], [data-ui], a.menu-link, .site-search-result, summary');
     for (const button of buttons) {
       if (!button.getClientRects().length || button.matches('[class*="scrim"], .gomoku-cell')) continue;
-      if (getComputedStyle(button).borderRadius !== '999px') problems.push('button shape: ' + button.outerHTML.slice(0, 120));
+      const radius = button.dataset.uiShape === 'card'
+        ? getComputedStyle(button).getPropertyValue('--r-media').trim() : '999px';
+      if (getComputedStyle(button).borderRadius !== radius) problems.push('button shape: ' + button.outerHTML.slice(0, 120));
     }
     for (const el of document.querySelectorAll(selector)) {
       const bounds = el.getBoundingClientRect();
@@ -58,6 +60,10 @@ for (const language of (process.env.UI_ENGLISH_EDITION === '1' ? ['en'] : ['zh',
       await page.goto(route, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('#boot-splash')).toHaveCount(0);
       await expect(page.locator('main:visible, [role="main"]:visible').first()).toBeVisible();
+      if (route === '/gallery') {
+        await page.locator('.gallery-more-tags summary').click();
+        await expect(page.locator('.gallery-tag-options button').first()).toBeVisible();
+      }
       for (const width of [320, 390, 768, 1081, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

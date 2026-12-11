@@ -14,10 +14,18 @@ const showsMedia = computed(() => ['article', 'cards', 'editor', 'gallery', 'pix
 </script>
 
 <template>
-  <div class="ts-skeleton ts-skeleton-delayed" :style="{ '--skeleton-delay': `${Math.max(0, delay)}ms` }" :data-skeleton-variant="variant" aria-hidden="true">
-    <div v-for="index in itemCount" :key="index" class="ts-skeleton-item">
-      <span v-if="showsMedia" class="ts-skeleton-block ts-skeleton-media"></span>
-      <div class="ts-skeleton-body">
+  <div class="ts-skeleton" :style="{ '--skeleton-delay': `${Math.max(0, delay)}ms` }" :data-skeleton-variant="variant">
+    <div v-for="index in itemCount" :key="index" class="ts-skeleton-item" aria-hidden="true">
+      <span v-if="showsMedia || (variant === 'hub' && index === 1)" class="ts-skeleton-block ts-skeleton-media"></span>
+      <div v-if="variant === 'hub' && index === 2" class="ts-skeleton-stories">
+        <span class="ts-skeleton-block ts-skeleton-kicker"></span>
+        <div v-for="row in 4" :key="row" class="ts-skeleton-body">
+          <span class="ts-skeleton-block ts-skeleton-kicker"></span>
+          <span class="ts-skeleton-block ts-skeleton-title"></span>
+          <span class="ts-skeleton-block ts-skeleton-line short"></span>
+        </div>
+      </div>
+      <div v-else class="ts-skeleton-body">
         <span class="ts-skeleton-block ts-skeleton-kicker"></span>
         <span class="ts-skeleton-block ts-skeleton-title"></span>
         <span
@@ -32,6 +40,6 @@ const showsMedia = computed(() => ['article', 'cards', 'editor', 'gallery', 'pix
         </div>
       </div>
     </div>
+    <span class="ts-visually-hidden" aria-live="polite" aria-atomic="true">{{ $ui(label) }}</span>
   </div>
-  <span class="ts-visually-hidden" aria-live="polite">{{ $ui(label) }}</span>
 </template>

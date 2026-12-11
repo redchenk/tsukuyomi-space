@@ -1478,7 +1478,7 @@
   .settings-category-card { position: relative; display: block; padding: 14px 12px; min-height: 122px; }
   .settings-category-icon { width: 32px; height: 32px; margin-bottom: 10px; border-radius: 10px; }
   .settings-category-card strong { font-size: 14px; }
-  .settings-category-card small { font-size: 11px; margin-top: 4px; }
+  .settings-category-card small { font-size: 12px; margin-top: 4px; }
   .settings-category-card > .ts-icon, .settings-category-card > .settings-unsaved-mark { position: absolute; top: 23px; right: 12px; }
   .settings-overview:not(.has-savebar) { padding-bottom: 24px; }
   .settings-compact-savebar { padding-bottom: env(safe-area-inset-bottom, 0px); }

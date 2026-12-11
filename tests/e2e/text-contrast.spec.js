@@ -45,10 +45,10 @@ for (const width of [390, 1280]) {
       await page.addInitScript(theme => localStorage.setItem('tsukuyomi_theme', theme), theme);
       await page.goto('/users/e2e-user');
       await expect(page.locator('#boot-splash')).toHaveCount(0);
-      await expect(page.locator('.profile-meta')).toContainText('@e2e-user');
-      await expectReadable(page.locator('.profile-main h1'), 3);
-      await expectReadable(page.locator('.profile-main p'), 4.5);
-      await expectReadable(page.locator('.profile-actions .primary-btn span'), 4.5);
+      await expect(page.locator('.creator-handle')).toContainText('@e2e-user');
+      await expectReadable(page.locator('.creator-name h1'), 3);
+      await expectReadable(page.locator('.creator-handle'), 4.5);
+      await expectReadable(page.locator('.creator-actions [data-ui="primary"] span'), 4.5);
     });
   }
 }

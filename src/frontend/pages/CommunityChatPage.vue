@@ -230,11 +230,11 @@ async function command(m, name) {
 
       <div ref="feed" class="mc-feed" role="log" :aria-label="label(channel)" aria-live="polite" @scroll="nearBottom() && (newBelow=false)">
         <div class="mc-timeline">
-          <button data-ui="secondary" v-if="older" class="mc-older" type="button" :disabled="loadingOlder" @click="earlier">{{ copy.older }}</button>
-          <div v-else-if="!messages.length" class="mc-intro">
+          <button data-ui="secondary" v-if="older" class="mc-older" type="button" :disabled="loadingOlder" :aria-busy="loadingOlder" @click="earlier">{{ copy.older }}</button>
+          <div v-else-if="!messages.length" class="mc-intro" :aria-busy="status === 'connecting'">
             <span class="mc-intro-mark"><TsIcon :name="channel.icon" :size="29"/></span>
             <h3>{{ status === 'live' ? copy.first : copy[status] }}</h3>
-            <p>{{ status === 'live' ? copy.invite : label(channel) }}</p>
+            <p>{{ status === 'live' ? (compact && !user ? copy.topics[channel.id] : copy.invite) : label(channel) }}</p>
           </div>
           <template v-for="(m,index) in messages" :key="m.id">
             <div v-if="!index || date(messages[index-1].createdAt)!==date(m.createdAt)" class="mc-day"><span>{{ date(m.createdAt) }}</span></div>
@@ -262,7 +262,7 @@ async function command(m, name) {
               <img :src="portrait" alt="" width="26" height="26"><span>{{ mention }}</span><small>{{ copy.free }}</small>
             </button>
             <textarea ref="input" v-model="draft" rows="1" maxlength="4000" :disabled="working" :aria-label="copy.placeholder+' #'+label(channel)" :placeholder="copy.placeholder+' #'+label(channel)+'…'" @keydown="keydown"></textarea>
-            <button data-ui="icon" type="submit" class="mc-icon mc-send" :title="copy.send" :aria-label="copy.send" :disabled="working||!draft.trim()"><TsIcon name="send" :size="20"/></button>
+            <button data-ui="icon" type="submit" class="mc-icon mc-send" :aria-busy="working" :title="copy.send" :aria-label="copy.send" :disabled="working||!draft.trim()"><TsIcon name="send" :size="20"/></button>
           </div>
         </form>
         <div v-else class="mc-guest"><p>{{ copy.guest }}</p><button data-ui="secondary" type="button" @click="login">{{ copy.login }} <TsIcon name="arrowRight" :size="16"/></button></div>

@@ -3,6 +3,7 @@ import { nameInitial } from '../utils/userName.mjs';
 import { computed, onMounted, reactive } from 'vue';
 import { authFetch, authHeaders, noStoreUrl, parseResponse } from '../api/client';
 import { useRoute } from 'vue-router';
+import { uiText } from '../i18n/runtime';
 import { formatDateTime } from '../utils/time';
 import TsIcon from '../components/TsIcon.vue';
 import { publishNotificationBadge, rememberInboxVisit } from '../services/notificationBadge';
@@ -18,10 +19,14 @@ const NOTIFICATIONS_PAGE_SIZE = 12;
 
 const inbox = reactive({
   loading: true,
+  initialized: false,
+  attempted: false,
   message: '',
+  access: 0,
   unread: 0,
   items: [],
   page: 1,
+  requestedPage: 1,
   pageSize: NOTIFICATIONS_PAGE_SIZE,
   total: 0,
   totalPages: 1
@@ -92,11 +97,13 @@ function actorInitial(item) {
   return nameInitial(item.actor_nickname || item.actor_username || item.metadata?.actorName);
 }
 
-async function loadNotifications(page = inbox.page) {
+async function loadNotifications(page = inbox.requestedPage) {
   const numericPage = Number(page);
   const requestedPage = Number.isFinite(numericPage) ? Math.max(1, Math.trunc(numericPage)) : inbox.page;
+  inbox.requestedPage = requestedPage;
   inbox.loading = true;
   inbox.message = '';
+  inbox.access = 0;
   try {
     const params = new URLSearchParams({
       page: String(requestedPage),
@@ -106,20 +113,18 @@ async function loadNotifications(page = inbox.page) {
       headers: authHeaders(),
       cache: 'no-store'
     });
-    const result = await parseResponse(response);
-    if (!result.success) {
-      if (response.status === 404 || /Cannot GET/i.test(result.message || '')) {
-        inbox.items = [];
-        inbox.page = 1;
-        inbox.total = 0;
-        inbox.totalPages = 1;
-        setUnreadCount(0);
-        return;
-      }
-      throw new Error(result.message || '加载失败');
+    if ([401, 403].includes(response.status)) {
+      inbox.access = response.status;
+      inbox.initialized = false;
+      inbox.items = [];
+      return;
     }
+    const result = await parseResponse(response);
+    if (!response.ok || !result.success) throw new Error(result.message || '站内信加载失败');
+    inbox.initialized = true;
     inbox.items = Array.isArray(result.data) ? result.data : [];
     inbox.page = Math.max(1, Number.parseInt(result.pagination?.page, 10) || requestedPage);
+    inbox.requestedPage = inbox.page;
     inbox.pageSize = Math.max(1, Number.parseInt(result.pagination?.limit, 10) || NOTIFICATIONS_PAGE_SIZE);
     inbox.total = Math.max(0, Number.parseInt(result.pagination?.total, 10) || inbox.items.length);
     inbox.totalPages = Math.max(1, Number.parseInt(result.pagination?.totalPages, 10) || Math.ceil(inbox.total / inbox.pageSize));
@@ -130,9 +135,10 @@ async function loadNotifications(page = inbox.page) {
         viewedId: inbox.page === 1 && first ? rememberInboxVisit(first.user_id, first.id) : undefined
       });
     }
-  } catch (error) {
-    inbox.message = error.message || '站内信加载失败';
+  } catch {
+    inbox.message = uiText('站内信加载失败');
   } finally {
+    inbox.attempted = true;
     inbox.loading = false;
   }
 }
@@ -195,17 +201,30 @@ onMounted(loadNotifications);
           <h1 class="ui-page-title">站内信</h1>
           <p>这里会收纳你收到的回复、点赞和互动提醒。</p>
         </div>
-        <div class="notifications-actions ui-actions">
-          <span class="notifications-count">{{ unreadLabel }}</span>
-          <button class="ghost-btn" type="button" :disabled="!inbox.unread" @click="markAllRead">全部已读</button>
-          <button class="primary-btn" type="button" :disabled="inbox.loading" :aria-busy="inbox.loading" @click="loadNotifications()">刷新</button>
+        <div v-if="inbox.attempted && !inbox.access" class="notifications-actions ui-actions">
+          <span v-if="inbox.initialized" class="notifications-count">{{ unreadLabel }}</span>
+          <button v-if="inbox.initialized" class="ghost-btn" type="button" :disabled="!inbox.unread || inbox.loading" @click="markAllRead">全部已读</button>
+          <button class="primary-btn" type="button" :disabled="inbox.loading" :aria-busy="inbox.loading" @click="loadNotifications()">
+            <TsIcon name="refresh" :size="16" />
+            {{ inbox.message ? $ui('重试') : $ui('刷新') }}
+          </button>
         </div>
       </header>
 
       <LoadingSkeleton v-if="inbox.loading" variant="list" :count="5" label="正在加载站内信" />
-      <div v-else-if="inbox.message" class="notifications-status error" role="alert">{{ inbox.message }}</div>
-      <div v-else-if="!inbox.items.length" class="notifications-empty">
-        暂时没有新消息。等有人回应你的文字时，这里会亮起来。
+      <div v-else-if="inbox.access" class="notifications-empty ui-empty" role="status">
+        <TsIcon name="mail" :size="28" />
+        <h2>{{ inbox.access === 401 ? $ui('登录后查看站内信') : $ui('当前账号无法查看站内信') }}</h2>
+        <RouterLink v-if="inbox.access === 401" class="primary-btn" to="/login?redirect=/notifications">前往登录</RouterLink>
+        <RouterLink v-else class="ghost-btn" to="/hub">返回大厅</RouterLink>
+      </div>
+      <div v-else-if="inbox.message" class="notifications-status error ui-empty" role="alert">
+        <p>{{ inbox.message }}</p>
+      </div>
+      <div v-else-if="!inbox.items.length" class="notifications-empty ui-empty" role="status">
+        <TsIcon name="mail" :size="28" />
+        <p>暂时没有新消息。等有人回应你的文字时，这里会亮起来。</p>
+        <RouterLink class="text-link" to="/plaza">前往广场</RouterLink>
       </div>
 
       <div v-else class="notifications-list">

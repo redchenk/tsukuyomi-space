@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { interfaceLanguage } from '../i18n/runtime';
 import TsButton from '../components/TsButton.vue';
 import TsIcon from '../components/TsIcon.vue';
-
+import TsToggle from '../components/TsToggle.vue';
 import ThemeLens from '../components/ThemeLens.vue';
 import TsPageHeader from '../components/TsPageHeader.vue';
 import { siteArt } from '../data/siteArt';

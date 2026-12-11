@@ -8,14 +8,18 @@
   --ui-compact: 2.25rem;
   --ui-large: 3rem;
   --ui-control-type: .875rem;
-  --ui-heading: clamp(1.875rem, 1.25rem + 2vw, 3rem);
+  --ui-heading: clamp(1.875rem, 1.42rem + 1.55vw, 2.75rem);
+  --ui-subheading: clamp(1.375rem, 1.15rem + .68vw, 1.75rem);
+  --ui-prose: clamp(1rem, .95rem + .14vw, 1.0625rem);
+  --ui-page-start: clamp(1.5rem, 3.6vw, 3.25rem);
+  --ui-fine-rule: color-mix(in srgb, var(--ink) 13%, var(--surface));
   --ui-reading: 72ch;
   --ui-focus: var(--accent);
   --ui-transition-time: var(--fast);
 }
 @layer components {
-  /* One silhouette even for native buttons in lazy-loaded editors and older pages.
-     Scrims and board cells keep their rectangular pointer regions. */
+  /* Compact actions are pills. Multi-line cards need room in their corners. */
+  [data-ui-shape="card"] { border-radius: var(--r-media) !important; }
   :where(button, input:is([type="button"], [type="submit"], [type="reset"]), [role="button"],
     [data-ui], a.menu-link, .site-search-result, summary):not(:where([class*="scrim"], .gomoku-cell)) {
     border-radius: var(--r-button) !important;
@@ -97,8 +101,8 @@
   white-space: inherit;
   overflow-wrap: inherit;
 }
-@media (hover: hover) {
-  :root :is([data-ui], .primary-btn, .ghost-btn, .danger-btn, .filter-btn, .tab-btn, .chip, .stage-new-btn, .stage-page-btn):not([data-ui-part]):not(:disabled):not([aria-disabled="true"]):hover {
+@media (hover: hover) and (pointer: fine) {
+  :root :is([data-ui], .primary-btn, .ghost-btn, .danger-btn, .filter-btn, .tab-btn, .chip, .stage-new-btn, .stage-page-btn):not([data-ui-part]):not(:disabled):not([aria-disabled="true"]):not([aria-busy="true"]):hover {
     background-color: var(--ui-over);
     border-color: var(--ui-edge);
     color: var(--ui-fg);
@@ -135,7 +139,9 @@
 .ui-panel { min-width: 0; padding: var(--ui-stack); border: 1px solid var(--line); border-radius: var(--r-media); background: var(--surface); }
 .ui-panel h2 { font: 600 clamp(1.25rem, 1rem + .6vw, 1.5rem)/1.4 var(--serif); }
 :root .ui-field { min-inline-size: 0; max-inline-size: 100%; min-block-size: var(--ui-touch); padding: .625rem .875rem; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--surface); color: var(--ink); font: 400 1rem/1.5 var(--sans); }
-.ui-field[aria-invalid="true"] { border-color: var(--danger); }
+:root .ui-field[aria-invalid="true"] { border-color: var(--danger); --ui-focus: var(--danger); }
+.ui-field-group > label { font-size: var(--ui-control-type); font-weight: 600; }
+.ui-field-group :is(.form-hint, .ts-field-error) { line-height: 1.55; overflow-wrap: anywhere; }
 .ui-field-group { display: grid; align-content: start; gap: .375rem; min-width: 0; }
 :where(.ui-heading, .ui-panel, .ui-page, .page) :where(h1, h2, h3, legend, label) { overflow-wrap: anywhere; }
 @media (forced-colors: active) {
@@ -149,11 +155,11 @@
 .ui-page-header {
   position: relative; isolation: isolate; display: flex; flex-wrap: wrap;
   align-items: end; justify-content: space-between; gap: 1.25rem 2rem;
-  padding-block: .75rem clamp(1.25rem, 2.8vw, 2rem);
+  padding-block: 0 clamp(1rem, 2vw, 1.625rem);
   border-bottom: 1px solid var(--line-strong);
 }
 .ui-page-header > .ui-heading { min-width: min(100%, 14rem); flex: 1 1 22rem; }
-.ui-page-header .ui-page-title { font: 500 var(--ui-heading)/1.18 var(--display); letter-spacing: .015em; }
+.ui-page-header .ui-page-title { font: 500 var(--ui-heading)/1.28 var(--display); letter-spacing: .015em; }
 .ui-page-header .ui-heading p { max-width: 54ch; margin: 0; font: 400 1rem/1.75 var(--sans); color: var(--muted); }
 .ui-page-header-art {
   display: grid; grid-template-columns: minmax(0, 53%) 1fr; align-content: center;
@@ -176,9 +182,21 @@
 .ui-modal-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--ui-gap); }
 .ui-inline-message { padding: .75rem 1rem; border-inline-start: 3px solid var(--accent); background: var(--paper-tint); color: var(--ink); }
 .ui-inline-message[role="alert"] { border-color: var(--danger); }
-.ui-empty { display: grid; place-items: center; align-content: center; gap: 1rem; }
+.ui-empty {
+  display: grid; place-items: center; align-content: center; gap: .75rem;
+  min-inline-size: 0; padding: var(--ui-section) var(--ui-stack);
+  text-align: center; color: var(--muted); overflow-wrap: anywhere;
+}
+.ui-empty > :is(h2, h3, strong), .ts-empty-title { font: 600 1.125rem/1.5 var(--sans); color: var(--ink); }
+.ui-empty > :is(p, span), .ts-empty-desc { max-inline-size: 36em; font-size: var(--ui-control-type); text-wrap: pretty; }
+.ui-empty > svg { color: var(--accent); }
+.ui-empty[role="alert"] > svg { color: var(--danger); }
+.ui-empty .ui-actions { justify-content: center; }
 :root .ui-toolbar h2 { color: var(--ink); font: 500 clamp(1.125rem, 1rem + .5vw, 1.5rem)/1.4 var(--serif); }
 @media (max-width: 640px) {
+  .ui-page-header:not(.ui-page-header-art) { gap: .875rem; align-items: center; }
+  .ui-page-header .ui-heading { gap: .375rem; }
+  .ui-page-header .ui-heading p { font-size: .9375rem; line-height: 1.65; }
   .ui-page-header-art { grid-template-columns: minmax(0, 1fr); padding: 1.125rem; padding-top: 0; gap: 1rem; }
   .ui-header-art { position: static; width: calc(100% + 2.25rem); max-width: none; height: clamp(5.75rem, 22vw, 8rem);
     margin-inline: -1.125rem; object-position: 65% 29%; border-radius: var(--r-media) var(--r-media) 0 0; mask-image: none; }
@@ -186,3 +204,35 @@
 
 
 :root .gallery-like-button.is-liked[aria-pressed="true"] { --ui-fg: var(--danger); color: var(--ui-fg); opacity: 1; }
+
+/* Keep header actions within the fixed mobile bar at enlarged text sizes. */
+@media (max-width: 680px) {
+  :root .site-header [data-ui]:not([data-ui-part]) {
+    --ui-action-height: var(--tap);
+    min-inline-size: var(--tap);
+    padding-block: 2px;
+  }
+}
+
+/* Give keyboard users a continuous route through sticky toolbars and overlays. */
+:where(main, dialog) :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  scroll-margin-block: .75rem;
+}
+:root :is(.site-header.on-hero, .access-page, .home-hero, .live2d-control-panel) {
+  --ui-focus: var(--art-moon);
+}
+:root :is(.home-hero, .live2d-control-panel, .access-page) :is(button, a, summary):focus-visible {
+  outline-color: var(--art-moon);
+}
+:root [data-ui-shape="card"]:focus-visible { outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  :root [data-ui-shape="card"]:not(:disabled):hover {
+    border-color: var(--accent-line);
+    background-color: var(--paper-tint);
+  }
+}
+@media (forced-colors: active) {
+  :root :is(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+    outline-color: Highlight;
+  }
+}

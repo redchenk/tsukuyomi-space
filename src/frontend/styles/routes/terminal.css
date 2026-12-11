@@ -5,3 +5,42 @@
 .terminal-panel .manager-tabs button { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem .9rem; min-height: 40px; border: 1px solid var(--ts-border); border-radius: 10px; background: transparent; color: var(--ts-text); font: inherit; cursor: pointer; }
 .terminal-panel .manager-tabs button[aria-pressed="true"] { color: var(--ts-accent); border-color: var(--ts-accent); background: var(--ts-surface-soft); font-weight: 600; }
 .terminal-panel .manager-tabs button span { font-size: .78rem; font-variant-numeric: tabular-nums; }
+
+/* Wide management tables own their horizontal scrolling at every breakpoint. */
+.terminal-layout > :is(.terminal-sidebar, .terminal-panel) { min-inline-size: 0; }
+.terminal-page .terminal-table-wrap {
+  overscroll-behavior-inline: contain;
+  scroll-padding-inline: var(--ui-gap);
+}
+.terminal-page .terminal-table-wrap:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+.terminal-page .terminal-table-wrap tbody tr:focus-within { background: var(--terminal-ui-surface-subtle); }
+body .page.terminal-page :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+@media (max-width: 1080px) {
+  body .page.terminal-page .terminal-layout { grid-template-columns: minmax(0, 1fr); }
+  body .page.terminal-page .terminal-sidebar {
+    top: calc(var(--header-height) + var(--safe-t, 0px) + var(--ui-gap));
+    scroll-padding-inline: var(--ui-gap);
+  }
+  body .page.terminal-page .terminal-nav-group { margin-bottom: 0; }
+  .terminal-page .terminal-panel :focus-visible { scroll-margin-block: 5rem; }
+}
+@media (max-width: 760px) {
+  body .page.terminal-page .terminal-context-bar:has(.terminal-context-actions > :only-child) {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ui-gap);
+  }
+  body .page.terminal-page .terminal-context-actions:has(> :only-child) {
+    grid-template-columns: auto;
+    width: auto;
+  }
+  body .page.terminal-page .terminal-hero-actions { grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); }
+}

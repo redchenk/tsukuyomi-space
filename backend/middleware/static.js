@@ -371,9 +371,11 @@ function serveStaticFiles(app) {
     app.get('/sitemap-images.xml', sendImageSitemap);
     app.get('/room/shared/:shareKey', (req, res) => {
         const shareKey = String(req.params.shareKey || '');
-        if (!/^[A-Za-z0-9_-]{20,80}$/.test(shareKey)) return res.status(404).send('Not found');
-        const share = roomShareRepository.findActiveShare(shareKey);
-        if (!share) return res.status(404).send('Not found');
+        const share = /^[A-Za-z0-9_-]{20,80}$/.test(shareKey) && roomShareRepository.findActiveShare(shareKey);
+        if (!share) {
+            setNoStore(res);
+            return res.status(404).set('X-Robots-Tag', 'noindex, nofollow').type('html').send(renderNotFoundHtml('share'));
+        }
         if (!frontendIndexHtml) return res.status(503).send('Frontend build is missing. Run npm run build:web.');
         res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         setNoStore(res);
@@ -419,7 +421,7 @@ function serveStaticFiles(app) {
         const artworkId = String(req.query?.art || '').trim();
         if (artworkId) {
             const artwork = /^[1-9]\d{0,18}$/.test(artworkId) && seoRepository.pixelById(artworkId);
-            if (!artwork) return res.status(404).set('X-Robots-Tag', 'noindex, follow').type('html').send(renderNotFoundHtml());
+            if (!artwork) return res.status(404).set('X-Robots-Tag', 'noindex, follow').type('html').send(renderNotFoundHtml('pixel'));
             return sendPublic(req, res, renderPixelArtworkHtml(artwork));
         }
         return sendPublic(req, res, renderPixelHtml(seoRepository.pixelSummaries(24)));
@@ -431,14 +433,14 @@ function serveStaticFiles(app) {
     for (const [segment, kind] of [['characters', 'character'], ['terms', 'term']]) {
         app.get(`/wiki/${segment}/:slug`, (req, res) => {
             const entry = findWikiEntry(kind, req.params.slug);
-            if (!entry) return res.status(404).set('X-Robots-Tag', 'noindex, follow').type('html').send(renderNotFoundHtml());
+            if (!entry) return res.status(404).set('X-Robots-Tag', 'noindex, follow').type('html').send(renderNotFoundHtml('wiki'));
             return sendPublic(req, res, renderWikiEntryHtml(entry));
         });
     }
     app.get('/friend-links', (req, res) => sendPublic(req, res, renderFriendLinksHtml(friendLinkRepository.listActiveLinks())));
     app.get('/users/:username', (req, res) => {
         const html = renderProfilePage(req.params.username);
-        if (!html) return res.status(404).set('X-Robots-Tag', 'noindex, follow').type('html').send(renderNotFoundHtml());
+        if (!html) return res.status(404).set('X-Robots-Tag', 'noindex, follow').type('html').send(renderNotFoundHtml('profile'));
         return sendPublic(req, res, html);
     });
     for (const topic of TOPIC_ROUTES) {

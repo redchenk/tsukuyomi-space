@@ -99,12 +99,12 @@ test('mobile content, settings controls and empty states stay compact and usable
     const firstArticle = page.locator('.journal-title').first();
     await expect(firstArticle).toBeVisible();
     expect((await firstArticle.boundingBox()).y).toBeLessThan(500);
-    await expect(page.locator('.stage-heading .section-subtitle')).toBeVisible();
+    await expect(page.locator('.stage-heading .ui-heading > p')).toBeVisible();
     await page.route(/\/api\/(?:live\/[^/]+\/)?messages(?:\?|$)/, route => route.fulfill({ json: { success: true, data: { messages: [], activity: [], pagination: { total: 0, totalPages: 1, page: 1 } } } }));
     await page.goto('/plaza');
     await expect(page.locator('.plaza-wall')).toBeVisible();
     expect((await page.locator('.plaza-wall').boundingBox()).y).toBeLessThan(550);
-    await expect(page.locator('.ts-empty-title').first()).toHaveCSS('border-top-width', '0px');
+    await expect(page.locator('.plaza-wall .plaza-empty[role="status"] h3')).toHaveCSS('border-top-width', '0px');
     await page.goto('/room/settings?section=llm');
     await expect(page.locator('main h1')).toHaveText('房间设置');
     await expect(page.locator('#settings-llm-model')).toHaveCSS('font-size', '16px');

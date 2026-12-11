@@ -1,4 +1,44 @@
 {
+  "请先登录管理员账号": {
+    "en": "Sign in with an administrator account first",
+    "ja": "先に管理者アカウントでログインしてください"
+  },
+  "前往数据终端": {
+    "en": "Go to the admin terminal",
+    "ja": "管理端末へ"
+  },
+  "没有匹配的附件": {
+    "en": "No matching files",
+    "ja": "一致する添付ファイルはありません"
+  },
+  "清除筛选": {
+    "en": "Clear filters",
+    "ja": "絞り込みを解除"
+  },
+  "登录后查看站内信": {
+    "en": "Sign in to read your inbox",
+    "ja": "ログインして受信箱を見る"
+  },
+  "当前账号无法查看站内信": {
+    "en": "This account cannot access the inbox",
+    "ja": "このアカウントでは受信箱を開けません"
+  },
+  "前往广场": {
+    "en": "Visit the plaza",
+    "ja": "広場へ"
+  },
+  "当前账号没有管理权限。": {
+    "en": "This account does not have administrator access.",
+    "ja": "このアカウントには管理権限がありません。"
+  },
+  "换个关键词试试，或清除筛选条件。": {
+    "en": "Try another keyword or clear the filters.",
+    "ja": "別のキーワードを試すか、絞り込みを解除してください。"
+  },
+  "词条章节": {
+    "en": "Entry sections",
+    "ja": "項目内の見出し"
+  },
   "切换四季，试试每一次点按的手感。": {
     "en": "Switch seasons and try the controls in each palette.",
     "ja": "季節を切り替えて、ボタンの手応えを試せます。"

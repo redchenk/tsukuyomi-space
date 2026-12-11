@@ -10,6 +10,7 @@
 | --- | --- |
 | `src/frontend/styles/jingyue/tokens.css` | 春夏秋冬、明暗主题、语义颜色、字体、圆角与旧变量映射 |
 | `src/frontend/styles/jingyue/system.css` | 操作、表单、标题区和组合布局 |
+| `src/frontend/styles/jingyue/reading.css` | 正文行宽、页首留白、目录和窄屏工具栏 |
 | `src/frontend/components/` | TsPageHeader、TsButton、TsButtonLink、TsIconButton、TsToggle、TsFilterChip、TsField |
 | `src/frontend/pages/DesignSystemPage.vue` | 引用相同组件的交互样例 |
 | `npm run check:ui` | Vue 模板和普通操作控件样式检查，两种发行构建及预览构建均运行 |
@@ -29,7 +30,7 @@
 
 ## 按钮的轮廓与动效
 
-所有操作按钮都使用 `--r-button`，即两端全圆的胶囊。文字按钮按内容伸展，等宽高的图标按钮呈圆形；按钮换行增高时，两端仍为半圆。主操作、支付、次操作、筛选与图标按钮通过填色、边界与选中状态区分用途。棋盘格、画布和原生开关保留其交互几何。
+常规操作按钮都使用 `--r-button`，即两端全圆的胶囊。文字按钮按内容伸展，等宽高的图标按钮呈圆形；按钮换行增高时，两端仍为半圆。主操作、支付、次操作、筛选与图标按钮通过填色、边界与选中状态区分用途。多行设置项、统计卡和素材卡使用 `data-ui-shape="card"` 与 `--r-media`，避免圆弧切到卡片角落的文字。棋盘格、画布和原生开关保留其交互几何。
 
 | 状态 | 控件的表现 |
 | --- | --- |

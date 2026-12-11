@@ -37,6 +37,8 @@ const props = defineProps({
 const emit = defineEmits(['go', 'return-to']);
 const route = useRoute();
 const article = ref(null);
+const failedCover = ref('');
+watch(() => article.value?.cover_image, () => { failedCover.value = ''; });
 const readingReceipt = ref(null);
 useQualifiedArticleRead(article, readingReceipt);
 let articleLoadRevision = 0;
@@ -653,7 +655,7 @@ watch(() => route.hash, revealCommentHash);
           <p v-if="articleTaskMessage" class="article-task-feedback" role="status">{{ articleTaskMessage }}</p>
         </header>
 
-        <img v-if="article.cover_image" class="article-cover" :src="article.cover_image" :alt="article.title" loading="eager" decoding="async" fetchpriority="high" data-image-bloom>
+        <img v-if="article.cover_image && article.cover_image !== failedCover" :key="article.cover_image" class="article-cover" @error="failedCover = article.cover_image" :src="article.cover_image" :alt="article.title" loading="eager" decoding="async" fetchpriority="high" data-image-bloom>
         <div class="article-reading-layout" :class="{ 'has-toc': headings.length > 1 }">
           <aside v-if="headings.length > 1" class="article-toc">
             <details :open="tocOpen" @toggle="tocOpen = $event.target.open">
@@ -676,7 +678,7 @@ watch(() => route.hash, revealCommentHash);
           <ModerationNotice :feedback="commentModeration" />
 
           <div v-if="session" class="comment-form">
-            <textarea v-model="commentText" class="comment-input" placeholder="写下你的评论..."></textarea>
+            <textarea v-model="commentText" class="comment-input" aria-label="写下你的评论..." placeholder="写下你的评论..."></textarea>
             <div class="comment-actions">
               <button class="primary-btn" type="button" :disabled="commentsLoading" @click="submitComment">
                 <TsIcon name="send" :size="17" />
@@ -769,12 +771,12 @@ watch(() => route.hash, revealCommentHash);
     </div>
   </main>
   <MobileSheet :open="contentsOpen" :return-focus="contentsTrigger" :title="readerCopy.toc" @close="contentsOpen = false"><nav class="mobile-article-toc" :aria-label="readerCopy.toc"><button class="ghost-btn" type="button" @click="contentsOpen = false; nextTick(() => jumpToArticleTarget('article-top'))"><TsIcon name="chevronUp" :size="18" />{{ replyLabels.top }}</button><a v-for="heading in headings" :key="heading.id" :href="`#${heading.id}`" :class="{ 'is-subheading': heading.level === 3 }" :aria-current="activeHeading === heading.id ? 'location' : undefined" @click.prevent="selectHeading(heading.id)">{{ heading.text }}</a><p v-if="!headings.length">{{ lang === 'en' ? 'This story has no headings.' : '这篇故事没有分节标题，可以直接阅读。' }}</p></nav></MobileSheet>
-  <nav v-if="article && !loading && !keyboardOpen" class="article-reading-tools" :aria-label="replyLabels.navigation">
-    <button data-ui="secondary" ref="contentsTrigger" type="button" :aria-label="lang === 'en' ? 'Table of contents (TOC)' : readerCopy.toc" aria-haspopup="dialog" :aria-expanded="contentsOpen" @click="contentsOpen = true"><TsIcon name="list" :size="20" /><span>{{ readerCopy.tocButton }}</span></button>
-    <LikeButton data-ui="secondary" type="button" :pressed="articleLike.liked" :disabled="articleLike.loading" :icon-size="20" :toggle="toggleArticleLike"><span>{{ articleLike.liked ? readerCopy.liked : readerCopy.like }}</span></LikeButton>
-    <button data-ui="secondary" type="button" :aria-pressed="bookmark.bookmarked" :disabled="bookmark.loading" @click="toggleBookmark"><TsIcon name="bookmark" :size="20" /><span>{{ bookmark.bookmarked ? readerCopy.saved : readerCopy.bookmark }}</span></button>
-    <button data-ui="secondary" type="button" :aria-label="replyLabels.comments" @click="jumpToArticleTarget('article-comments')"><TsIcon name="message" :size="20" /><span>{{ readerCopy.comments }}</span></button>
-    <button data-ui="secondary" type="button" @click="openArticleShare"><TsIcon name="external" :size="20" /><span>{{ readerCopy.share }}</span></button>
+  <nav v-if="article && !loading" v-show="!keyboardOpen" class="article-reading-tools" :aria-label="replyLabels.navigation">
+    <button data-ui="ghost" ref="contentsTrigger" type="button" :aria-label="lang === 'en' ? 'Table of contents (TOC)' : readerCopy.toc" aria-haspopup="dialog" :aria-expanded="contentsOpen" @click="contentsOpen = true"><TsIcon name="list" :size="20" /><span>{{ readerCopy.tocButton }}</span></button>
+    <LikeButton data-ui="ghost" type="button" :pressed="articleLike.liked" :disabled="articleLike.loading" :icon-size="20" :toggle="toggleArticleLike"><span>{{ articleLike.liked ? readerCopy.liked : readerCopy.like }}</span></LikeButton>
+    <button data-ui="ghost" type="button" :aria-pressed="bookmark.bookmarked" :disabled="bookmark.loading" @click="toggleBookmark"><TsIcon name="bookmark" :size="20" /><span>{{ bookmark.bookmarked ? readerCopy.saved : readerCopy.bookmark }}</span></button>
+    <button data-ui="ghost" type="button" :aria-label="replyLabels.comments" @click="jumpToArticleTarget('article-comments')"><TsIcon name="message" :size="20" /><span>{{ readerCopy.comments }}</span></button>
+    <button data-ui="ghost" type="button" @click="openArticleShare"><TsIcon name="external" :size="20" /><span>{{ readerCopy.share }}</span></button>
   </nav>
   <Teleport to="body">
     <nav v-if="article && !loading" class="article-quick-nav" :aria-label="replyLabels.navigation">

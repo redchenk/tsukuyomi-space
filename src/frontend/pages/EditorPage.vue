@@ -1,5 +1,6 @@
 <script setup>
 import { useModalDialog } from '../composables/useModalDialog';
+import TsIcon from '../components/TsIcon.vue';
 import UploadProgress from '../components/UploadProgress.vue';
 import { useUploadProgress } from '../composables/useUploadProgress';
 
@@ -567,7 +568,7 @@ watch(currentArticleId, initEditor);
 <template>
   <main data-ui-layout="workspace" class="page editor-page" :aria-busy="editor.loading || editor.submitting">
     <div class="editor-container">
-      <header class="editor-header">
+      <header class="editor-header ui-heading">
         <h1 class="section-title ui-page-title">{{ t.editorTitle }}</h1>
         <p class="section-subtitle">{{ t.editorSubtitle }}</p>
       </header>
@@ -582,22 +583,28 @@ watch(currentArticleId, initEditor);
       <div v-else-if="editor.loadError" class="editor-status error" role="alert">{{ editor.loadError }}</div>
 
       <form v-field-validation v-else class="editor-form" :aria-busy="editor.submitting" @submit.prevent="handleEditorSubmit">
-        <div v-if="editor.message" class="form-message" :class="editor.messageType">{{ editor.message }}</div>
+        <div v-if="editor.message" class="form-message" :class="editor.messageType" role="status">{{ editor.message }}</div>
 
         <div class="form-group ui-field-group">
-          <label>{{ t.editorFieldCover }}</label>
+          <div class="editor-cover-heading">
+            <label for="editorCover">{{ t.editorFieldCover }}</label>
+            <button class="editor-asset-library-btn" data-ui="quiet" type="button" :disabled="coverPreparation.state.active || editor.submitting" @click="openAssetPicker('cover')"><TsIcon name="image" :size="17" />从附件库选择封面</button>
+          </div>
           <UploadProgress :state="coverPreparation.state" @dismiss="coverPreparation.clear" />
           <div class="editor-cover-upload" :class="{ 'has-image': editor.coverImageBase64 }">
             <input
               ref="editorCoverInput"
+              id="editorCover"
+              aria-describedby="editorCoverHint"
               type="file"
               accept="image/*"
               :disabled="coverPreparation.state.active || editor.submitting"
               @change="handleEditorCoverUpload"
             >
             <div>
+              <TsIcon v-if="!editor.coverImageBase64" name="upload" :size="24" />
               <strong>{{ t.editorCoverPick }}</strong>
-              <div class="help-text">{{ t.editorCoverHint }}</div>
+              <div id="editorCoverHint" class="help-text">{{ t.editorCoverHint }}</div>
             </div>
             <img
               v-if="editor.coverImageBase64"
@@ -615,7 +622,6 @@ watch(currentArticleId, initEditor);
               {{ t.editorRemove }}
             </button>
           </div>
-          <button class="ghost-btn editor-asset-library-btn" type="button" :disabled="coverPreparation.state.active || editor.submitting" @click="openAssetPicker('cover')">从附件库选择封面</button>
         </div>
 
         <div class="form-group ui-field-group">
@@ -665,25 +671,25 @@ watch(currentArticleId, initEditor);
             </div>
           </div>
           <div class="markdown-toolbar" role="group" aria-label="Markdown toolbar">
-            <button type="button" class="ghost-btn" title="Heading 2" @click="insertMarkdownTemplate('h2')">H2</button>
-            <button type="button" class="ghost-btn" title="Heading 3" @click="insertMarkdownTemplate('h3')">H3</button>
-            <button type="button" class="ghost-btn" aria-label="Bold" title="Ctrl / ⌘ + B" @click="insertMarkdownTemplate('bold')"><strong>B</strong></button>
-            <button type="button" class="ghost-btn" aria-label="Italic" title="Ctrl / ⌘ + I" @click="insertMarkdownTemplate('italic')"><em>I</em></button>
-            <button type="button" class="ghost-btn" :aria-label="copy.strike" @click="insertMarkdownTemplate('strike')"><s>S</s></button>
-            <button type="button" class="ghost-btn" @click="insertMarkdownTemplate('mark')">{{ copy.mark }}</button>
-            <button type="button" class="ghost-btn" @click="insertMarkdownTemplate('spoiler')">{{ copy.spoiler }}</button>
-            <button type="button" class="ghost-btn" aria-label="Quote" @click="insertMarkdownTemplate('quote')">“”</button>
-            <button type="button" class="ghost-btn" aria-label="Bullet list" @click="insertMarkdownTemplate('list')">• List</button>
-            <button type="button" class="ghost-btn" aria-label="Ordered list" @click="insertMarkdownTemplate('ordered')">1. List</button>
-            <button type="button" class="ghost-btn" aria-label="Inline code" @click="insertMarkdownTemplate('code')">{ }</button>
-            <button type="button" class="ghost-btn" title="Ctrl / ⌘ + K" @click="insertMarkdownTemplate('link')">Link</button>
-            <button type="button" class="ghost-btn" aria-label="Horizontal rule" @click="insertMarkdownTemplate('hr')">—</button>
+            <button type="button" data-ui="quiet" title="Heading 2" @click="insertMarkdownTemplate('h2')">H2</button>
+            <button type="button" data-ui="quiet" title="Heading 3" @click="insertMarkdownTemplate('h3')">H3</button>
+            <button type="button" data-ui="quiet" aria-label="Bold" title="Ctrl / ⌘ + B" @click="insertMarkdownTemplate('bold')"><strong>B</strong></button>
+            <button type="button" data-ui="quiet" aria-label="Italic" title="Ctrl / ⌘ + I" @click="insertMarkdownTemplate('italic')"><em>I</em></button>
+            <button type="button" data-ui="quiet" :aria-label="copy.strike" @click="insertMarkdownTemplate('strike')"><s>S</s></button>
+            <button type="button" data-ui="quiet" @click="insertMarkdownTemplate('mark')">{{ copy.mark }}</button>
+            <button type="button" data-ui="quiet" @click="insertMarkdownTemplate('spoiler')">{{ copy.spoiler }}</button>
+            <button type="button" data-ui="quiet" aria-label="Quote" @click="insertMarkdownTemplate('quote')">“”</button>
+            <button type="button" data-ui="quiet" aria-label="Bullet list" @click="insertMarkdownTemplate('list')">• List</button>
+            <button type="button" data-ui="quiet" aria-label="Ordered list" @click="insertMarkdownTemplate('ordered')">1. List</button>
+            <button type="button" data-ui="quiet" aria-label="Inline code" @click="insertMarkdownTemplate('code')">{ }</button>
+            <button type="button" data-ui="quiet" title="Ctrl / ⌘ + K" @click="insertMarkdownTemplate('link')">Link</button>
+            <button type="button" data-ui="quiet" aria-label="Horizontal rule" @click="insertMarkdownTemplate('hr')">—</button>
             <select class="markdown-insert-select" :aria-label="copy.insert" @change="insertSelectedSnippet">
               <option value="">{{ copy.insert }}</option>
               <option v-for="snippet in snippets" :key="snippet.id" :value="snippet.id">{{ snippet.label }}</option>
             </select>
-            <button type="button" class="ghost-btn" @click="insertRichEmbed('media')">{{ english ? 'Media card' : '媒体卡片' }}</button>
-            <button type="button" class="ghost-btn" @click="insertRichEmbed('iframe')">iframe</button>
+            <button type="button" data-ui="quiet" @click="insertRichEmbed('media')">{{ english ? 'Media card' : '媒体卡片' }}</button>
+            <button type="button" data-ui="quiet" @click="insertRichEmbed('iframe')">iframe</button>
             <button type="button" class="primary-btn markdown-image-btn" @click="openAssetPicker('body')">{{ copy.attachment }}</button>
           </div>
           <div class="editor-panes">
@@ -746,7 +752,7 @@ watch(currentArticleId, initEditor);
                 v-for="asset in editor.assetPicker.assets"
                 :key="asset.id"
                 type="button"
-                class="editor-asset-card"
+                class="editor-asset-card" data-ui-shape="card"
                 :aria-label="`选择附件：${assetDisplayName(asset)}`"
                 :title="assetDisplayName(asset)"
                 @click="useAsset(asset)"

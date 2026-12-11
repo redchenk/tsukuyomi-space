@@ -348,20 +348,35 @@ html[data-theme="dark"] .game-rank-state[role="alert"] {
 
 .game-loading {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0;
   z-index: 3;
-  height: 2px;
+  display: grid;
+  place-content: center;
+  gap: .75rem;
+  padding: 1rem;
+  text-align: center;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: var(--ui-control-type);
   overflow: hidden;
   pointer-events: none;
 }
 
 .game-loading span {
   display: block;
+  justify-self: center;
+  width: min(8rem, 55vw);
+  height: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.game-loading span::after {
+  content: "";
+  display: block;
   width: 42%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, var(--ts-accent), var(--ts-cyan), transparent);
+  background: var(--accent);
   animation: game-loading-slide 1.05s ease-in-out infinite;
-  will-change: transform;
 }
 
 .game-error {
@@ -374,10 +389,10 @@ html[data-theme="dark"] .game-rank-state[role="alert"] {
   gap: 0.75rem;
   min-height: 48px;
   padding: 0.6rem 1rem;
-  border: 1px solid rgba(244, 63, 94, 0.42);
-  border-radius: 12px;
-  color: #ffd7df;
-  background: rgba(65, 21, 32, 0.94);
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  color: var(--danger);
+  background: var(--surface);
 }
 
 .game-error button {
@@ -414,7 +429,7 @@ html[data-theme="dark"] .game-rank-state[role="alert"] {
 @media (max-width: 860px) {
   .game-page {
     align-content: start;
-    padding-top: calc(5.65rem + env(safe-area-inset-top));
+    padding-top: var(--ui-page-start);
     padding-right: 1rem;
     padding-bottom: calc(6.6rem + env(safe-area-inset-bottom));
   }
@@ -485,12 +500,9 @@ html[data-theme="dark"] .game-rank-state[role="alert"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .game-loading span {
-    animation-duration: 1.8s;
-  }
-
-  .game-rank-loading span {
-    animation-duration: 1.8s;
+  .game-loading span::after, .game-rank-loading span {
+    width: 100%;
+    animation: none;
   }
 }
 

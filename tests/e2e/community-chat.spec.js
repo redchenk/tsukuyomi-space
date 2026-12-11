@@ -62,7 +62,7 @@ test('two sessions exchange channel messages, quotes and withdrawals in real tim
     await page.locator('.mc-compose textarea').fill('草稿');
     if (compact) await page.locator('.mc-picker').click();
     await page.locator('.mc-channels button').filter({hasText:'技术交流'}).click();
-    await expect(page.locator('.mc-heading h2')).toContainText('技术交流');
+    await expect(page.locator('.mc-heading').getByRole('heading', { level: compact ? 1 : 2 })).toContainText('技术交流');
     await expect(page.locator('.mc-compose textarea')).toHaveValue('');
     if (compact) await page.locator('.mc-picker').click();
     await page.locator('.mc-channels button').filter({hasText:'创作交流'}).click();

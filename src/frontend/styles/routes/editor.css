@@ -1,7 +1,74 @@
 @import url("../../../../assets/css/vue/pages/editor.css") layer(pages);
 
 @layer pages {
-.editor-asset-backdrop { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border: 0; border-radius: 0; }
-.editor-asset-backdrop:not([open]) { display: none; }
-.editor-asset-modal { max-width: 100%; max-height: 100%; }
+  .editor-asset-backdrop { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  .editor-asset-backdrop:not([open]) { display: none; }
+  .editor-asset-modal { max-width: 100%; max-height: 100%; }
+
+  .editor-header {
+    text-align: start;
+    margin-bottom: var(--ui-stack);
+  }
+  .editor-header .section-subtitle { margin-top: 0; }
+  .editor-form {
+    border-radius: var(--r-media);
+    background: var(--surface);
+    box-shadow: var(--pages-shadow);
+    backdrop-filter: none;
+  }
+  .editor-form .form-group { margin-bottom: var(--ui-stack); gap: var(--ui-gap); }
+  .editor-form :is(label, .help-text, .editor-excerpt-heading, .editor-asset-library-btn) { margin: 0; }
+  .editor-cover-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-gap);
+  }
+  .editor-cover-upload {
+    display: grid;
+    place-items: center;
+    min-block-size: 8.5rem;
+    padding: var(--ui-stack);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--r-control);
+    background: var(--paper);
+    transition: background-color var(--ui-transition-time), border-color var(--ui-transition-time);
+  }
+  .editor-cover-upload .ts-icon { display: block; margin: 0 auto var(--ui-gap); color: var(--accent); }
+  .editor-cover-upload strong { color: var(--ink); font-weight: 600; }
+  .editor-cover-upload .help-text { margin-top: var(--ui-unit); }
+  .editor-cover-upload input[type=file] { height: 100%; }
+  .editor-cover-upload:has(:disabled) input { cursor: wait; }
+  .editor-cover-upload:hover { background: var(--paper); border-color: var(--line-strong); }
+  @media (hover: hover) {
+    .editor-cover-upload:has(input:enabled:hover) { background: var(--paper-tint); border-color: var(--accent); }
+  }
+  .editor-cover-upload:has(input:focus-visible),
+  .editor-panes:has(#editorContent:focus-visible),
+  .editor-form .markdown-insert-select:focus-visible {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: 2px;
+  }
+  .editor-workbench .markdown-toolbar {
+    gap: var(--ui-unit);
+    border-radius: var(--r-control) var(--r-control) 0 0;
+    background: var(--paper);
+    scroll-padding-inline: var(--ui-gap);
+  }
+  .editor-workbench .markdown-insert-select { border-color: var(--line-strong); }
+  .editor-workbench .editor-preview-empty { text-align: center; text-wrap: pretty; }
+  .editor-workbench #editorContent { font-size: inherit; line-height: 1.75; }
+  .editor-workbench .editor-writing-status { font-size: var(--ui-control-type); }
+  .editor-writing-status > :last-child { font-variant-numeric: tabular-nums; }
+  @media (max-width: 860px) {
+    .editor-cover-heading { gap: var(--ui-unit); }
+    .editor-cover-heading label { font-size: var(--ui-control-type); }
+    .editor-form .form-row { gap: 0; }
+    .editor-workbench :is(#editorContent, .editor-markdown-preview) {
+      padding-inline: .875rem;
+      scroll-margin-block: 5rem;
+    }
+    .editor-workbench .markdown-toolbar { overscroll-behavior-inline: contain; }
+  }
 }

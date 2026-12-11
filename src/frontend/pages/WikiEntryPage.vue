@@ -93,12 +93,14 @@ function applyEntrySeo() {
   });
 }
 
+const mobileContents = ref(null);
 function scrollToSection(id, event) {
+  if (mobileContents.value) mobileContents.value.open = false;
   event?.preventDefault();
   const target = document.getElementById(id);
   if (!target) return;
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  window.history.replaceState(null, '', `#${id}`);
+  window.history.replaceState(window.history.state, '', `#${id}`);
   target.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
   nextTick(() => target.focus({ preventScroll: true }));
 }
@@ -179,6 +181,9 @@ onUnmounted(() => document.body.classList.remove('wiki-entry-open'));
       </header>
 
       <div class="wiki-entry-layout" :class="{ 'wiki-entry-layout-source': entry.sourceArticle }">
+        <details ref="mobileContents" class="wiki-mobile-contents"><summary>本页目录</summary>
+          <nav aria-label="词条章节"><a v-for="link in sectionLinks" :key="link.id" :href="'#' + link.id" @click="scrollToSection(link.id, $event)">{{ $ui(link.label) }}</a></nav>
+        </details>
         <aside class="wiki-entry-toc" data-material="sidebar">
           <strong>本页目录</strong>
           <nav aria-label="词条目录">

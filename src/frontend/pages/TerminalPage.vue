@@ -1,6 +1,6 @@
 <script setup>
 import GrowthReportPanel from '../components/GrowthReportPanel.vue';
-import { computed, onMounted, onUnmounted, reactive, watch } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { apiFetch, noStoreUrl, saveUserSession, getSession, clearSession } from '../api/client';
 import TsIcon from '../components/TsIcon.vue';
 import NoticeMarkdown from '../components/NoticeMarkdown.vue';
@@ -884,6 +884,27 @@ onMounted(() => {
   verifySession();
 });
 
+// Dashboard shortcuts can select a tab outside the horizontal navigation viewport.
+const panelNav = ref(null);
+function revealActivePanel() {
+  const nav = panelNav.value;
+  if (!nav || nav.scrollWidth <= nav.clientWidth) return;
+  const active = nav.querySelector('[aria-current="page"]');
+  if (!active) return;
+  const bounds = nav.getBoundingClientRect();
+  const item = active.getBoundingClientRect();
+  if (item.left < bounds.left || item.right > bounds.right) {
+    nav.scrollLeft += (item.left + item.right - bounds.left - bounds.right) / 2;
+  }
+}
+watch(() => terminal.activePanel, revealActivePanel, { flush: 'post' });
+watch(panelNav, (nav, previous, onCleanup) => {
+  if (!nav || typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(revealActivePanel);
+  observer.observe(nav);
+  onCleanup(() => observer.disconnect());
+});
+
 watch(() => terminal.userSearch, () => {
   terminal.userPage = 1;
   scheduleUserLoad(250);
@@ -949,7 +970,7 @@ onUnmounted(() => {
           <h1 class="ui-page-title">数据终端</h1>
           <p>管理员安全工作区</p>
         </div>
-        <div v-if="terminal.loginMessage" class="form-message error">{{ terminal.loginMessage }}</div>
+        <div v-if="terminal.loginMessage" class="form-message error" role="alert">{{ terminal.loginMessage }}</div>
         <label>管理员账号<input name="terminal-login-username" v-model="terminal.login.username" autocomplete="username" required></label>
         <label>密码<input name="terminal-login-password" v-model="terminal.login.password" type="password" autocomplete="current-password" required></label>
         <button class="primary-btn" type="submit" :disabled="terminal.loading" :aria-busy="terminal.loading">{{ terminal.loading ? '连接中...' : '连接终端' }}</button>
@@ -979,7 +1000,7 @@ onUnmounted(() => {
       </header>
 
       <div class="terminal-layout" :class="{ 'terminal-layout-analytics': terminal.activePanel === 'analytics' }">
-        <aside class="terminal-sidebar">
+        <aside ref="panelNav" class="terminal-sidebar">
           <div class="terminal-sidebar-head">
             <strong>工作台</strong>
             <span>{{ visiblePanels.length }}</span>
@@ -1054,22 +1075,22 @@ onUnmounted(() => {
               </div>
             </div>
             <div class="terminal-cards">
-              <button data-ui-part="row" class="terminal-card terminal-stat-card" type="button" @click="loadPanel('articles')">
+              <button data-ui-part="row" data-ui-shape="card" class="terminal-card terminal-stat-card" type="button" @click="loadPanel('articles')">
                 <span class="terminal-stat-icon"><TsIcon name="fileText" :size="18" /></span>
                 <span class="terminal-stat-copy"><small>文章总数</small><strong>{{ terminal.stats.articles || 0 }}</strong></span>
                 <TsIcon class="terminal-stat-arrow" name="arrowRight" :size="16" />
               </button>
-              <button data-ui-part="row" class="terminal-card terminal-stat-card" type="button" @click="loadPanel('messages')">
+              <button data-ui-part="row" data-ui-shape="card" class="terminal-card terminal-stat-card" type="button" @click="loadPanel('messages')">
                 <span class="terminal-stat-icon warning"><TsIcon name="message" :size="18" /></span>
                 <span class="terminal-stat-copy"><small>待审留言</small><strong>{{ terminal.stats.pendingMessages || 0 }}</strong></span>
                 <TsIcon class="terminal-stat-arrow" name="arrowRight" :size="16" />
               </button>
-              <button data-ui-part="row" class="terminal-card terminal-stat-card" type="button" @click="loadPanel('analytics')">
+              <button data-ui-part="row" data-ui-shape="card" class="terminal-card terminal-stat-card" type="button" @click="loadPanel('analytics')">
                 <span class="terminal-stat-icon success"><TsIcon name="eye" :size="18" /></span>
                 <span class="terminal-stat-copy"><small>今日访问</small><strong>{{ terminal.stats.todayViews || 0 }}</strong></span>
                 <TsIcon class="terminal-stat-arrow" name="arrowRight" :size="16" />
               </button>
-              <button data-ui-part="row" class="terminal-card terminal-stat-card" type="button" @click="loadPanel('users')">
+              <button data-ui-part="row" data-ui-shape="card" class="terminal-card terminal-stat-card" type="button" @click="loadPanel('users')">
                 <span class="terminal-stat-icon purple"><TsIcon name="users" :size="18" /></span>
                 <span class="terminal-stat-copy"><small>用户总数</small><strong>{{ terminal.stats.users || 0 }}</strong></span>
                 <TsIcon class="terminal-stat-arrow" name="arrowRight" :size="16" />

@@ -15,8 +15,16 @@
 :root .site-header .header-account { anchor-name: --account-trigger; }
 :root .site-header .header-search {
   border-radius: var(--r-button);
-  border: 1px solid var(--shelf-rule);
+  border: 1px solid transparent;
   min-height: 44px;
+  transition: background-color var(--ui-transition-time);
+}
+:root .site-header:not(.on-hero) .header-search:is(:focus-visible, [aria-expanded="true"]) {
+  background: var(--soft);
+}
+@media (hover: hover) and (pointer: fine) {
+  :root .site-header:not(.on-hero) .header-search:hover { background: var(--soft); }
+  :root .site-header.on-hero .header-search:hover { background: rgb(255 255 255 / 16%); }
 }
 :root .site-header .header-search kbd {
   padding: 2px 4px;
@@ -304,16 +312,28 @@
 :root .shelf-field, :root :is(.wiki-mobile-search, .wiki-quick-search) > input[type="search"] {
   min-inline-size: 0;
   border: 1px solid var(--shelf-rule);
-  border-bottom: 2px solid var(--muted);
+  transition: border-color var(--ui-transition-time), background-color var(--ui-transition-time);
   border-radius: var(--r-control);
   background-color: var(--surface);
 }
 :root .shelf-field:focus-within, :root :is(.wiki-mobile-search,.wiki-quick-search) > input[type="search"]:focus-visible {
-  border-bottom-color: var(--shelf-mark);
+  border-color: var(--shelf-mark);
   outline: 2px solid var(--shelf-mark);
   outline-offset: 2px;
 }
-:root .shelf-field input[type="search"] { min-inline-size: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: 0; }
+:root .shelf-field {
+  padding-inline: .875rem .75rem;
+  min-block-size: var(--ui-touch);
+  color: var(--muted);
+}
+:root .shelf-field:has(> button) { padding-inline-end: .125rem; }
+@media (hover: hover) and (pointer: fine) {
+  :root .shelf-field:hover:not(:focus-within) { border-color: var(--muted); }
+}
+@media (max-width: 680px), (pointer: coarse) {
+  :root .shelf-field input[type="search"] { font-size: 1rem; }
+}
+:root .shelf-field input[type="search"] { flex: 1 1 auto; min-inline-size: 0; color: var(--ink); border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .shelf-cover img { transition: filter 160ms ease-out; }
   .shelf-cover:is(:hover,:focus-visible) img { filter: saturate(1.12); }

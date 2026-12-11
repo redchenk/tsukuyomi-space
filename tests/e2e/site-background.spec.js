@@ -24,7 +24,7 @@ test('login and public pages share Sakura artwork; Access and Room keep their ow
     expect((await background(page)).image).toMatch(/moonwhite-lake|moonlit-shrine/);
   }
   await page.goto('/'); await expect(page.locator('.site-background-shell')).toHaveCount(0);
-  await expect(page.locator('.access-film-poster')).toBeVisible();
+  await expect(page.locator('.access-poster')).toBeVisible();
   await page.locator('.access-enter').click(); await expect(page).toHaveURL(/\/hub$/);
   await page.goto('/room'); await expect(page.locator('.room-shell')).toBeVisible();
   await expect(page.locator('.site-background-shell')).toHaveCount(0);

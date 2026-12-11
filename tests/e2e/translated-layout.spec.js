@@ -43,23 +43,26 @@ async function expectTextContained(locator) {
 
 test('translated pixel toolbar keeps document controls and every action reachable', async ({ page }) => {
   await open(page, '/pixel');
-  await expect(page.locator('.pw-document-actions .primary-btn')).toHaveText('Publish artwork');
+  await expect(page.locator('.ps-bar-actions [data-ui="primary"]')).toHaveText('Publish');
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
-    const geometry = await page.locator('.pw-document').evaluate(header => {
+    const geometry = await page.locator('.ps-bar').evaluate(header => {
       const bounds = header.getBoundingClientRect();
-      const name = header.querySelector('.pw-document-name').getBoundingClientRect();
-      const actions = [...header.querySelector('.pw-document-actions').children].map(e => e.getBoundingClientRect());
+      // Compact screens keep the document in the bar. Desktop uses a tab beneath it.
+      const name = document.querySelector('.ps-doc-button').offsetWidth
+        ? header.querySelector('.ps-doc-button').getBoundingClientRect()
+        : document.querySelector('.ps-doc-tab').getBoundingClientRect();
+      const actions = [...header.querySelector('.ps-bar-actions').children].map(e => e.getBoundingClientRect()).filter(r => r.width);
       return {
         nameWidth: name.width,
         contained: actions.every(r => r.left >= bounds.left && r.right <= bounds.right && r.bottom <= bounds.bottom),
-        separated: actions.every(r => r.left >= name.right || r.top >= name.bottom),
+        separated: actions.every(r => r.left >= name.right || r.top >= name.bottom || r.bottom <= name.top),
       };
     });
     expect(geometry.nameWidth, `document name at ${width}`).toBeGreaterThan(100);
     expect(geometry.contained, `actions at ${width}`).toBe(true);
     expect(geometry.separated, `document/action overlap at ${width}`).toBe(true);
-    await expectTextContained(page.locator('.pw-document-actions > *'));
+    await expectTextContained(page.locator('.ps-bar-actions > *'));
   }
 });
 

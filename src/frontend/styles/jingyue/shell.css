@@ -13,7 +13,7 @@
 .site-brand { display: flex; align-items: center; flex-shrink: 0; gap: 11px; font-family: 'Songti SC', 'Noto Serif SC', Georgia, serif; font-size: 22px; font-weight: 600; letter-spacing: .08em; }
 .site-brand img { border-radius: 50%; }
 .desktop-nav { display: flex; align-items: center; gap: 26px; font-size: 14px; font-weight: 500; height: 100%; }
-.desktop-nav > :is(a, button) { display: flex; align-items: center; gap: 5px; height: 100%; padding: 0; position: relative; white-space: nowrap; }
+.desktop-nav > :is(a, button) { display: flex; align-items: center; gap: 5px; height: var(--ui-touch); padding: 0; position: relative; white-space: nowrap; }
 .nav-chatroom-label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--r-pill); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .on-hero .nav-chatroom-label { color: inherit; background: transparent; padding-inline: 0; }
 .hub-shell .desktop-nav > :is(a, button) {
@@ -29,8 +29,14 @@
 .on-hero .desktop-nav > :is(a, button):is(:hover, :focus-visible, [aria-expanded='true']) {
   background: rgb(255 255 255 / 16%);
 }
-.desktop-nav [aria-current='page']::after { content: ''; position: absolute; height: 2px; background: var(--accent); inset: auto 0 14px; }
-.desktop-nav a:hover, .desktop-nav button:hover { text-decoration: underline; text-underline-offset: .3em; }
+.desktop-nav [aria-current='page']::after { content: ''; position: absolute; height: 2px; background: var(--accent); inset: auto 0 0; }
+@media (hover: hover) and (pointer: fine) {
+  .site-header:not(.on-hero) .desktop-nav > :is(a, button):hover { color: var(--accent-ink); }
+  .desktop-nav > :is(a, button):not([aria-current]):hover { text-decoration: underline; text-underline-offset: .38em; }
+}
+.site-header.on-hero :focus-visible { outline-color: var(--art-moon); }
+.site-header .site-brand { min-block-size: var(--ui-touch); }
+.site-header .site-brand:focus-visible { border-radius: var(--r-control); }
 .header-actions { margin-left: auto; display: flex; align-items: center; gap: 5px; }
 .header-download { display: none; }
 .header-download[aria-current='page'] { color: var(--accent); }
@@ -125,6 +131,7 @@
 
 @media (max-width: 600px) {
   .site-header { gap: 8px; }
+  .site-header .site-brand { gap: .375rem; font-size: 1.125rem; letter-spacing: .04em; }
   .header-actions :is(.site-tool-button, .header-search) { width: 36px; height: 44px; padding: 0; flex-shrink: 0; justify-content: center; }
   .site-footer { padding-top: 24px; }
   .footer-top { padding-bottom: 20px; }
@@ -145,7 +152,7 @@
 
 @media (min-width: 1081px) and (max-width: 1500px) {
   .site-header { padding-inline: clamp(16px, 2vw, 30px); gap: 12px; }
-  .desktop-nav { gap: 12px; }
+  .desktop-nav { gap: clamp(12px, 1.45vw, 22px); }
 }
 @media (min-width: 1081px) and (max-width: 1220px) {
   .desktop-nav { gap: 8px; }

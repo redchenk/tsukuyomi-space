@@ -164,13 +164,17 @@ function go(path) {
     <div class="reality-container">
       <section class="reality-hero">
         <div class="reality-hero-kicker">{{ t.realityEyebrow }}</div>
-        <nav style="display:flex;flex-wrap:wrap;gap:16px;margin-block:16px"><RouterLink to="/privacy">隐私政策 / Privacy</RouterLink><RouterLink to="/delete-account">申请注销账号 / Delete account</RouterLink></nav><h1 class="ui-page-title">{{ t.realityTitle }}</h1>
+        <h1 class="ui-page-title">{{ t.realityTitle }}</h1>
         <p class="reality-hero-copy">{{ t.realitySubtitle }}</p>
         <div class="reality-hero-actions">
           <a class="reality-btn" href="#contact">{{ t.realityContactTitle }}</a>
           <a class="reality-btn secondary" href="#support">{{ t.realitySupportTitle }}</a>
           <a class="reality-btn secondary" href="#privacy">{{ t.realityPrivacyTitle }}</a>
         </div>
+        <nav class="ui-actions" :aria-label="t.realityPrivacyTitle">
+          <RouterLink class="text-link" to="/privacy">隐私政策 / Privacy</RouterLink>
+          <RouterLink class="text-link" to="/delete-account">申请注销账号 / Delete account</RouterLink>
+        </nav>
       </section>
 
       <section id="contact" class="reality-section">

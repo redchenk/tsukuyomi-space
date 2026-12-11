@@ -414,7 +414,6 @@ styles/routes/arena.css | .ps-dialog-foot .ps-btn:not(.ps-btn-primary) | backgro
 styles/routes/arena.css | .ps-note-form .ps-btn | background:var(--ps-raised)
 styles/routes/arena.css | .ps-note-form .ps-btn | height:40px
 styles/routes/arena.css | .ps-note-form .ps-btn | min-height:44px
-styles/routes/arena.css | .ps-panel-head > button:first-child | border-radius:6px
 styles/routes/arena.css | .ps-panel-head > button:first-child | color:var(--ps-muted)
 styles/routes/arena.css | .ps-panel-head > button:first-child | font-weight:600
 styles/routes/arena.css | .ps-panel-head > button:first-child | font-weight:650
@@ -441,7 +440,6 @@ styles/routes/arena.css | .ps-sheet-tabs button[aria-selected="true"] | color:va
 styles/routes/arena.css | .ps-theme .arena-art-lightbox-actions .ps-btn | height:34px
 styles/routes/arena.css | .ps-theme .arena-art-lightbox-actions .ps-btn | height:42px
 styles/routes/arena.css | .ps-theme .arena-art-lightbox-actions .ps-btn:not(.ps-btn-primary) | background:var(--ps-raised)
-styles/routes/arena.css | .ps-theme .like-btn.liked | color:#ff5f73
 styles/routes/arena.css | :where(.ps-theme) :where(button, .ps-btn) | background:none
 styles/routes/arena.css | :where(.ps-theme) :where(button, .ps-btn) | border-radius:0
 styles/routes/arena.css | :where(.ps-theme) :where(button, .ps-btn) | border:0
@@ -648,8 +646,6 @@ styles/routes/hub.css | .hero-suggestions button | min-height:36px
 styles/routes/hub.css | .hero-suggestions button | padding:7px 12px
 styles/routes/hub.css | .hero-suggestions button:hover | background:rgb(255 255 255 / 20%)
 styles/routes/hub.css | .hero-suggestions button:hover | border-color:white
-styles/routes/hub.css | .home-section-heading .ghost-btn | font-size:13px
-styles/routes/hub.css | .home-section-heading .ghost-btn | padding:9px 14px
 styles/routes/payments.css | .payments-page .ghost-btn | min-height:44px
 styles/routes/payments.css | .payments-page .ghost-btn | white-space:normal
 styles/routes/payments.css | .payments-page .primary-btn | min-height:44px

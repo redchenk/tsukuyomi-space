@@ -15,7 +15,7 @@ const progressValue = computed(() => {
 </script>
 
 <template>
-  <div class="ts-status-loader" :class="{ compact, 'has-progress': progressValue !== null }" role="status" aria-live="polite" :aria-label="$ui(label)">
+  <div class="ts-status-loader" :class="{ compact, 'has-progress': progressValue !== null }" role="status" aria-live="polite" aria-atomic="true">
     <div
       class="ts-status-loader-progress"
       :class="{ indeterminate: progressValue === null }"
@@ -27,6 +27,6 @@ const progressValue = computed(() => {
     >
       <span :style="progressValue === null ? undefined : { width: `${progressValue}%` }"></span>
     </div>
-    <span class="ts-visually-hidden">{{ $ui(label) }}{{ detail ? `：${detail}` : '' }}{{ progressValue === null ? '' : `，${progressValue}%` }}</span>
+    <span class="ts-visually-hidden">{{ $ui(label) }} {{ detail ? $ui(detail) : '' }} {{ progressValue === null ? '' : `${progressValue}%` }}</span>
   </div>
 </template>

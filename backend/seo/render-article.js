@@ -505,9 +505,31 @@ function renderArticleSpaHtml(indexHtml, article) {
         .replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/i, () => `<script type="application/ld+json">${schema}</script>`);
 }
 
-function renderNotFoundHtml() {
+// Missing links must work before Vue loads, even without the frontend bundle.
+// All page text and destinations are static. Never echo an invalid URL or share key.
+function renderNotFoundHtml(kind = 'article') {
+    const pages = {
+        article: ['文章不存在', '这篇文章可能已经离开月读空间。', '/stage', '返回主舞台'],
+        pixel: ['没有找到这幅像素画', '作品可能已撤下，你可以继续浏览其他作品。', '/pixel', '返回像素画工坊'],
+        wiki: ['没有找到这个词条', '可以在百科总览中查找相关人物或设定。', '/wiki', '返回百科总览'],
+        profile: ['无法查看这个主页', '链接可能已失效，或这个主页暂时不可用。', '/plaza', '返回广场'],
+        share: ['无法打开这段对话', '分享链接可能不完整或已失效。', '/room', '进入房间']
+    };
+    const [title, description, href, label] = Object.hasOwn(pages, kind) ? pages[kind] : pages.article;
     return `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex,nofollow"><title>文章不存在 | 月读空间</title></head><body><main><h1>文章不存在</h1><p>这篇文章可能已经离开月读空间。</p><a href="/stage">返回主舞台</a></main></body></html>`;
+<html lang="zh-CN"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow"><title>${title} | 月读空间</title>
+<style>
+:root{color-scheme:light dark;--paper:#f7f9fc;--ink:#202b46;--muted:#626e84;--accent:#ac4d6d}
+@media(prefers-color-scheme:dark){:root{--paper:#151923;--ink:#edf0f7;--muted:#b5bccb;--accent:#e5a4bc}}
+body{display:grid;min-height:100vh;min-height:100svh;place-items:center;margin:0;background:var(--paper);color:var(--ink);font:1rem/1.75 system-ui,sans-serif}
+main{width:min(32rem,86%);padding-block:3rem}small{color:var(--accent);letter-spacing:.12em}
+h1{font:600 clamp(1.75rem,5vw,2.5rem)/1.35 "Songti SC",serif;margin:1rem 0 .5rem}p{color:var(--muted);margin:0 0 1.75rem}
+a{display:inline-flex;align-items:center;min-height:2.75rem;padding:0 1.25rem;border-radius:99rem;background:var(--ink);color:var(--paper);text-decoration:none}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}a:hover{text-decoration:underline;text-underline-offset:.25em}
+</style></head>
+<body><main><small>月读空间 · 404</small><h1>${title}</h1><p>${description}</p><a href="${href}">${label}</a></main></body></html>`;
 }
 
 module.exports = {

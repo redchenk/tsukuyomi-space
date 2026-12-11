@@ -21,8 +21,7 @@
   --ui-edge: var(--control-rim);
   --liquid-finish: radial-gradient(ellipse 56% 47% at var(--lens-x, 29%) -10%, var(--control-pearl), transparent 85%),
     linear-gradient(165deg, transparent 45%, color-mix(in srgb, var(--accent) 5%, transparent));
-  --liquid-depth: inset 0 1px 0 var(--control-pearl), inset 0 -1px 0 var(--control-shade),
-    0 2px 4px -2px var(--control-shade);
+  --liquid-depth: inset 0 1px 0 var(--control-pearl), 0 1px 2px -1px var(--control-shade);
   border-radius: var(--r-button);
   background-image: var(--liquid-finish);
   box-shadow: var(--liquid-depth);
@@ -34,7 +33,7 @@
 :root :is([data-ui="primary"], [data-ui="accent"], .primary-btn, .stage-new-btn):not([data-ui-part]) {
   --ui-bg: var(--control-ink);
   --ui-fg: var(--on-accent);
-  --ui-over: var(--ui-bg);
+  --ui-over: color-mix(in srgb, var(--ui-bg) 80%, var(--accent));
   --ui-edge: color-mix(in srgb, var(--ui-bg) 90%, var(--ink));
   --control-echo-color: var(--on-accent);
   --liquid-finish: radial-gradient(ellipse 46% 60% at var(--lens-x, 24%) -22%, rgb(255 255 255 / .26), transparent 83%),
@@ -45,6 +44,7 @@
 }
 :root [data-ui="accent"]:not([data-ui-part]) {
   --ui-bg: var(--accent-ink);
+  --ui-over: color-mix(in srgb, var(--accent-ink) 80%, var(--ink));
 }
 :root :is([data-ui="danger"], .danger-btn):not([data-ui-part]) {
   --ui-bg: var(--surface);
@@ -99,7 +99,11 @@ button[data-hit-area="parent"]::before { content: ''; position: absolute; inset:
     box-shadow: inset 0 2px 4px var(--control-shade);
   }
 }
-:root .ts-button[aria-busy="true"] { opacity: 1; border-style: dashed; }
+:root .ts-button[aria-busy="true"] { opacity: 1; }
+:root button:is([data-ui], .primary-btn, .ghost-btn):disabled:not([aria-busy="true"]) {
+  box-shadow: none;
+  background-image: none;
+}
 .ts-button[aria-busy="true"]::after {
   content: ''; position: absolute; bottom: 2px; left: calc(50% - 9px); width: 18px; height: 4px;
   background: radial-gradient(circle, currentColor 1.35px, transparent 1.65px) 0 50% / 6px 4px repeat-x;

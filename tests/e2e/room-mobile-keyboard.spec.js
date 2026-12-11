@@ -16,6 +16,8 @@ test('Room input remains above an overlay keyboard and composition never sends a
     // Recovery stays usable before the first-use dialog is allowed to open.
     await page.getByRole('button', { name: '先进入房间', exact: true }).click();
     await page.getByRole('button', { name: '稍后设置', exact: true }).click();
+    // The native dialog keeps the composer inert until the exit animation completes.
+    await expect(page.locator('.room-setup-dialog')).toHaveCount(0);
     await expect(page.locator('#loadingOverlay')).toHaveCount(0);
     const input = page.locator('#chatInput');
     await expect(input).toBeVisible();

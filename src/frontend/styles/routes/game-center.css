@@ -106,3 +106,16 @@
 }
 
 @media (prefers-reduced-motion: reduce) { .game-library .panel { transition: none; } }
+
+/* The companion can be wider than the margin around a centered board. */
+#gomoku-companion { min-width: 0; }
+#gomoku-companion:empty { display: none; }
+@media (max-width: 1500px) {
+  #gomoku-companion .site-pet-wrap {
+    position: relative; inset: auto; width: 100%; display: flex; align-items: flex-end;
+    gap: .75rem; z-index: auto;
+  }
+  #gomoku-companion .site-pet { width: clamp(3rem, 12vw, 5rem); flex: none; }
+  #gomoku-companion .site-pet-game-bubble { position: static; width: auto; flex: 1; min-width: 0; max-height: 40dvh; }
+  #gomoku-companion .site-pet-game-bubble::after { display: none; }
+}

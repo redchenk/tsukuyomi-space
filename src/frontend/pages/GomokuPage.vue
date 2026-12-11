@@ -208,6 +208,7 @@ onBeforeRouteLeave(() => { cancelTurn(); });
           <div class="gomoku-controls"><button class="ghost-btn" type="button" :disabled="!canUndo" @click="undo">{{ copy.undo }}</button><button class="ghost-btn" type="button" :disabled="!canPlay" @click="showHint">{{ copy.hint }}</button><button class="primary-btn" type="button" @click="requestRestart">{{ copy.newGame }}</button></div>
           <p class="gomoku-storage" :role="storageAvailable ? undefined : 'status'">{{ !storageAvailable ? copy.unsaved : resumed ? copy.resumed : copy.saved }}</p>
         </section>
+        <div id="gomoku-companion"></div>
         <div class="gomoku-options">
           <details class="gomoku-settings panel"><summary>{{ copy.settings }}</summary>
             <label for="gomoku-difficulty">{{ copy.difficulty }}</label><select id="gomoku-difficulty" v-model="nextDifficulty"><option value="casual">{{ copy.casual }}</option><option value="challenge">{{ copy.challenge }}</option></select>
