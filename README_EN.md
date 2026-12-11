@@ -192,16 +192,6 @@ The Room is evolving toward a personal Agent experience. Current capabilities in
 - The Room music card reads songs from the server's `/assets/music/` directory. These large files are deployed separately and are not committed to Git.
 - The weather card prioritizes the user's browser location and includes local weather in chat context.
 
-Room-related settings are primarily stored in the browser:
-
-- `roomLLMSettings`
-- `roomTTSSettings`
-- `roomMCPSettings`
-- `roomMemorySettings`
-- `roomKnowledgeSettings`
-- `roomMusicTrackIndex`
-- `roomMusicVolume`
-
 To connect from an HTTPS site to a local Ollama instance, allow local-network access in the browser, add the trusted origins to Ollama, and fully restart it:
 
 ```powershell

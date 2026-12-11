@@ -13,9 +13,7 @@ Room 保留现有模型、角色、聊天历史、长期记忆、TTS 和图片�
 
 Gemini 等服务继续使用现有 OpenAI 兼容入口。没有新增原生 Gemini 协议。协议按端点判断，OpenRouter 上的 Claude / MiniMax 不会因为模型名字切换成 Anthropic 请求。
 
-### Claude（Anthropic 官方 API）
-
-`api.anthropic.com/v1/messages` 走同一个 Messages 解码器，差异集中在 `shared/llm-protocol.cjs` 的 `messagesOptions` / `messagesHeaders`，直连、后端代理、日记、站点向导和设置页测试共用：
+## Claude（Anthropic 官方 API）
 
 - 不发送 `temperature` / `top_p`（当前 Claude 模型拒绝采样参数）；MiniMax 等兼容网关保持原有温度。运行时映射对官方 Claude 默认「不发送此参数」，需要时可手动改回。
 - 「推理强度」映射为 `output_config.effort`（low / medium / high），仅默认用于支持 effort 的模型（Opus 4.5+、Sonnet 4.6+、Haiku 5.5+、Fable）；Haiku 4.5、Sonnet 4.5 等旧模型默认不发送。Claude 默认会先思考，思考计入 `max_tokens`，因此一次性请求的上限不低于 16000。
@@ -36,8 +34,6 @@ Gemini 等服务继续使用现有 OpenAI 兼容入口。没有新增原生 Gemi
 云端向量检索、SQLite 备用检索和本地 IndexedDB 都排除当前轮的自动记忆，以及已经包含在短期历史中的轮次；用户手动编辑的独立记忆仍可参与。旧对话资料标记为 `completed_dialogue`，没有相关结果时返回空集合，不用最近的无关记忆填满上下文。
 
 同一轮重新生成只在浏览器内存中保留一份参考资料快照，固定时间、资料选择和工具预读结果。每次重试仍向当前账号的权威存储核验所选记忆 ID 与版本：删除的记录不再注入，编辑和事实纠正使用新版本；索引刷新不改变原始摘录。新消息、账号／记忆来源／模型及相关设置变化会重新检索，新增的其他记忆在下一轮参与。刷新页面不会保存提示词快照，恢复后依然执行轮次排除。校验失败不能拿旧缓存冒充成功读取。
-
-直连和后端代理共用采样参数策略：阿里云官方 Dashscope 端点上的 Qwen3.8 Flash / Max 使用 `temperature:0.6`，普通可见历史使用 `preserve_thinking:false`；当前轮工具接续时单独保留协议要求的 reasoning 字段。Kimi 沿用 `temperature:1`，已知 OpenAI 推理模型不发送不支持的温度参数，其他 Chat Completions 兼容线路沿用 `0.7`。不同时增加 `top_p`、seed 或回复长度限制。[Qwen 官方协议说明](https://www.alibabacloud.com/help/en/model-studio/qwen-api-via-openai-chat-completions)
 
 不按字面重合判定答非所问，也不自动缓存整段流式回复、调用额外收费模型或静默重发。提交时的 `expectedUserMessage` / `expectedAssistantMessage` 是防止并发覆盖的校验，不是语义判定。回归使用模拟模型验证实际请求、连续重生成、记忆编辑删除与刷新恢复，不将模拟服务结果当作真实模型每次回答正确的保证。
 
@@ -64,21 +60,6 @@ Gemini 等服务继续使用现有 OpenAI 兼容入口。没有新增原生 Gemi
 远程请求不携带网站 Cookie；鉴权头独立配置，不允许覆盖 Cookie、Origin、Host 或 MCP 会话头。不跟随重定向。HTTP 失败、RPC 错误、请求 ID 错配和工具 `isError` 分别拒绝。结果不明时不自动重新执行工具；404 会话失效后，下一次用户操作重新初始化。每次操作创建短会话，不持久化会话凭证、不轮询，也不宣称支持需要客户端采样 / elicitation 的服务器能力。
 
 Fushi 的 MCP 2.0 事件、OAuth、专属账号与审核流程保持独立，不能把本页标准 MCP 工具客户端当作 dot 唤醒或授权接口。
-
-## 验证与发布
-
-```sh
-npm run check:llm-agent
-npm run test:llm-agent
-npm test
-PW_CHANNEL=chrome npx playwright test tests/e2e/room-turn-context.spec.js tests/e2e/room-agent-protocol.spec.js tests/e2e/room-chat-reliability.spec.js --project=chromium
-npm run build:web
-npm run build:web:overseas
-```
-
-测试包括四种模型线路、碎片化 UTF-8 / 参数、usage 尾帧、Opaque reasoning / thinking 签名、截断与超大响应、响应正文停滞、错误 / 重复工具、超限和取消、JSON / SSE MCP 握手、RPC ID 不符、错误版本、stdio 提前退出和错误脱敏。浏览器测试验证「模型调用工具→结果回传→最终气泡→刷新恢复」和失败结果不泄露到历史。本次协议完整回归 703 项与 8 项浏览器测试通过，国内 / 海外构建通过；补建 emoji 分片另有 10 项本地记忆回归通过。测试使用模拟服务，不消耗用户 API 配额；真实服务仍须具有工具调用能力与适当 CORS / 网络配置。
-
-2026-10-06 轮次上下文修复验证：前端 312 项、记忆 31 项、协议与安全 58 项、API 274 项分别通过（各组含部分重叠安全用例），另有留言审核脚本与 23 项浏览器测试通过。浏览器覆盖移动／桌面、本地／账号记忆、连续重生成、删除记忆、降级读取、刷新恢复、图片预览、工具接续、流式阅读位置和日记记录。本次不重启记忆 worker，不修改索引或补建游标。
 
 部署不新增依赖、环境变量、数据迁移或常驻服务。前端在本地构建；服务端使用现有受限内存代码发布流程，保留所有 Live2D / 音乐 / 上传资源和无关本地修改。回滚使用该次 release state 的 `safe-release.py rollback --state ...`；本次没有数据库结构变更。历史记忆索引与分析仍由原 worker 分批执行，沿用 SQLite 游标、低内存暂停和 640 MiB slice 限制；本次修复了 UTF-16 分片切断 emoji 导致分词失败的问题，worker 短暂重载后按原游标继续；仅重新排入受此问题影响的失败任务，不重建现有索引。
 

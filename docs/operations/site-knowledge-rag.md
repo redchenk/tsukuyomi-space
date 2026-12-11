@@ -17,8 +17,6 @@ The worker compares full content SHA-256 revisions, scans incrementally, and rem
 - Server timeout: 650 ms. Browser retrieval deadline: 900 ms domestically, 2500 ms for the overseas origin to accommodate its existing cross-region API round trip. Timeout never blocks the LLM call indefinitely; ordinary small talk makes no retrieval request.
 - Cache: 128 entries/30 seconds; DB page cache: 2 MiB. At most five source chunks and 2000 source characters within Room's existing total context limit. Site-guide history and sources are bounded.
 
-This is bounded additional work, not a promise of zero latency. Retrieval quality and LLM grounding are separate: a correct retrieved source does not guarantee that every external model follows it.
-
 ## Initial offline index and evaluation
 
 Use the same pinned model manifest and Python dependencies as `backend/local-memory/requirements.txt`. Export public article fields only; pass `articleDocument(row)` and `staticDocuments()` from `backend/services/site-knowledge-corpus.js` to create the documents JSON. The prepare script validates model hashes, dimensions, token lengths, DB integrity and checkpoint completion.
@@ -37,8 +35,6 @@ Question rows contain `query`, `expected` (document ID, or null for no-answer), 
 3. Back up the environment file privately; add only `SITE_KNOWLEDGE_ENABLED=true`. Restart `tsukuyomi-memory-vector.service` and `tsukuyomi-memory-worker.service`. Reload only the existing API using `deploy/ecosystem.config.cjs --update-env`. Python services must be restarted explicitly; frontend/API deployment alone does not reload them.
 4. Check local socket `/knowledge/status`, publication/source URLs, both public origins, existing health/article routes, memory/CPU/oom counters and unchanged cohosted processes. Compare sampled pre/post latencies under a small bounded retrieval load. Verify worker incremental refresh and no pending initial embeddings.
 5. Fast rollback: set the flag false, reload API, restart the memory services. Public DB can remain dormant; account memory is untouched. For code rollback use the saved safe-release state, accounting for the intentionally changed environment file separately.
-
-Tests cover real sqlite-vec persistence, source changes/deletion, spoiler filtering, busy/failure fallback, context limits, source links after reload, and desktop/mobile integration (including saving the retrieval switch independently) with a mocked generation provider. Provider answer quality still depends on the user's chosen model.
 
 ## Initial verification, 2026-10-15
 

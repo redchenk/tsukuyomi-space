@@ -1,9 +1,5 @@
 # 留言、评论与回复审核
 
-广场留言、文章评论、回复以及用户编辑统一调用
-`backend/services/message-moderation.js`。普通文本直接发布；关键词和站外链接
-进入人工审核；活动标记、危险协议以及格式/长度无效的内容拒绝保存。
-
 外链识别对无协议的候选域名检查真实顶级域，避免把中文句号连接的普通句子或
 颜文字转换成 Punycode 后误报。`backend/data/domain-tlds.json` 是
 [IANA 根区顶级域列表](https://data.iana.org/TLD/tlds-alpha-by-domain.txt) 的本地快照，
@@ -19,10 +15,6 @@
 旧记录没有历史原因快照，因此此处明确标注“按当前审核规则说明”，不把重新计算
 当作历史审核记录，也不自动发布旧的待审内容。用户修改后会重新审核；管理员的
 人工确认、外链确认和并发审核保护仍按原流程执行。
-
-验证：`tests/message-moderation.test.js` 覆盖真实接口及用户提供的假期原文；
-`tests/e2e/message-moderation-feedback.spec.js` 覆盖手机端发布、拒绝保留草稿、
-留言/评论/回复原因、用户中心回读和编辑后重审。
 
 ## 管理员审核邮件提醒
 

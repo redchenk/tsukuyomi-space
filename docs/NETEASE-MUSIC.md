@@ -41,8 +41,6 @@
 
 ## 验证、上线与回滚
 
-运行 `npm run check:music`、`npm run test:music`、`npm run build:web` 与 `npm run build:web:overseas`。浏览器回归：`npx playwright test tests/e2e/netease-music.spec.js --project=chromium`。隔离用例覆盖加密持久化、身份隔离、到期与撤销、取消登录竞态、重复查询、可信 Origin、错误／超大／分段 JSON、响应正文停滞、受限歌曲、试听和关闭轮询。浏览器用本地模拟账号与 WAV 音频验证 QR 图像、搜索、歌单、实际 Audio 播放和固定曲目回退，不代表真实账号授权验收。
-
 服务器的真实上游验收可生成二维码、查看未扫码状态、搜索并取得公开歌曲的 HTTPS 地址，不需要真实账号。完整个人歌单／会员权限仍需用户在自己的网易云 App 中扫描授权；不可使用他人的密码或 Cookie 代验。
 
 按 `deploy/safe-release.py` 仅发布代码和本地编译产物，不变更现有 Live2D、音乐、上传资源、数据库或服务内存限制。无需安装依赖或数据库迁移。回滚使用此次发布的 safe-release 状态恢复前一版代码；新独立的加密会话库留在 DATA_DIR，旧版忽略它。需要紧急关闭网易云功能时可由管理员设置上述开关；不要删除旧音乐资源。

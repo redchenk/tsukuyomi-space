@@ -26,100 +26,7 @@ Wiki 是原站视觉体系下的一组 Vue 3 页面，不需要数据库，也�
 | 角色 | `/wiki/characters/kaguya`、`iroha`、`yachiyo`、`akira`、`rai`、`noi`、`roka`、`mami`、`fushi`、`doge`、`otako`、`terukoto` |
 | 名词 | `/wiki/terms/tsukuyomi`、`yachiyo-cup`、`kassen`、`black-onyx`、`remember`、`reply`、`taketori` |
 
-## 2. 代码结构
-
-| 路径 | 作用 |
-| --- | --- |
-| `src/frontend/pages/WikiPage.vue` | Wiki 总览页、角色筛选、剧透、词条速览等交互 |
-| `src/frontend/pages/WikiEntryPage.vue` | 角色和名词共用的二级页面 |
-| `src/frontend/components/KaguyaSourceArticle.vue` | 长条目源文件加载与渲染适配 |
-| `src/frontend/data/cosmicKaguyaWiki.js` | 总览页资料、角色、词条、音乐、时间线等数据 |
-| `src/frontend/data/cosmicKaguyaWikiEntries.js` | 二级页资料、图片形态、萌娘百科链接与条目结构 |
-| `src/frontend/data/sourceMediaAssets.js` | 中文源文件名到安全静态资源名的映射表 |
-| `src/frontend/data/wiki-sources/*.mediawiki` | 8 个主要角色的长条目源内容 |
-| `src/frontend/utils/mediaWikiArticle.js` | MediaWiki 子集解析、站内链接、黑幕和图片槽渲染 |
-| `assets/css/vue/pages/wiki.css` | 总览页样式及响应式规则 |
-| `assets/css/vue/pages/wiki-entry.css` | 二级页样式、图文环绕、图片槽和响应式规则 |
-| `src/frontend/styles/routes/wiki.css` | 按路由懒加载两组 Wiki 样式 |
-| `assets/images/wiki/content/` | 正文插图，文件名固定为 `source-001.webp` 至 `source-059.webp` |
-| `assets/images/wiki/entries/characters/` | 角色主图、现实/月读形态图 |
-| `assets/images/wiki/entries/terms/` | 名词主图 |
-| `assets/images/wiki/` | Wiki 头图、背景等公共素材 |
-| `tests/frontend-wiki.test.js` | 路由、数据、素材映射和交付边界的静态回归测试 |
-| `tests/e2e/wiki-page.spec.js` | 桌面端、二级页和移动端的真实浏览器测试 |
-
-### 页面数据流
-
-```text
-cosmicKaguyaWiki.js ───────────────> WikiPage.vue
-cosmicKaguyaWikiEntries.js ────────> WikiEntryPage.vue
-wiki-sources/*.mediawiki ──────────> KaguyaSourceArticle.vue
-sourceMediaAssets.js ──────────────> mediaWikiArticle.js ──> 正文图片槽
-```
-
-解析器只实现当前内容需要的 MediaWiki 子集，不是通用 MediaWiki 引擎。加入新模板或复杂表格前，应先为解析器补测试。
-
-## 3. 原项目集成点
-
-为了让独立 Wiki 能被原站访问，以下原项目文件存在小范围集成修改。交付给原作者时必须单独合并这些位置：
-
-| 原项目文件 | 必要修改 |
-| --- | --- |
-| `src/frontend/router/index.js` | 懒加载两个 Wiki 页面，并注册总览、角色、名词三组路由 |
-| `src/frontend/layouts/AppShell.vue` | 在统一侧栏中增加显示名为 `Wiki` 的入口，并让三个 Wiki 路由共享激活状态 |
-| `backend/middleware/static.js` | 把 `/wiki` 加入站点地图，并把 `/wiki/characters/*`、`/wiki/terms/*` 纳入生产 SPA 回退 |
-| `package.json` | 在 `test:frontend` 中加入 `tests/frontend-wiki.test.js`；没有增加依赖 |
-| `README.md` | 只增加本独立说明的入口链接 |
-
-Wiki 功能没有修改数据库、迁移、认证、用户数据、部署密钥或 API 协议。
-
 ## 4. 素材映射规则
-
-### 4.1 正文插图
-
-正文源文件仍保留中文图片名，例如：
-
-```mediawiki
-[[File:辉夜姬-两根牙刷.webp|thumb|说明文字]]
-```
-
-浏览器实际请求使用安全的连续文件名：
-
-```text
-/assets/images/wiki/content/source-039.webp
-```
-
-两者由 `src/frontend/data/sourceMediaAssets.js` 按数组顺序映射。维护时务必遵守：
-
-1. 不要在现有 `sourceMediaFileNames` 数组中间插入、删除或调整顺序。
-2. 新图片名称追加到数组末尾。
-3. 新资源按数组最终序号命名为 `source-NNN.webp`，放入 `assets/images/wiki/content/`。
-4. 运行 `npm run test:frontend`，确认映射条目数、文件数和连续编号一致。
-
-如果重排数组，后续所有编号都会错位，页面可能仍能显示图片，但图文对应关系会悄悄出错。
-
-### 4.2 角色与名词主图
-
-二级页主图在 `cosmicKaguyaWikiEntries.js` 中显式设置路径、宽高比、`object-fit` 和焦点位置。不同图片可以采用不同裁切方式，不要求统一比例。
-
-新增主图时建议：
-
-- 透明立绘使用 `fit: 'contain'` 和 `mode: 'subject'`。
-- 场景图使用 `fit: 'cover'` 和 `mode: 'scene'`。
-- 拼接型长图使用 `mode: 'collage'`。
-- 同时填写明确的 `imageAlt` 和 `imageSource`。
-
-### 4.3 当前资源体量
-
-| 目录 | 数量 | 体积 |
-| --- | ---: | ---: |
-| `assets/images/wiki/` 根目录 | 1 | 128,762 B |
-| `assets/images/wiki/content/` | 59 | 4,979,924 B |
-| `assets/images/wiki/entries/characters/` | 24 | 3,898,232 B |
-| `assets/images/wiki/entries/terms/` | 7 | 282,412 B |
-| 合计 | 91 | 9,289,330 B（约 8.86 MiB） |
-
-所有正文插图使用延迟加载。`source-018.webp` 是 102 帧动画 WebP，约 1.65 MB，是当前单个正文素材中最重的一张；以后如需优化首屏以外的滚动流畅度，可在不改变路径的前提下压缩此文件。
 
 ### 4.4 安全边界
 
@@ -153,19 +60,6 @@ npm start
 ```
 
 生产环境直接访问任意角色或名词 URL 时，由 `backend/middleware/static.js` 返回 Vue 构建入口。
-
-## 6. 测试与验收
-
-建议按以下顺序执行：
-
-```bash
-npm run test:frontend
-npm run build:web
-npx playwright test wiki-page.spec.js --project=chromium
-npm test
-```
-
-Windows 下 Playwright 测试参数使用文件名 `wiki-page.spec.js` 即可；测试目录已经由配置指定。若受限沙箱禁止创建浏览器进程并报 `spawn EPERM`，应在具备浏览器启动权限的本地终端运行，不应把它判断成页面失败。
 
 ### 2026-07-19 验收结果
 

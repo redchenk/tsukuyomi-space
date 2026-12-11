@@ -1,11 +1,12 @@
 /** A reply is still one conversation turn. These pieces are presentation only. */
 export function splitRoomReply(value) {
-  const text = String(value || '').replace(/\r\n?/g, '\n').trim();
+  const text = String(value || '').replace(/\r\n?/g, '\n');
   if (!text) return [];
   const parts = [];
   let start = 0;
   let inlineCode = false;
-  let fencedCode = false;
+  let fenceMarker = '';
+  let fenceStart = 0;
   const brackets = [];
   const closing = { '(': ')', '（': '）', '[': ']', '【': '】', '「': '」', '『': '』', '“': '”' };
   const push = end => {
@@ -15,12 +16,29 @@ export function splitRoomReply(value) {
   };
   for (let i = 0; i < text.length; i++) {
     const char = text[i];
-    if (text.slice(i, i + 3) === '```') {
-      fencedCode = !fencedCode;
-      i += 2;
-      continue;
+    if ((i === 0 || text[i - 1] === '\n') && (fenceMarker || !inlineCode)) {
+      const newline = text.indexOf('\n', i);
+      const lineEnd = newline < 0 ? text.length : newline;
+      const line = text.slice(i, lineEnd);
+      const marker = /^ {0,3}(`{3,}|~{3,})/u.exec(line);
+      if (fenceMarker) {
+        if (marker && marker[1][0] === fenceMarker[0] && marker[1].length >= fenceMarker.length
+            && !line.slice(marker[0].length).trim()) {
+          parts.push(text.slice(fenceStart, lineEnd).trimEnd());
+          start = lineEnd;
+          fenceMarker = '';
+        }
+        i = lineEnd;
+        continue;
+      }
+      if (marker) {
+        push(i);
+        fenceStart = i;
+        fenceMarker = marker[1];
+        i = lineEnd;
+        continue;
+      }
     }
-    if (fencedCode) continue;
     if (char === '`') inlineCode = !inlineCode;
     if (inlineCode) continue;
     if (closing[char]) brackets.push(closing[char]);
@@ -49,7 +67,8 @@ export function splitRoomReply(value) {
       if (!/(?:https?:\/\/|www\.)/iu.test(word)) push(i + 1);
     }
   }
-  push(text.length);
+  if (fenceMarker) parts.push(text.slice(fenceStart).trimEnd());
+  else push(text.length);
   return parts;
 }
 
