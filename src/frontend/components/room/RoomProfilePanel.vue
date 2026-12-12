@@ -1,24 +1,21 @@
 <script setup>
-import RoomDraggablePanel from './RoomDraggablePanel.vue';
+import TsButton from '../TsButton.vue';
+import RoomPanel from './RoomPanel.vue';
 
 defineProps({
-  profile: { type: Object, required: true },
-  panelStyle: { type: Object, required: true }
+  profile: { type: Object, required: true }
 });
 
-const emit = defineEmits(['close', 'focus', 'drag-start', 'save']);
+const emit = defineEmits(['close', 'save']);
 </script>
 
 <template>
-  <RoomDraggablePanel
+  <RoomPanel
     panel-id="profilePanel"
     panel-class="room-utility-panel room-profile-panel"
     title-icon="user"
-    :panel-style="panelStyle"
     title="&#20010;&#20154;&#36164;&#26009;"
     @close="emit('close')"
-    @focus="emit('focus')"
-    @drag-start="emit('drag-start', $event)"
   >
     <div class="panel-content">
       <div class="field">
@@ -29,11 +26,11 @@ const emit = defineEmits(['close', 'focus', 'drag-start', 'save']);
         <label for="signatureInput">&#31614;&#21517;</label>
         <textarea id="signatureInput" v-model="profile.signature" placeholder="&#20889;&#19968;&#21477;&#20170;&#22825;&#24819;&#30041;&#19979;&#30340;&#35805;"></textarea>
       </div>
-      <button data-ui="secondary" id="saveProfileBtn" class="panel-btn" type="button" @click="emit('save')">&#20445;&#23384;&#36164;&#26009;</button>
+      <TsButton variant="secondary" id="saveProfileBtn" class="panel-btn" type="button" @click="emit('save')">&#20445;&#23384;&#36164;&#26009;</TsButton>
       <div id="profileDisplay" class="panel-section">
         <div><strong>{{ profile.nickname || '未命名访客' }}</strong></div>
         <div>{{ profile.signature || '今夜也在月光里慢慢整理思绪。' }}</div>
       </div>
     </div>
-  </RoomDraggablePanel>
+  </RoomPanel>
 </template>

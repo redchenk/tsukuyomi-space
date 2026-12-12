@@ -207,9 +207,19 @@ const uploadConfirmations = new Map();
 const serveRequest = process.env.JINGYUE_DESIGN_PREVIEW === '1' && process.env.JINGYUE_PREVIEW_ENGLISH === '1'
     ? require('./fixtures/design-preview-english.cjs')(app) : app;
 const server = require('node:http').createServer((req, res) => {
+    const fixtureUrl = new URL(req.url, 'http://127.0.0.1');
+    // Each analytics run needs a fresh article, even on retries in a shared
+    // test database. Backdate it so it never replaces the newest article.
+    if (req.method === 'POST' && fixtureUrl.pathname === '/__e2e/report-article') {
+        const title = '阅读统计验收 ' + require('node:crypto').randomUUID().slice(0, 8);
+        const { lastInsertRowid: id } = db.prepare(
+            'INSERT INTO articles(title,content,author_id,status,created_at) VALUES(?,?,?,?,?)'
+        ).run(title, '用于核对阅读和回访。', 'e2e-user-001', 'published', '2000-01-01 00:00:00');
+        res.writeHead(201, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ id, title }));
+    }
     // Native XHR progress requires an actual request, not Playwright routing.
     // Let upload tests hold the server acknowledgement until assertions finish.
-    const fixtureUrl = new URL(req.url, 'http://127.0.0.1');
     if (req.method === 'POST' && ['/__e2e/upload-hold', '/__e2e/upload-release'].includes(fixtureUrl.pathname)) {
         const key = fixtureUrl.searchParams.get('key');
         if (fixtureUrl.pathname.endsWith('hold')) {

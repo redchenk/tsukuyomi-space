@@ -1,4 +1,5 @@
 <script setup>
+import { Toggle, ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import TsButton from '../components/TsButton.vue';
 import "../styles/jingyue/auth.css";
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -529,10 +530,12 @@ onMounted(() => {
           <div class="auth-card-head">
             <span class="auth-kicker"><TsIcon :name="hasOAuthTicket ? 'shield' : 'moon'" :size="14" /> {{ hasOAuthTicket ? 'OAuth' : 'Tsukuyomi Gate' }}</span>
             <h1 class="ui-page-title">{{ authTitle }}</h1>
-            <p class="panel-subtitle">{{ authSubtitle }}</p>
+            <p v-if="hasOAuthTicket || forgotMode" class="panel-subtitle">{{ authSubtitle }}</p>
           </div>
 
           <div class="auth-feedback">
+            <p v-if="!hasOAuthTicket && !forgotMode && !activeForm.message && !activeForm.submitting"
+              class="panel-subtitle">{{ authSubtitle }}</p>
             <div
               role="status" aria-atomic="true"
               :class="activeForm.message && ['form-message', activeForm.type]"
@@ -571,10 +574,10 @@ onMounted(() => {
                     <TsIcon class="auth-field-icon" name="keyRound" :size="18" />
                     <input autocomplete="one-time-code" name="qqEmailBindCode" id="qqEmailBindCode" v-model="oauth.emailCode" required inputmode="numeric" maxlength="6" :placeholder="t.codePh">
                   </div>
-                  <button data-ui="secondary" class="code-btn" type="button" :disabled="oauth.sending.loading" :aria-busy="oauth.sending.loading" @click="sendOAuthEmailCode">
+                  <TsButton variant="secondary" class="code-btn" type="button" :disabled="oauth.sending.loading" :aria-busy="oauth.sending.loading" @click="sendOAuthEmailCode">
                     <TsIcon v-if="oauth.sending.loading" class="ts-status-loader-icon" name="loader" :size="15" aria-hidden="true" />
                     <span :role="oauth.sending.loading ? 'status' : undefined">{{ oauth.sending.label || t.sendCode }}</span>
-                  </button>
+                  </TsButton>
                 </div>
               </div>
               <div v-if="oauthNeedsPassword" class="form-group ui-field-group">
@@ -582,9 +585,9 @@ onMounted(() => {
                 <div class="auth-input-shell has-action">
                   <TsIcon class="auth-field-icon" name="lock" :size="18" />
                   <input name="qqEmailPassword" id="qqEmailPassword" v-model="oauth.newPassword" required minlength="8" maxlength="128" :type="showOAuthPassword ? 'text' : 'password'" :placeholder="t.newPasswordPh" autocomplete="new-password">
-                  <button data-ui-part="tool" class="auth-password-toggle" type="button" :aria-label="showOAuthPassword ? t.hidePassword : t.showPassword" :aria-pressed="showOAuthPassword" @click="showOAuthPassword = !showOAuthPassword">
+                  <Toggle data-ui="icon" v-model="showOAuthPassword" class="auth-password-toggle" type="button" :aria-label="showOAuthPassword ? t.hidePassword : t.showPassword">
                     <TsIcon :name="showOAuthPassword ? 'eyeOff' : 'eye'" :size="18" />
-                  </button>
+                  </Toggle>
                 </div>
               </div>
               <div v-if="oauthNeedsPassword" class="form-group ui-field-group">
@@ -594,14 +597,15 @@ onMounted(() => {
                   <input name="qqEmailPasswordConfirm" id="qqEmailPasswordConfirm" v-model="oauth.confirmPassword" required minlength="8" maxlength="128" :type="showOAuthPassword ? 'text' : 'password'" :placeholder="t.confirmPh" autocomplete="new-password">
                 </div>
               </div>
-              <button class="primary-btn" type="submit" :disabled="oauth.submitting" :aria-busy="oauth.submitting">{{ oauth.submitting ? oauthCopy.completing : oauthCopy.enter }}</button>
+              <TsButton variant="primary" class="primary-btn" type="submit" :disabled="oauth.submitting" :aria-busy="oauth.submitting">{{ oauth.submitting ? oauthCopy.completing : oauthCopy.enter }}</TsButton>
             </form>
 
             <template v-else-if="oauth.profile">
-              <div class="mode-row">
-                <button data-ui="choice" class="mode-btn" :class="{ active: oauth.mode === 'create' }" type="button" @click="setOAuthMode('create')">QQ 一键进入</button>
-                <button data-ui="choice" class="mode-btn" :class="{ active: oauth.mode === 'bind' }" type="button" @click="setOAuthMode('bind')">绑定已有账号</button>
-              </div>
+              <ToggleGroupRoot class="mode-row" aria-label="QQ 登录" type="single" :model-value="oauth.mode"
+                @update:model-value="value => { if (value !== undefined) setOAuthMode(value) }">
+                <ToggleGroupItem data-ui="choice" value="create" class="mode-btn" :class="{ active: oauth.mode === 'create' }">QQ 一键进入</ToggleGroupItem>
+                <ToggleGroupItem data-ui="choice" value="bind" class="mode-btn" :class="{ active: oauth.mode === 'bind' }">绑定已有账号</ToggleGroupItem>
+              </ToggleGroupRoot>
 
               <form v-field-validation v-if="oauth.mode === 'create'" :aria-busy="oauth.submitting" @submit.prevent="submitOAuthCreate">
                 <div class="form-group ui-field-group">
@@ -611,14 +615,15 @@ onMounted(() => {
                     <input name="qqCreateUsername" id="qqCreateUsername" v-model="oauth.createUsername" required maxlength="24" autocomplete="username" placeholder="用于登录与主页链接，注册后不可修改">
                   </div>
                 </div>
-                <button class="primary-btn" type="submit" :disabled="oauth.submitting" :aria-busy="oauth.submitting">{{ oauth.submitting ? '正在进入...' : '一键开通并进入' }}</button>
+                <TsButton variant="primary" class="primary-btn" type="submit" :disabled="oauth.submitting" :aria-busy="oauth.submitting">{{ oauth.submitting ? '正在进入...' : '一键开通并进入' }}</TsButton>
               </form>
 
               <form v-field-validation v-else :aria-busy="oauth.submitting" @submit.prevent="submitOAuthBind">
-                <div class="mode-row compact">
-                  <button data-ui="choice" class="mode-btn" :class="{ active: oauth.bindMethod === 'password' }" type="button" @click="setOAuthBindMethod('password')">{{ t.passwordLogin }}</button>
-                  <button data-ui="choice" class="mode-btn" :class="{ active: oauth.bindMethod === 'code' }" type="button" @click="setOAuthBindMethod('code')">{{ t.codeLogin }}</button>
-                </div>
+                <ToggleGroupRoot class="mode-row compact" aria-label="账号绑定方式" type="single" :model-value="oauth.bindMethod"
+                  @update:model-value="value => { if (value !== undefined) setOAuthBindMethod(value) }">
+                  <ToggleGroupItem data-ui="choice" value="password" class="mode-btn" :class="{ active: oauth.bindMethod === 'password' }">{{ t.passwordLogin }}</ToggleGroupItem>
+                  <ToggleGroupItem data-ui="choice" value="code" class="mode-btn" :class="{ active: oauth.bindMethod === 'code' }">{{ t.codeLogin }}</ToggleGroupItem>
+                </ToggleGroupRoot>
                 <div class="form-group ui-field-group">
                   <label for="qqBindAccount">{{ t.account }}</label>
                   <div class="auth-input-shell">
@@ -631,9 +636,9 @@ onMounted(() => {
                   <div class="auth-input-shell has-action">
                     <TsIcon class="auth-field-icon" name="lock" :size="18" />
                     <input name="qqBindPassword" id="qqBindPassword" v-model="oauth.password" required :type="showOAuthPassword ? 'text' : 'password'" :placeholder="t.passwordPh" autocomplete="current-password">
-                    <button data-ui-part="tool" class="auth-password-toggle" type="button" :aria-pressed="showOAuthPassword" :aria-label="showOAuthPassword ? t.hidePassword : t.showPassword" @click="showOAuthPassword = !showOAuthPassword">
+                    <Toggle data-ui="icon" v-model="showOAuthPassword" class="auth-password-toggle" type="button" :aria-label="showOAuthPassword ? t.hidePassword : t.showPassword">
                       <TsIcon :name="showOAuthPassword ? 'eyeOff' : 'eye'" :size="18" />
-                    </button>
+                    </Toggle>
                   </div>
                 </div>
                 <div v-else class="form-group ui-field-group">
@@ -643,17 +648,17 @@ onMounted(() => {
                       <TsIcon class="auth-field-icon" name="keyRound" :size="18" />
                       <input autocomplete="one-time-code" name="qqBindCode" id="qqBindCode" v-model="oauth.emailCode" required inputmode="numeric" maxlength="6" :placeholder="t.codePh">
                     </div>
-                    <button data-ui="secondary" class="code-btn" type="button" :disabled="oauth.sending.loading" :aria-busy="oauth.sending.loading" @click="sendOAuthBindCode">
+                    <TsButton variant="secondary" class="code-btn" type="button" :disabled="oauth.sending.loading" :aria-busy="oauth.sending.loading" @click="sendOAuthBindCode">
                       <TsIcon v-if="oauth.sending.loading" class="ts-status-loader-icon" name="loader" :size="15" aria-hidden="true" />
                       <span :role="oauth.sending.loading ? 'status' : undefined">{{ oauth.sending.label || t.sendCode }}</span>
-                    </button>
+                    </TsButton>
                   </div>
                 </div>
-                <button class="primary-btn" type="submit" :disabled="oauth.submitting" :aria-busy="oauth.submitting">{{ oauth.submitting ? '正在绑定...' : '绑定并登录' }}</button>
+                <TsButton variant="primary" class="primary-btn" type="submit" :disabled="oauth.submitting" :aria-busy="oauth.submitting">{{ oauth.submitting ? '正在绑定...' : '绑定并登录' }}</TsButton>
               </form>
             </template>
 
-            <button class="ghost-btn oauth-back-btn" type="button" @click="clearOAuthFlow">返回普通登录</button>
+            <TsButton variant="secondary" class="ghost-btn oauth-back-btn" type="button" @click="clearOAuthFlow">返回普通登录</TsButton>
             <a class="auth-home-link" href="/" @click.prevent="go('/')">{{ authHomeLabel }}</a>
           </template>
           <form v-field-validation v-else-if="forgotMode" class="forgot-password-form" :aria-busy="forgot.submitting" @submit.prevent="submitForgotPassword">
@@ -671,10 +676,10 @@ onMounted(() => {
                   <TsIcon class="auth-field-icon" name="keyRound" :size="18" />
                   <input autocomplete="one-time-code" name="forgotCode" id="forgotCode" v-model="forgot.emailCode" required inputmode="numeric" maxlength="6" :placeholder="t.codePh">
                 </div>
-                <button data-ui="secondary" class="code-btn" type="button" :disabled="forgot.sending.loading" :aria-busy="forgot.sending.loading" @click="sendForgotCode">
+                <TsButton variant="secondary" class="code-btn" type="button" :disabled="forgot.sending.loading" :aria-busy="forgot.sending.loading" @click="sendForgotCode">
                   <TsIcon v-if="forgot.sending.loading" class="ts-status-loader-icon" name="loader" :size="15" aria-hidden="true" />
                   <span :role="forgot.sending.loading ? 'status' : undefined">{{ forgot.sending.label || t.sendCode }}</span>
-                </button>
+                </TsButton>
               </div>
             </div>
             <div class="form-group ui-field-group">
@@ -682,9 +687,9 @@ onMounted(() => {
               <div class="auth-input-shell has-action">
                 <TsIcon class="auth-field-icon" name="lock" :size="18" />
                 <input name="forgotNewPassword" id="forgotNewPassword" v-model="forgot.newPassword" required minlength="8" maxlength="128" :type="showForgotPassword ? 'text' : 'password'" :placeholder="t.newPasswordPh" autocomplete="new-password">
-                <button data-ui-part="tool" class="auth-password-toggle" type="button" :aria-label="showForgotPassword ? t.hidePassword : t.showPassword" :aria-pressed="showForgotPassword" @click="showForgotPassword = !showForgotPassword">
+                <Toggle data-ui="icon" v-model="showForgotPassword" class="auth-password-toggle" type="button" :aria-label="showForgotPassword ? t.hidePassword : t.showPassword">
                   <TsIcon :name="showForgotPassword ? 'eyeOff' : 'eye'" :size="18" />
-                </button>
+                </Toggle>
               </div>
             </div>
             <div class="form-group ui-field-group">
@@ -694,15 +699,16 @@ onMounted(() => {
                 <input name="forgotConfirmPassword" id="forgotConfirmPassword" v-model="forgot.confirmPassword" required minlength="8" maxlength="128" :type="showForgotPassword ? 'text' : 'password'" :placeholder="t.confirmPh" autocomplete="new-password">
               </div>
             </div>
-            <button class="primary-btn" type="submit" :disabled="forgot.submitting" :aria-busy="forgot.submitting">{{ t.resetAndLogin }}</button>
+            <TsButton variant="primary" class="primary-btn" type="submit" :disabled="forgot.submitting" :aria-busy="forgot.submitting">{{ t.resetAndLogin }}</TsButton>
           </form>
 
           <template v-else>
           <form v-field-validation :aria-busy="login.submitting" @submit.prevent="submitLogin">
-            <div class="mode-row">
-              <button data-ui="choice" class="mode-btn" :class="{ active: login.method === 'password' }" :aria-pressed="login.method === 'password'" type="button" @click="setMethod('password')">{{ t.passwordLogin }}</button>
-              <button data-ui="choice" class="mode-btn" :class="{ active: login.method === 'code' }" :aria-pressed="login.method === 'code'" type="button" @click="setMethod('code')">{{ t.codeLogin }}</button>
-            </div>
+            <ToggleGroupRoot class="mode-row" aria-label="登录方式" type="single" :model-value="login.method"
+              @update:model-value="value => { if (value !== undefined) setMethod(value) }">
+              <ToggleGroupItem data-ui="choice" value="password" class="mode-btn" :class="{ active: login.method === 'password' }">{{ t.passwordLogin }}</ToggleGroupItem>
+              <ToggleGroupItem data-ui="choice" value="code" class="mode-btn" :class="{ active: login.method === 'code' }">{{ t.codeLogin }}</ToggleGroupItem>
+            </ToggleGroupRoot>
             <div class="form-group ui-field-group">
               <label for="loginAccount">{{ t.account }}</label>
               <div class="auth-input-shell">
@@ -715,15 +721,15 @@ onMounted(() => {
               <div class="auth-input-shell has-action">
                 <TsIcon class="auth-field-icon" name="lock" :size="18" />
                 <input name="loginPassword" id="loginPassword" v-model="login.password" required :type="showLoginPassword ? 'text' : 'password'" :placeholder="t.passwordPh" autocomplete="current-password">
-                <button data-ui-part="tool" class="auth-password-toggle" type="button" :aria-pressed="showLoginPassword" :aria-label="showLoginPassword ? t.hidePassword : t.showPassword" @click="showLoginPassword = !showLoginPassword">
+                <Toggle data-ui="icon" v-model="showLoginPassword" class="auth-password-toggle" type="button" :aria-label="showLoginPassword ? t.hidePassword : t.showPassword">
                   <TsIcon :name="showLoginPassword ? 'eyeOff' : 'eye'" :size="18" />
-                </button>
+                </Toggle>
               </div>
               <div class="auth-form-tools">
-                <button data-ui="quiet" class="auth-inline-link" type="button" @click="openForgotPassword">
+                <TsButton variant="quiet" class="auth-inline-link" type="button" @click="openForgotPassword">
                   <TsIcon name="keyRound" :size="14" />
                   <span>{{ t.forgotPassword }}</span>
-                </button>
+                </TsButton>
               </div>
             </div>
             <div v-else class="form-group ui-field-group">
@@ -733,10 +739,10 @@ onMounted(() => {
                   <TsIcon class="auth-field-icon" name="keyRound" :size="18" />
                   <input autocomplete="one-time-code" name="loginCode" id="loginCode" v-model="login.emailCode" required inputmode="numeric" maxlength="6" :placeholder="t.codePh">
                 </div>
-                <button data-ui="secondary" class="code-btn" type="button" :disabled="login.sending.loading" :aria-busy="login.sending.loading" @click="sendCode">
+                <TsButton variant="secondary" class="code-btn" type="button" :disabled="login.sending.loading" :aria-busy="login.sending.loading" @click="sendCode">
                   <TsIcon v-if="login.sending.loading" class="ts-status-loader-icon" name="loader" :size="15" aria-hidden="true" />
                   <span :role="login.sending.loading ? 'status' : undefined">{{ login.sending.label || t.sendCode }}</span>
-                </button>
+                </TsButton>
               </div>
               <!-- Keep the password mode's recovery-action row in the layout. -->
               <div class="auth-form-tools" aria-hidden="true"></div>
@@ -746,18 +752,18 @@ onMounted(() => {
           <div class="oauth-login-section">
             <div class="auth-divider"><span>{{ isEnglish ? 'Other sign-in options' : '其他方式登录' }}</span></div>
             <div class="oauth-provider-row">
-              <button data-ui-part="tool" class="oauth-icon-btn qq" type="button" :aria-label="isEnglish ? 'Sign in with QQ' : 'QQ 登录'" :title="isEnglish ? 'Sign in with QQ' : 'QQ 登录'" @click="startQQLogin">
+              <TsButton variant="icon" size="lg" class="oauth-icon-btn qq" type="button" :aria-label="isEnglish ? 'Sign in with QQ' : 'QQ 登录'" :title="isEnglish ? 'Sign in with QQ' : 'QQ 登录'" @click="startQQLogin">
                 <img :src="qqIconUrl" alt="">
                 <span>{{ isEnglish ? 'Sign in with QQ' : 'QQ 登录' }}</span>
-              </button>
-              <button data-ui-part="tool" class="oauth-icon-btn github" type="button" :aria-label="isEnglish ? 'Sign in with GitHub' : isJapanese ? 'GitHub でログイン' : 'GitHub 登录'" @click="startGitHubLogin">
+              </TsButton>
+              <TsButton variant="icon" size="lg" class="oauth-icon-btn github" type="button" :aria-label="isEnglish ? 'Sign in with GitHub' : isJapanese ? 'GitHub でログイン' : 'GitHub 登录'" @click="startGitHubLogin">
                 <TsIcon name="github" :size="22" />
                 <span>{{ isEnglish ? 'Sign in with GitHub' : isJapanese ? 'GitHub でログイン' : 'GitHub 登录' }}</span>
-              </button>
-              <button data-ui-part="tool" v-if="googleOAuthEnabled" class="oauth-icon-btn google" type="button" :aria-label="isEnglish ? 'Sign in with Google' : isJapanese ? 'Google でログイン' : 'Google 登录'" @click="startGoogleLogin">
+              </TsButton>
+              <TsButton variant="icon" size="lg" v-if="googleOAuthEnabled" class="oauth-icon-btn google" type="button" :aria-label="isEnglish ? 'Sign in with Google' : isJapanese ? 'Google でログイン' : 'Google 登录'" @click="startGoogleLogin">
                 <img :src="googleIconUrl" alt="" width="20" height="20">
                 <span>{{ isEnglish ? 'Sign in with Google' : isJapanese ? 'Google でログイン' : 'Google 登录' }}</span>
-              </button>
+              </TsButton>
             </div>
           </div>
           <div class="auth-card-footer"><RouterLink to="/privacy">Privacy · 隐私政策</RouterLink>
@@ -767,10 +773,10 @@ onMounted(() => {
           </template>
 
           <div v-if="forgotMode && !hasOAuthTicket" class="auth-card-footer forgot-password-footer">
-            <button data-ui="quiet" class="auth-inline-link" type="button" @click="closeForgotPassword">
+            <TsButton variant="quiet" class="auth-inline-link" type="button" @click="closeForgotPassword">
               <TsIcon name="arrowLeft" :size="14" />
               <span>{{ t.backToLogin }}</span>
-            </button>
+            </TsButton>
             <a class="auth-home-link" href="/" @click.prevent="go('/')">{{ authHomeLabel }}</a>
           </div>
         </section>

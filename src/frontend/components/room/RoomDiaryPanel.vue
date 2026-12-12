@@ -1,15 +1,17 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { useUploadPicker } from '../../composables/useUploadPicker';
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import TsButton from '../TsButton.vue';
+import { computed } from 'vue';
 import TsIcon from '../TsIcon.vue';
-import RoomDraggablePanel from './RoomDraggablePanel.vue';
+import RoomPanel from './RoomPanel.vue';
 
 const props = defineProps({
-  diary: { type: Object, required: true },
-  panelStyle: { type: Object, required: true }
+  diary: { type: Object, required: true }
 });
 
-const emit = defineEmits(['close', 'focus', 'drag-start']);
-const fileInputRef = ref(null);
+const emit = defineEmits(['close']);
+const pickDiaryFile = useUploadPicker('fileInputRef', 'application/json,.json', file => props.diary.importFile?.(file));
 
 const entries = computed(() => props.diary.entries?.value || []);
 const selectedId = computed(() => props.diary.selectedId?.value || '');
@@ -21,8 +23,9 @@ const personas = computed(() => props.diary.personas?.value || []);
 const activePersona = computed(() => props.diary.activePersona?.value || '');
 const reversed = computed(() => entries.value.slice().reverse());
 
-function selectEntry(entry) {
-  props.diary.selectEntry?.(entry);
+function selectEntry(id) {
+  const entry = entries.value.find(item => item.diaryId === id);
+  if (entry) props.diary.selectEntry?.(entry);
 }
 
 function onPersonaChange(event) {
@@ -37,38 +40,29 @@ function requestDelete(entry) {
   if (!window.confirm(`删除这篇日记？\n\n${label}\n此操作不可撤销。`)) return;
   props.diary.deleteEntry?.(entry);
 }
-
-function onImportFile(event) {
-  const file = event.target.files?.[0];
-  event.target.value = '';
-  if (file) props.diary.importFile?.(file);
-}
 </script>
 
 <template>
-  <RoomDraggablePanel
+  <RoomPanel
     panel-id="diaryPanel"
     panel-class="room-utility-panel room-diary-panel"
     title-icon="book"
-    :panel-style="panelStyle"
     title="&#26085;&#35760;"
     @close="emit('close')"
-    @focus="emit('focus')"
-    @drag-start="emit('drag-start', $event)"
   >
     <div class="panel-content diary-body">
       <div class="diary-toolbar">
         <span class="diary-count">{{ entries.length }} &#31687; · {{ personaName }}</span>
-        <button data-ui="secondary" class="panel-btn diary-tool-btn" type="button" @click="diary.exportArchive?.()">
+        <TsButton variant="secondary" class="panel-btn diary-tool-btn" type="button" @click="diary.exportArchive?.()">
           <TsIcon name="download" :size="15" aria-hidden="true" />
           <span>&#23548;&#20986;</span>
-        </button>
-        <button data-ui="secondary" class="panel-btn diary-tool-btn" type="button" @click="fileInputRef?.click()">
+        </TsButton>
+        <TsButton variant="secondary" class="panel-btn diary-tool-btn" type="button" @click="pickDiaryFile()">
           <TsIcon name="upload" :size="15" aria-hidden="true" />
           <span>&#23548;&#20837;</span>
-        </button>
-        <button data-ui="secondary" class="panel-btn diary-tool-btn" type="button" @click="diary.sync?.()">同步</button>
-        <input ref="fileInputRef" type="file" accept="application/json,.json" hidden @change="onImportFile">
+        </TsButton>
+        <TsButton variant="secondary" class="panel-btn diary-tool-btn" type="button" @click="diary.sync?.()">同步</TsButton>
+        <input ref="fileInputRef" type="file" hidden>
       </div>
 
       <details class="diary-notice diary-affection-help">
@@ -92,41 +86,42 @@ function onImportFile(event) {
       </div>
 
       <template v-else>
-        <div class="diary-list">
+        <ToggleGroupRoot class="diary-list" type="single" orientation="vertical" aria-label="日记"
+          :model-value="selectedId" @update:model-value="selectEntry">
           <div
             v-for="entry in reversed"
             :key="entry.diaryId"
             class="diary-list-item"
             :class="{ 'is-active': entry.diaryId === selectedId }"
           >
-            <button class="diary-entry-select" type="button" data-ui-part="row" :aria-pressed="entry.diaryId === selectedId" @click="selectEntry(entry)">
-            <span class="diary-list-date">{{ entry.date }}</span>
-            <span class="diary-list-time">{{ entry.time }}</span>
-            <span class="diary-list-preview">{{ String(entry.content || '').replace(/^【日记】\s*/, '').slice(0, 40) }}</span>
-            </button>
-            <button data-ui="danger"
+            <ToggleGroupItem class="diary-entry-select" :value="entry.diaryId">
+              <span class="diary-list-date">{{ entry.date }}</span>
+              <span class="diary-list-time">{{ entry.time }}</span>
+              <span class="diary-list-preview">{{ String(entry.content || '').replace(/^【日记】\s*/, '').slice(0, 40) }}</span>
+            </ToggleGroupItem>
+            <TsButton variant="danger"
               class="diary-list-delete"
               type="button"
               :aria-label="`删除 ${entry.date} 的日记`"
               :title="`删除 ${entry.date} 的日记`"
               @click.stop="requestDelete(entry)"
-            >&#215;</button>
+            ><TsIcon name="x" :size="16" /></TsButton>
           </div>
-        </div>
+        </ToggleGroupRoot>
         <div v-if="selected" class="diary-detail">
           <div class="diary-detail-head">
             <strong>{{ selected.date }} {{ selected.time }}</strong>
             <span class="field-hint">好感度 {{ selected.affection }} · {{ selected.mode || 'LLM' }}</span>
-            <button data-ui="danger"
+            <TsButton variant="danger"
               class="diary-detail-delete"
               type="button"
               aria-label="删除这篇日记"
               @click="requestDelete(selected)"
-            >&#21024;&#38500;&#36825;&#31687;</button>
+            >&#21024;&#38500;&#36825;&#31687;</TsButton>
           </div>
           <pre class="diary-detail-content">{{ selected.content }}</pre>
         </div>
       </template>
     </div>
-  </RoomDraggablePanel>
+  </RoomPanel>
 </template>

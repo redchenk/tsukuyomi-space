@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from '../components/TsButton.vue';
 import { reportSignal } from '../services/growthSignals';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
@@ -205,7 +206,7 @@ onBeforeRouteLeave(() => { cancelTurn(); });
               </div>
             </div>
           </div>
-          <div class="gomoku-controls"><button class="ghost-btn" type="button" :disabled="!canUndo" @click="undo">{{ copy.undo }}</button><button class="ghost-btn" type="button" :disabled="!canPlay" @click="showHint">{{ copy.hint }}</button><button class="primary-btn" type="button" @click="requestRestart">{{ copy.newGame }}</button></div>
+          <div class="gomoku-controls"><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="!canUndo" @click="undo">{{ copy.undo }}</TsButton><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="!canPlay" @click="showHint">{{ copy.hint }}</TsButton><TsButton variant="primary" class="primary-btn" type="button" @click="requestRestart">{{ copy.newGame }}</TsButton></div>
           <p class="gomoku-storage" :role="storageAvailable ? undefined : 'status'">{{ !storageAvailable ? copy.unsaved : resumed ? copy.resumed : copy.saved }}</p>
         </section>
         <div id="gomoku-companion"></div>
@@ -213,12 +214,12 @@ onBeforeRouteLeave(() => { cancelTurn(); });
           <details class="gomoku-settings panel"><summary>{{ copy.settings }}</summary>
             <label for="gomoku-difficulty">{{ copy.difficulty }}</label><select id="gomoku-difficulty" v-model="nextDifficulty"><option value="casual">{{ copy.casual }}</option><option value="challenge">{{ copy.challenge }}</option></select>
             <label for="gomoku-order">{{ copy.order }}</label><select id="gomoku-order" v-model.number="nextHuman"><option :value="BLACK">{{ copy.humanFirst }}</option><option :value="WHITE">{{ copy.aiFirst }}</option></select>
-            <button class="ghost-btn" type="button" @click="requestRestart">{{ copy.apply }}</button>
+            <TsButton variant="secondary" class="ghost-btn" type="button" @click="requestRestart">{{ copy.apply }}</TsButton>
           </details>
           <details class="gomoku-rules panel"><summary>{{ copy.rules }}</summary><p>{{ copy.ruleText }}</p><p>{{ copy.keyboard }}</p></details>
         </div>
       </div>
     </div>
-    <dialog ref="restartDialog" class="gomoku-restart" aria-labelledby="gomoku-restart-title"><h2 id="gomoku-restart-title">{{ copy.confirm }}</h2><p>{{ copy.confirmBody }}</p><div><button class="ghost-btn" type="button" autofocus @click="restartDialog.close()">{{ copy.cancel }}</button><button class="primary-btn" type="button" @click="startGame">{{ copy.restart }}</button></div></dialog>
+    <dialog ref="restartDialog" class="gomoku-restart" aria-labelledby="gomoku-restart-title"><h2 id="gomoku-restart-title">{{ copy.confirm }}</h2><p>{{ copy.confirmBody }}</p><div><TsButton variant="secondary" class="ghost-btn" type="button" autofocus @click="restartDialog.close()">{{ copy.cancel }}</TsButton><TsButton variant="primary" class="primary-btn" type="button" @click="startGame">{{ copy.restart }}</TsButton></div></dialog>
   </main>
 </template>

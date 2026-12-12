@@ -1,6 +1,9 @@
 <script setup>
+import TsButtonLink from '../components/TsButtonLink.vue';
+import TsButton from '../components/TsButton.vue';
+import TsToggle from '../components/TsToggle.vue';
 import LikeButton from '../components/LikeButton.vue';
-import MobileSheet from '../components/MobileSheet.vue';
+import { MobileSheet, SocialShareDialog } from '../components/lazyOverlays';
 import { useMobileKeyboard } from '../composables/useMobileKeyboard';
 import { nameInitial } from '../utils/userName.mjs';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
@@ -10,7 +13,6 @@ import { useArticleReading } from '../composables/useArticleReading';
 import { readingTimeLabel } from '../utils/reading';
 import { useRoute } from 'vue-router';
 import { apiFetch, authFetch, authHeaders, getSession, parseResponse } from '../api/client';
-import SocialShareDialog from '../components/SocialShareDialog.vue';
 import SocialText from '../components/SocialText.vue';
 import ModerationNotice from '../components/ModerationNotice.vue';
 import PlazaReplyForm from '../components/PlazaReplyForm.vue';
@@ -601,10 +603,10 @@ watch(() => route.hash, revealCommentHash);
   <main data-ui-layout="content" id="article-top" tabindex="-1" class="page article-page" :aria-busy="loading">
     <div class="article-progress" :style="{ transform: `scaleX(${progress})` }" aria-hidden="true"></div>
     <div class="article-shell">
-      <a class="ghost-btn article-back" :href="articleBackPath" @click.prevent="goBackToStage">
+      <TsButtonLink variant="secondary" class="ghost-btn article-back" :href="articleBackPath" @click.prevent="goBackToStage">
         <TsIcon name="arrowLeft" :size="17" />
         <span>{{ readerCopy.back }}</span>
-      </a>
+      </TsButtonLink>
 
       <ContentTranslationControl compact />
       <LoadingSkeleton v-if="loading" variant="article" :count="1" :label="t.loading" />
@@ -635,11 +637,11 @@ watch(() => route.hash, revealCommentHash);
             <LikeButton data-ui="ghost" class="article-bookmark-btn article-like-btn" :class="{ liked: articleLike.liked }" type="button" :disabled="articleLike.loading" :aria-busy="articleLike.loading" :pressed="articleLike.liked" :icon-size="17" :toggle="toggleArticleLike">
               <span>{{ articleLike.liked ? readerCopy.liked : readerCopy.like }} {{ articleLike.count.toLocaleString(lang) }}</span>
             </LikeButton>
-            <button data-ui="ghost" class="article-bookmark-btn" type="button" @click="openArticleShare">
+            <TsButton variant="ghost" class="article-bookmark-btn" type="button" @click="openArticleShare">
               <TsIcon name="external" :size="17" />
               <span>{{ readerCopy.share }}</span>
-            </button>
-            <button data-ui="secondary"
+            </TsButton>
+            <TsButton variant="secondary"
               class="article-bookmark-btn"
               :class="{ liked: bookmark.bookmarked }"
               type="button"
@@ -650,7 +652,7 @@ watch(() => route.hash, revealCommentHash);
               <TsIcon :class="{ 'ts-status-loader-icon': bookmark.loading }" :name="bookmark.loading ? 'loader' : 'bookmark'" :size="17" />
               <span>{{ bookmarkLabel }}</span>
               <span v-if="bookmark.loading" class="ts-visually-hidden" role="status">正在更新收藏状态</span>
-            </button>
+            </TsButton>
           </div>
           <p v-if="articleTaskMessage" class="article-task-feedback" role="status">{{ articleTaskMessage }}</p>
         </header>
@@ -680,36 +682,36 @@ watch(() => route.hash, revealCommentHash);
           <div v-if="session" class="comment-form">
             <textarea v-model="commentText" class="comment-input" aria-label="写下你的评论..." placeholder="写下你的评论..."></textarea>
             <div class="comment-actions">
-              <button class="primary-btn" type="button" :disabled="commentsLoading" @click="submitComment">
+              <TsButton variant="primary" class="primary-btn" type="button" :disabled="commentsLoading" @click="submitComment">
                 <TsIcon name="send" :size="17" />
                 <span>发布评论</span>
-              </button>
+              </TsButton>
             </div>
           </div>
           <div v-else class="comment-login">
             <span>登录后可以发表评论和回复。</span>
-            <a class="ghost-btn" href="/login" @click.prevent="$emit('go', '/login')">
+            <TsButtonLink variant="secondary" class="ghost-btn" href="/login" @click.prevent="$emit('go', '/login')">
               <TsIcon name="user" :size="17" />
               <span>去登录</span>
-            </a>
+            </TsButtonLink>
           </div>
 
           <div v-if="commentsLoading && !topComments.length" class="article-empty" role="status">{{ t.loading }}</div>
           <div v-else-if="commentsError" class="article-empty" role="status">
-            {{ t.loadFailed }} <button class="ghost-btn" type="button" @click="loadComments()">{{ lang === 'en' ? 'Retry' : lang === 'ja' ? '再試行' : '重试' }}</button>
+            {{ t.loadFailed }} <TsButton variant="secondary" class="ghost-btn" type="button" @click="loadComments()">{{ lang === 'en' ? 'Retry' : lang === 'ja' ? '再試行' : '重试' }}</TsButton>
           </div>
           <div v-else-if="!topComments.length" class="article-empty">暂无评论，快来发布第一条吧。</div>
           <div v-else class="comment-list">
             <article v-for="comment in topComments" :id="'comment-' + comment.id" :key="comment.id" class="comment-item">
               <div class="comment-header">
-                <button data-ui="quiet" class="comment-author-link" type="button" @click="goProfile(comment.author || comment.username)">
+                <TsButton variant="quiet" class="comment-author-link" type="button" @click="goProfile(comment.author || comment.username)">
                   <span class="comment-avatar">
                     <img v-if="comment.avatar" :src="comment.avatar" :alt="commentAvatarAlt(comment)" loading="lazy" decoding="async">
                     <span v-else>{{ commentInitial(comment) }}</span>
                   </span>
                   <span class="comment-author-name">{{ commentAuthorName(comment) }}</span>
                   <UserLevelBadge v-if="userLevel(comment.user_id)" :level="userLevel(comment.user_id)" :lang="lang" compact :show-title="false" />
-                </button>
+                </TsButton>
                 <span class="comment-time">{{ formatDate(comment.created_at) }}</span>
               </div>
               <SocialText class="comment-content" :content="comment.content" @mention="goProfile" @topic="goTopic" />
@@ -723,10 +725,10 @@ watch(() => route.hash, revealCommentHash);
                 >
                   <span>喜欢 {{ comment.like_count || 0 }}</span>
                 </LikeButton>
-                <button data-ui="quiet" class="icon-btn comment-tool-btn" type="button" @click="toggleReply(comment.id)">
+                <TsButton variant="quiet" class="icon-btn comment-tool-btn" type="button" @click="toggleReply(comment.id)">
                   <TsIcon name="message" :size="16" />
                   <span>回复</span>
-                </button>
+                </TsButton>
               </div>
 
               <div v-if="openReplies[comment.id]" class="reply-form">
@@ -737,20 +739,20 @@ watch(() => route.hash, revealCommentHash);
               <div v-if="repliesFor(comment.id).length" :id="'article-replies-' + comment.id" class="reply-list">
                 <div v-for="reply in visibleReplies(comment.id)" :id="'comment-' + reply.id" :key="reply.id" class="comment-item reply-item">
                   <div class="comment-header">
-                    <button data-ui="quiet" class="comment-author-link" type="button" @click="goProfile(reply.author || reply.username)">
+                    <TsButton variant="quiet" class="comment-author-link" type="button" @click="goProfile(reply.author || reply.username)">
                       <span class="comment-avatar small">
                         <img v-if="reply.avatar" :src="reply.avatar" :alt="commentAvatarAlt(reply)" loading="lazy" decoding="async">
                         <span v-else>{{ commentInitial(reply) }}</span>
                       </span>
                       <span class="comment-author-name">{{ commentAuthorName(reply) }}</span>
                       <UserLevelBadge v-if="userLevel(reply.user_id)" :level="userLevel(reply.user_id)" :lang="lang" compact :show-title="false" />
-                    </button>
+                    </TsButton>
                     <span class="comment-time">{{ formatDate(reply.created_at) }}</span>
                   </div>
                   <ReplyRecipient :target="threads.target(reply)" prefix="comment" :lang="lang" @navigate="revealComment" />
                   <SocialText class="comment-content" :content="reply.content" @mention="goProfile" @topic="goTopic" />
                   <div class="comment-tools">
-                    <button data-ui="quiet" class="icon-btn comment-tool-btn" type="button" :aria-label="`${replyLabels.to} ${commentAuthorName(reply)}`" @click="toggleReply(reply.id)"><TsIcon name="message" :size="16" /><span>{{ t.reply }}</span></button>
+                    <TsButton variant="quiet" class="icon-btn comment-tool-btn" type="button" :aria-label="`${replyLabels.to} ${commentAuthorName(reply)}`" @click="toggleReply(reply.id)"><TsIcon name="message" :size="16" /><span>{{ t.reply }}</span></TsButton>
                   </div>
                   <div v-if="openReplies[reply.id]" class="reply-form">
                     <PlazaReplyForm v-model="replyDrafts[reply.id]" :t="t" :lang="lang" :target="reply" :msg-id="reply.id" variant="article" :on-submit="submitReply" @cancel="toggleReply(reply.id)" />
@@ -758,34 +760,33 @@ watch(() => route.hash, revealCommentHash);
                   <ModerationNotice :feedback="replyModeration[reply.id]" />
                 </div>
               </div>
-              <button v-if="repliesFor(comment.id).length > 1" class="ghost-btn article-replies-toggle" type="button"
+              <TsButton variant="secondary" v-if="repliesFor(comment.id).length > 1" class="ghost-btn article-replies-toggle" type="button"
                 :aria-expanded="Boolean(expandedReplies[comment.id])" :aria-controls="'article-replies-' + comment.id"
                 @click="expandedReplies[comment.id] = !expandedReplies[comment.id]">
                 <TsIcon :name="expandedReplies[comment.id] ? 'chevronUp' : 'chevronDown'" :size="16" />
                 <span>{{ repliesToggleLabel(comment.id) }}</span>
-              </button>
+              </TsButton>
             </article>
           </div>
         </section>
       </article>
     </div>
   </main>
-  <MobileSheet :open="contentsOpen" :return-focus="contentsTrigger" :title="readerCopy.toc" @close="contentsOpen = false"><nav class="mobile-article-toc" :aria-label="readerCopy.toc"><button class="ghost-btn" type="button" @click="contentsOpen = false; nextTick(() => jumpToArticleTarget('article-top'))"><TsIcon name="chevronUp" :size="18" />{{ replyLabels.top }}</button><a v-for="heading in headings" :key="heading.id" :href="`#${heading.id}`" :class="{ 'is-subheading': heading.level === 3 }" :aria-current="activeHeading === heading.id ? 'location' : undefined" @click.prevent="selectHeading(heading.id)">{{ heading.text }}</a><p v-if="!headings.length">{{ lang === 'en' ? 'This story has no headings.' : '这篇故事没有分节标题，可以直接阅读。' }}</p></nav></MobileSheet>
+  <MobileSheet v-if="contentsOpen" open :return-focus="contentsTrigger" :title="readerCopy.toc" @close="contentsOpen = false"><nav class="mobile-article-toc" :aria-label="readerCopy.toc"><TsButton variant="secondary" class="ghost-btn" type="button" @click="contentsOpen = false; nextTick(() => jumpToArticleTarget('article-top'))"><TsIcon name="chevronUp" :size="18" />{{ replyLabels.top }}</TsButton><a v-for="heading in headings" :key="heading.id" :href="`#${heading.id}`" :class="{ 'is-subheading': heading.level === 3 }" :aria-current="activeHeading === heading.id ? 'location' : undefined" @click.prevent="selectHeading(heading.id)">{{ heading.text }}</a><p v-if="!headings.length">{{ lang === 'en' ? 'This story has no headings.' : '这篇故事没有分节标题，可以直接阅读。' }}</p></nav></MobileSheet>
   <nav v-if="article && !loading" v-show="!keyboardOpen" class="article-reading-tools" :aria-label="replyLabels.navigation">
-    <button data-ui="ghost" ref="contentsTrigger" type="button" :aria-label="lang === 'en' ? 'Table of contents (TOC)' : readerCopy.toc" aria-haspopup="dialog" :aria-expanded="contentsOpen" @click="contentsOpen = true"><TsIcon name="list" :size="20" /><span>{{ readerCopy.tocButton }}</span></button>
+    <TsButton variant="ghost" ref="contentsTrigger" type="button" :aria-label="lang === 'en' ? 'Table of contents (TOC)' : readerCopy.toc" aria-haspopup="dialog" :aria-expanded="contentsOpen" @click="contentsOpen = true"><TsIcon name="list" :size="20" /><span>{{ readerCopy.tocButton }}</span></TsButton>
     <LikeButton data-ui="ghost" type="button" :pressed="articleLike.liked" :disabled="articleLike.loading" :icon-size="20" :toggle="toggleArticleLike"><span>{{ articleLike.liked ? readerCopy.liked : readerCopy.like }}</span></LikeButton>
-    <button data-ui="ghost" type="button" :aria-pressed="bookmark.bookmarked" :disabled="bookmark.loading" @click="toggleBookmark"><TsIcon name="bookmark" :size="20" /><span>{{ bookmark.bookmarked ? readerCopy.saved : readerCopy.bookmark }}</span></button>
-    <button data-ui="ghost" type="button" :aria-label="replyLabels.comments" @click="jumpToArticleTarget('article-comments')"><TsIcon name="message" :size="20" /><span>{{ readerCopy.comments }}</span></button>
-    <button data-ui="ghost" type="button" @click="openArticleShare"><TsIcon name="external" :size="20" /><span>{{ readerCopy.share }}</span></button>
+    <TsToggle variant="ghost" type="button" :pressed="bookmark.bookmarked" :disabled="bookmark.loading" @update:pressed="toggleBookmark"><TsIcon name="bookmark" :size="20" /><span>{{ bookmark.bookmarked ? readerCopy.saved : readerCopy.bookmark }}</span></TsToggle>
+    <TsButton variant="ghost" type="button" :aria-label="replyLabels.comments" @click="jumpToArticleTarget('article-comments')"><TsIcon name="message" :size="20" /><span>{{ readerCopy.comments }}</span></TsButton>
+    <TsButton variant="ghost" type="button" @click="openArticleShare"><TsIcon name="external" :size="20" /><span>{{ readerCopy.share }}</span></TsButton>
   </nav>
   <Teleport to="body">
     <nav v-if="article && !loading" class="article-quick-nav" :aria-label="replyLabels.navigation">
-      <button data-ui="secondary" class="article-quick-button" type="button" :aria-label="replyLabels.comments" :title="replyLabels.comments" @click="jumpToArticleTarget('article-comments')"><TsIcon name="message" :size="19" /><span>{{ replyLabels.comments }}</span></button>
-      <button data-ui="secondary" class="article-quick-button" type="button" :aria-label="replyLabels.top" :title="replyLabels.top" @click="jumpToArticleTarget('article-top')"><TsIcon name="chevronUp" :size="20" /><span>{{ replyLabels.top }}</span></button>
+      <TsButton variant="secondary" class="article-quick-button" type="button" :aria-label="replyLabels.comments" :title="replyLabels.comments" @click="jumpToArticleTarget('article-comments')"><TsIcon name="message" :size="19" /><span>{{ replyLabels.comments }}</span></TsButton>
+      <TsButton variant="secondary" class="article-quick-button" type="button" :aria-label="replyLabels.top" :title="replyLabels.top" @click="jumpToArticleTarget('article-top')"><TsIcon name="chevronUp" :size="20" /><span>{{ replyLabels.top }}</span></TsButton>
     </nav>
   </Teleport>
-  <SocialShareDialog
-    :open="articleShareOpen"
+  <SocialShareDialog v-if="articleShareOpen" open
     :return-focus="articleShareTrigger"
     :lang="lang"
     :title="article?.title || '月读空间文章'"

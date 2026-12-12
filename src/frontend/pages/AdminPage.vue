@@ -1,4 +1,7 @@
 <script setup>
+import TsButtonLink from '../components/TsButtonLink.vue';
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import TsButton from '../components/TsButton.vue';
 import { computed, onMounted, onUnmounted, reactive, watch } from 'vue';
 import { authFetch, authHeaders, getSession, noStoreUrl, parseResponse } from '../api/client';
 import { useRoute, useRouter } from 'vue-router';
@@ -387,9 +390,9 @@ onUnmounted(() => {
     <section v-else-if="state.access !== 'allowed'" class="admin-access-state" role="alert">
       <TsIcon :name="state.access === 'login' ? 'lock' : 'shield'" :size="28" />
       <h1 class="ui-page-title">{{ state.access === 'login' ? '请先登录' : '无管理权限' }}</h1>
-      <button class="primary-btn" type="button" @click="$emit('go', state.access === 'login' ? `/login?redirect=${encodeURIComponent(route.fullPath)}` : '/hub')">
+      <TsButton variant="primary" class="primary-btn" type="button" @click="$emit('go', state.access === 'login' ? `/login?redirect=${encodeURIComponent(route.fullPath)}` : '/hub')">
         {{ state.access === 'login' ? '登录' : '返回大厅' }}
-      </button>
+      </TsButton>
     </section>
 
     <template v-else>
@@ -397,16 +400,16 @@ onUnmounted(() => {
         <div>
           <h1 class="ui-page-title">内容管理</h1>
         </div>
-        <div class="admin-header-actions"><RouterLink v-if="state.admin?.role === 'super_admin'" class="ghost-btn compact" to="/admin/account-deletions">注销申请</RouterLink>
+        <div class="admin-header-actions"><TsButtonLink variant="secondary" v-if="state.admin?.role === 'super_admin'" class="ghost-btn compact" to="/admin/account-deletions">注销申请</TsButtonLink>
           <span class="admin-role"><TsIcon name="shield" :size="15" />{{ state.admin?.role }}</span>
-          <button class="ghost-btn compact" type="button" :disabled="state.loading" @click="refreshWorkspace">
+          <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="state.loading" @click="refreshWorkspace">
             <TsIcon name="refresh" :size="16" />刷新
-          </button>
+          </TsButton>
         </div>
       </header>
 
       <nav class="admin-tabs" aria-label="管理区域">
-        <button data-ui="choice"
+        <TsButton variant="choice"
           v-for="tab in tabs"
           :key="tab.id"
           type="button"
@@ -417,7 +420,7 @@ onUnmounted(() => {
           <TsIcon :name="tab.icon" :size="17" />
           <span>{{ tab.label }}</span>
           <b v-if="tabCounts[tab.id] !== null">{{ tabCounts[tab.id] }}</b>
-        </button>
+        </TsButton>
       </nav>
 
       <div class="admin-toolbar">
@@ -427,20 +430,21 @@ onUnmounted(() => {
         </label>
         <div class="admin-toolbar-actions">
           <template v-if="state.active === 'articles'">
-            <button class="primary-btn compact" type="button" @click="$emit('go', '/editor')"><TsIcon name="plus" :size="16" />新建</button>
+            <TsButton variant="primary" class="primary-btn compact" type="button" @click="$emit('go', '/editor')"><TsIcon name="plus" :size="16" />新建</TsButton>
           </template>
           <template v-else-if="state.active === 'messages'">
-            <div class="admin-filter-group" role="group" aria-label="留言状态">
-              <button data-ui="choice" v-for="filter in messageFilters" :key="filter.id" class="admin-filter-btn" type="button" :class="{ active: state.messageFilter === filter.id }" :aria-pressed="state.messageFilter === filter.id" @click="setMessageFilter(filter.id)">
+            <ToggleGroupRoot class="admin-filter-group" aria-label="留言状态" type="single" :model-value="state.messageFilter"
+              @update:model-value="value => { if (value !== undefined) setMessageFilter(value) }">
+              <ToggleGroupItem data-ui="choice" :value="filter.id" v-for="filter in messageFilters" :key="filter.id" class="admin-filter-btn" :class="{ active: state.messageFilter === filter.id }">
                 {{ filter.label }} <b>{{ state.summary.messages[filter.id] }}</b>
-              </button>
-            </div>
+              </ToggleGroupItem>
+            </ToggleGroupRoot>
           </template>
           <template v-else-if="state.active === 'gallery'">
-            <button class="primary-btn compact" type="button" @click="$emit('go', '/gallery/manage?scope=all')"><TsIcon name="image" :size="16" />图库管理</button>
+            <TsButton variant="primary" class="primary-btn compact" type="button" @click="$emit('go', '/gallery/manage?scope=all')"><TsIcon name="image" :size="16" />图库管理</TsButton>
           </template>
           <template v-else-if="state.active === 'attachments'">
-            <button class="primary-btn compact" type="button" @click="$emit('go', '/attachments?scope=all')"><TsIcon name="paperclip" :size="16" />附件库</button>
+            <TsButton variant="primary" class="primary-btn compact" type="button" @click="$emit('go', '/attachments?scope=all')"><TsIcon name="paperclip" :size="16" />附件库</TsButton>
           </template>
         </div>
       </div>
@@ -461,10 +465,10 @@ onUnmounted(() => {
             <span v-if="item.pinned_at" class="admin-badge hot">置顶</span>
           </div>
           <div class="admin-row-actions">
-            <button data-ui="icon" class="icon-btn" type="button" title="编辑" @click="editArticle(item)"><TsIcon name="penLine" :size="17" /></button>
-            <button class="ghost-btn compact" type="button" :disabled="isBusy(`article-status-${item.id}`)" @click="toggleArticleStatus(item)">{{ item.status === 'published' ? '下架' : '发布' }}</button>
-            <button class="ghost-btn compact" type="button" :disabled="isBusy(`article-pin-${item.id}`)" @click="toggleArticlePin(item)">{{ item.pinned_at ? '取消置顶' : '置顶' }}</button>
-            <button class="danger-btn compact" type="button" title="删除文章" :aria-label="`删除文章 ${item.title}`" :disabled="isBusy(`article-delete-${item.id}`)" @click="deleteArticle(item)"><TsIcon name="trash" :size="16" /></button>
+            <TsButton variant="icon" class="icon-btn" type="button" title="编辑" @click="editArticle(item)"><TsIcon name="penLine" :size="17" /></TsButton>
+            <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="isBusy(`article-status-${item.id}`)" @click="toggleArticleStatus(item)">{{ item.status === 'published' ? '下架' : '发布' }}</TsButton>
+            <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="isBusy(`article-pin-${item.id}`)" @click="toggleArticlePin(item)">{{ item.pinned_at ? '取消置顶' : '置顶' }}</TsButton>
+            <TsButton variant="danger" class="danger-btn compact" type="button" title="删除文章" :aria-label="`删除文章 ${item.title}`" :disabled="isBusy(`article-delete-${item.id}`)" @click="deleteArticle(item)"><TsIcon name="trash" :size="16" /></TsButton>
           </div>
         </article>
         <div v-if="!state.articles.length" class="admin-empty">暂无文章</div>
@@ -483,8 +487,8 @@ onUnmounted(() => {
             <span class="admin-badge" :class="item.status === 'approved' ? 'ok' : 'warn'">{{ item.status === 'approved' ? '已通过' : '待审核' }}</span>
           </div>
           <div class="admin-row-actions">
-            <button v-if="item.status !== 'approved' && !item.moderation?.blocked" class="primary-btn compact" type="button" :disabled="isBusy(`message-approve-${item.id}`)" @click="approveMessage(item)"><TsIcon name="userCheck" :size="16" />通过</button>
-            <button class="danger-btn compact" type="button" title="删除留言" :aria-label="`删除 ${item.nickname || item.username} 的留言`" :disabled="isBusy(`message-delete-${item.id}`)" @click="deleteMessage(item)"><TsIcon name="trash" :size="16" /></button>
+            <TsButton variant="primary" v-if="item.status !== 'approved' && !item.moderation?.blocked" class="primary-btn compact" type="button" :disabled="isBusy(`message-approve-${item.id}`)" @click="approveMessage(item)"><TsIcon name="userCheck" :size="16" />通过</TsButton>
+            <TsButton variant="danger" class="danger-btn compact" type="button" title="删除留言" :aria-label="`删除 ${item.nickname || item.username} 的留言`" :disabled="isBusy(`message-delete-${item.id}`)" @click="deleteMessage(item)"><TsIcon name="trash" :size="16" /></TsButton>
           </div>
         </article>
         <div v-if="!state.messages.length" class="admin-empty">{{ state.messageFilter === 'all' ? '暂无留言' : '当前状态暂无留言' }}</div>
@@ -504,8 +508,8 @@ onUnmounted(() => {
           </div>
           <div class="admin-row-state"><span class="admin-badge warn">待审核</span></div>
           <div class="admin-row-actions">
-            <button class="primary-btn compact" type="button" :disabled="Boolean(state.busyKey)" @click="moderateDrift(row, 'approved')"><TsIcon name="userCheck" :size="16" />通过</button>
-            <button class="danger-btn compact" type="button" :disabled="Boolean(state.busyKey)" @click="moderateDrift(row, 'rejected')">拒绝</button>
+            <TsButton variant="primary" class="primary-btn compact" type="button" :disabled="Boolean(state.busyKey)" @click="moderateDrift(row, 'approved')"><TsIcon name="userCheck" :size="16" />通过</TsButton>
+            <TsButton variant="danger" class="danger-btn compact" type="button" :disabled="Boolean(state.busyKey)" @click="moderateDrift(row, 'rejected')">拒绝</TsButton>
           </div>
         </article>
         <div v-if="!state.drift.length" class="admin-empty">{{ state.search ? '没有匹配的待审内容' : '暂无待审核的漂流瓶或回信' }}</div>
@@ -519,8 +523,8 @@ onUnmounted(() => {
             <span>{{ asset.owner_nickname || asset.owner_username || '站点资源' }} · {{ formatDate(asset.created_at) }}</span>
           </div>
           <div class="admin-media-actions">
-            <a data-ui="icon" class="icon-btn" :href="assetUrl(asset)" target="_blank" rel="noopener noreferrer" title="预览"><TsIcon name="eye" :size="17" /></a>
-            <button class="danger-btn compact" type="button" title="删除图片" :aria-label="`删除图片 ${assetName(asset)}`" :disabled="isBusy(`asset-delete-${asset.id}`)" @click="deleteAsset(asset, 'gallery')"><TsIcon name="trash" :size="16" /></button>
+            <TsButtonLink variant="icon" class="icon-btn" :href="assetUrl(asset)" target="_blank" rel="noopener noreferrer" title="预览"><TsIcon name="eye" :size="17" /></TsButtonLink>
+            <TsButton variant="danger" class="danger-btn compact" type="button" title="删除图片" :aria-label="`删除图片 ${assetName(asset)}`" :disabled="isBusy(`asset-delete-${asset.id}`)" @click="deleteAsset(asset, 'gallery')"><TsIcon name="trash" :size="16" /></TsButton>
           </div>
         </article>
         <div v-if="!state.gallery.length" class="admin-empty">暂无图片</div>
@@ -537,24 +541,24 @@ onUnmounted(() => {
             <span>{{ asset.owner_nickname || asset.owner_username || '站点资源' }} · {{ asset.mime_type || asset.asset_type }} · {{ formatDate(asset.created_at) }}</span>
           </div>
           <div class="admin-row-actions">
-            <a data-ui="icon" class="icon-btn" :href="assetUrl(asset)" target="_blank" rel="noopener noreferrer" title="打开"><TsIcon name="external" :size="17" /></a>
-            <button class="danger-btn compact" type="button" title="删除附件" :aria-label="`删除附件 ${assetName(asset)}`" :disabled="isBusy(`asset-delete-${asset.id}`)" @click="deleteAsset(asset, 'attachments')"><TsIcon name="trash" :size="16" /></button>
+            <TsButtonLink variant="icon" class="icon-btn" :href="assetUrl(asset)" target="_blank" rel="noopener noreferrer" title="打开"><TsIcon name="external" :size="17" /></TsButtonLink>
+            <TsButton variant="danger" class="danger-btn compact" type="button" title="删除附件" :aria-label="`删除附件 ${assetName(asset)}`" :disabled="isBusy(`asset-delete-${asset.id}`)" @click="deleteAsset(asset, 'attachments')"><TsIcon name="trash" :size="16" /></TsButton>
           </div>
         </article>
         <div v-if="!state.attachments.length" class="admin-empty">暂无附件</div>
       </section>
 
       <nav v-if="!state.loading && currentPagination.totalPages > 1" class="admin-pagination" aria-label="内容分页">
-        <button class="ghost-btn compact" type="button" :disabled="currentPagination.page <= 1" @click="goToPage(currentPagination.page - 1)">
+        <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="currentPagination.page <= 1" @click="goToPage(currentPagination.page - 1)">
           <TsIcon name="arrowLeft" :size="16" />上一页
-        </button>
+        </TsButton>
         <div class="admin-page-numbers">
-          <button data-ui="secondary" v-for="page in pageNumbers" :key="page" type="button" :class="{ active: page === currentPagination.page }" :aria-current="page === currentPagination.page ? 'page' : undefined" @click="goToPage(page)">{{ page }}</button>
+          <TsButton variant="secondary" v-for="page in pageNumbers" :key="page" type="button" :class="{ active: page === currentPagination.page }" :aria-current="page === currentPagination.page ? 'page' : undefined" @click="goToPage(page)">{{ page }}</TsButton>
         </div>
         <span>共 {{ currentPagination.total }} 条</span>
-        <button class="ghost-btn compact" type="button" :disabled="currentPagination.page >= currentPagination.totalPages" @click="goToPage(currentPagination.page + 1)">
+        <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="currentPagination.page >= currentPagination.totalPages" @click="goToPage(currentPagination.page + 1)">
           下一页<TsIcon name="arrowRight" :size="16" />
-        </button>
+        </TsButton>
       </nav>
     </template>
   </main>

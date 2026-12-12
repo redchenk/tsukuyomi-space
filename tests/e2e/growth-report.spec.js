@@ -6,8 +6,9 @@ test('a visible article, a revisit and the administrator growth report use the r
   const target = new URL(info.project.use.baseURL);
   test.skip(!['127.0.0.1', 'localhost'].includes(target.hostname), 'Uses the isolated local fixture');
   const site = page.context();
-  const list = await (await site.request.get('/api/articles?limit=1')).json();
-  const item = (Array.isArray(list.data) ? list.data : list.data.articles || list.data.items)[0];
+  const article = await site.request.post('/__e2e/report-article');
+  await expect(article).toBeOK();
+  const item = await article.json();
   const path = '/articles/' + item.id + '?utm_source=readerqa&utm_content=first';
   const before = (await (await site.request.get('/api/articles/' + item.id)).json()).data.view_count;
   const read = () =>

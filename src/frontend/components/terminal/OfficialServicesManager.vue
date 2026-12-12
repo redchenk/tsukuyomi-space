@@ -1,4 +1,5 @@
 <script setup>
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { ref } from 'vue';
 import OfficialServiceSettings from '../OfficialServiceSettings.vue';
 import OfficialSpeechSettings from './OfficialSpeechSettings.vue';
@@ -9,9 +10,10 @@ const sections = [{ id:'llm', label:'语言模型' }, { id:'tts', label:'语音�
 </script>
 <template>
   <div class="services-manager">
-    <nav class="manager-tabs" aria-label="官方服务视图">
-      <button data-ui="choice" v-for="item in sections" :key="item.id" type="button" :aria-pressed="tab === item.id" @click="tab = item.id">{{ $ui(item.label) }}</button>
-    </nav>
+    <ToggleGroupRoot class="manager-tabs" aria-label="官方服务视图" type="single" :model-value="tab"
+      @update:model-value="value => { if (value !== undefined) tab = value }">
+      <ToggleGroupItem data-ui="choice" :value="item.id" v-for="item in sections" :key="item.id">{{ $ui(item.label) }}</ToggleGroupItem>
+    </ToggleGroupRoot>
     <KeepAlive>
       <OfficialServiceSettings v-if="tab === 'llm'" :key="'llm' + revision" :request="request" />
       <OfficialSpeechSettings v-else-if="tab === 'tts'" :key="'tts' + revision" :request="request" />

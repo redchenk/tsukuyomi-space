@@ -1,4 +1,6 @@
 <script setup>
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import TsButton from '../TsButton.vue';
 import { computed, onMounted, ref } from 'vue';
 import TerminalPagination from './TerminalPagination.vue';
 import { paymentRequest, paymentStatus } from '../../services/payments';
@@ -79,10 +81,11 @@ onMounted(async () => {
   <div class="payment-manager" :aria-busy="loading">
     <p v-if="error" class="form-message error" role="alert">{{ error }}</p>
     <p v-if="message" class="form-message success" role="status">{{ message }}</p>
-    <nav class="manager-tabs" aria-label="支付管理视图">
-      <button data-ui="choice" type="button" :aria-pressed="tab === 'orders'" @click="tab = 'orders'">支付订单</button>
-      <button data-ui="choice" type="button" :aria-pressed="tab === 'products'" @click="tab = 'products'">商品与收款<span v-if="settings">{{ settings.products.length }}</span></button>
-    </nav>
+    <ToggleGroupRoot class="manager-tabs" aria-label="支付管理视图" type="single" :model-value="tab"
+      @update:model-value="value => { if (value !== undefined) tab = value }">
+      <ToggleGroupItem data-ui="choice" value="orders">支付订单</ToggleGroupItem>
+      <ToggleGroupItem data-ui="choice" value="products">商品与收款<span v-if="settings">{{ settings.products.length }}</span></ToggleGroupItem>
+    </ToggleGroupRoot>
     <p v-if="loading && tab === 'products'" role="status">正在读取支付配置…</p>
     <template v-if="!loading || tab === 'orders'">
       <form v-if="settings && tab === 'products'" class="terminal-settings-block" @submit.prevent="save">
@@ -97,17 +100,18 @@ onMounted(async () => {
         <label class="terminal-check"><input v-model="settings.enabled" type="checkbox" :disabled="saving || (!settings.enabled && !settings.readiness.configured)"> 开启在线收款</label>
         <p>关闭后停止创建新订单和打开收银台，已有订单仍可验签入账与查单。</p>
         <div class="payment-actions ui-actions">
-          <button class="ghost-btn" type="button" :disabled="saving || settings.products.length >= 20" @click="addProduct">添加商品</button>
-          <button class="primary-btn" type="submit" :disabled="saving">{{ saving ? '保存中…' : '保存支付配置' }}</button>
+          <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="saving || settings.products.length >= 20" @click="addProduct">添加商品</TsButton>
+          <TsButton variant="primary" class="primary-btn" type="submit" :disabled="saving">{{ saving ? '保存中…' : '保存支付配置' }}</TsButton>
         </div>
-        <ul class="product-list" aria-label="商品列表">
+        <ToggleGroupRoot as="ul" class="product-list" aria-label="商品列表" type="single" orientation="vertical"
+          :model-value="selectedIndex" @update:model-value="index => { if (index !== undefined) selectProduct(index) }">
           <li v-for="(item, offset) in visibleProducts" :key="offset">
-            <button data-ui-part="row" type="button" :aria-pressed="selectedIndex === (productPage - 1) * pageSize + offset" @click="selectProduct((productPage - 1) * pageSize + offset)">
+            <ToggleGroupItem :value="(productPage - 1) * pageSize + offset">
               <span><strong>{{ item.title || '未命名商品' }}</strong><small>{{ item.id }}</small></span>
               <span class="product-price">¥{{ item.price || '0.00' }}<small>{{ item.enabled ? '已上架' : '未上架' }}</small></span>
-            </button>
+            </ToggleGroupItem>
           </li>
-        </ul>
+        </ToggleGroupRoot>
         <TerminalPagination v-if="totalPages > 1" :current="productPage" :total-pages="totalPages" :total-items="settings.products.length" :page-size="pageSize" item-label="件商品" aria-label="商品分页" @change="setPage" />
         <div class="payment-manager-products">
           <fieldset v-if="product" class="payment-product-editor" :disabled="saving">
@@ -118,7 +122,7 @@ onMounted(async () => {
             <label class="payment-editor-description">商品说明<textarea v-model="product.description" maxlength="500" rows="3" /></label>
             <label class="terminal-check"><input v-model="product.enabled" type="checkbox"> 上架此商品</label>
             <label class="terminal-check"><input v-model="product.walletCredit" type="checkbox"> 支付成功后按实付金额充值到网站余额</label>
-            <button class="danger-btn" type="button" @click="removeProduct">移除此商品配置</button>
+            <TsButton variant="danger" class="danger-btn" type="button" @click="removeProduct">移除此商品配置</TsButton>
           </fieldset>
           <p v-if="!settings.products.length">尚未配置商品。添加名称、价格和交付说明后再开启收款。</p>
         </div>
@@ -127,21 +131,21 @@ onMounted(async () => {
         <div class="terminal-settings-title"><h2>支付订单</h2><span>充值商品验签后自动入账，其他服务按商品说明交付</span></div>
         <div class="payment-actions ui-actions">
           <label>订单状态<select v-model="filter" @change="loadOrders(1)"><option value="">全部</option><option value="pending">待支付</option><option value="paid">已支付</option><option value="closed">已关闭</option></select></label>
-          <button class="ghost-btn" type="button" @click="loadOrders(orders.page)">刷新订单列表</button>
+          <TsButton variant="secondary" class="ghost-btn" type="button" @click="loadOrders(orders.page)">刷新订单列表</TsButton>
         </div>
         <div class="terminal-table-wrap" tabindex="0" role="region" aria-label="支付订单列表，可横向滚动">
           <table><thead><tr><th>订单号</th><th>商品</th><th>金额</th><th>账号 ID</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
             <tbody><tr v-for="order in orders.items" :key="order.id">
               <td><code>{{ order.id }}</code></td><td>{{ order.title }}</td><td>¥{{ order.amount }}</td><td>{{ order.userId || '已注销' }}</td>
               <td>{{ paymentStatus(order) }}</td><td>{{ formatDateTime(order.createdAt, 'zh-CN') }}</td>
-              <td><button class="ghost-btn" type="button" :disabled="Boolean(querying) || order.status === 'paid' || !settings?.readiness.configured" @click="query(order)">{{ querying === order.id ? '核对中…' : '支付宝查单' }}</button></td>
+              <td><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="Boolean(querying) || order.status === 'paid' || !settings?.readiness.configured" @click="query(order)">{{ querying === order.id ? '核对中…' : '支付宝查单' }}</TsButton></td>
             </tr><tr v-if="!orders.items.length"><td colspan="7">暂无支付订单</td></tr></tbody>
           </table>
         </div>
         <div class="payment-actions ui-actions">
-          <button class="ghost-btn" type="button" :disabled="orders.page <= 1" @click="loadOrders(orders.page - 1)">上一页</button>
+          <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="orders.page <= 1" @click="loadOrders(orders.page - 1)">上一页</TsButton>
           <span>{{ orders.page }} / {{ orders.totalPages }} · 共 {{ orders.total }} 笔</span>
-          <button class="ghost-btn" type="button" :disabled="orders.page >= orders.totalPages" @click="loadOrders(orders.page + 1)">下一页</button>
+          <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="orders.page >= orders.totalPages" @click="loadOrders(orders.page + 1)">下一页</TsButton>
         </div>
       </section>
     </template>

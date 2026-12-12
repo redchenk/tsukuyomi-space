@@ -1,4 +1,5 @@
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { createSharedComposable, useEventListener, useMediaQuery, useRafFn } from '@vueuse/core';
+import { computed, shallowRef, watch } from 'vue';
 
 export function readKeyboardViewport({ height, viewportHeight, restingHeight = height, offsetTop = 0, scale = 1, editable, mobile, wasOpen = false, overlayHeight = 0 }) {
   const inset = Math.max(0, height - viewportHeight - offsetTop, overlayHeight);
@@ -12,60 +13,45 @@ export function readKeyboardViewport({ height, viewportHeight, restingHeight = h
   };
 }
 
-export function useMobileKeyboard() {
-  const state = ref({ open: false, inset: 0, height: 0 });
-  let frame = 0;
+// The shell and article toolbar read the same viewport. Coalesce focus,
+// resize and scroll into one measurement and stop on the last unmount.
+export const useMobileKeyboard = createSharedComposable(() => {
+  const state = shallowRef({ open: false, inset: 0, height: 0 });
+  const mobile = useMediaQuery('(max-width: 860px), (hover: none) and (pointer: coarse)');
   let restingHeight = 0;
   let restingWidth = 0;
-  let mobileQuery;
-  const update = () => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-      const viewport = window.visualViewport;
-      const active = document.activeElement;
-      const editable = active?.matches('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="color"]), [contenteditable="true"]');
-      // Keep the pre-keyboard scene size through focus/blur and the closing
-      // animation. Android may resize innerHeight; iOS pans offsetTop instead.
-      if (!restingHeight || (!editable && !state.value.open) || restingWidth !== window.innerWidth) {
-        restingHeight = window.innerHeight;
-        restingWidth = window.innerWidth;
-      }
-      const next = readKeyboardViewport({
-        height: window.innerHeight,
-        restingHeight,
-        viewportHeight: viewport?.height ?? window.innerHeight,
-        offsetTop: viewport?.offsetTop ?? 0,
-        scale: viewport?.scale ?? 1,
-        editable,
-        mobile: mobileQuery?.matches,
-        wasOpen: state.value.open,
-        overlayHeight: navigator.virtualKeyboard?.boundingRect?.height || 0
-      });
-      if (!next.open && !editable) next.anchored = false;
-      if (Object.keys(next).some(key => state.value[key] !== next[key])) {
-        state.value = next;
-      }
+  const { resume: update } = useRafFn(() => {
+    const viewport = window.visualViewport;
+    const active = document.activeElement;
+    const editable = active?.matches('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="color"]), [contenteditable="true"]');
+    // Keep the pre-keyboard scene size through focus/blur and the closing
+    // animation. Android may resize innerHeight; iOS pans offsetTop instead.
+    if (!restingHeight || (!editable && !state.value.open) || restingWidth !== window.innerWidth) {
+      restingHeight = window.innerHeight;
+      restingWidth = window.innerWidth;
+    }
+    const next = readKeyboardViewport({
+      height: window.innerHeight,
+      restingHeight,
+      viewportHeight: viewport?.height ?? window.innerHeight,
+      offsetTop: viewport?.offsetTop ?? 0,
+      scale: viewport?.scale ?? 1,
+      editable,
+      mobile: mobile.value,
+      wasOpen: state.value.open,
+      overlayHeight: navigator.virtualKeyboard?.boundingRect?.height || 0
     });
-  };
-  onMounted(() => {
-    mobileQuery = window.matchMedia('(max-width: 860px), (hover: none) and (pointer: coarse)');
-    window.visualViewport?.addEventListener('resize', update);
-    window.visualViewport?.addEventListener('scroll', update);
-    window.addEventListener('resize', update);
-    navigator.virtualKeyboard?.addEventListener('geometrychange', update);
-    document.addEventListener('focusin', update);
-    document.addEventListener('focusout', update);
-    update();
-  });
-  onUnmounted(() => {
-    cancelAnimationFrame(frame);
-    window.visualViewport?.removeEventListener('resize', update);
-    window.visualViewport?.removeEventListener('scroll', update);
-    window.removeEventListener('resize', update);
-    navigator.virtualKeyboard?.removeEventListener('geometrychange', update);
-    document.removeEventListener('focusin', update);
-    document.removeEventListener('focusout', update);
-  });
+    if (!next.open && !editable) next.anchored = false;
+    if (Object.keys(next).some(key => state.value[key] !== next[key])) {
+      state.value = next;
+    }
+  }, { once: true });
+
+  useEventListener(window, 'resize', update, { passive: true });
+  useEventListener(document, ['focusin', 'focusout'], update);
+  if (window.visualViewport) useEventListener(window.visualViewport, ['resize', 'scroll'], update, { passive: true });
+  if (navigator.virtualKeyboard) useEventListener(navigator.virtualKeyboard, 'geometrychange', update);
+  watch(mobile, update);
   return {
     keyboardOpen: computed(() => state.value.open),
     viewportStyle: computed(() => state.value.height ? {
@@ -75,4 +61,4 @@ export function useMobileKeyboard() {
       '--ts-room-scene-height': `${state.value.layoutHeight}px`
     } : {})
   };
-}
+});

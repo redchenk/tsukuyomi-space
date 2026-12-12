@@ -20,3 +20,8 @@ h1.route-focus-heading:focus { outline: none; }
 [hidden] { display: none !important; }
 dialog { color: var(--ink); border: 1px solid var(--line); background: var(--surface); padding: 28px; border-radius: var(--r-panel); max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); box-shadow: var(--shadow); }
 dialog::backdrop { background: rgb(20 17 14 / 42%); backdrop-filter: blur(5px); }
+/* Leave space around focus rings by default. Page anchors still need their
+   larger offsets to clear sticky headers when focus moves to the target. */
+:where(main, dialog) :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  scroll-margin-block: .75rem;
+}

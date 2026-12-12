@@ -22,7 +22,7 @@ function setup({ mobile=false, reduced=false, saveData=false, bootCovered=false 
   window:{dispatchEvent:()=>{},addEventListener:(k,f)=>windowEvents.set(k,f),removeEventListener:k=>windowEvents.delete(k),matchMedia:s=>s.includes('reduced')?query:{matches:mobile},setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:n=>timers.delete(n)},
   performance:{now:()=>now},requestAnimationFrame:fn=>{frames.set(++id,fn);return id;},cancelAnimationFrame:n=>frames.delete(n)
  });
- vm.runInContext(script+'\nthis.access={videoEl,accessVideoSrc,motionAllowed,userPaused,videoState,tryPlayAccessVideo,toggleMotion,syncMotionPreference,startAccess,markVideoFailed,restoreEntry,preventVideoFullscreen};',context);
+ vm.runInContext(script+'\nthis.access={videoEl,accessVideoSrc,motionAllowed,userPaused,videoState,tryPlayAccessVideo,setMotionPaused,syncMotionPreference,startAccess,markVideoFailed,restoreEntry,preventVideoFullscreen};',context);
  const a=context.access;a.videoEl.value=video;
  const mount=async()=>{mounted.forEach(fn=>fn());await Promise.resolve();await Promise.resolve();};
  const advance=ms=>{now+=ms;for(const [key,fn] of [...frames]){frames.delete(key);fn();}};
@@ -42,7 +42,7 @@ test('the ten-second opening starts when the boot cover has cleared',async()=>{
  s.windowEvents.get('tsukuyomi:boot-dismissed')();assert.equal(s.counts().plays,1);
 });
 test('manual pause survives hiding and restoring the tab',async()=>{
- const s=setup();await s.mount();s.a.toggleMotion();s.document.hidden=true;s.docEvents.get('visibilitychange')();s.document.hidden=false;s.docEvents.get('visibilitychange')();assert.equal(s.counts().plays,1);s.a.toggleMotion();assert.equal(s.counts().plays,2);
+ const s=setup();await s.mount();s.a.setMotionPaused(true);s.document.hidden=true;s.docEvents.get('visibilitychange')();s.document.hidden=false;s.docEvents.get('visibilitychange')();assert.equal(s.counts().plays,1);s.a.setMotionPaused(false);assert.equal(s.counts().plays,2);
 });
 test('automatically pauses hidden video and resumes visible video',async()=>{
  const s=setup();await s.mount();s.document.hidden=true;s.docEvents.get('visibilitychange')();assert.equal(s.counts().pauses,1);s.document.hidden=false;s.docEvents.get('visibilitychange')();assert.equal(s.counts().plays,2);
@@ -51,7 +51,7 @@ test('failed autoplay returns to the poster without blocking entry',async()=>{
  const s=setup();s.video.play=()=>Promise.reject(new Error('autoplay denied'));await s.mount();await Promise.resolve();assert.equal(s.a.videoState.failed,true);s.a.startAccess(activation);assertEntered(s);
 });
 test('a stale play rejection after pause and resume does not hide a playing clip',async()=>{
- const s=setup();let reject;s.video.play=()=>new Promise((resolve,r)=>{reject=r;});await s.mount();const rejectOld=reject;s.a.toggleMotion();s.video.play=()=>Promise.resolve();s.a.toggleMotion();rejectOld(new Error('interrupted'));await Promise.resolve();assert.equal(s.a.videoState.failed,false);
+ const s=setup();let reject;s.video.play=()=>new Promise((resolve,r)=>{reject=r;});await s.mount();const rejectOld=reject;s.a.setMotionPaused(true);s.video.play=()=>Promise.resolve();s.a.setMotionPaused(false);rejectOld(new Error('interrupted'));await Promise.resolve();assert.equal(s.a.videoState.failed,false);
 });
 test('turning reduced motion on stops playback and turning it off can resume',async()=>{
  const s=setup();await s.mount();s.query.matches=true;await s.changes.get('motion')();assert.equal(s.a.motionAllowed.value,false);s.query.matches=false;await s.changes.get('motion')();assert.equal(s.a.motionAllowed.value,true);assert.equal(s.counts().plays,2);

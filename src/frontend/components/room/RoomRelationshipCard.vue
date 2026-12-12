@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from '../TsButton.vue';
 import { computed } from 'vue';
 import TsIcon from '../TsIcon.vue';
 const props = defineProps({ relationship: { type: Object, required: true }, lang: { type: String, default: 'zh' }, expanded: Boolean });
@@ -34,7 +35,7 @@ function label(value) { return props.lang === 'zh' ? value : labels[value]?.[pro
           <p>{{ copy.legacy }}</p>
         </div>
       </details>
-      <button data-ui="secondary" v-if="status === 'error'" class="relationship-retry" type="button" @click="relationship.refresh(4)">{{ copy.error }}</button>
+      <TsButton variant="secondary" v-if="status === 'error'" class="relationship-retry" type="button" @click="relationship.refresh(4)">{{ copy.error }}</TsButton>
       <p v-else-if="state" class="relationship-feedback" role="status" aria-live="polite" aria-atomic="true">
         <template v-if="feedback"><strong>{{ copy.last }} {{ feedback.delta > 0 ? `+${feedback.delta}` : feedback.delta < 0 ? feedback.delta : copy.unchanged }}</strong> · {{ label(feedback.reason) }}</template>
         <template v-else>{{ state.totalRecords ? copy.saved : copy.empty }}</template>
@@ -57,6 +58,6 @@ function label(value) { return props.lang === 'zh' ? value : labels[value]?.[pro
 .room-relationship progress::-webkit-progress-bar { background: var(--room-ui-line, var(--ts-border)); }
 .room-relationship progress::-webkit-progress-value { background: var(--room-ui-accent, var(--ts-accent)); }
 .relationship-guest { display: flex; gap: 8px; align-items: center; color: inherit; min-height: 24px; }
-.relationship-retry { color: inherit; background: transparent; border: 0; padding: 6px 0; font: inherit; text-decoration: underline; cursor: pointer; }
+.relationship-retry { text-decoration: underline; cursor: pointer; }
 @media (max-width: 860px) { .room-relationship { margin: 0 10px 6px; padding: 6px 10px; background: var(--ts-card); font-size: 10px; } .relationship-details summary { min-height: 30px; } }
 </style>

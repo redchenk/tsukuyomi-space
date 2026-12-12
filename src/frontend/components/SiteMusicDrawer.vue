@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from './TsButton.vue';
 import { dismissMenu } from '../runtime/menuMotion';
 import { computed } from 'vue';
 import MobileSheet from './MobileSheet.vue';
@@ -75,15 +76,15 @@ const active = computed(() => props.music.playing.value || props.music.playPendi
         </div>
 
         <div class="site-music-controls">
-          <button data-ui="secondary" class="panel-btn music-icon-btn" type="button" aria-label="Previous" @click="music.prev">
+          <TsButton variant="secondary" class="panel-btn music-icon-btn" type="button" aria-label="Previous" @click="music.prev">
             <TsIcon name="skipBack" :size="17" />
-          </button>
+          </TsButton>
           <button data-ui-part="media" class="panel-btn music-icon-btn site-music-main-control" type="button" :aria-label="active ? 'Pause music' : 'Play music'" @click.stop="music.togglePlay">
             <TsIcon :name="active ? 'pause' : 'play'" :size="17" :stroke-width="2.4" />
           </button>
-          <button data-ui="secondary" class="panel-btn music-icon-btn" type="button" aria-label="Next" @click="music.next">
+          <TsButton variant="secondary" class="panel-btn music-icon-btn" type="button" aria-label="Next" @click="music.next">
             <TsIcon name="skipForward" :size="17" />
-          </button>
+          </TsButton>
           <button data-ui-part="media" class="music-mini-btn site-music-mini-btn" :class="{ 'is-active': music.drawer.volume }" type="button" aria-label="Volume" @click.stop="music.toggleDrawer('volume')">
             <TsIcon name="volume" :size="17" />
           </button>

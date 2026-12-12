@@ -105,19 +105,20 @@ html[data-theme="dark"] .room-shell .room-chat-panel .chat-message-failed { colo
   .room-shell .room-companion-identity p { margin: 1px 0 0; color: var(--chat-muted); font-size: 12.5px; line-height: 1.4; }
   .room-shell .room-companion-identity p.is-ready::before { content: none; }
 
-  .room-shell .room-desktop-tabs { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; margin: 0; padding: 14px var(--chat-gutter) 12px; border-bottom: 1px solid var(--chat-line); }
-  .room-shell .room-tabs-track { display: inline-flex; align-items: center; gap: 2px; padding: 3px; margin-right: auto; border-radius: 999px; background: var(--chat-soft); }
-  .room-shell .room-tabs-track > button[role="tab"] { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--chat-muted); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; transition: color var(--chat-fast) ease; }
+  .room-shell .room-desktop-tabs { display: flex; flex-wrap: wrap; flex: 0 0 auto; align-items: center; gap: 4px; margin: 0; padding: 14px var(--chat-gutter) 12px; border-bottom: 1px solid var(--chat-line); }
+  .room-shell .room-tabs-track { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; margin-right: auto; border-radius: var(--r-control); background: var(--chat-soft); }
+  .room-shell .room-tabs-track > button[role="tab"] { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px; border: 0; background: transparent; color: var(--chat-muted); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; transition: color var(--chat-fast) ease; }
   .room-shell .room-tabs-track > button[role="tab"]:hover { color: var(--chat-ink); }
   .room-shell .room-tabs-track > button[role="tab"][aria-selected="true"] { color: var(--chat-ink); font-weight: 600; }
-  .room-shell .room-tabs-track:not(.ts-segmented-ready) > button[aria-selected="true"] { background: var(--chat-surface); box-shadow: 0 1px 2px rgb(20 20 30 / 8%); }
-  .room-shell .room-tabs-track > .ts-segmented-indicator { background: var(--chat-surface); box-shadow: 0 1px 2px rgb(20 20 30 / 9%), 0 0 0 1px color-mix(in srgb, var(--chat-line) 60%, transparent); }
+  .room-shell .room-tabs-track > button[data-state="active"] { box-shadow: inset 0 -2px var(--accent); }
   .room-shell .room-tabs-track > button svg { width: 15px; height: 15px; }
+  /* Preserve the translated tab names and the icon-only tools beside them. */
+  .room-shell .room-tabs-track:is(:lang(en), :lang(ja)) > button svg { display: none; }
   .room-shell :is(.room-desktop-help, .room-desktop-settings) { display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--chat-muted); cursor: pointer; transition: background-color var(--chat-fast) ease, color var(--chat-fast) ease; }
   .room-shell :is(.room-desktop-help, .room-desktop-settings):hover { color: var(--chat-ink); background: var(--chat-hover); }
 
-  .room-shell .room-chat-workspace, .room-shell #room-desktop-panel-host { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }
-  .room-shell #room-desktop-panel-host { padding: 18px var(--chat-gutter) 14px; }
+  .room-shell .room-chat-workspace, .room-shell .room-utility-workspace { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }
+  .room-shell .room-utility-workspace { padding: 18px var(--chat-gutter) 14px; }
   .room-shell .room-conversation-surface .room-panel { position: static; inset: auto; display: flex; flex-direction: column; flex: 1 1 auto; width: 100%; min-width: 0; max-width: none; height: 100%; min-height: 0; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; contain: none; color: var(--chat-text); }
   .room-shell .room-conversation-surface .room-panel::before, .room-shell .room-conversation-surface .room-chat-panel > .panel-header { display: none; }
   .room-shell .room-conversation-surface .chat-body { position: static; display: flex; flex-direction: column; flex: 1 1 auto; height: 100%; min-height: 0; max-height: none; padding: 0; background: transparent; box-shadow: none; }
@@ -125,13 +126,6 @@ html[data-theme="dark"] .room-shell .room-chat-panel .chat-message-failed { colo
   /* Session actions sit on the identity row. */
   .room-shell .room-conversation-surface .chat-session-header { display: contents; }
   .room-shell .room-conversation-surface .chat-session-toolbar { position: absolute; z-index: 2; top: 20px; right: 20px; display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-  .room-shell .room-conversation-surface .chat-session-label { display: none; }
-  .room-shell .room-desktop-history { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--chat-muted); cursor: pointer; transition: background-color var(--chat-fast) ease, color var(--chat-fast) ease; }
-  .room-shell .room-desktop-history:not(:disabled):hover { color: var(--chat-ink); background: var(--chat-hover); }
-  .room-shell .room-desktop-history:disabled { opacity: .35; cursor: default; }
-  .room-shell .room-conversation-surface .chat-session-toolbar .chat-session-new-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; min-height: 34px; padding: 0 14px 0 12px; border: 1px solid var(--chat-line); border-radius: 999px; background: var(--chat-surface); color: var(--chat-ink); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color var(--chat-fast) ease, border-color var(--chat-fast) ease; }
-  .room-shell .room-conversation-surface .chat-session-toolbar .chat-session-new-btn:not(:disabled):hover { background: var(--chat-soft); border-color: color-mix(in srgb, var(--chat-ink) 18%, var(--chat-line)); }
-  .room-shell .room-conversation-surface .chat-session-new-btn:disabled { opacity: .5; cursor: not-allowed; }
 
   .room-shell .room-conversation-surface .room-growth-strip { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 14px var(--chat-gutter) 0; padding: 8px 12px; border: 1px solid var(--chat-line); border-radius: 14px; background: var(--chat-soft); color: var(--chat-text); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--chat-fast) ease; }
   .room-shell .room-conversation-surface .room-growth-strip:hover { border-color: color-mix(in srgb, var(--chat-accent) 40%, var(--chat-line)); }
@@ -155,11 +149,6 @@ html[data-theme="dark"] .room-shell .room-chat-panel .chat-message-failed { colo
   .room-shell .room-chat-welcome p { max-width: 30em; margin: 10px 0 0; color: var(--chat-muted); font-size: 14px; line-height: 1.75; }
   .room-shell .room-chat-welcome p.field-hint { margin-top: 6px; font-size: 13px; text-wrap: pretty; }
   .room-shell .room-chat-welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: stretch; gap: 8px; margin-top: 22px; }
-  .room-shell .room-chat-welcome-actions > button { display: inline-flex; align-items: center; gap: 6px; height: 38px; min-height: 38px; margin: 0; padding: 0 18px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; box-shadow: none; transition: background-color var(--chat-fast) ease, border-color var(--chat-fast) ease, color var(--chat-fast) ease; }
-  .room-shell .room-chat-welcome-actions .chat-opener-btn { height: auto; min-height: var(--ui-touch); border: 1px solid transparent; background: var(--chat-primary); color: var(--chat-on-primary); }
-  .room-shell .room-chat-welcome-actions .chat-opener-btn:not(:disabled):hover { background: var(--chat-primary-hover); }
-  .room-shell .room-chat-welcome-actions .room-chat-guide-btn { border: 1px solid var(--chat-line); background: transparent; color: var(--chat-text); }
-  .room-shell .room-chat-welcome-actions .room-chat-guide-btn:hover { background: var(--chat-soft); }
 
   /* Messages */
   .room-shell .room-conversation-layout .room-chat-panel .chat-message { position: relative; display: block; flex-shrink: 0; width: auto; max-width: 100%; min-height: 0; margin: 0 0 6px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--chat-text); white-space: normal; word-break: normal; }
@@ -233,15 +222,12 @@ html[data-theme="dark"] .room-shell .room-chat-panel .chat-message-failed { colo
 
   /* Suggestions above the composer, aligned with the transcript. */
   .room-shell .room-chat-suggestions { display: flex; flex: 0 0 auto; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0 var(--chat-gutter) 12px; }
-  .room-shell .room-chat-suggestions button { display: inline-flex; align-items: center; height: 34px; min-height: 34px; padding: 0 14px; border: 1px solid var(--chat-line); border-radius: 999px; background: var(--chat-surface); color: var(--chat-text); font: inherit; font-size: 13.5px; cursor: pointer; transition: background-color var(--chat-fast) ease, border-color var(--chat-fast) ease, color var(--chat-fast) ease; }
-  .room-shell .room-chat-suggestions button:hover { border-color: color-mix(in srgb, var(--chat-accent) 40%, var(--chat-line)); color: var(--chat-accent); background: var(--chat-accent-soft); }
 
   /* Pending attachments sit just above the composer. */
   .room-shell .room-conversation-layout .chat-attachment-tray { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 var(--chat-gutter) 10px; }
-  .room-shell .room-conversation-layout .chat-image-preview { position: relative; display: inline-flex; flex: 0 0 auto; gap: 0; margin: 0; padding: 0; border: 0; background: none; }
+  .room-shell .room-conversation-layout .chat-image-preview { position: relative; display: inline-flex; align-items: center; flex: 0 0 auto; gap: var(--ui-gap); margin: 0; padding: 0; border: 0; background: none; }
   .room-shell .room-conversation-layout .chat-image-preview img { width: 56px; height: 56px; border: 1px solid var(--chat-line); border-radius: 12px; object-fit: cover; }
-  .room-shell .room-conversation-layout :is(.chat-image-preview, .chat-file-preview) .panel-btn { position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 22px; height: 22px; min-height: 22px; padding: 0; border: 2px solid var(--chat-surface); border-radius: 50%; background: var(--chat-ink); color: var(--chat-surface); box-shadow: none; cursor: pointer; }
-  .room-shell .room-conversation-layout .chat-file-preview { position: relative; display: flex; align-items: center; gap: 10px; max-width: min(320px, 100%); min-height: 56px; padding: 8px 22px 8px 8px; border: 1px solid var(--chat-line); border-radius: 14px; background: var(--chat-surface); }
+  .room-shell .room-conversation-layout .chat-file-preview { position: relative; display: flex; align-items: center; gap: 10px; max-width: min(320px, 100%); min-height: 56px; padding: 8px; border: 1px solid var(--chat-line); border-radius: 14px; background: var(--chat-surface); }
   .room-shell .room-conversation-layout :is(.chat-file-preview, .chat-file-card) .chat-file-icon { display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; border-radius: 10px; background: var(--chat-accent-soft); color: var(--chat-accent); }
   .room-shell .room-conversation-layout :is(.chat-file-preview, .chat-file-card) .chat-file-copy { display: grid; min-width: 0; line-height: 1.35; }
   .room-shell .room-conversation-layout :is(.chat-file-preview, .chat-file-card) .chat-file-copy strong { overflow: hidden; color: var(--chat-ink); font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -311,8 +297,8 @@ html[data-theme="dark"] .room-shell .room-chat-panel .chat-message-failed { colo
 @container room-chat (max-width: 500px) {
   .room-shell .room-conversation-surface > * { --chat-gutter: 18px; }
   .room-shell .room-companion-identity { padding-right: 150px; }
-  .room-shell .room-conversation-surface .chat-session-toolbar .chat-session-new-btn { width: 34px; padding: 0; justify-content: center; }
   .room-shell .room-conversation-surface .chat-session-toolbar .chat-session-new-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .room-shell .room-desktop-tabs { padding-inline: 12px; }
   .room-shell .room-tabs-track > button[role="tab"] { padding: 0 11px; }
 }
 
@@ -320,8 +306,13 @@ html[data-theme="dark"] .room-shell .room-chat-panel .chat-message-failed { colo
   .room-shell .room-companion-bar { padding-top: 14px; }
   .room-shell .room-conversation-surface .chat-session-toolbar { top: 16px; }
   .room-shell .room-desktop-tabs { padding-block: 10px 8px; }
-  .room-shell .room-chat-welcome-avatar { width: 52px; height: 52px; margin-bottom: 12px; }
   .room-shell .room-chat-welcome p.field-hint { display: none; }
+}
+@media (min-width: 861px) and (max-height: 840px) {
+  /* The companion bar already shows the portrait. Keep the first prompt
+     visible when translated suggestions wrap onto a second line. */
+  .room-shell .room-chat-welcome-avatar { display: none; }
+  .room-shell .room-chat-welcome { padding-block: 6px 14px; }
 }
 
 @media (min-width: 861px) and (hover: none) {
@@ -418,11 +409,9 @@ html[data-theme="dark"] .room-shell .room-chat-panel .chat-message-failed { colo
   .room-shell .room-conversation-layout .room-chat-welcome p { margin: 0; color: inherit; font-size: 13.5px; line-height: 1.7; opacity: .92; }
   .room-shell .room-conversation-layout .room-chat-welcome p.field-hint { display: none; }
   .room-shell .room-chat-welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; text-shadow: none; }
-  .room-shell .room-chat-welcome-actions > button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 0; padding: 0 16px; border: 1px solid var(--chat-line); border-radius: 999px; background: var(--chat-glass); color: var(--chat-ink); font: inherit; font-size: 14px; box-shadow: var(--chat-shadow); }
-  .room-shell .room-chat-welcome-actions > .chat-opener-btn { border-color: transparent; background: var(--chat-primary); color: var(--chat-on-primary); }
   .room-shell .room-conversation-layout .room-chat-suggestions { display: flex; flex: 0 0 auto; justify-content: flex-start; gap: 8px; margin: 0 0 10px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 12px), transparent); }
   .room-shell .room-conversation-layout .room-chat-suggestions::-webkit-scrollbar { display: none; }
-  .room-shell .room-conversation-layout .room-chat-suggestions button { flex-shrink: 0; min-height: 38px; padding: 0 14px; border: 1px solid var(--chat-line); border-radius: 999px; background: var(--chat-glass); color: var(--chat-ink); font: inherit; font-size: 14px; box-shadow: var(--chat-shadow); cursor: pointer; }
+  .room-shell .room-conversation-layout .room-chat-suggestions button { flex-shrink: 0; }
   .room-shell .room-conversation-layout .room-chat-suggestions button:first-child { margin-left: auto; }
   .room-shell .room-conversation-layout .room-chat-suggestions button:last-child { margin-right: auto; }
 
@@ -475,10 +464,9 @@ html[data-theme="dark"] .room-shell .room-chat-panel .chat-message-failed { colo
     background: color-mix(in srgb, var(--chat-accent) 16%, var(--chat-surface)); color: var(--chat-accent); font-weight: 650;
   }
   .room-shell .room-conversation-layout .chat-attachment-tray { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 16px 6px; pointer-events: auto; }
-  .room-shell .room-conversation-layout .chat-image-preview { position: relative; display: inline-flex; flex: 0 0 auto; max-height: none; margin: 0; padding: 0; border: 0; background: none; }
+  .room-shell .room-conversation-layout .chat-image-preview { position: relative; display: inline-flex; align-items: center; gap: var(--ui-gap); flex: 0 0 auto; max-height: none; margin: 0; padding: 0; border: 0; background: none; }
   .room-shell .room-conversation-layout .chat-image-preview img { width: 56px; height: 56px; border: 2px solid var(--chat-surface); border-radius: 14px; object-fit: cover; box-shadow: var(--chat-shadow); }
-  .room-shell .room-conversation-layout :is(.chat-image-preview, .chat-file-preview) .panel-btn { position: absolute; top: -8px; right: -8px; display: grid; place-items: center; width: 28px; height: 28px; min-height: 28px; padding: 0; border: 2px solid var(--chat-surface); border-radius: 50%; background: var(--chat-ink); color: var(--chat-surface); }
-  .room-shell .room-conversation-layout .chat-file-preview { position: relative; display: flex; align-items: center; gap: 10px; max-width: min(300px, 100%); min-height: 56px; padding: 8px 26px 8px 8px; border: 1px solid var(--chat-line); border-radius: 16px; background: var(--chat-glass); box-shadow: var(--chat-shadow); }
+  .room-shell .room-conversation-layout .chat-file-preview { position: relative; display: flex; align-items: center; gap: 10px; max-width: min(300px, 100%); min-height: 56px; padding: 8px; border: 1px solid var(--chat-line); border-radius: 16px; background: var(--chat-glass); box-shadow: var(--chat-shadow); }
   .room-shell .room-conversation-layout :is(.chat-file-preview, .chat-file-card) .chat-file-icon { display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; border-radius: 10px; background: var(--chat-accent-soft); color: var(--chat-accent); }
   .room-shell .room-conversation-layout :is(.chat-file-preview, .chat-file-card) .chat-file-copy { display: grid; min-width: 0; line-height: 1.35; }
   .room-shell .room-conversation-layout :is(.chat-file-preview, .chat-file-card) .chat-file-copy strong { overflow: hidden; color: var(--chat-ink); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
@@ -495,7 +483,6 @@ html[data-theme="dark"] .room-shell .room-chat-panel .chat-message-failed { colo
 
 @media (max-width: 860px) and (max-height: 700px) {
   .room-shell .room-conversation-layout .room-chat-welcome p { display: none; }
-  .room-shell .room-conversation-layout .room-chat-suggestions button { min-height: 34px; font-size: 13px; }
 }
 
 /* Leave room for both introductory actions on a short phone screen. */
@@ -539,3 +526,5 @@ html[data-theme="dark"] .room-shell .room-chat-panel .chat-message-failed { colo
     .room-shell .room-conversation-layout .room-chat-panel .chat-input-row.has-attachments-open { margin-top: 58px; }
   }
 }
+
+.room-shell .chat-remove-attachment { flex: none; }

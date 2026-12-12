@@ -39,7 +39,7 @@ body .page.privacy-page {
 
 .privacy-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 20px 0; }
 .privacy-page .primary-btn,
-.privacy-page .ghost-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; max-width: 100%; white-space: normal; text-align: center; line-height: 1.6; }
+.privacy-page .ghost-btn { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; text-align: center; }
 .privacy-page > .ghost-btn { align-self: flex-start; }
 
 .privacy-request-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 28px; }

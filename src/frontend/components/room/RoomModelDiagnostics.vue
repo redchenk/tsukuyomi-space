@@ -1,8 +1,8 @@
 <script setup>
+import TsButton from '../TsButton.vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import runtime from '../../../../shared/model-runtime.cjs';
 import { runModelDiagnostic, exportDiagnosticReport } from '../../services/room/roomModelDiagnostics.mjs';
-import { requestRoomReply } from '../../composables/room/useRoomChat';
 import { prepareRoomImage } from '../../services/room/roomChatImages';
 
 const props = defineProps({ settings: { type: Object, required: true }, declaration: { type: Object, default: undefined } });
@@ -27,6 +27,13 @@ async function selectImage(event) {
   try { const prepared = await prepareRoomImage(file); if (!disposed && revision === imageRevision) image.value = prepared; }
   catch (error) { if (!disposed && revision === imageRevision) imageError.value = error.message; }
 }
+// Opening settings does not require the conversation engine. Re-check
+// cancellation after the module arrives, before sending a diagnostic.
+async function requestDiagnosticReply(options) {
+  const { requestRoomReply } = await import('../../composables/room/useRoomChat');
+  options.signal?.throwIfAborted?.();
+  return requestRoomReply(options);
+}
 async function run() {
   if (running.value) return;
   const current = new AbortController(); controller = current;
@@ -38,7 +45,7 @@ async function run() {
     const id = runtime.scopes(settings).model;
     if (id && props.declaration) settings.runtimeConfig.declarations[id] = runtime.normalizeCapabilities(props.declaration);
     const result = await runModelDiagnostic({ settings, mode: mode.value, prompt: prompt.value, image: image.value, signal: current.signal,
-      request: requestRoomReply, onProgress: state => { if (controller === current && !disposed) report.value = state; } });
+      request: requestDiagnosticReply, onProgress: state => { if (controller === current && !disposed) report.value = state; } });
     if (controller === current && !disposed) report.value = result;
   } catch (_) {
     if (controller === current && !disposed) report.value = { status: 'error', error: { message: '参数配置无效，请先修正模型参数' }, warnings: [], events: [] };
@@ -69,7 +76,7 @@ onBeforeUnmount(() => { disposed = true; imageRevision++; cancel(); });
       <p v-if="imageError" class="field-hint error" role="alert">{{ imageError }}</p>
       <img v-if="mode === 'image' && image" :src="image.dataUrl" alt="测试图片预览" class="diagnostic-image" />
       <p v-if="mode === 'tools'" class="field-hint">只测试模型生成工具参数与接续回复，工具结果由浏览器固定提供。</p>
-      <div class="runtime-workbench-actions"><button type="button" class="ghost-btn" :disabled="running" @click="run">{{ running ? '测试中…' : '开始模型测试' }}</button><button v-if="running" type="button" class="ghost-btn" @click="cancel">取消测试</button></div>
+      <div class="runtime-workbench-actions"><TsButton variant="secondary" type="button" class="ghost-btn" :disabled="running" @click="run">{{ running ? '测试中…' : '开始模型测试' }}</TsButton><TsButton variant="secondary" v-if="running" type="button" class="ghost-btn" @click="cancel">取消测试</TsButton></div>
       <section v-if="report" class="diagnostic-result" aria-label="模型诊断结果" aria-live="polite">
         <strong>{{ $ui(labels[report.status]) }}</strong>
         <p v-if="report.error" class="field-hint error">{{ $ui(report.error.message) }}</p>
@@ -78,7 +85,7 @@ onBeforeUnmount(() => { disposed = true; imageRevision++; cancel(); });
         <p v-for="warning in report.warnings" :key="warning" class="field-hint">{{ $ui(warning) }}</p>
         <pre v-if="report.preview" class="diagnostic-preview">{{ report.preview }}</pre>
         <details v-if="report.events?.length"><summary>查看测试阶段</summary><ol class="diagnostic-events"><li v-for="(event, index) in report.events" :key="index">{{ event.elapsedMs }} ms · {{ ({ request: '发送请求', response: '接收响应', fallback: '降级为一次性响应', tool: '本地测试工具', model: '模型生成' })[event.type] || event.type }}</li></ol></details>
-        <button v-if="report.version && !running" type="button" class="ghost-btn compact" @click="download">下载脱敏诊断报告</button>
+        <TsButton variant="secondary" v-if="report.version && !running" type="button" class="ghost-btn compact" @click="download">下载脱敏诊断报告</TsButton>
         <p class="field-hint">报告只包含协议、参数、阶段与用量，不包含密钥、测试消息、回复正文或图片；测试结果不自动更改能力声明。</p>
       </section>
     </div>

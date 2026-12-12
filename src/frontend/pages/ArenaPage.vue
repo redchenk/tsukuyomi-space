@@ -1,6 +1,14 @@
 <script setup>
+import TsButton from '../components/TsButton.vue';
+import {
+  RovingFocusGroup,
+  FocusScope, TabsContent, TabsList, TabsRoot, TabsTrigger, Toggle, ToggleGroupItem, ToggleGroupRoot,
+  ToolbarButton, ToolbarRoot
+} from 'reka-ui';
+import { useEventListener, useMediaQuery, usePointerSwipe, useResizeObserver, useStorage } from '@vueuse/core';
 import { contentTranslationEnabled } from '../services/contentTranslation';
 import LikeButton from '../components/LikeButton.vue';
+import { useModalDialog } from '../composables/useModalDialog';
 import { dismissMenu } from '../runtime/menuMotion';
 import { useContentTranslationRefresh } from '../composables/useContentTranslationRefresh';
 import { nameInitial } from '../utils/userName.mjs';
@@ -8,8 +16,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { apiFetch, apiUrl, authFetch, authHeaders, getSession, parseResponse } from '../api/client';
 import PixelCanvasCells from '../components/PixelCanvasCells.vue';
 import PixelColorPicker from '../components/PixelColorPicker.vue';
+import PixelToolPanel from '../components/PixelToolPanel.vue';
+import { normalizeHexColor } from '../utils/pixelColor.mjs';
 import moonHouseUrl from '../assets/pixel/moon-house.png';
-import SocialShareDialog from '../components/SocialShareDialog.vue';
+import { SocialShareDialog } from '../components/lazyOverlays';
 import TsIcon from '../components/TsIcon.vue';
 import UserLevelBadge from '../components/UserLevelBadge.vue';
 import { useUserLevels } from '../composables/useUserLevels';
@@ -80,6 +90,7 @@ const copy = computed(() => props.lang === 'en' ? {
   undo: 'Undo', redo: 'Redo', gallery: 'Community', newCanvas: 'New', imageImport: 'Import image', uploadImage: 'Convert an image to pixel art',
   download: 'Export PNG', share: 'Publish', saveUpdate: 'Save update', loginToShare: 'Sign in to publish', more: 'More',
   panels: 'Panels', showPanels: 'Show panels', hidePanels: 'Hide panels',
+  picker: { colorAreaRoleDescription: 'Color picker', colorAreaThumbRoleDescription: 'Color thumb', colorChannelHue: 'Hue', colorChannelSaturation: 'Saturation', colorChannelBrightness: 'Brightness' },
   colorPanel: 'Color', swatchesPanel: 'Swatches', brushPanel: 'Brush', navigatorPanel: 'Navigator', canvasPanel: 'Canvas', notesPanel: 'Notes', filePanel: 'File',
   presets: 'Preset colors', studioSet: 'Moonlit set', recent: 'Recent', savedColors: 'My colors', addColor: 'Add to swatches',
   colorLimit: 'The 64-color palette is full', freeColor: 'Custom color', currentColor: 'Foreground (brush color)', background: 'Background color',
@@ -109,6 +120,7 @@ const copy = computed(() => props.lang === 'en' ? {
   undo: '戻す', redo: '進む', gallery: 'みんなの作品', newCanvas: '新規', imageImport: '画像を読み込む', uploadImage: '画像をピクセル化',
   download: 'PNG書き出し', share: '投稿する', saveUpdate: '更新を保存', loginToShare: 'ログインして投稿', more: 'その他',
   panels: 'パネル', showPanels: 'パネルを表示', hidePanels: 'パネルを隠す',
+  picker: { colorAreaRoleDescription: 'カラーピッカー', colorAreaThumbRoleDescription: '色の選択位置', colorChannelHue: '色相', colorChannelSaturation: '彩度', colorChannelBrightness: '明度' },
   colorPanel: 'カラー', swatchesPanel: 'スウォッチ', brushPanel: 'ブラシ', navigatorPanel: 'ナビゲーター', canvasPanel: 'キャンバス', notesPanel: 'メモ', filePanel: 'ファイル',
   presets: 'プリセット', studioSet: '月光セット', recent: '最近の色', savedColors: 'マイカラー', addColor: 'スウォッチに追加',
   colorLimit: '64色パレットがいっぱいです', freeColor: '自由色', currentColor: '描画色（ブラシの色）', background: '背景色',
@@ -138,6 +150,7 @@ const copy = computed(() => props.lang === 'en' ? {
   undo: '撤销', redo: '重做', gallery: '大家的作品', newCanvas: '新建', imageImport: '导入图片', uploadImage: '上传图片转像素画',
   download: '导出 PNG', share: '发布作品', saveUpdate: '保存更新', loginToShare: '登录后发布', more: '更多',
   panels: '面板', showPanels: '显示面板', hidePanels: '隐藏面板',
+  picker: { colorAreaRoleDescription: '选色器', colorAreaThumbRoleDescription: '选色光标', colorChannelHue: '色相', colorChannelSaturation: '饱和度', colorChannelBrightness: '明度' },
   colorPanel: '颜色', swatchesPanel: '色板', brushPanel: '画笔', navigatorPanel: '导航器', canvasPanel: '画布', notesPanel: '便签', filePanel: '文件',
   presets: '预设色', studioSet: '月光色组', recent: '最近使用', savedColors: '我的颜色', addColor: '存入色板',
   colorLimit: '64 色调色板已满', freeColor: '自由颜色', currentColor: '前景色（画笔颜色）', background: '背景色',
@@ -192,12 +205,20 @@ const isCanvasZoomManual = ref(false);
 const isSpacePanning = ref(false);
 const isAltPicking = ref(false);
 const isPanningView = ref(false);
-const panelsOpen = ref(typeof window !== 'undefined' && window.matchMedia('(min-width: 1101px)').matches);
-const isMobileLayout = ref(typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches);
+const wideLayout = useMediaQuery('(min-width: 1101px)');
+const panelsOpen = ref(wideLayout.value);
+const isMobileLayout = useMediaQuery('(max-width: 760px)');
 const sheet = ref('');
 // Keeps the last sheet's content rendered while the sheet slides away.
 const sheetPanel = ref('color');
-const sheetDragOffset = ref(0);
+const sheetGrip = ref(null);
+const { distanceY, isSwiping } = usePointerSwipe(sheetGrip, {
+  threshold: 6,
+  onSwipeEnd(event) {
+    if (event.type !== 'pointercancel' && distanceY.value < -72) dismissSheet();
+  }
+});
+const sheetDragOffset = computed(() => isSwiping.value ? Math.max(0, -distanceY.value) : 0);
 // Lifts the artwork above an open phone sheet so color and brush changes stay visible.
 const sheetShift = ref(0);
 const galleryOpen = ref(false);
@@ -208,7 +229,14 @@ watch(focusMode, value => { document.documentElement.classList.toggle('pixel-foc
 onBeforeUnmount(() => document.documentElement.classList.remove('pixel-focus-mode'));
 const pickPulse = ref(0);
 const gestureHintVisible = ref(false);
-const collapsedPanels = reactive({ color: false, swatches: false, brush: false, navigator: false, canvas: true, notes: true });
+// The existing preference stores *collapsed* sections. Mobile sheets always show their contents.
+const panelDefaults = { color: false, swatches: false, brush: false, navigator: false, canvas: true, notes: true };
+const panelNames = Object.keys(panelDefaults);
+const collapsedPanels = useStorage(PANEL_STATE_KEY, panelDefaults, undefined, {
+  writeDefaults: false,
+  mergeDefaults: (saved, defaults) => Object.fromEntries(panelNames.map(name =>
+    [name, typeof saved?.[name] === 'boolean' ? saved[name] : defaults[name]]))
+});
 const viewRect = reactive({ left: 0, top: 0, width: 1, height: 1 });
 const publishDialogRef = ref(null);
 const galleryDialogRef = ref(null);
@@ -260,6 +288,7 @@ const gallery = reactive({
 });
 const editingArtwork = ref(null);
 const previewArtwork = ref(null);
+const artworkPreviewDialog = useModalDialog(() => Boolean(previewArtwork.value));
 const artworkShareOpen = ref(false);
 const artworkSharePayload = ref({ title: '', text: '', url: '', imageUrl: '', downloadUrl: '', downloadName: '' });
 const { hydrateUserLevels, userLevel } = useUserLevels();
@@ -270,24 +299,20 @@ const toast = reactive({
 });
 const pixelCanvasRef = ref(null);
 const titleInputRef = ref(null);
-const customColorInputRef = ref(null);
 
 let toastTimer = 0;
 let activePaintColorIndex = -1;
 let canvasPanState = null;
 let viewportPan = null;
-let canvasFitObserver = null;
 let canvasFitFrame = 0;
 let viewRectFrame = 0;
 let strokePixels = null;
 let isPicking = false;
 let touchStrokeGuard = null;
 let pinch = null;
-let sheetDrag = null;
 let navigatorDrag = false;
 let gestureHintTimer = 0;
 const touchPoints = new Map();
-const mediaQueries = [];
 
 const isAuthed = computed(() => Boolean(session.value));
 const activeTool = computed(() => {
@@ -391,7 +416,6 @@ function dismissSheet() {
 }
 function closeSheet() {
   sheet.value = '';
-  sheetDragOffset.value = 0;
 }
 
 async function revealPanel(name) {
@@ -401,7 +425,7 @@ async function revealPanel(name) {
   }
   focusMode.value = false;
   panelsOpen.value = true;
-  collapsedPanels[name] = false;
+  collapsedPanels.value[name] = false;
   await nextTick();
   document.getElementById(`ps-panel-${name}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
@@ -422,38 +446,6 @@ function updateSheetShift() {
   const available = sheetTop - 14 - visibleTop;
   const targetTop = available >= height ? visibleTop + (available - height) / 2 : visibleTop;
   sheetShift.value = Math.max(0, Math.round(restingTop - targetTop));
-}
-
-function toggleCollapsed(name) {
-  collapsedPanels[name] = !collapsedPanels[name];
-  try { localStorage.setItem(PANEL_STATE_KEY, JSON.stringify(collapsedPanels)); } catch (_) { /* Storage can be unavailable. */ }
-}
-
-function restorePanelState() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PANEL_STATE_KEY) || 'null');
-    if (!saved || typeof saved !== 'object') return;
-    for (const key of Object.keys(collapsedPanels)) if (typeof saved[key] === 'boolean') collapsedPanels[key] = saved[key];
-  } catch (_) { /* Ignore damaged panel preferences. */ }
-}
-
-function startSheetDrag(event) {
-  if (event.target.closest('button')) return;
-  sheetDrag = { id: event.pointerId, y: event.clientY };
-  event.currentTarget.setPointerCapture?.(event.pointerId);
-}
-
-function moveSheetDrag(event) {
-  if (!sheetDrag || sheetDrag.id !== event.pointerId) return;
-  sheetDragOffset.value = Math.max(0, event.clientY - sheetDrag.y);
-}
-
-function endSheetDrag(event) {
-  if (!sheetDrag || sheetDrag.id !== event.pointerId) return;
-  const offset = sheetDragOffset.value;
-  sheetDrag = null;
-  sheetDragOffset.value = 0;
-  if (offset > 72) dismissSheet();
 }
 
 function toggleGalleryPanel() {
@@ -485,8 +477,8 @@ function toggleFocus() {
 }
 
 function chooseColor(color) {
-  if (!/^#[\da-f]{6}$/i.test(color)) return;
-  const normalized = color.toLowerCase();
+  const normalized = normalizeHexColor(color);
+  if (!normalized) return;
   selectedColor.value = normalized;
   customColor.value = normalized;
   recentColors.value = [normalized, ...recentColors.value.filter(c => c !== normalized)].slice(0, 8);
@@ -547,7 +539,7 @@ function restoreLocalDraft() {
     if (!findCanvasPreset(snapshot?.width, snapshot?.height)
       || !Array.isArray(snapshot.pixels) || snapshot.pixels.length !== snapshot.width * snapshot.height
       || !Array.isArray(snapshot.customColors) || snapshot.customColors.length > MAX_CUSTOM_COLORS
-      || snapshot.customColors.some(c => !/^#[\da-f]{6}$/i.test(c))
+      || snapshot.customColors.some(c => !normalizeHexColor(c))
       || snapshot.pixels.some(i => !Number.isInteger(i) || i < -1 || i >= presetPalette.length + snapshot.customColors.length)) return;
     restoreSnapshot(snapshot);
     form.title = String(draft.title || '').slice(0, 40);
@@ -576,11 +568,6 @@ function formatNumber(value) {
 function formatDate(value) {
   if (!value) return '';
   return formatDateTime(value, props.lang === 'en' ? 'en-US' : (props.lang === 'ja' ? 'ja-JP' : 'zh-CN'));
-}
-
-function normalizeHexColor(value, fallback = '#0b1020') {
-  const color = String(value || '').trim().toLowerCase();
-  return /^#[0-9a-f]{6}$/i.test(color) ? color : fallback;
 }
 
 function clampBrushSize(value) {
@@ -741,7 +728,9 @@ function restoreSnapshot(snapshot) {
   const nextPreset = findCanvasPreset(snapshot.width || snapshot.size, snapshot.height || snapshot.size) || DEFAULT_CANVAS_PRESET;
   canvasWidth.value = nextPreset.width;
   canvasHeight.value = nextPreset.height;
-  customColors.value = Array.isArray(snapshot.customColors) ? [...snapshot.customColors] : [];
+  customColors.value = Array.isArray(snapshot.customColors)
+    ? snapshot.customColors.map(color => normalizeHexColor(color, presetPalette[3]))
+    : [];
   selectedColor.value = normalizeHexColor(snapshot.selectedColor, presetPalette[3]);
   customColor.value = normalizeHexColor(snapshot.customColor, selectedColor.value);
   backgroundColor.value = normalizeHexColor(snapshot.backgroundColor, '#ffffff');
@@ -1603,9 +1592,7 @@ async function openArtworkShare(artwork) {
   }
 }
 
-function closeArtworkPreview(event = null) {
-  event?.preventDefault?.();
-  event?.stopPropagation?.();
+function closeArtworkPreview() {
   previewArtwork.value = null;
   if (previewFromGallery) { previewFromGallery = false; galleryOpen.value = true; galleryDialogRef.value?.showModal(); }
 }
@@ -1806,9 +1793,9 @@ function anyDialogOpen() {
 }
 
 function handleArenaKeydown(event) {
-  if (anyDialogOpen()) return;
+  if (anyDialogOpen() || previewArtwork.value || event.defaultPrevented || event.isComposing) return;
+  if (event.key === ' ' && event.target?.closest?.('button, summary, input, select, textarea, a[href]')) return;
   if (event.key === 'Escape') {
-    if (previewArtwork.value) { closeArtworkPreview(); return; }
     if (sheet.value) { dismissSheet(); return; }
     if (focusMode.value) { toggleFocus(); return; }
     return;
@@ -1865,12 +1852,8 @@ function artworkInitial(name) {
   return nameInitial(name, props.t.brand || '月');
 }
 
-function watchMedia(query, handler) {
-  const media = window.matchMedia(query);
-  const listener = () => handler(media.matches);
-  media.addEventListener?.('change', listener);
-  mediaQueries.push(() => media.removeEventListener?.('change', listener));
-}
+watch(isMobileLayout, mobile => { if (!mobile) closeSheet(); });
+watch(wideLayout, wide => { panelsOpen.value = wide; });
 
 watch([pixels, () => form.title, () => form.description, backgroundColor, customColors, brushSize, selectedColor], () => {
   draftSaved.value = false;
@@ -1887,31 +1870,21 @@ watch(sheet, async (value) => {
 });
 watch([panelsVisible, focusMode], () => scheduleCanvasFit());
 
+useEventListener(['pointerup', 'pointercancel'], endCanvasInteraction);
+useEventListener('keydown', handleArenaKeydown);
+useEventListener('keyup', handleArenaKeyup);
+useEventListener('blur', resetModifiers);
+useEventListener('resize', handleCanvasViewportResize);
+useEventListener('pagehide', saveLocalDraft);
+useEventListener(canvasViewportRef, ['gesturestart', 'gesturechange'], preventSafariGesture);
+useResizeObserver(canvasViewportRef, handleCanvasViewportResize);
+
 onMounted(async () => {
-  window.addEventListener('pointerup', endCanvasInteraction);
-  window.addEventListener('pointercancel', endCanvasInteraction);
-  window.addEventListener('keydown', handleArenaKeydown);
-  window.addEventListener('keyup', handleArenaKeyup);
-  window.addEventListener('blur', resetModifiers);
-  window.addEventListener('resize', handleCanvasViewportResize);
-  watchMedia('(max-width: 760px)', (matches) => { isMobileLayout.value = matches; if (!matches) closeSheet(); });
-  watchMedia('(min-width: 1101px)', (matches) => { panelsOpen.value = matches; });
-  restorePanelState();
   // Nothing is unsaved until the first edit (or a restored draft) changes the canvas.
   draftSaved.value = true;
   restoreLocalDraft();
   restoreDraftAfterSignIn();
-  window.addEventListener('pagehide', saveLocalDraft);
   await nextTick();
-  const viewport = canvasViewportRef.value;
-  if (viewport) {
-    viewport.addEventListener('gesturestart', preventSafariGesture);
-    viewport.addEventListener('gesturechange', preventSafariGesture);
-  }
-  if (typeof ResizeObserver !== 'undefined' && viewport) {
-    canvasFitObserver = new ResizeObserver(handleCanvasViewportResize);
-    canvasFitObserver.observe(viewport);
-  }
   scheduleCanvasFit(true);
   showGestureHint();
   loadArtworks();
@@ -1920,20 +1893,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   saveLocalDraft();
-  window.removeEventListener('pagehide', saveLocalDraft);
   [publishDialogRef, galleryDialogRef, newDialogRef, exportDialogRef, shortcutsDialogRef].forEach(dialog => dialog.value?.close());
-  window.removeEventListener('pointerup', endCanvasInteraction);
-  window.removeEventListener('pointercancel', endCanvasInteraction);
-  window.removeEventListener('keydown', handleArenaKeydown);
-  window.removeEventListener('keyup', handleArenaKeyup);
-  window.removeEventListener('blur', resetModifiers);
-  window.removeEventListener('resize', handleCanvasViewportResize);
-  mediaQueries.splice(0).forEach(dispose => dispose());
-  const viewport = canvasViewportRef.value;
-  viewport?.removeEventListener('gesturestart', preventSafariGesture);
-  viewport?.removeEventListener('gesturechange', preventSafariGesture);
-  canvasFitObserver?.disconnect();
-  canvasFitObserver = null;
   if (canvasFitFrame) window.cancelAnimationFrame(canvasFitFrame);
   if (viewRectFrame) window.cancelAnimationFrame(viewRectFrame);
   clearTimeout(toastTimer);
@@ -1952,7 +1912,7 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
           <span class="ps-doc-name">{{ form.title || copy.draftTitle }}</span>
           <span class="ps-save-dot" :class="saveState" :title="saveStateText"></span>
         </button>
-        <div class="ps-options" role="toolbar" :aria-label="copy.toolOptions">
+        <div class="ps-options" role="group" :aria-label="copy.toolOptions">
           <span class="ps-options-tool"><TsIcon :name="activeToolOption.icon" :size="16" /><span>{{ activeToolOption.label }}</span></span>
           <template v-if="activeTool === 'brush' || activeTool === 'eraser'">
             <div class="ps-size-control">
@@ -1968,25 +1928,29 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
           <span class="ps-options-hint">{{ toolHint }}</span>
         </div>
         <div class="ps-bar-actions">
-          <div class="ps-history" role="group" :aria-label="copy.undo">
-            <button data-ui-part="canvas" class="ps-icon-btn" type="button" :disabled="!hasUndo" :aria-label="copy.undo" :data-tip="`${copy.undo} · Ctrl Z`" @click="undo"><TsIcon name="undo" :size="18" /></button>
-            <button data-ui-part="canvas" class="ps-icon-btn" type="button" :disabled="!hasRedo" :aria-label="copy.redo" :data-tip="`${copy.redo} · Ctrl Shift Z`" @click="redo"><TsIcon name="redo" :size="18" /></button>
-          </div>
+          <ToolbarRoot class="ps-history" :aria-label="copy.undo">
+            <ToolbarButton class="ps-icon-btn" type="button" :disabled="!hasUndo" :aria-label="copy.undo" :data-tip="`${copy.undo} · Ctrl Z`" @click="undo"><TsIcon name="undo" :size="18" /></ToolbarButton>
+            <ToolbarButton class="ps-icon-btn" type="button" :disabled="!hasRedo" :aria-label="copy.redo" :data-tip="`${copy.redo} · Ctrl Shift Z`" @click="redo"><TsIcon name="redo" :size="18" /></ToolbarButton>
+          </ToolbarRoot>
           <span class="ps-bar-sep ps-hide-mobile" aria-hidden="true"></span>
-          <button data-ui="secondary" data-size="compact" class="ps-btn ps-hide-mobile" type="button" aria-controls="arena-gallery-panel" :aria-expanded="galleryOpen" @click="toggleGalleryPanel"><TsIcon name="image" :size="16" /><span>{{ copy.gallery }}</span></button>
-          <button data-ui="secondary" data-size="compact" class="ps-btn ps-hide-mobile ps-hide-compact" type="button" @click="openNewDialog"><TsIcon name="plus" :size="16" /><span>{{ copy.newCanvas }}</span></button>
+          <TsButton variant="secondary" size="sm" class="ps-btn ps-hide-mobile" type="button" aria-controls="arena-gallery-panel" :aria-expanded="galleryOpen" @click="toggleGalleryPanel"><TsIcon name="image" :size="16" /><span>{{ copy.gallery }}</span></TsButton>
+          <TsButton variant="secondary" size="sm" class="ps-btn ps-hide-mobile ps-hide-compact" type="button" @click="openNewDialog"><TsIcon name="plus" :size="16" /><span>{{ copy.newCanvas }}</span></TsButton>
           <label data-ui="secondary" data-size="compact" class="ps-btn ps-hide-mobile ps-hide-compact"><TsIcon name="upload" :size="16" /><span>{{ copy.imageImport }}</span><input class="ps-visually-hidden" type="file" accept="image/*" :aria-label="copy.uploadImage" @change="handleImageUpload"></label>
-          <button data-ui="secondary" data-size="compact" class="ps-btn ps-hide-mobile" type="button" @click="downloadDraft"><TsIcon name="download" :size="16" /><span>{{ copy.download }}</span></button>
+          <TsButton variant="secondary" size="sm" class="ps-btn ps-hide-mobile" type="button" @click="downloadDraft"><TsIcon name="download" :size="16" /><span>{{ copy.download }}</span></TsButton>
           <button data-ui-part="canvas" class="ps-icon-btn ps-show-mobile" type="button" :aria-label="copy.more" :aria-expanded="sheet === 'file'" aria-controls="arena-controls-panel" @click="openSheet('file')"><TsIcon name="ellipsis" :size="20" /></button>
-          <button data-ui="primary" data-size="compact" class="ps-btn ps-btn-primary" type="button" @click="preparePublish"><TsIcon name="send" :size="15" /><span>{{ editingArtwork ? copy.saveUpdate : copy.share }}</span></button>
+          <TsButton variant="primary" size="sm" class="ps-btn ps-btn-primary" type="button" @click="preparePublish"><TsIcon name="send" :size="15" /><span>{{ editingArtwork ? copy.saveUpdate : copy.share }}</span></TsButton>
         </div>
       </header>
 
       <div class="ps-body">
         <nav class="ps-toolbar" :aria-label="copy.tools">
-          <div class="ps-tool-group" role="group" :aria-label="copy.tools">
-            <button data-ui-part="canvas" v-for="item in toolOptions" :key="item.key" class="ps-tool" :class="{ active: activeTool === item.key }" type="button" :aria-pressed="activeTool === item.key" :aria-label="item.label" :data-tip="`${item.label} · ${item.shortcut}`" @click="setTool(item.key)"><TsIcon :name="item.icon" :size="20" /></button>
-          </div>
+          <ToggleGroupRoot class="ps-tool-group" type="single" :aria-label="copy.tools"
+            :orientation="isMobileLayout ? 'horizontal' : 'vertical'" :model-value="activeTool" @update:model-value="setTool">
+            <ToggleGroupItem v-for="item in toolOptions" :key="item.key" class="ps-tool" :value="item.key"
+              :aria-label="item.label" :data-tip="`${item.label} · ${item.shortcut}`">
+              <TsIcon :name="item.icon" :size="20" />
+            </ToggleGroupItem>
+          </ToggleGroupRoot>
           <span class="ps-toolbar-sep" aria-hidden="true"></span>
           <button data-ui-part="canvas" class="ps-dock-size ps-show-mobile" type="button" :aria-label="`${copy.brushSize} ${brushSize} ${copy.pixels}`" :aria-expanded="sheet === 'brush'" aria-controls="arena-controls-panel" :style="brushDotStyle" @click="openSheet('brush')"><span class="ps-dot"></span><small>{{ brushSize }}</small></button>
           <div class="ps-color-chips">
@@ -1994,8 +1958,8 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
             <button data-ui-part="canvas" class="ps-chip-bg" type="button" :style="{ '--chip': backgroundColor }" :aria-label="copy.background" :data-tip="copy.background" @click="revealPanel('canvas')"></button>
           </div>
           <div class="ps-toolbar-end">
-            <button data-ui-part="canvas" class="ps-tool" :class="{ active: showGrid }" type="button" :aria-pressed="showGrid" :aria-label="copy.grid" :data-tip="`${copy.grid} · '`" @click="showGrid = !showGrid"><TsIcon name="grid" :size="18" /></button>
-            <button data-ui-part="canvas" class="ps-tool" :class="{ active: focusMode }" type="button" :aria-pressed="focusMode" :aria-label="focusMode ? copy.exitFocus : copy.focus" :data-tip="`${focusMode ? copy.exitFocus : copy.focus} · F`" @click="toggleFocus"><TsIcon :name="focusMode ? 'minimize' : 'maximize'" :size="18" /></button>
+            <Toggle v-model="showGrid" class="ps-tool" :aria-label="copy.grid" :data-tip="`${copy.grid} · '`"><TsIcon name="grid" :size="18" /></Toggle>
+            <Toggle class="ps-tool" :model-value="focusMode" :aria-label="focusMode ? copy.exitFocus : copy.focus" :data-tip="`${focusMode ? copy.exitFocus : copy.focus} · F`" @update:model-value="toggleFocus"><TsIcon :name="focusMode ? 'minimize' : 'maximize'" :size="18" /></Toggle>
             <button data-ui-part="canvas" class="ps-tool" type="button" :aria-label="copy.shortcuts" :data-tip="copy.shortcuts" @click="openShortcuts"><TsIcon name="helpCircle" :size="18" /></button>
           </div>
         </nav>
@@ -2056,104 +2020,110 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
         </div>
 
         <button data-ui-part="canvas" v-if="panelsOpen && !focusMode && !isMobileLayout" class="ps-panels-scrim" type="button" tabindex="-1" :aria-label="copy.hidePanels" @click="panelsOpen = false"></button>
-        <aside v-floating-menu="panelsVisible" id="arena-controls-panel" class="ps-panels arena-controls" :data-sheet="sheetPanel" :style="sheetStyle" :aria-label="copy.panels" :inert="!panelsVisible">
-          <div class="ps-sheet-head" @pointerdown="startSheetDrag" @pointermove="moveSheetDrag" @pointerup="endSheetDrag" @pointercancel="endSheetDrag">
-            <span class="ps-sheet-grip" aria-hidden="true"></span>
-            <div class="ps-sheet-tabs" role="tablist" :aria-label="copy.panels">
-              <button data-ui-part="canvas" v-for="tab in sheetTabs" :key="tab.key" type="button" role="tab" :aria-selected="sheet === tab.key" @click="sheet = tab.key"><TsIcon :name="tab.icon" :size="16" /><span>{{ tab.label }}</span></button>
+        <TabsRoot as-child :model-value="sheetPanel" @update:model-value="sheet = $event">
+          <aside v-floating-menu="panelsVisible" id="arena-controls-panel" class="ps-panels arena-controls" :data-sheet="sheetPanel" :style="sheetStyle" :aria-label="copy.panels" :inert="!panelsVisible">
+            <div class="ps-sheet-head">
+              <span ref="sheetGrip" class="ps-sheet-grip" aria-hidden="true"></span>
+              <TabsList class="ps-sheet-tabs" :aria-label="copy.panels">
+                <TabsTrigger data-ui-part="canvas" v-for="tab in sheetTabs" :key="tab.key" :value="tab.key">
+                  <TsIcon :name="tab.icon" :size="16" /><span>{{ tab.label }}</span>
+                </TabsTrigger>
+              </TabsList>
+              <button data-ui-part="canvas" class="ps-icon-btn" type="button" :aria-label="copy.close" @click="dismissSheet"><TsIcon name="x" :size="18" /></button>
             </div>
-            <button data-ui-part="canvas" class="ps-icon-btn" type="button" :aria-label="copy.close" @click="dismissSheet"><TsIcon name="x" :size="18" /></button>
-          </div>
-          <div class="ps-panels-scroll" data-lenis-prevent>
-            <section id="ps-panel-color" class="ps-panel" data-panel="color" :class="{ 'is-collapsed': collapsedPanels.color }">
-              <h2 class="ps-panel-head"><button data-ui-part="canvas" type="button" :aria-expanded="!collapsedPanels.color" @click="toggleCollapsed('color')"><TsIcon name="chevronDown" :size="13" />{{ copy.colorPanel }}</button><span class="ps-panel-meta">{{ selectedColor.toUpperCase() }}</span></h2>
-              <div class="ps-panel-body">
-                <PixelColorPicker ref="customColorInputRef" :model-value="selectedColor" :label="copy.freeColor" @update:model-value="chooseColor" />
-              </div>
-            </section>
-            <section id="ps-panel-swatches" class="ps-panel" data-panel="swatches" :class="{ 'is-collapsed': collapsedPanels.swatches }">
-              <h2 class="ps-panel-head"><button data-ui-part="canvas" type="button" :aria-expanded="!collapsedPanels.swatches" @click="toggleCollapsed('swatches')"><TsIcon name="chevronDown" :size="13" />{{ copy.swatchesPanel }}</button><button data-ui-part="canvas" class="ps-icon-btn is-small" type="button" :aria-label="copy.addColor" :data-tip="copy.addColor" @click="saveSelectedColor"><TsIcon name="plus" :size="14" /></button></h2>
-              <div class="ps-panel-body">
-                <div class="ps-swatch-grid" role="group" :aria-label="copy.presets">
-                  <button data-ui-part="canvas" v-for="color in [...presetPalette, ...studioColors]" :key="color" class="ps-swatch" :class="{ active: selectedColor === color }" type="button" :style="{ '--swatch': color }" :aria-label="`${copy.presets} ${color}`" :aria-pressed="selectedColor === color" @click="chooseColor(color)"></button>
-                </div>
-                <template v-if="customColors.length">
-                  <p class="ps-panel-label">{{ copy.savedColors }} <span>{{ customColors.length }}</span></p>
-                  <div class="ps-swatch-grid" role="group" :aria-label="copy.savedColors">
-                    <button data-ui-part="canvas" v-for="color in customColors" :key="color" class="ps-swatch" :class="{ active: selectedColor === color }" type="button" :style="{ '--swatch': color }" :aria-label="`${copy.savedColors} ${color}`" :aria-pressed="selectedColor === color" @click="chooseColor(color)"></button>
+            <!-- Only headers share arrow navigation. Sliders and palettes have their own focus groups. -->
+            <RovingFocusGroup orientation="vertical" loop as-child>
+              <TabsContent :value="sheetPanel" class="ps-panels-scroll" data-lenis-prevent force-mount
+                :role="isMobileLayout ? 'tabpanel' : 'group'" :aria-label="copy.panels">
+                <PixelToolPanel name="color" :title="copy.colorPanel" :mobile="isMobileLayout" v-model:collapsed="collapsedPanels.color">
+                  <template #meta><span class="ps-panel-meta">{{ selectedColor.toUpperCase() }}</span></template>
+                  <PixelColorPicker :translations="copy.picker" :model-value="selectedColor" :label="copy.freeColor" @update:model-value="chooseColor" />
+                </PixelToolPanel>
+                <PixelToolPanel name="swatches" :title="copy.swatchesPanel" :mobile="isMobileLayout" v-model:collapsed="collapsedPanels.swatches">
+                  <template #meta><button data-ui-part="canvas" class="ps-icon-btn is-small" type="button" :aria-label="copy.addColor" :data-tip="copy.addColor" @click="saveSelectedColor"><TsIcon name="plus" :size="14" /></button></template>
+                  <ToggleGroupRoot class="ps-swatch-grid" type="single" :aria-label="copy.presets"
+                    :model-value="selectedColor" @update:model-value="chooseColor">
+                    <ToggleGroupItem v-for="color in [...presetPalette, ...studioColors]" :key="color" class="ps-swatch" :value="color"
+                      :style="{ '--swatch': color }" :aria-label="`${copy.presets} ${color}`" />
+                  </ToggleGroupRoot>
+                  <template v-if="customColors.length">
+                    <p class="ps-panel-label">{{ copy.savedColors }} <span>{{ customColors.length }}</span></p>
+                    <ToggleGroupRoot class="ps-swatch-grid" type="single" :aria-label="copy.savedColors"
+                      :model-value="selectedColor" @update:model-value="chooseColor">
+                      <ToggleGroupItem v-for="color in customColors" :key="color" class="ps-swatch" :value="color"
+                        :style="{ '--swatch': color }" :aria-label="`${copy.savedColors} ${color}`" />
+                    </ToggleGroupRoot>
+                  </template>
+                  <template v-if="recentColors.length">
+                    <p class="ps-panel-label">{{ copy.recent }}</p>
+                    <ToggleGroupRoot class="ps-swatch-grid is-recent" type="single" :aria-label="copy.recent"
+                      :model-value="selectedColor" @update:model-value="chooseColor">
+                      <ToggleGroupItem v-for="color in recentColors" :key="color" class="ps-swatch" :value="color"
+                        :style="{ '--swatch': color }" :aria-label="`${copy.recent} ${color}`" />
+                    </ToggleGroupRoot>
+                  </template>
+                </PixelToolPanel>
+                <PixelToolPanel name="brush" :title="copy.brushPanel" :mobile="isMobileLayout" v-model:collapsed="collapsedPanels.brush">
+                  <template #meta><span class="ps-panel-meta">{{ brushSize }} {{ copy.pixels }}</span></template>
+                  <div class="ps-brush-preview" :style="brushDotStyle"><span class="ps-dot" :style="{ backgroundColor: selectedColor }"></span></div>
+                  <ToggleGroupRoot class="ps-brush-sizes" type="single" :aria-label="copy.brushSize"
+                    :model-value="brushSize" @update:model-value="size => { if (size) setBrushSize(size) }">
+                    <ToggleGroupItem v-for="size in MAX_BRUSH_SIZE" :key="size" :value="size" data-ui-part="canvas" :class="{ active: brushSize === size }"
+                      :aria-label="`${copy.brushSize} ${size} ${copy.pixels}`">{{ size }}</ToggleGroupItem>
+                  </ToggleGroupRoot>
+                  <label class="ps-switch-row"><span>{{ copy.pressure }}</span><input v-model="pressureEnabled" class="ps-switch" type="checkbox"></label>
+                  <label class="ps-switch-row"><span>{{ copy.stabilizer }}</span><input v-model="stabilizerEnabled" class="ps-switch" type="checkbox"></label>
+                  <p class="ps-panel-note">{{ toolHint }}</p>
+                </PixelToolPanel>
+                <PixelToolPanel name="navigator" :title="copy.navigatorPanel" :mobile="isMobileLayout" v-model:collapsed="collapsedPanels.navigator">
+                  <template #meta><span class="ps-panel-meta">{{ zoom }}%</span></template>
+                  <div ref="navigatorRef" class="ps-navigator" :style="{ aspectRatio: `${canvasWidth} / ${canvasHeight}`, backgroundColor }" @pointerdown="startNavigatorDrag" @pointermove="moveNavigatorDrag" @pointerup="endNavigatorDrag" @pointercancel="endNavigatorDrag">
+                    <PixelCanvasCells :pixels="pixels" :palette="activePalette" :width="canvasWidth" :height="canvasHeight" :cell-size="1" :background-color="backgroundColor" :show-grid="false" :interactive="false" :aria-label="copy.navigatorPanel" />
+                    <span class="ps-navigator-view" :style="navigatorStyle" aria-hidden="true"></span>
                   </div>
-                </template>
-                <template v-if="recentColors.length">
-                  <p class="ps-panel-label">{{ copy.recent }}</p>
-                  <div class="ps-swatch-grid is-recent" role="group" :aria-label="copy.recent">
-                    <button data-ui-part="canvas" v-for="color in recentColors" :key="color" class="ps-swatch" type="button" :style="{ '--swatch': color }" :aria-label="`${copy.recent} ${color}`" @click="chooseColor(color)"></button>
+                  <div class="ps-navigator-zoom">
+                    <button data-ui-part="canvas" class="ps-icon-btn is-small" type="button" :aria-label="`${copy.zoom} -`" @click="stepZoom(-1)"><TsIcon name="zoomOut" :size="14" /></button>
+                    <input class="ps-range" type="range" min="0" max="1000" :value="zoomSliderValue" :aria-label="copy.zoom" :aria-valuetext="`${zoom}%`" @input="zoomFromSlider($event.target.value)">
+                    <button data-ui-part="canvas" class="ps-icon-btn is-small" type="button" :aria-label="`${copy.zoom} +`" @click="stepZoom(1)"><TsIcon name="zoomIn" :size="14" /></button>
                   </div>
-                </template>
-              </div>
-            </section>
-            <section id="ps-panel-brush" class="ps-panel" data-panel="brush" :class="{ 'is-collapsed': collapsedPanels.brush }">
-              <h2 class="ps-panel-head"><button data-ui-part="canvas" type="button" :aria-expanded="!collapsedPanels.brush" @click="toggleCollapsed('brush')"><TsIcon name="chevronDown" :size="13" />{{ copy.brushPanel }}</button><span class="ps-panel-meta">{{ brushSize }} {{ copy.pixels }}</span></h2>
-              <div class="ps-panel-body">
-                <div class="ps-brush-preview" :style="brushDotStyle"><span class="ps-dot" :style="{ backgroundColor: selectedColor }"></span></div>
-                <div class="ps-brush-sizes" role="group" :aria-label="copy.brushSize">
-                  <button data-ui-part="canvas" v-for="size in MAX_BRUSH_SIZE" :key="size" type="button" :class="{ active: brushSize === size }" :aria-pressed="brushSize === size" :aria-label="`${copy.brushSize} ${size} ${copy.pixels}`" @click="setBrushSize(size)">{{ size }}</button>
-                </div>
-                <label class="ps-switch-row"><span>{{ copy.pressure }}</span><input v-model="pressureEnabled" class="ps-switch" type="checkbox"></label>
-                <label class="ps-switch-row"><span>{{ copy.stabilizer }}</span><input v-model="stabilizerEnabled" class="ps-switch" type="checkbox"></label>
-                <p class="ps-panel-note">{{ toolHint }}</p>
-              </div>
-            </section>
-            <section id="ps-panel-navigator" class="ps-panel" data-panel="navigator" :class="{ 'is-collapsed': collapsedPanels.navigator }">
-              <h2 class="ps-panel-head"><button data-ui-part="canvas" type="button" :aria-expanded="!collapsedPanels.navigator" @click="toggleCollapsed('navigator')"><TsIcon name="chevronDown" :size="13" />{{ copy.navigatorPanel }}</button><span class="ps-panel-meta">{{ zoom }}%</span></h2>
-              <div class="ps-panel-body">
-                <div ref="navigatorRef" class="ps-navigator" :style="{ aspectRatio: `${canvasWidth} / ${canvasHeight}`, backgroundColor }" @pointerdown="startNavigatorDrag" @pointermove="moveNavigatorDrag" @pointerup="endNavigatorDrag" @pointercancel="endNavigatorDrag">
-                  <PixelCanvasCells :pixels="pixels" :palette="activePalette" :width="canvasWidth" :height="canvasHeight" :cell-size="1" :background-color="backgroundColor" :show-grid="false" :interactive="false" :aria-label="copy.navigatorPanel" />
-                  <span class="ps-navigator-view" :style="navigatorStyle" aria-hidden="true"></span>
-                </div>
-                <div class="ps-navigator-zoom">
-                  <button data-ui-part="canvas" class="ps-icon-btn is-small" type="button" :aria-label="`${copy.zoom} -`" @click="stepZoom(-1)"><TsIcon name="zoomOut" :size="14" /></button>
-                  <input class="ps-range" type="range" min="0" max="1000" :value="zoomSliderValue" :aria-label="copy.zoom" :aria-valuetext="`${zoom}%`" @input="zoomFromSlider($event.target.value)">
-                  <button data-ui-part="canvas" class="ps-icon-btn is-small" type="button" :aria-label="`${copy.zoom} +`" @click="stepZoom(1)"><TsIcon name="zoomIn" :size="14" /></button>
-                </div>
-              </div>
-            </section>
-            <section id="ps-panel-canvas" class="ps-panel" data-panel="canvas" :class="{ 'is-collapsed': collapsedPanels.canvas }">
-              <h2 class="ps-panel-head"><button data-ui-part="canvas" type="button" :aria-expanded="!collapsedPanels.canvas" @click="toggleCollapsed('canvas')"><TsIcon name="chevronDown" :size="13" />{{ copy.canvasPanel }}</button><span class="ps-panel-meta">{{ canvasWidth }} × {{ canvasHeight }}</span></h2>
-              <div class="ps-panel-body">
-                <p class="ps-panel-label">{{ copy.background }}</p>
-                <div class="ps-bg-row">
-                  <label class="ps-bg-picker" :style="{ '--swatch': backgroundColor }"><input :value="backgroundColor" type="color" :aria-label="copy.background" @change="setBackgroundColor($event.target.value)"></label>
-                  <button data-ui-part="canvas" v-for="color in backgroundPresets" :key="color" class="ps-swatch" :class="{ active: backgroundColor === color }" type="button" :style="{ '--swatch': color }" :aria-label="`${copy.background} ${color}`" :aria-pressed="backgroundColor === color" @click="setBackgroundColor(color)"></button>
-                </div>
-                <label class="ps-switch-row ps-show-mobile"><span>{{ copy.grid }}</span><input v-model="showGrid" class="ps-switch" type="checkbox"></label>
-                <div class="ps-action-list">
-                  <button data-ui-part="canvas" type="button" @click="openNewDialog"><TsIcon name="plus" :size="16" /><span>{{ copy.newCanvasAction }}</span><small>{{ canvasWidth }} × {{ canvasHeight }}</small></button>
-                  <button data-ui-part="canvas" type="button" @click="applyMoonPattern"><TsIcon name="moon" :size="16" /><span>{{ copy.example }}</span></button>
-                  <button data-ui-part="canvas" type="button" class="is-danger" :disabled="!paintedCount" @click="clearCanvas"><TsIcon name="trash" :size="16" /><span>{{ copy.clear }}</span></button>
-                </div>
-              </div>
-            </section>
-            <section id="ps-panel-file" class="ps-panel" data-panel="file">
-              <div class="ps-panel-body">
-                <div class="ps-action-list is-large">
-                  <button data-ui-part="canvas" type="button" aria-controls="arena-gallery-panel" :aria-expanded="galleryOpen" @click="toggleGalleryPanel"><TsIcon name="image" :size="18" /><span>{{ copy.gallery }}</span><TsIcon name="chevronRight" :size="14" /></button>
-                  <label><TsIcon name="upload" :size="18" /><span>{{ copy.imageImport }}</span><input class="ps-visually-hidden" type="file" accept="image/*" :aria-label="copy.uploadImage" @change="handleImageUpload"><TsIcon name="chevronRight" :size="14" /></label>
-                  <button data-ui-part="canvas" type="button" @click="downloadDraft"><TsIcon name="download" :size="18" /><span>{{ copy.download }}</span><TsIcon name="chevronRight" :size="14" /></button>
-                  <button data-ui-part="canvas" type="button" @click="preparePublish"><TsIcon name="penLine" :size="18" /><span>{{ copy.publishDetails }}</span><TsIcon name="chevronRight" :size="14" /></button>
-                </div>
-                <p class="ps-panel-note"><span class="ps-save-dot" :class="saveState"></span>{{ saveStateText }}</p>
-              </div>
-            </section>
-            <section id="ps-panel-notes" class="ps-panel" data-panel="notes" :class="{ 'is-collapsed': collapsedPanels.notes }">
-              <h2 class="ps-panel-head"><button data-ui-part="canvas" type="button" :aria-expanded="!collapsedPanels.notes" @click="toggleCollapsed('notes')"><TsIcon name="chevronDown" :size="13" />{{ copy.notesPanel }}</button><span class="ps-panel-meta">{{ chatMessages.length }}</span></h2>
-              <div class="ps-panel-body">
-                <p v-if="!chatMessages.length" class="ps-panel-note">{{ copy.notesEmpty }}</p>
-                <div v-for="message in chatMessages" :key="message.id" class="ps-note"><time>{{ message.time }}</time><p>{{ message.text }}</p></div>
-                <form class="ps-note-form" @submit.prevent="sendLocalMessage"><input v-model="chatMessage" type="text" maxlength="200" autocomplete="off" :aria-label="copy.messagePlaceholder" :placeholder="copy.messagePlaceholder"><button data-ui="secondary" data-size="compact" class="ps-btn" type="submit">{{ copy.sendMessage }}</button></form>
-              </div>
-            </section>
-          </div>
-        </aside>
+                </PixelToolPanel>
+                <PixelToolPanel name="canvas" :title="copy.canvasPanel" :mobile="isMobileLayout" v-model:collapsed="collapsedPanels.canvas">
+                  <template #meta><span class="ps-panel-meta">{{ canvasWidth }} × {{ canvasHeight }}</span></template>
+                  <p class="ps-panel-label">{{ copy.background }}</p>
+                  <ToggleGroupRoot class="ps-bg-row" type="single" :aria-label="copy.background"
+                    :model-value="backgroundColor" @update:model-value="value => value && setBackgroundColor(value)">
+                    <label class="ps-bg-picker" :style="{ '--swatch': backgroundColor }"><input :value="backgroundColor" type="color" :aria-label="copy.background" @change="setBackgroundColor($event.target.value)"></label>
+                    <ToggleGroupItem v-for="color in backgroundPresets" :key="color" class="ps-swatch" :value="color"
+                      :style="{ '--swatch': color }" :aria-label="`${copy.background} ${color}`" />
+                  </ToggleGroupRoot>
+                  <label class="ps-switch-row ps-show-mobile"><span>{{ copy.grid }}</span><input v-model="showGrid" class="ps-switch" type="checkbox"></label>
+                  <div class="ps-action-list">
+                    <button data-ui-part="canvas" type="button" @click="openNewDialog"><TsIcon name="plus" :size="16" /><span>{{ copy.newCanvasAction }}</span><small>{{ canvasWidth }} × {{ canvasHeight }}</small></button>
+                    <button data-ui-part="canvas" type="button" @click="applyMoonPattern"><TsIcon name="moon" :size="16" /><span>{{ copy.example }}</span></button>
+                    <button data-ui-part="canvas" type="button" class="is-danger" :disabled="!paintedCount" @click="clearCanvas"><TsIcon name="trash" :size="16" /><span>{{ copy.clear }}</span></button>
+                  </div>
+                </PixelToolPanel>
+                <section id="ps-panel-file" class="ps-panel" data-panel="file">
+                  <div class="ps-panel-body">
+                    <div class="ps-action-list is-large">
+                      <button data-ui-part="canvas" type="button" aria-controls="arena-gallery-panel" :aria-expanded="galleryOpen" @click="toggleGalleryPanel"><TsIcon name="image" :size="18" /><span>{{ copy.gallery }}</span><TsIcon name="chevronRight" :size="14" /></button>
+                      <label><TsIcon name="upload" :size="18" /><span>{{ copy.imageImport }}</span><input class="ps-visually-hidden" type="file" accept="image/*" :aria-label="copy.uploadImage" @change="handleImageUpload"><TsIcon name="chevronRight" :size="14" /></label>
+                      <button data-ui-part="canvas" type="button" @click="downloadDraft"><TsIcon name="download" :size="18" /><span>{{ copy.download }}</span><TsIcon name="chevronRight" :size="14" /></button>
+                      <button data-ui-part="canvas" type="button" @click="preparePublish"><TsIcon name="penLine" :size="18" /><span>{{ copy.publishDetails }}</span><TsIcon name="chevronRight" :size="14" /></button>
+                    </div>
+                    <p class="ps-panel-note"><span class="ps-save-dot" :class="saveState"></span>{{ saveStateText }}</p>
+                  </div>
+                </section>
+                <PixelToolPanel name="notes" :title="copy.notesPanel" :mobile="isMobileLayout" v-model:collapsed="collapsedPanels.notes">
+                  <template #meta><span class="ps-panel-meta">{{ chatMessages.length }}</span></template>
+                  <p v-if="!chatMessages.length" class="ps-panel-note">{{ copy.notesEmpty }}</p>
+                  <div v-for="message in chatMessages" :key="message.id" class="ps-note"><time>{{ message.time }}</time><p>{{ message.text }}</p></div>
+                  <form class="ps-note-form" @submit.prevent="sendLocalMessage"><input v-model="chatMessage" type="text" maxlength="200" autocomplete="off" :aria-label="copy.messagePlaceholder" :placeholder="copy.messagePlaceholder"><TsButton variant="secondary" size="sm" class="ps-btn" type="submit">{{ copy.sendMessage }}</TsButton></form>
+                </PixelToolPanel>
+              </TabsContent>
+            </RovingFocusGroup>
+          </aside>
+        </TabsRoot>
       </div>
     </section>
 
@@ -2162,10 +2132,11 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
         <section id="arena-gallery-panel" class="ps-gallery" :aria-busy="gallery.loading">
           <header class="ps-dialog-head">
             <h2>{{ copy.gallery }}</h2>
-            <div class="ps-segmented" role="group" :aria-label="copy.gallery">
-              <button data-ui-part="canvas" :class="{ active: gallery.sort === 'latest' }" :aria-pressed="gallery.sort === 'latest'" type="button" @click="gallery.sort = 'latest'">{{ copy.latest }}</button>
-              <button data-ui-part="canvas" :class="{ active: gallery.sort === 'hot' }" :aria-pressed="gallery.sort === 'hot'" type="button" @click="gallery.sort = 'hot'">{{ copy.hot }}</button>
-            </div>
+            <ToggleGroupRoot class="ps-segmented" type="single" :aria-label="copy.gallery"
+              :model-value="gallery.sort" @update:model-value="sort => { if (sort) gallery.sort = sort }">
+              <ToggleGroupItem data-ui="choice" data-size="sm" value="latest">{{ copy.latest }}</ToggleGroupItem>
+              <ToggleGroupItem data-ui="choice" data-size="sm" value="hot">{{ copy.hot }}</ToggleGroupItem>
+            </ToggleGroupRoot>
             <button data-ui-part="canvas" class="ps-icon-btn" type="button" :disabled="gallery.loading" :aria-busy="gallery.loading" :aria-label="copy.refresh" :data-tip="copy.refresh" @click="loadArtworks()"><TsIcon name="refresh" :size="17" /></button>
             <button data-ui-part="canvas" class="ps-icon-btn" type="button" :aria-label="copy.close" @click="galleryDialogRef.close()"><TsIcon name="x" :size="19" /></button>
           </header>
@@ -2210,8 +2181,8 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
                 </div>
                 <div class="pixel-art-actions">
                   <LikeButton data-ui="quiet" data-size="compact" class="ps-chip-btn like-btn" :class="{ liked: isArtworkLiked(artwork) }" :pressed="isArtworkLiked(artwork)" :aria-label="`${isArtworkLiked(artwork) ? copy.liked : copy.like} ${formatNumber(artwork.like_count)}`" type="button" :icon-size="15" :toggle="() => likeArtwork(artwork)"><span>{{ formatNumber(artwork.like_count) }}</span></LikeButton>
-                  <button data-ui="quiet" data-size="compact" class="ps-chip-btn" type="button" :aria-label="copy.download" @click="downloadArtwork(artwork)"><TsIcon name="download" :size="15" /><span>PNG</span></button>
-                  <button data-ui="quiet" data-size="compact" class="ps-chip-btn" type="button" :aria-label="copy.shareLink" @click="openArtworkShare(artwork)"><TsIcon name="external" :size="15" /><span>{{ copy.shareLink }}</span></button>
+                  <TsButton variant="quiet" size="sm" class="ps-chip-btn" type="button" :aria-label="copy.download" @click="downloadArtwork(artwork)"><TsIcon name="download" :size="15" /><span>PNG</span></TsButton>
+                  <TsButton variant="quiet" size="sm" class="ps-chip-btn" type="button" :aria-label="copy.shareLink" @click="openArtworkShare(artwork)"><TsIcon name="external" :size="15" /><span>{{ copy.shareLink }}</span></TsButton>
                 </div>
               </article>
             </div>
@@ -2230,7 +2201,7 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
         <form @submit.prevent="shareArtwork">
           <label class="ps-input-field"><span>{{ copy.draftPlaceholder }}</span><input ref="titleInputRef" v-model="form.title" maxlength="40" type="text" autocomplete="off" required :placeholder="copy.draftPlaceholder"><small>{{ form.title.length }}/40</small></label>
           <label class="ps-input-field"><span>{{ copy.descPlaceholder }}</span><textarea v-model="form.description" maxlength="120" rows="3" :placeholder="copy.descPlaceholder"></textarea><small>{{ form.description.length }}/120</small></label>
-          <footer class="ps-dialog-foot"><button data-ui="secondary" data-size="compact" class="ps-btn" type="button" @click="publishDialogRef.close()">{{ copy.cancel }}</button><button data-ui="primary" data-size="compact" class="ps-btn ps-btn-primary" type="submit" :disabled="isPublishing"><TsIcon name="send" :size="15" />{{ publishButtonText }}</button></footer>
+          <footer class="ps-dialog-foot"><TsButton variant="secondary" size="sm" class="ps-btn" type="button" @click="publishDialogRef.close()">{{ copy.cancel }}</TsButton><TsButton variant="primary" size="sm" class="ps-btn ps-btn-primary" type="submit" :disabled="isPublishing"><TsIcon name="send" :size="15" />{{ publishButtonText }}</TsButton></footer>
         </form>
       </dialog>
 
@@ -2238,7 +2209,7 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
         <header class="ps-dialog-head"><h2>{{ copy.download }}</h2><button data-ui-part="canvas" class="ps-icon-btn" type="button" :aria-label="copy.close" @click="exportDialogRef.close()"><TsIcon name="x" :size="19" /></button></header>
         <img v-if="exportPreview" class="ps-export-preview" :src="exportPreview" :alt="exportFilename">
         <p class="ps-dialog-text">{{ copy.exportHint }}</p>
-        <footer class="ps-dialog-foot"><button data-ui="secondary" data-size="compact" class="ps-btn" type="button" @click="exportDialogRef.close()">{{ copy.close }}</button><a class="ps-btn ps-btn-primary" :href="exportPreview" :download="exportFilename"><TsIcon name="download" :size="15" />{{ copy.saveImage }}</a></footer>
+        <footer class="ps-dialog-foot"><TsButton variant="secondary" size="sm" class="ps-btn" type="button" @click="exportDialogRef.close()">{{ copy.close }}</TsButton><a class="ps-btn ps-btn-primary" :href="exportPreview" :download="exportFilename"><TsIcon name="download" :size="15" />{{ copy.saveImage }}</a></footer>
       </dialog>
 
       <dialog ref="newDialogRef" class="ps-dialog ps-theme ps-form-dialog" :aria-label="copy.newTitle" @click.self="newDialogRef.close()">
@@ -2253,7 +2224,7 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
             </label>
           </fieldset>
           <p class="ps-dialog-text">{{ copy.newHint }}</p>
-          <footer class="ps-dialog-foot"><button data-ui="secondary" data-size="compact" class="ps-btn" type="button" @click="newDialogRef.close()">{{ copy.cancel }}</button><button data-ui="primary" data-size="compact" class="ps-btn ps-btn-primary" type="submit">{{ copy.create }}</button></footer>
+          <footer class="ps-dialog-foot"><TsButton variant="secondary" size="sm" class="ps-btn" type="button" @click="newDialogRef.close()">{{ copy.cancel }}</TsButton><TsButton variant="primary" size="sm" class="ps-btn ps-btn-primary" type="submit">{{ copy.create }}</TsButton></footer>
         </form>
       </dialog>
 
@@ -2267,46 +2238,42 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
     </Teleport>
 
     <Teleport to="body">
-      <div
-        v-if="previewArtwork"
-        class="arena-art-lightbox ps-theme"
-        role="presentation"
-        @pointerdown.self="closeArtworkPreview"
-        @click.self="closeArtworkPreview"
-      >
-        <section class="arena-art-lightbox-card" role="dialog" aria-modal="true" :aria-label="previewArtwork.title || copy.gallery">
-          <button data-ui-part="canvas" class="arena-art-lightbox-close ps-icon-btn" type="button" :aria-label="copy.close" @click.stop.prevent="closeArtworkPreview">
-            <TsIcon name="x" :size="18" />
-          </button>
-          <div class="arena-art-lightbox-canvas" :style="{ backgroundColor: artworkBackground(previewArtwork), aspectRatio: `${artworkWidth(previewArtwork)} / ${artworkHeight(previewArtwork)}` }">
-            <PixelCanvasCells
-              :pixels="artworkPixels(previewArtwork)"
-              :palette="artworkPalette(previewArtwork)"
-              :width="artworkWidth(previewArtwork)"
-              :height="artworkHeight(previewArtwork)"
-              :cell-size="4"
-              :background-color="artworkBackground(previewArtwork)"
-              :show-grid="false"
-              :interactive="false"
-              :aria-label="previewArtwork.title || copy.gallery"
-            />
-          </div>
-          <footer class="arena-art-lightbox-footer">
-            <div>
-              <strong>{{ previewArtwork.title || copy.gallery }}</strong>
-              <span>{{ copy.by }} {{ previewArtwork.author_nickname || previewArtwork.author || props.t.brand }} · {{ artworkWidth(previewArtwork) }} × {{ artworkHeight(previewArtwork) }}</span>
+      <FocusScope v-if="previewArtwork" as-child loop @mount-auto-focus.prevent @unmount-auto-focus.prevent>
+        <dialog ref="artworkPreviewDialog" class="arena-art-lightbox ps-theme" :aria-label="previewArtwork.title || copy.gallery"
+          @cancel.prevent="closeArtworkPreview" @click.self="closeArtworkPreview">
+          <section class="arena-art-lightbox-card">
+            <button data-ui-part="canvas" class="arena-art-lightbox-close ps-icon-btn" type="button" :aria-label="copy.close" data-modal-close @click="closeArtworkPreview">
+              <TsIcon name="x" :size="18" />
+            </button>
+            <div class="arena-art-lightbox-canvas" :style="{ backgroundColor: artworkBackground(previewArtwork), aspectRatio: `${artworkWidth(previewArtwork)} / ${artworkHeight(previewArtwork)}` }">
+              <PixelCanvasCells
+                :pixels="artworkPixels(previewArtwork)"
+                :palette="artworkPalette(previewArtwork)"
+                :width="artworkWidth(previewArtwork)"
+                :height="artworkHeight(previewArtwork)"
+                :cell-size="4"
+                :background-color="artworkBackground(previewArtwork)"
+                :show-grid="false"
+                :interactive="false"
+                :aria-label="previewArtwork.title || copy.gallery"
+              />
             </div>
-            <div class="arena-art-lightbox-actions">
-              <button data-ui="secondary" data-size="compact" class="ps-btn" type="button" @click="openArtworkShare(previewArtwork)"><TsIcon name="external" :size="16" /><span>{{ copy.shareLink }}</span></button>
-              <button data-ui="primary" data-size="compact" class="ps-btn ps-btn-primary" type="button" @click="downloadArtwork(previewArtwork)"><TsIcon name="download" :size="16" /><span>{{ copy.download }}</span></button>
-            </div>
-          </footer>
-        </section>
-      </div>
+            <footer class="arena-art-lightbox-footer">
+              <div>
+                <strong>{{ previewArtwork.title || copy.gallery }}</strong>
+                <span>{{ copy.by }} {{ previewArtwork.author_nickname || previewArtwork.author || props.t.brand }} · {{ artworkWidth(previewArtwork) }} × {{ artworkHeight(previewArtwork) }}</span>
+              </div>
+              <div class="arena-art-lightbox-actions">
+                <TsButton variant="secondary" size="sm" class="ps-btn" type="button" @click="openArtworkShare(previewArtwork)"><TsIcon name="external" :size="16" /><span>{{ copy.shareLink }}</span></TsButton>
+                <TsButton variant="primary" size="sm" class="ps-btn ps-btn-primary" type="button" @click="downloadArtwork(previewArtwork)"><TsIcon name="download" :size="16" /><span>{{ copy.download }}</span></TsButton>
+              </div>
+            </footer>
+          </section>
+        </dialog>
+      </FocusScope>
     </Teleport>
 
-    <SocialShareDialog
-      :open="artworkShareOpen"
+    <SocialShareDialog v-if="artworkShareOpen" open
       :title="artworkSharePayload.title"
       :text="artworkSharePayload.text"
       :url="artworkSharePayload.url"

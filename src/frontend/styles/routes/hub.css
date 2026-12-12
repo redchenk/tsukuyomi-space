@@ -7,20 +7,17 @@
 .hero-eyebrow span { width: 32px; height: 1px; background: currentColor; }
 .home-hero h1 { font: 600 clamp(46px, 4.9vw, 70px)/1.2 var(--display); letter-spacing: .06em; text-shadow: 0 2px 18px color-mix(in srgb, var(--art-indigo) 25%, transparent); text-wrap: balance; }
 .hero-description { margin: 22px 0 30px; color: var(--art-moon); font-size: var(--ts-font-size-md); line-height: 1.85; letter-spacing: .04em; }
-.hero-composer { display: flex; align-items: center; gap: 12px; width: min(492px, 100%); padding: 6px 7px 6px 20px; border: 1px solid rgb(255 255 255 / 35%); border-radius: var(--r-pill); background: linear-gradient(110deg, color-mix(in srgb, var(--art-indigo-light) 86%, transparent), color-mix(in srgb, var(--art-indigo) 76%, transparent)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 8px 26px -12px color-mix(in srgb, var(--art-indigo) 50%, transparent); }
+.hero-composer { display: flex; align-items: center; gap: 12px; width: min(492px, 100%); padding: 6px 7px 6px 20px; border: 1px solid rgb(255 255 255 / 35%); border-radius: var(--r-media); background: linear-gradient(110deg, color-mix(in srgb, var(--art-indigo-light) 86%, transparent), color-mix(in srgb, var(--art-indigo) 76%, transparent)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%), 0 8px 26px -12px color-mix(in srgb, var(--art-indigo) 50%, transparent); }
 .hero-composer > svg { color: var(--art-blossom); flex: none; }
 .hero-composer input { flex: 1; min-width: 0; width: 100%; height: 42px; border: 0; padding: 0; color: #fff; background: transparent; border-radius: 0; outline: none; font-size: 15px; }
 .hero-composer { transition: border-color var(--fast), box-shadow var(--fast); }
 .hero-composer:focus-within { border-color: var(--art-moon); }
 .hero-composer:has(input:focus-visible) { outline: 2px solid var(--art-moon); outline-offset: 3px; }
 .hero-composer input::placeholder { color: #f4f6fa; }
-.hero-composer button { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: #f7f9fc; color: #202b46; transition: transform var(--fast); }
+.hero-composer button { flex-shrink: 0; }
 
 .hero-suggestions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
-.hero-suggestions button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 7px 12px; border: 1px solid rgb(255 255 255 / 42%); border-radius: var(--r-pill); background: rgb(11 15 25 / 30%); color: #fff; font-size: 13px; font-weight: 500; transition: border-color var(--fast), background-color var(--fast); }
-.hero-suggestions button:focus-visible { box-shadow: inset 0 0 0 2px var(--art-moon); }
 @media (hover: hover) and (pointer: fine) {
-  .hero-suggestions button:hover { background: rgb(255 255 255 / 20%); border-color: white; }
   .hero-composer:hover { border-color: var(--art-moon); }
 }
 .hero-draft-error { color: #fff; font-size: 13px; padding: 8px 0; }
@@ -150,7 +147,6 @@
   }
   .discovery-mark { transition: width var(--motion) var(--ease); }
   @media (hover: hover) and (pointer: fine) {
-    .hero-composer button:hover { transform: translateX(2px); }
     .hero-footnote a:hover svg { translate: 0 2px; }
     .hub a:hover .media-frame img:not(.pixel-preview) { transform: scale(1.025); }
     .home-letter:hover .letter-arrow svg, .latest-story:hover > svg, .featured-story:hover .story-byline > svg,

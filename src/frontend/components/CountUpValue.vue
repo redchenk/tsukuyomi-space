@@ -1,5 +1,6 @@
 <script setup>
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
+import { animate } from 'animejs';
 import { isReducedPerformance } from '../utils/performance';
 
 // Animates numeric strings (e.g. "1,234") from the previous value to the new
@@ -10,7 +11,6 @@ const props = defineProps({
 });
 
 const display = ref(String(props.value ?? ''));
-let frame = 0;
 let currentNumber = null;
 
 function parseNumeric(value) {
@@ -26,52 +26,34 @@ function reduceMotion() {
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
-function animateTo(target) {
-  const from = currentNumber ?? 0;
-  cancelAnimationFrame(frame);
-
-  if (reduceMotion() || from === target) {
-    currentNumber = target;
-    display.value = target.toLocaleString('zh-CN');
-    return;
-  }
-
-  const start = performance.now();
-  const total = Math.max(160, props.duration);
-
-  const tick = (now) => {
-    if (document.visibilityState === 'hidden' || reduceMotion()) {
-      currentNumber = target;
-      display.value = target.toLocaleString('zh-CN');
-      frame = 0;
-      return;
-    }
-    const progress = Math.min(1, (now - start) / total);
-    const eased = 1 - Math.pow(1 - progress, 3);
-    const value = Math.round(from + (target - from) * eased);
-    display.value = value.toLocaleString('zh-CN');
-    if (progress < 1) {
-      frame = requestAnimationFrame(tick);
-    } else {
-      currentNumber = target;
-    }
-  };
-
-  frame = requestAnimationFrame(tick);
+function render(value) {
+  currentNumber = Math.round(value);
+  display.value = currentNumber.toLocaleString('zh-CN');
 }
 
-watch(() => props.value, (next) => {
-  const numeric = parseNumeric(next);
-  if (numeric === null) {
-    cancelAnimationFrame(frame);
+watch(() => props.value, (next, _, onCleanup) => {
+  const target = parseNumeric(next);
+  if (target === null) {
     currentNumber = null;
     display.value = String(next ?? '');
     return;
   }
-  animateTo(numeric);
-}, { immediate: true });
+  if (reduceMotion() || document.hidden || currentNumber === target) return render(target);
 
-onBeforeUnmount(() => cancelAnimationFrame(frame));
+  const counter = { value: currentNumber ?? 0 };
+  const tween = animate(counter, {
+    value: target,
+    duration: Math.max(160, props.duration),
+    ease: 'outCubic',
+    onUpdate(animation) {
+      if (document.hidden || reduceMotion()) {
+        animation.cancel();
+        render(target);
+      } else render(counter.value);
+    }
+  });
+  onCleanup(() => tween.cancel());
+}, { immediate: true });
 </script>
 
 <template>

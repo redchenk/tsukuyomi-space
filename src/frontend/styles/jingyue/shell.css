@@ -14,7 +14,7 @@
 .site-brand img { border-radius: 50%; }
 .desktop-nav { display: flex; align-items: center; gap: 26px; font-size: 14px; font-weight: 500; height: 100%; }
 .desktop-nav > :is(a, button) { display: flex; align-items: center; gap: 5px; height: var(--ui-touch); padding: 0; position: relative; white-space: nowrap; }
-.nav-chatroom-label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--r-pill); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.nav-chatroom-label { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: var(--r-pill); color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .on-hero .nav-chatroom-label { color: inherit; background: transparent; padding-inline: 0; }
 .hub-shell .desktop-nav > :is(a, button) {
   height: 44px;
@@ -48,7 +48,6 @@
 .header-room { display: flex; align-items: center; gap: 8px; margin-left: 10px; }
 .on-hero .header-search { border-color: rgb(255 255 255 / 32%); }
 .on-hero .site-tool-button:hover { background: rgb(255 255 255 / 12%); }
-.header-music.active { color: var(--accent); }
 .mobile-dock { display: none; }
 .site-navigation-dialog {
   background: var(--surface);
@@ -150,12 +149,20 @@
 }
 @media (max-width: 380px) { .site-brand { font-size: 18px; gap: 8px; } .site-brand > span { max-width: 82px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 
-@media (min-width: 1081px) and (max-width: 1500px) {
+@media (min-width: 1081px) {
+  .header-actions { flex-shrink: 0; }
+}
+@media (min-width: 1081px) and (max-width: 1600px) {
   .site-header { padding-inline: clamp(16px, 2vw, 30px); gap: 12px; }
   .desktop-nav { gap: clamp(12px, 1.45vw, 22px); }
 }
 @media (min-width: 1081px) and (max-width: 1220px) {
+  .site-header { padding-inline: 16px; }
   .desktop-nav { gap: 8px; }
+  .hub-shell .desktop-nav > :is(a, button) { padding-inline: 4px; }
+  /* Use the existing download shortcut when the longer labels need room. */
+  .site-header:is(:lang(en), :lang(ja)) .desktop-nav > a[href="/download"] { display: none; }
+  .site-header:is(:lang(en), :lang(ja)) .header-download { display: inline-grid; }
   .header-room { margin-left: 4px; padding-inline: 12px; }
 }
 @media (max-width: 440px) {

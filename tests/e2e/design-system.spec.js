@@ -10,12 +10,12 @@ async function layout(page) {
   return page.evaluate(selector => {
     const problems = [];
     if (document.documentElement.scrollWidth > innerWidth + 1) problems.push('page exceeds viewport: ' + document.documentElement.scrollWidth);
-    const buttons = document.querySelectorAll('button, input[type="submit"], [role="button"], [data-ui], a.menu-link, .site-search-result, summary');
+    const buttons = document.querySelectorAll(selector + ', .icon-button, .site-tool-button, [data-ui-shape="card"]');
     for (const button of buttons) {
-      if (!button.getClientRects().length || button.matches('[class*="scrim"], .gomoku-cell')) continue;
-      const radius = button.dataset.uiShape === 'card'
-        ? getComputedStyle(button).getPropertyValue('--r-media').trim() : '999px';
-      if (getComputedStyle(button).borderRadius !== radius) problems.push('button shape: ' + button.outerHTML.slice(0, 120));
+      if (!button.getClientRects().length || button.matches('[data-ui-part]:not([data-ui-shape])')) continue;
+      const style = getComputedStyle(button);
+      const token = button.dataset.uiShape === 'card' ? '--r-media' : '--r-button';
+      if (style.borderRadius !== style.getPropertyValue(token).trim()) problems.push('button shape: ' + button.outerHTML.slice(0, 120));
     }
     for (const el of document.querySelectorAll(selector)) {
       const bounds = el.getBoundingClientRect();
@@ -64,10 +64,21 @@ for (const language of (process.env.UI_ENGLISH_EDITION === '1' ? ['en'] : ['zh',
         await page.locator('.gallery-more-tags summary').click();
         await expect(page.locator('.gallery-tag-options button').first()).toBeVisible();
       }
-      for (const width of [320, 390, 768, 1081, 1440]) {
+      const widths = [320, 390, 768, 1081, 1440];
+      if (route === '/hub' || route === '/stage') widths.push(1221, 1501, 1601);
+      for (const width of widths) {
         await page.setViewportSize({ width, height: 900 });
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const problems = await layout(page);
+        if (route === '/hub' || route === '/stage') {
+          await expect(page.locator('.site-header a[href="/download"]:visible')).toHaveCount(1);
+          if (width >= 1081) {
+            const header = await page.locator('.site-header').boundingBox();
+            const entry = await page.locator('.header-room').boundingBox();
+            if (!entry || entry.y < header.y || entry.y + entry.height > header.y + header.height ||
+                entry.x + entry.width > width) problems.push('Room link outside header');
+          }
+        }
         if (problems.length) errors.push(route + ' @' + width + ' ' + problems.join('; '));
       }
     }
@@ -87,12 +98,9 @@ test('catalogue demonstrates shared actions, focus, busy state and wrapping', as
   await unread.click();
   await expect(unread).toHaveAttribute('aria-pressed', 'true');
   const saved = sample.getByRole('button', { name: 'Saved', exact: true });
-  if (info.project.use.isMobile) {
-    // Mobile Safari follows the device keyboard navigation preference for Tab.
-    await saved.focus();
-  } else {
-    await unread.press('Tab');
-  }
+  // Roving focus keeps one Tab stop per filter group on every platform.
+  await unread.focus();
+  await unread.press('ArrowRight');
   await expect(saved).toBeFocused();
   await saved.press('Enter');
   await expect(saved).toHaveAttribute('aria-pressed', 'true');
@@ -155,7 +163,9 @@ test('signed-in wallet and profile actions fit in the dark theme', async ({ page
     await page.goto(route);
     await expect(page.locator(selector).first()).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
-    for (const width of [320, 390, 860, 1440]) {
+    await page.evaluate(() => document.fonts.ready);
+    const widths = route === '/user-center' ? [320, 390, 720, 721, 768, 860, 1150, 1151, 1440] : [320, 390, 860, 1440];
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       expect(await layout(page), route + ' at ' + width).toEqual([]);
     }
@@ -256,68 +266,38 @@ test('double text size at a fixed viewport on editorial pages', async ({ page })
   }
 });
 
-test('liquid controls follow a pointer and emit one set of rings per native activation', async ({ page }, info) => {
+test('Nova actions use native activation without inserting pointer effects', async ({ page }, info) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/design-system');
-  await expect(page.locator('#boot-splash')).toHaveCount(0);
-  const panel = page.locator('.samples-page');
-  const sample = variant => panel.locator(`.ui-panel [data-ui="${variant}"]`).first();
-  for (const variant of ['primary','accent','secondary','choice','danger','ghost']) {
-    await expect(sample(variant)).toHaveCSS('border-radius','999px');
-    await expect(sample(variant)).toHaveCSS('clip-path','none');
+  const panel = page.locator('.samples-page .ui-panel').filter({ has: page.locator('[data-ui="danger"]') }).first();
+  for (const variant of ['primary', 'accent', 'secondary', 'choice', 'danger', 'ghost']) {
+    const sample = page.locator(`.samples-page .ui-panel [data-ui="${variant}"]`).first();
+    await expect(sample).toHaveCSS('border-radius', '8px');
+    await expect(sample).toHaveCSS('clip-path', 'none');
   }
-  const target = panel.locator('.ui-panel button[data-ui="secondary"]:enabled').first();
-  await target.scrollIntoViewIfNeeded();
-  // Record the transient paint in the same frame, independent of runner speed.
-  await page.evaluate(() => {
-    window.controlPaint = [];
+  const target = panel.locator('button[data-slot="button"][data-ui="secondary"]:enabled').first();
+  await expect(target).toHaveAttribute('type', 'button');
+  await panel.evaluate(root => {
+    window.activations = 0;
+    window.decorations = 0;
+    root.addEventListener('click', e => { if (e.target.closest('button')) window.activations++; });
     new MutationObserver(records => {
-      for (const rec of records) for (const node of rec.addedNodes) {
-        if (!(node instanceof HTMLElement) || !node.matches('.ui-liquid-wave') || !node.childElementCount) continue;
-        const rings = [...node.children];
-        window.controlPaint.push({
-          rings: rings.length, pointer: getComputedStyle(node).pointerEvents,
-          inert: node.inert, hidden: node.getAttribute('aria-hidden'), width: node.getBoundingClientRect().width,
-          x: parseFloat(node.style.getPropertyValue('--wave-x')), animation: getComputedStyle(rings[0]).animationName,
-          delays: rings.map(el => parseFloat(getComputedStyle(el).animationDelay))
-        });
-      }
-    }).observe(document.body, {childList:true, subtree:true});
+      for (const rec of records) window.decorations += rec.addedNodes.length;
+    }).observe(root.querySelector('button[data-ui="secondary"]:enabled'), { childList: true, subtree: true });
   });
-
-  const box = await target.boundingBox();
-  if (info.project.use.isMobile) {
-    await target.tap({ position: {x:12, y:Math.floor(box.height/2)} });
-  } else {
-    const highlight = () => target.evaluate(el => parseFloat(el.style.getPropertyValue('--lens-x')));
-    await target.hover({position:{x:10,y:Math.floor(box.height / 2)}});
-    await expect.poll(highlight).toBeLessThan(35);
-    await target.hover({position:{x:Math.floor(box.width - 10),y:Math.floor(box.height / 2)}});
-    await expect.poll(highlight).toBeGreaterThan(65);
-    await target.click({ position: {x:12, y:Math.floor(box.height/2)} });
-  }
-  await expect(panel.locator('output')).toHaveText(await target.innerText());
-  const waves = () => page.evaluate(() => window.controlPaint);
-  const [wave] = await waves();
-  expect(wave).toMatchObject({rings:3,inert:true,hidden:'true',pointer:'none',animation:'ui-liquid-ring'});
-  expect(Math.abs(wave.x - 12)).toBeLessThan(3);
-  expect(wave.delays[0]).toBeLessThan(wave.delays[1]);
-  expect(wave.delays[1]).toBeLessThan(wave.delays[2]);
-  expect(await waves()).toHaveLength(1);
-  await expect(page.locator('.ui-liquid-wave')).toHaveCount(0);
+  if (info.project.use.isMobile) await target.tap();
+  else await target.click();
+  await expect(page.locator('.samples-page output')).toHaveText(await target.innerText());
+  expect(await page.evaluate(() => window.activations)).toBe(1);
   await target.press('Enter');
-  const events = await waves();
-  expect(events).toHaveLength(2);
-  expect(Math.abs(events[1].x - events[1].width / 2)).toBeLessThan(1);
-  await expect(page.locator('.ui-liquid-wave')).toHaveCount(0);
-  const disabled = panel.locator('.ui-panel button:disabled').first();
-  await disabled.scrollIntoViewIfNeeded();
-  await disabled.click({force:true});
-  expect(await waves()).toHaveLength(2);
-  await page.emulateMedia({reducedMotion:'reduce'});
+  await target.press('Space');
+  expect(await page.evaluate(() => window.activations)).toBe(3);
+  await panel.locator('button:disabled').first().click({ force: true });
+  expect(await page.evaluate(() => window.activations)).toBe(3);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(target).toHaveCSS('transition-duration', /^(?:0s)(?:, 0s)*$/);
   await target.press('Enter');
-  expect(await waves()).toHaveLength(2);
+  expect(await page.evaluate(() => [window.activations, window.decorations])).toEqual([4, 0]);
 });
 
 test('season display follows the real preference and the payment control opens the wallet', async ({ page }) => {
@@ -341,7 +321,7 @@ test('season display follows the real preference and the payment control opens t
   await expect(page.locator('.ui-liquid-wave')).toHaveCount(0);
 });
 
-test('text stays legible on the painted liquid surfaces in all eight palettes', async ({ page }) => {
+test('text stays legible on the rendered button surfaces in all eight palettes', async ({ page }) => {
   test.setTimeout(90000);
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.setViewportSize({width:1180,height:850});
@@ -358,7 +338,7 @@ test('text stays legible on the painted liquid surfaces in all eight palettes', 
       if (await page.locator('html').getAttribute('data-theme') !== theme) await mode.click();
       await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
       await grid.scrollIntoViewIfNeeded();
-      // Sample the composited gradient behind each real text rectangle, with its glyphs temporarily transparent.
+      // Sample the composited background behind each real text rectangle, with its glyphs temporarily transparent.
       const inkless = await grid.screenshot({ scale:'css', style:
         '.samples-page .ui-grid :is([data-ui],[data-ui] *) { -webkit-text-fill-color: transparent !important; }' });
       const ratios = await grid.evaluate(async (root, png) => {
@@ -419,9 +399,10 @@ test('search artwork and page index follow the keyboard order at narrow and wide
     const covers = search.locator('.shelf-cover');
     await expect(covers).toHaveCount(4);
     await expect.poll(() => covers.locator('img').evaluateAll(images => images.every(img => img.complete && img.naturalWidth > 0))).toBe(true);
-    for (const option of (await search.getByRole('option').all()).slice(0, 5)) {
-      await input.press('ArrowDown');
-      await expect(option).toHaveAttribute('aria-selected', 'true');
+    for (const [index, option] of (await search.getByRole('option').all()).slice(0, 5).entries()) {
+      if (index) await input.press('ArrowDown');
+      await expect(option).toHaveAttribute('data-highlighted', '');
+      await expect(input).toBeFocused();
       await expect(input).toHaveAttribute('aria-activedescendant', await option.getAttribute('id'));
     }
     expect(await search.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

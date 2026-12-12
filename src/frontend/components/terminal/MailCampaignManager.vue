@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from '../TsButton.vue';
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import TerminalPagination from './TerminalPagination.vue';
 import { formatDateTime } from '../../utils/time';
@@ -136,7 +137,7 @@ onUnmounted(() => { disposed = true; sequence++; detailSequence++; clearTimeout(
         <p class="terminal-mail-note">仅显示已绑定有效邮箱的用户；相同邮箱只发送一封。</p>
         <div class="terminal-mail-recipient-summary" role="status">
           <span>{{ searching ? '正在搜索…' : `匹配 ${users.total} 名用户` }} · {{ mode === 'selected' ? `已勾选 ${count} 人` : '将发送给全部匹配用户，包含其他分页' }}</span>
-          <button v-if="mode === 'selected'" type="button" class="ghost-btn" :disabled="searching || !users.items.length" @click="users.items.forEach(user => toggleUser(user, true))">勾选本页</button>
+          <TsButton variant="secondary" v-if="mode === 'selected'" type="button" class="ghost-btn" :disabled="searching || !users.items.length" @click="users.items.forEach(user => toggleUser(user, true))">勾选本页</TsButton>
         </div>
         <div class="terminal-mail-recipients" :aria-busy="searching">
           <label v-for="user in users.items" :key="user.id" class="terminal-mail-recipient">
@@ -148,8 +149,8 @@ onUnmounted(() => { disposed = true; sequence++; detailSequence++; clearTimeout(
         <TerminalPagination :current="users.page" :total-pages="users.totalPages" :total-items="users.total" :page-size="8" item-label="名用户" aria-label="收件用户分页" @change="loadUsers" />
         <details v-if="mode === 'selected' && selectedUsers.length" class="terminal-mail-selected">
           <summary>已勾选 {{ selectedUsers.length }} 人（跨页保留）</summary>
-          <button type="button" class="ghost-btn" @click="selected = {}">清空选择</button>
-          <div v-for="user in selectedUsers" :key="user.id"><span>{{ user.email }}</span><button type="button" class="ghost-btn" :aria-label="`移除 ${user.email}`" @click="toggleUser(user, false)">移除</button></div>
+          <TsButton variant="secondary" type="button" class="ghost-btn" @click="selected = {}">清空选择</TsButton>
+          <div v-for="user in selectedUsers" :key="user.id"><span>{{ user.email }}</span><TsButton variant="secondary" type="button" class="ghost-btn" :aria-label="`移除 ${user.email}`" @click="toggleUser(user, false)">移除</TsButton></div>
         </details>
       </fieldset>
 
@@ -162,35 +163,35 @@ onUnmounted(() => { disposed = true; sequence++; detailSequence++; clearTimeout(
           <label>按钮文字<input v-model="form.actionLabel" maxlength="30" placeholder="查看详情"></label>
         </div>
         <p class="terminal-mail-note">主题、正文和按钮均可自定义；正文按文本呈现，保留换行。邮件自动使用网站统一横幅和卡片样式。</p>
-        <button class="primary-btn" type="submit" :disabled="loading || searching || !count || preparing || sending">{{ preparing ? '正在生成预览…' : '预览并确认收件人' }}</button>
+        <TsButton variant="primary" class="primary-btn" type="submit" :disabled="loading || searching || !count || preparing || sending">{{ preparing ? '正在生成预览…' : '预览并确认收件人' }}</TsButton>
       </fieldset>
     </form>
 
     <section class="terminal-mail-card terminal-mail-history" aria-labelledby="mail-history-title">
-      <div class="terminal-mail-section-title"><h2 id="mail-history-title">发送记录</h2><button class="ghost-btn" type="button" @click="refresh">刷新记录</button></div>
+      <div class="terminal-mail-section-title"><h2 id="mail-history-title">发送记录</h2><TsButton variant="secondary" class="ghost-btn" type="button" @click="refresh">刷新记录</TsButton></div>
       <p class="terminal-mail-note">显示最近 30 批邮件。“已提交”表示邮件服务接收，不代表已进入收件箱；结果待核实的邮件不会自动重发。</p>
       <p v-if="historyError" class="form-message error" role="alert">{{ historyError }}</p>
       <p v-if="!history.length" class="terminal-empty">还没有发送记录</p>
       <article v-for="campaign in history" :key="campaign.id" class="terminal-mail-history-row">
         <div><strong>{{ campaign.subject }}</strong><small>{{ date(campaign.createdAt) }} · {{ audienceText(campaign) }}</small><small>{{ statusText(campaign.status) }} · {{ completedCount(campaign) }}/{{ campaign.total }} · 已提交 {{ campaign.counts.sent }} · 失败 {{ campaign.counts.failed }} · 待核实 {{ campaign.counts.unknown }} · 跳过 {{ campaign.counts.skipped }} · 取消 {{ campaign.counts.cancelled }}</small><progress :max="campaign.total" :value="completedCount(campaign)">发送进度</progress></div>
-        <div class="terminal-mail-row-actions"><button class="ghost-btn" type="button" @click="loadDetail(campaign.id)">查看明细</button><button v-if="['queued', 'running'].includes(campaign.status)" class="danger-btn" type="button" @click="cancel(campaign)">停止剩余发送</button></div>
+        <div class="terminal-mail-row-actions"><TsButton variant="secondary" class="ghost-btn" type="button" @click="loadDetail(campaign.id)">查看明细</TsButton><TsButton variant="danger" v-if="['queued', 'running'].includes(campaign.status)" class="danger-btn" type="button" @click="cancel(campaign)">停止剩余发送</TsButton></div>
       </article>
       <section v-if="detail" class="terminal-mail-detail" aria-label="发送明细">
-        <div class="terminal-mail-section-title"><h3>{{ detail.campaign.subject }} · 发送明细</h3><button class="ghost-btn" type="button" @click="detailSequence++; detail = null">收起</button></div>
+        <div class="terminal-mail-section-title"><h3>{{ detail.campaign.subject }} · 发送明细</h3><TsButton variant="secondary" class="ghost-btn" type="button" @click="detailSequence++; detail = null">收起</TsButton></div>
         <div v-for="recipient in detail.recipients" :key="recipient.email" class="terminal-mail-detail-row"><span>{{ recipient.email }}</span><span>{{ statusText(recipient.status) }}<small v-if="recipient.result">{{ recipient.result }}</small></span></div>
         <TerminalPagination :current="detailPage" :total-pages="Math.ceil(detail.campaign.total / 20)" :total-items="detail.campaign.total" :page-size="20" item-label="个邮箱" aria-label="发送明细分页" @change="loadDetail(detail.campaign.id, $event)" />
       </section>
     </section>
 
     <dialog v-if="preview" ref="dialog" class="terminal-mail-dialog" aria-labelledby="mail-preview-title" @cancel.prevent="closePreview">
-      <div class="terminal-mail-section-title"><h2 id="mail-preview-title">确认邮件与收件人</h2><button class="ghost-btn" type="button" :disabled="sending" @click="closePreview">返回编辑</button></div>
+      <div class="terminal-mail-section-title"><h2 id="mail-preview-title">确认邮件与收件人</h2><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="sending" @click="closePreview">返回编辑</TsButton></div>
       <p><strong>本批将发送给 {{ preview.campaign.total }} 个邮箱</strong> · {{ audienceText(preview.campaign) }}</p>
       <details><summary>查看收件邮箱{{ preview.campaign.total > 20 ? '（前 20 个）' : '' }}</summary><p v-for="recipient in preview.recipients" :key="recipient.email">{{ recipient.email }}</p></details>
       <iframe title="邮件样式预览" :srcdoc="preview.html" sandbox="" referrerpolicy="no-referrer"></iframe>
       <p class="terminal-mail-note">每位收件人收到独立邮件，不会看到其他人的邮箱。确认后后台继续发送，关闭页面不影响进度。</p>
       <p v-if="previewError" class="form-message error" role="alert">{{ previewError }}</p>
       <p v-if="!configured" class="form-message error">邮件通道未配置，暂时无法发送。</p>
-      <button class="primary-btn" type="button" :disabled="sending || !configured" @click="send">{{ sending ? '正在提交…' : `确认发送给 ${preview.campaign.total} 个邮箱` }}</button>
+      <TsButton variant="primary" class="primary-btn" type="button" :disabled="sending || !configured" @click="send">{{ sending ? '正在提交…' : `确认发送给 ${preview.campaign.total} 个邮箱` }}</TsButton>
     </dialog>
   </div>
 </template>

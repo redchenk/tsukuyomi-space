@@ -1,4 +1,6 @@
 <script setup>
+import TsButton from './TsButton.vue';
+import TsButtonLink from './TsButtonLink.vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import TsIcon from './TsIcon.vue';
 import { buildSocialShareLinks, normalizedSharePayload } from '../services/socialShare';
@@ -187,46 +189,46 @@ function copyShareText() {
 
 <template>
   <div ref="shareRoot" class="social-share-actions">
-    <button data-ui-part="tool" v-if="canNativeShare" class="social-share-button primary" type="button" @click="nativeShare()">
+    <TsButton variant="primary" v-if="canNativeShare" class="social-share-button" type="button" @click="nativeShare()">
       <TsIcon name="send" :size="17" />
       <span>{{ labels.system }}</span>
-    </button>
-    <a v-if="qqEnvironment.mobile && !qqEnvironment.insideQQ && !qqSystemShare" class="social-share-button" :href="qqAppLink" role="button" @click.prevent="shareToQQ" @keydown.space.prevent="shareToQQ">
+    </TsButton>
+    <TsButtonLink v-if="qqEnvironment.mobile && !qqEnvironment.insideQQ && !qqSystemShare" class="social-share-button" :href="qqAppLink" role="button" @click.prevent="shareToQQ" @keydown.space.prevent="shareToQQ">
       <TsIcon name="message" :size="17" />
       <span>QQ</span>
-    </a>
-    <button data-ui-part="tool" v-else class="social-share-button" type="button" :disabled="qqLoading" @click="shareToQQ">
+    </TsButtonLink>
+    <TsButton variant="secondary" v-else class="social-share-button" type="button" :disabled="qqLoading" @click="shareToQQ">
       <TsIcon name="message" :size="17" />
       <span>QQ</span>
-    </button>
-    <button data-ui-part="tool" class="social-share-button" type="button" @click="openComposer('qzone', links.qzone)">
+    </TsButton>
+    <TsButton variant="secondary" class="social-share-button" type="button" @click="openComposer('qzone', links.qzone)">
       <TsIcon name="sparkles" :size="17" />
       <span>QQ 空间</span>
-    </button>
-    <button data-ui-part="tool" class="social-share-button" type="button" @click="openComposer('weibo', links.weibo)">
+    </TsButton>
+    <TsButton variant="secondary" class="social-share-button" type="button" @click="openComposer('weibo', links.weibo)">
       <TsIcon name="send" :size="17" />
       <span>微博</span>
-    </button>
-    <button data-ui-part="tool" class="social-share-button" type="button" @click="openComposer('x', links.x)">
+    </TsButton>
+    <TsButton variant="secondary" class="social-share-button" type="button" @click="openComposer('x', links.x)">
       <TsIcon name="external" :size="17" />
       <span>X</span>
-    </button>
-    <button data-ui-part="tool" class="social-share-button" type="button" @click="openComposer('telegram', links.telegram)">
+    </TsButton>
+    <TsButton variant="secondary" class="social-share-button" type="button" @click="openComposer('telegram', links.telegram)">
       <TsIcon name="send" :size="17" />
       <span>Telegram</span>
-    </button>
-    <button data-ui-part="tool" class="social-share-button" type="button" @click="copyLink">
+    </TsButton>
+    <TsButton variant="secondary" class="social-share-button" type="button" @click="copyLink">
       <TsIcon name="copy" :size="17" />
       <span>{{ labels.copy }}</span>
-    </button>
-    <button data-ui-part="tool" class="social-share-button" type="button" @click="copyShareText">
+    </TsButton>
+    <TsButton variant="secondary" class="social-share-button" type="button" @click="copyShareText">
       <TsIcon name="copy" :size="17" />
       <span>{{ labels.copyText }}</span>
-    </button>
-    <a v-if="downloadUrl" class="social-share-button" :href="downloadUrl" :download="downloadName">
+    </TsButton>
+    <TsButtonLink v-if="downloadUrl" class="social-share-button" :href="downloadUrl" :download="downloadName">
       <TsIcon name="download" :size="17" />
       <span>{{ labels.download }}</span>
-    </a>
+    </TsButtonLink>
     <span class="social-share-status" role="status" aria-live="polite">{{ status }}</span>
     <label class="social-share-link">
       <span>{{ labels.link }}</span>
@@ -241,44 +243,6 @@ function copyShareText() {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.55rem;
-}
-
-.social-share-button {
-  min-width: 0;
-  min-height: 42px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.42rem;
-  padding: 0.62rem 0.8rem;
-  border: 1px solid rgba(218, 239, 255, 0.18);
-  border-radius: var(--ts-radius-button, 999px);
-  color: var(--ts-text, #eef7ff);
-  background: rgba(255, 255, 255, 0.08);
-  text-decoration: none;
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.social-share-button:hover,
-.social-share-button:focus-visible {
-  border-color: rgba(174, 242, 255, 0.42);
-  background: rgba(174, 242, 255, 0.14);
-}
-
-.social-share-button.primary {
-  color: #fff;
-  border-color: rgba(148, 197, 255, 0.45);
-  background: rgba(91, 121, 214, 0.72);
-}
-
-.social-share-button span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .social-share-status {

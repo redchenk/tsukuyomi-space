@@ -1,5 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useResizeObserver } from '@vueuse/core';
 import { nightfallDuration } from '../services/shrine/camera.js';
 
 const props = defineProps({ holding: Boolean, paused: Boolean });
@@ -8,7 +9,7 @@ const canvas = ref(null);
 const shot = ref('preparing');
 const lifetime = new AbortController();
 let scene, frame = 0, last = null, held = 0, travel = 0, ambient = 0;
-let quality = 1, slowFrames = 0, resolveEntry, observer;
+let quality = 1, slowFrames = 0, resolveEntry;
 
 function stopClock() {
   cancelAnimationFrame(frame);
@@ -98,19 +99,26 @@ function enter(signal) {
 defineExpose({ enter });
 
 watch(() => [props.holding, props.paused], sync, { flush: 'post' });
+useResizeObserver(canvas, () => {
+  if (scene && !frame && !document.hidden) paint();
+});
 onMounted(async () => {
   const surface = canvas.value;
   surface.addEventListener('webglcontextlost', loseScene, { signal: lifetime.signal });
   document.addEventListener('visibilitychange', sync, { signal: lifetime.signal });
   try {
+    // Keep the native films and poster when WebGL would severely slow the UI.
+    // Test on the actual surface before fetching Three or any scene textures.
+    const context = surface.getContext('webgl2', {
+      alpha: false, antialias: false, depth: true, failIfMajorPerformanceCaveat: true
+    });
+    if (!context) return loseScene();
     const { createShrineRenderer } = await import('../services/shrine/renderer.js');
     if (lifetime.signal.aborted) return;
-    scene = await createShrineRenderer(surface, lifetime.signal);
+    scene = await createShrineRenderer(surface, lifetime.signal, context);
     if (lifetime.signal.aborted) return;
     shot.value = 'ready';
     emit('available', true);
-    observer = new ResizeObserver(() => { if (scene && !frame && !document.hidden) paint(); });
-    observer.observe(surface);
     sync();
   } catch (_) {
     if (!lifetime.signal.aborted) loseScene();
@@ -118,7 +126,6 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
   stopClock();
-  observer?.disconnect();
   settle(false);
   lifetime.abort();
   scene = null;

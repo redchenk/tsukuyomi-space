@@ -1,8 +1,10 @@
 <script setup>
+import { useUploadPicker } from '../composables/useUploadPicker';
+import { FocusScope, ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import { useDropZone } from '@vueuse/core';
 import { siteArt } from '../data/siteArt';
 import TsIconButton from '../components/TsIconButton.vue';
 import LikeButton from '../components/LikeButton.vue';
-import TsFilterChip from '../components/TsFilterChip.vue';
 import TsButton from '../components/TsButton.vue';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsPageHeader from '../components/TsPageHeader.vue';
@@ -10,7 +12,7 @@ import { useContentTranslationRefresh } from '../composables/useContentTranslati
 import UploadProgress from '../components/UploadProgress.vue';
 import { useUploadProgress } from '../composables/useUploadProgress';
 
-import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { computed, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { apiFetch, apiUrl, authFetch, authHeaders, getSession, noStoreUrl, parseResponse } from '../api/client';
 import TsIcon from '../components/TsIcon.vue';
 import UserLevelBadge from '../components/UserLevelBadge.vue';
@@ -19,7 +21,7 @@ import { uploadJson } from '../api/upload-json.mjs';
 import { compressImage } from '../utils/image';
 import { applyGrowthResult } from '../services/userGrowth';
 import { isEnglishSite } from '../utils/siteVariant';
-import { lockPageScroll } from '../utils/pageScrollLock';
+import { useModalDialog } from '../composables/useModalDialog';
 
 const emit = defineEmits(['go']);
 const props = defineProps({
@@ -29,18 +31,15 @@ const props = defineProps({
 const englishSite = isEnglishSite();
 const siteLanguage = computed(() => englishSite ? 'en' : props.lang);
 const { hydrateUserLevels, userLevel } = useUserLevels();
-const fileInput = ref(null);
+const selectImage = useUploadPicker('fileInput', 'image/*', uploadFile);
 const searchInput = ref(null);
 const tagMenu = ref(null);
 const imageUpload = useUploadProgress();
-const viewer = ref(null);
 const session = ref(getSession());
 const t = (zh, en) => siteLanguage.value === 'en' ? en : zh;
 let listRequestId = 0;
 let randomRequestId = 0;
 let linkedRequestId = 0;
-let releaseViewerScroll;
-let previousFocus;
 
 const state = reactive({
   loading: true,
@@ -53,7 +52,6 @@ const state = reactive({
   appliedSearch: '',
   requestedPage: 1,
   previewFailed: false,
-  dragActive: false,
   page: 1,
   totalPages: 1,
   total: 0,
@@ -307,22 +305,7 @@ function viewerKeydown(event) {
   }
 }
 function closeViewer() { state.selected = null; }
-watch(() => Boolean(state.selected), async (open) => {
-  if (open) {
-    previousFocus = document.activeElement;
-    const path = location.pathname + location.search;
-    releaseViewerScroll = lockPageScroll(() => location.pathname + location.search === path);
-    await nextTick();
-    if (!galleryActive || !viewer.value || !state.selected) return;
-    viewer.value.showModal();
-    viewer.value.querySelector('.gallery-viewer-close')?.focus({ preventScroll: true });
-  } else {
-    viewer.value?.close();
-    releaseViewerScroll?.();
-    releaseViewerScroll = null;
-    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
-  }
-});
+const viewer = useModalDialog(() => Boolean(state.selected));
 watch(() => state.selected?.id, () => { state.likeError = ''; state.previewFailed = false; });
 
 watch(currentUserId, () => {
@@ -431,30 +414,17 @@ async function uploadFile(file) {
     showMessage(error.message || '图片上传失败', 'error');
   } finally {
     state.uploading = false;
-    state.dragActive = false;
-    if (fileInput.value) fileInput.value.value = '';
   }
 }
 
-async function uploadImage(event) {
-  await uploadFile(event.target.files?.[0]);
-}
+const dropTarget = ref(null);
+const { isOverDropZone } = useDropZone(dropTarget, {
+  preventDefaultForUnhandled: true,
+  onDrop(files) {
+    if (isManageMode.value && !state.uploading && files?.length) return uploadFile(files[0]);
+  }
+});
 
-function handleDragOver() {
-  if (!isManageMode.value || state.uploading) return;
-  state.dragActive = true;
-}
-
-function handleDragLeave(event) {
-  if (event.currentTarget.contains(event.relatedTarget)) return;
-  state.dragActive = false;
-}
-
-async function handleDrop(event) {
-  state.dragActive = false;
-  if (!isManageMode.value || state.uploading) return;
-  await uploadFile(event.dataTransfer?.files?.[0]);
-}
 
 async function copyMarkdown(asset) {
   const alt = imageTitle(asset).replace(/[\]\r\n]/g, ' ');
@@ -515,17 +485,12 @@ onDeactivated(() => {
   ++randomRequestId;
   state.randomLoading = false;
   state.selected = null;
-  viewer.value?.close();
-  releaseViewerScroll?.();
-  releaseViewerScroll = null;
 });
 
 onUnmounted(() => {
   ++listRequestId;
   ++randomRequestId;
   ++linkedRequestId;
-  viewer.value?.close();
-  releaseViewerScroll?.();
 });
 useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.page); });
 </script>
@@ -537,8 +502,8 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
       <h1 class="ui-page-title">{{ t('我的图库', 'My gallery') }}</h1>
       <p>{{ t('登录后上传图片、管理自己的图库，或复制图片 Markdown。公开图库无需登录即可浏览。', 'Sign in to upload images, manage your gallery and copy image Markdown. The public gallery is open to everyone.') }}</p>
       <div class="gallery-empty-actions ui-actions">
-        <button class="primary-btn" type="button" @click="go('/login')">{{ t('去登录', 'Sign in') }}</button>
-        <button class="ghost-btn" type="button" @click="go('/gallery')">{{ t('查看公开图库', 'Browse gallery') }}</button>
+        <TsButton variant="primary" class="primary-btn" type="button" @click="go('/login')">{{ t('去登录', 'Sign in') }}</TsButton>
+        <TsButton variant="secondary" class="ghost-btn" type="button" @click="go('/gallery')">{{ t('查看公开图库', 'Browse gallery') }}</TsButton>
       </div>
     </section>
     <div v-else class="gallery-main">
@@ -559,22 +524,22 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
               <TsIcon :name="isManageMode ? 'image' : 'grid'" :size="17" />
               {{ isManageMode ? t('公开图库', 'Public gallery') : t('我的图库', 'My gallery') }}
             </TsButtonLink>
-            <TsButton variant="primary" :loading="state.uploading" @click="isAuthed ? fileInput?.click() : go('/login')">
+            <TsButton variant="primary" :loading="state.uploading" @click="isAuthed ? selectImage() : go('/login')">
               <TsIcon name="upload" :size="17" />
               {{ t('上传图片', 'Upload image') }}
             </TsButton>
           </template>
         </TsPageHeader>
-        <input ref="fileInput" class="gallery-file-input" type="file" accept="image/*" :disabled="state.uploading" :aria-label="t('选择图库图片', 'Choose gallery image')" @change="uploadImage">
+        <input ref="fileInput" class="gallery-file-input" type="file" :disabled="state.uploading" :aria-label="t('选择图库图片', 'Choose gallery image')">
       </div>
       <UploadProgress :state="imageUpload.state" @dismiss="imageUpload.clear" />
       <div v-if="state.message" class="gallery-notice ui-inline-message" :class="{ error: state.messageType === 'error' }" role="status">
         <span>{{ state.message }}</span>
-        <button data-ui="icon" class="gallery-icon-button" type="button" :aria-label="t('关闭提示', 'Dismiss message')" @click="state.message = ''">
+        <TsButton variant="icon" class="gallery-icon-button" type="button" :aria-label="t('关闭提示', 'Dismiss message')" @click="state.message = ''">
           <TsIcon name="x" :size="16" />
-        </button>
+        </TsButton>
       </div>
-      <div v-if="isManageMode" class="gallery-dropzone" :class="{ 'is-drag-active': state.dragActive }" @dragover.prevent="handleDragOver" @dragleave="handleDragLeave" @drop.prevent="handleDrop">
+      <div v-if="isManageMode" ref="dropTarget" class="gallery-dropzone" :class="{ 'is-drag-active': isOverDropZone && !state.uploading }">
         <TsIcon name="upload" :size="20" />
         <p>{{ t('把图片拖到这里，或点击「上传图片」。图库图片将公开展示。', 'Drop an image here, or choose Upload image. Gallery uploads are public.') }}</p>
       </div>
@@ -588,9 +553,9 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
             <form autocomplete="off" class="gallery-search-field shelf-field" role="search" @submit.prevent="loadImages(1)">
               <TsIcon name="search" :size="17" />
               <input ref="searchInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="gallery-page-state-search-query" v-model="state.search" type="search" maxlength="80" :aria-label="t('搜索图库', 'Search gallery')" :placeholder="t('搜索图库', 'Search gallery')">
-              <button data-ui="icon" v-if="state.search || state.appliedSearch" class="gallery-icon-button" type="button" :aria-label="t('清空搜索', 'Clear search')" @click="resetSearch(false)">
+              <TsButton variant="icon" v-if="state.search || state.appliedSearch" class="gallery-icon-button" type="button" :aria-label="t('清空搜索', 'Clear search')" @click="resetSearch(false)">
                 <TsIcon name="x" :size="15" />
-              </button>
+              </TsButton>
               <TsIconButton class="gallery-icon-button" type="submit" :label="t('搜索', 'Search')" icon="arrowRight" />
             </form>
             <TsButton v-if="!isManageMode" class="ghost-btn gallery-random-button" :aria-label="t('随机看看', 'Surprise me')" :loading="state.randomLoading" @click="browseRandom">
@@ -600,11 +565,12 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
           </div>
         </div>
         <div class="gallery-discovery-bottom">
-          <div class="gallery-filter-group" :aria-label="t('按名称与描述筛选', 'Filter by name and description')">
-            <TsFilterChip v-for="filter in filters" :key="filter.value" class="gallery-filter-button" type="button" :selected="state.category === filter.value" @click="selectFilter(filter.value)">
+          <ToggleGroupRoot class="gallery-filter-group" type="single" :aria-label="t('按名称与描述筛选', 'Filter by name and description')"
+            :model-value="state.category" @update:model-value="category => { if (category !== undefined) selectFilter(category) }">
+            <ToggleGroupItem v-for="filter in filters" :key="filter.value" class="gallery-filter-button" data-ui="choice" :value="filter.value">
               <TsIcon v-if="!filter.value" name="image" :size="15" />
               {{ filter.label }}
-            </TsFilterChip>
+            </ToggleGroupItem>
             <details v-menu-details class="gallery-more-tags" @toggle="$event.currentTarget.open && tagMenu?.scrollIntoView({ block: 'nearest' })">
               <summary>
                 {{ t('更多标签', 'More tags') }}
@@ -612,10 +578,10 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
               </summary>
               <div ref="tagMenu" class="gallery-tag-options">
                 <p>{{ t('按图片名称、标签与描述查找', 'Search image names, tags and descriptions') }}</p>
-                <button data-ui="choice" v-for="tag in extraTags" :key="tag" type="button" @click="selectTag(tag, $event)">{{ tag }}</button>
+                <TsButton variant="choice" v-for="tag in extraTags" :key="tag" type="button" @click="selectTag(tag, $event)">{{ tag }}</TsButton>
               </div>
             </details>
-          </div>
+          </ToggleGroupRoot>
           <div class="gallery-view-options">
             <div class="gallery-sort-control">
               <select v-model="state.sort" :aria-label="t('图片排序', 'Sort images')" @change="loadImages(1)">
@@ -624,14 +590,15 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
               </select>
               <TsIcon class="gallery-sort-chevron" name="chevronDown" :size="14" />
             </div>
-            <div v-segmented class="gallery-column-toggle" role="group" :aria-label="t('图库视图', 'Gallery view')">
-              <button data-ui="icon" data-size="sm" type="button" :aria-label="t('紧凑四列视图', 'Compact four column view')" :aria-pressed="state.columns === 4" @click="state.columns = 4">
+            <ToggleGroupRoot type="single" class="gallery-column-toggle" :model-value="state.columns"
+              @update:model-value="value => { if (value) state.columns = value }" :aria-label="t('图库视图', 'Gallery view')">
+              <ToggleGroupItem :value="4" data-ui="icon" data-size="sm" :aria-label="t('紧凑四列视图', 'Compact four column view')">
                 <TsIcon name="grid" :size="16" />
-              </button>
-              <button data-ui="icon" data-size="sm" type="button" :aria-label="t('宽松三列视图', 'Spacious three column view')" :aria-pressed="state.columns === 3" @click="state.columns = 3">
+              </ToggleGroupItem>
+              <ToggleGroupItem :value="3" data-ui="icon" data-size="sm" :aria-label="t('宽松三列视图', 'Spacious three column view')">
                 <TsIcon name="image" :size="16" />
-              </button>
-            </div>
+              </ToggleGroupItem>
+            </ToggleGroupRoot>
           </div>
         </div>
       </section>
@@ -647,7 +614,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
         <h2>{{ hasFilters ? t('没有找到匹配的图片', 'No matching images') : t('还没有图片', 'No images yet') }}</h2>
         <p>{{ hasFilters ? t('筛选会匹配图片的名称、标签和描述。试试其他关键词，或查看全部图片。', 'Filters match image names, tags and descriptions. Try another keyword, or browse all images.') : t('从「上传图片」开始，分享喜欢的画面。', 'Upload an image to share a favourite moment.') }}</p>
         <TsButton v-if="hasFilters || state.page > 1" @click="resetSearch()">{{ t('查看全部图片', 'Show all images') }}</TsButton>
-        <TsButton v-else :loading="state.uploading" @click="isAuthed ? fileInput?.click() : go('/login')">
+        <TsButton v-else :loading="state.uploading" @click="isAuthed ? selectImage() : go('/login')">
           <TsIcon name="upload" :size="17" />{{ t('上传图片', 'Upload image') }}
         </TsButton>
       </div>
@@ -681,14 +648,14 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
                 <span>{{ asset.viewer_liked ? t('已赞', 'Liked') : t('点赞', 'Like') }}</span>
                 <span class="gallery-like-count">{{ asset.like_count || 0 }}</span>
               </LikeButton>
-              <button v-if="isManageMode" data-ui="ghost" data-size="sm" type="button" @click="copyMarkdown(asset)">
+              <TsButton v-if="isManageMode" variant="ghost" size="sm" type="button" @click="copyMarkdown(asset)">
                 <TsIcon name="copy" :size="15" />
                 Markdown
-              </button>
-              <button v-if="isManageMode && canDeleteImage(asset)" data-size="sm" class="danger-btn" type="button" @click="deleteImage(asset)">
+              </TsButton>
+              <TsButton variant="danger" v-if="isManageMode && canDeleteImage(asset)" size="sm" class="danger-btn" type="button" @click="deleteImage(asset)">
                 <TsIcon name="trash" :size="15" />
                 {{ t('删除图片', 'Delete image') }}
-              </button>
+              </TsButton>
             </div>
           </div>
         </article>
@@ -699,88 +666,90 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
           {{ t('点击图片查看大图，下载与图片信息都在预览中。', 'Open an image for a full preview, details and downloads.') }}
         </p>
         <nav class="gallery-pagination" :aria-label="t('图库分页', 'Gallery pages')">
-          <button data-ui="icon" class="gallery-icon-button" type="button" :disabled="state.loading || state.page <= 1" :aria-label="t('上一页', 'Previous page')" @click="loadImages(state.page - 1)">
+          <TsButton variant="icon" class="gallery-icon-button" type="button" :disabled="state.loading || state.page <= 1" :aria-label="t('上一页', 'Previous page')" @click="loadImages(state.page - 1)">
             <TsIcon name="arrowLeft" :size="17" />
-          </button>
+          </TsButton>
           <span>{{ state.page }} / {{ Math.max(1, state.totalPages) }}</span>
-          <button data-ui="icon" class="gallery-icon-button" type="button" :disabled="state.loading || state.page >= state.totalPages" :aria-label="t('下一页', 'Next page')" @click="loadImages(state.page + 1)">
+          <TsButton variant="icon" class="gallery-icon-button" type="button" :disabled="state.loading || state.page >= state.totalPages" :aria-label="t('下一页', 'Next page')" @click="loadImages(state.page + 1)">
             <TsIcon name="arrowRight" :size="17" />
-          </button>
+          </TsButton>
         </nav>
       </footer>
     </div>
     <Teleport to="body">
-      <dialog v-if="state.selected" ref="viewer" class="gallery-viewer" :aria-label="imageTitle(state.selected)" @cancel.prevent="closeViewer" @click="($event.target === viewer) && closeViewer()" @keydown="viewerKeydown">
-        <header class="gallery-viewer-head">
-          <span>{{ t('图片预览', 'Image preview') }}</span>
-          <div class="gallery-viewer-controls">
-            <template v-if="canBrowseSelection">
-              <button data-ui="icon" class="gallery-icon-button" type="button" :aria-label="t('上一张图片', 'Previous image')" @click="browseSelection(-1)">
-                <TsIcon name="arrowLeft" :size="18" />
-              </button>
-              <span>{{ selectedIndex + 1 }} / {{ shownImages.length }}</span>
-              <button data-ui="icon" class="gallery-icon-button" type="button" :aria-label="t('下一张图片', 'Next image')" @click="browseSelection(1)">
-                <TsIcon name="arrowRight" :size="18" />
-              </button>
-            </template>
-            <button data-ui="icon" class="gallery-icon-button gallery-viewer-close" type="button" :aria-label="t('关闭图片预览', 'Close image preview')" @click="closeViewer">
-              <TsIcon name="x" :size="20" />
-            </button>
-          </div>
-        </header>
-        <div class="gallery-viewer-image">
-          <div v-if="state.previewFailed" class="gallery-preview-error" role="alert">
-            <p>{{ t('图片暂时没能加载', 'Unable to load images') }}</p>
-            <TsButton @click="state.previewFailed = false"><TsIcon name="refresh" :size="16" />{{ t('重新加载', 'Try again') }}</TsButton>
-          </div>
-          <img v-else :key="state.selected.id" :src="reliableImageUrl(state.selected)" :alt="imageName(state.selected)" decoding="async" data-image-bloom @error="handleImageError($event, state.selected, true)" @load="rememberDimensions($event, state.selected)">
-        </div>
-        <footer class="gallery-viewer-footer">
-          <p v-if="state.likeError" class="gallery-like-error" role="alert">{{ state.likeError }}</p>
-          <div class="gallery-viewer-info">
-            <h2>{{ imageTitle(state.selected) }}</h2>
-            <small v-if="state.selected.metadata?.fileName" class="gallery-source-name">{{ state.selected.metadata.fileName }}</small>
-            <div class="gallery-viewer-meta">
-              <a v-if="uploaderPath(state.selected)" class="gallery-uploader gallery-lightbox-uploader" :href="uploaderPath(state.selected)" @click.prevent="go(uploaderPath(state.selected)); closeViewer()">
-                <span class="gallery-uploader-avatar" aria-hidden="true">
-                  <span>{{ uploaderInitial(state.selected) }}</span>
-                  <img v-if="showUploaderAvatar(state.selected)" :src="uploaderAvatarUrl(state.selected)" alt="" decoding="async" @error="markUploaderAvatarFailed(state.selected)">
-                </span>
-                <span class="gallery-uploader-name">{{ uploaderName(state.selected) }}</span>
-                <UserLevelBadge v-if="state.selected.owner_id" :level="userLevel(state.selected.owner_id)" :lang="siteLanguage" compact :show-title="false" />
-              </a>
-              <span v-else>{{ uploaderName(state.selected) }}</span>
-              <time :datetime="imageDate(state.selected)">{{ imageDate(state.selected) }}</time>
-              <span v-if="state.dimensions[state.selected.id]">{{ state.dimensions[state.selected.id] }}</span>
+      <FocusScope v-if="state.selected" as-child loop @mount-auto-focus.prevent @unmount-auto-focus.prevent>
+        <dialog ref="viewer" class="gallery-viewer" :aria-label="imageTitle(state.selected)" @cancel.prevent="closeViewer" @click="($event.target === viewer) && closeViewer()" @keydown="viewerKeydown">
+          <header class="gallery-viewer-head">
+            <span>{{ t('图片预览', 'Image preview') }}</span>
+            <div class="gallery-viewer-controls">
+              <template v-if="canBrowseSelection">
+                <TsButton variant="icon" class="gallery-icon-button" type="button" :aria-label="t('上一张图片', 'Previous image')" @click="browseSelection(-1)">
+                  <TsIcon name="arrowLeft" :size="18" />
+                </TsButton>
+                <span>{{ selectedIndex + 1 }} / {{ shownImages.length }}</span>
+                <TsButton variant="icon" class="gallery-icon-button" type="button" :aria-label="t('下一张图片', 'Next image')" @click="browseSelection(1)">
+                  <TsIcon name="arrowRight" :size="18" />
+                </TsButton>
+              </template>
+              <TsButton variant="icon" data-modal-close class="gallery-icon-button gallery-viewer-close" type="button" :aria-label="t('关闭图片预览', 'Close image preview')" @click="closeViewer">
+                <TsIcon name="x" :size="20" />
+              </TsButton>
             </div>
-            <div v-if="imageTags(state.selected).length" class="gallery-viewer-tags">
-              <span v-for="tag in imageTags(state.selected)" :key="tag">{{ tag }}</span>
+          </header>
+          <div class="gallery-viewer-image">
+            <div v-if="state.previewFailed" class="gallery-preview-error" role="alert">
+              <p>{{ t('图片暂时没能加载', 'Unable to load images') }}</p>
+              <TsButton @click="state.previewFailed = false"><TsIcon name="refresh" :size="16" />{{ t('重新加载', 'Try again') }}</TsButton>
             </div>
+            <img v-else :key="state.selected.id" :src="reliableImageUrl(state.selected)" :alt="imageName(state.selected)" decoding="async" data-image-bloom @error="handleImageError($event, state.selected, true)" @load="rememberDimensions($event, state.selected)">
           </div>
-          <div class="gallery-viewer-actions">
-            <LikeButton :key="state.selected.id" data-ui="ghost" data-size="sm" :icon-size="16" class="ts-button gallery-like-button" :class="{ 'is-liked': state.selected.viewer_liked }" type="button" :aria-label="t(`${state.selected.viewer_liked ? '已点赞' : '点赞'}：${imageTitle(state.selected)}，${state.selected.like_count || 0} 个赞`, `${state.selected.viewer_liked ? 'Liked' : 'Like'}: ${imageTitle(state.selected)}, ${state.selected.like_count || 0} likes`)" :pressed="Boolean(state.selected.viewer_liked)" :aria-busy="Boolean(state.liking[state.selected.id])" :disabled="Boolean(state.liking[state.selected.id])" :toggle="() => likeImage(state.selected)">
-              <span>{{ state.selected.viewer_liked ? t('已赞', 'Liked') : t('点赞', 'Like') }}</span>
-              <span class="gallery-like-count">{{ state.selected.like_count || 0 }}</span>
-            </LikeButton>
-            <button v-if="isManageMode" class="ghost-btn" type="button" @click="copyMarkdown(state.selected)">
-              <TsIcon name="copy" :size="16" />
-              Markdown
-            </button>
-            <a class="ghost-btn" :href="reliableImageUrl(state.selected)" target="_blank" rel="noopener noreferrer">
-              <TsIcon name="external" :size="16" />
-              {{ t('打开原图', 'Open original') }}
-            </a>
-            <a class="primary-btn" :href="reliableImageUrl(state.selected)" :download="imageName(state.selected)" rel="noopener noreferrer">
-              <TsIcon name="download" :size="16" />
-              {{ t('下载', 'Download') }}
-            </a>
-            <button v-if="isManageMode && canDeleteImage(state.selected)" class="danger-btn" type="button" @click="deleteImage(state.selected)">
-              <TsIcon name="trash" :size="16" />
-              {{ t('删除图片', 'Delete image') }}
-            </button>
-          </div>
-        </footer>
-      </dialog>
+          <footer class="gallery-viewer-footer">
+            <p v-if="state.likeError" class="gallery-like-error" role="alert">{{ state.likeError }}</p>
+            <div class="gallery-viewer-info">
+              <h2>{{ imageTitle(state.selected) }}</h2>
+              <small v-if="state.selected.metadata?.fileName" class="gallery-source-name">{{ state.selected.metadata.fileName }}</small>
+              <div class="gallery-viewer-meta">
+                <a v-if="uploaderPath(state.selected)" class="gallery-uploader gallery-lightbox-uploader" :href="uploaderPath(state.selected)" @click.prevent="go(uploaderPath(state.selected)); closeViewer()">
+                  <span class="gallery-uploader-avatar" aria-hidden="true">
+                    <span>{{ uploaderInitial(state.selected) }}</span>
+                    <img v-if="showUploaderAvatar(state.selected)" :src="uploaderAvatarUrl(state.selected)" alt="" decoding="async" @error="markUploaderAvatarFailed(state.selected)">
+                  </span>
+                  <span class="gallery-uploader-name">{{ uploaderName(state.selected) }}</span>
+                  <UserLevelBadge v-if="state.selected.owner_id" :level="userLevel(state.selected.owner_id)" :lang="siteLanguage" compact :show-title="false" />
+                </a>
+                <span v-else>{{ uploaderName(state.selected) }}</span>
+                <time :datetime="imageDate(state.selected)">{{ imageDate(state.selected) }}</time>
+                <span v-if="state.dimensions[state.selected.id]">{{ state.dimensions[state.selected.id] }}</span>
+              </div>
+              <div v-if="imageTags(state.selected).length" class="gallery-viewer-tags">
+                <span v-for="tag in imageTags(state.selected)" :key="tag">{{ tag }}</span>
+              </div>
+            </div>
+            <div class="gallery-viewer-actions">
+              <LikeButton :key="state.selected.id" data-ui="ghost" data-size="sm" :icon-size="16" class="ts-button gallery-like-button" :class="{ 'is-liked': state.selected.viewer_liked }" type="button" :aria-label="t(`${state.selected.viewer_liked ? '已点赞' : '点赞'}：${imageTitle(state.selected)}，${state.selected.like_count || 0} 个赞`, `${state.selected.viewer_liked ? 'Liked' : 'Like'}: ${imageTitle(state.selected)}, ${state.selected.like_count || 0} likes`)" :pressed="Boolean(state.selected.viewer_liked)" :aria-busy="Boolean(state.liking[state.selected.id])" :disabled="Boolean(state.liking[state.selected.id])" :toggle="() => likeImage(state.selected)">
+                <span>{{ state.selected.viewer_liked ? t('已赞', 'Liked') : t('点赞', 'Like') }}</span>
+                <span class="gallery-like-count">{{ state.selected.like_count || 0 }}</span>
+              </LikeButton>
+              <TsButton variant="secondary" v-if="isManageMode" class="ghost-btn" type="button" @click="copyMarkdown(state.selected)">
+                <TsIcon name="copy" :size="16" />
+                Markdown
+              </TsButton>
+              <TsButtonLink variant="secondary" class="ghost-btn" :href="reliableImageUrl(state.selected)" target="_blank" rel="noopener noreferrer">
+                <TsIcon name="external" :size="16" />
+                {{ t('打开原图', 'Open original') }}
+              </TsButtonLink>
+              <TsButtonLink variant="primary" class="primary-btn" :href="reliableImageUrl(state.selected)" :download="imageName(state.selected)" rel="noopener noreferrer">
+                <TsIcon name="download" :size="16" />
+                {{ t('下载', 'Download') }}
+              </TsButtonLink>
+              <TsButton variant="danger" v-if="isManageMode && canDeleteImage(state.selected)" class="danger-btn" type="button" @click="deleteImage(state.selected)">
+                <TsIcon name="trash" :size="16" />
+                {{ t('删除图片', 'Delete image') }}
+              </TsButton>
+            </div>
+          </footer>
+        </dialog>
+      </FocusScope>
     </Teleport>
   </main>
 </template>

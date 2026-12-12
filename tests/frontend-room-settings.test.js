@@ -34,6 +34,7 @@ function setup(options = {}) {
     reactive: x => x, ref: value => ({ value }), computed: get => ({ get value() { return get(); } }),
     defineProps: () => ({}), defineEmits: () => (...args) => navigation.push(args),
     useRoute: () => ({ query: options.query || {} }),
+    useUploadPicker: (_input, _accept, receive) => receive,
     onMounted() {}, onBeforeUnmount() {}, watch() {}, onBeforeRouteLeave: fn => { routeGuard = fn; },
     nextTick: fn => fn?.(), getSession: () => session,
     readMemorySource: id => id ? JSON.parse(store.get(`roomMemorySource:${id}`) || '{"mode":"cloud","fingerprint":""}') : ({ mode: 'local', fingerprint: '' }),
@@ -51,7 +52,7 @@ function setup(options = {}) {
     loadMemoryCount = () => {};
     globalThis.api = { loadSettings, llm, tts, model, mcp, knowledge, diary, memory, activeSection, savingSettings, settingsSearch, filteredSettingsGroups, connectionCheck, testedConnectionStatus, toast, pendingSections, hasUnsavedSettings, storedUser, memorySourceMode, clearMemory,
       saveLLM, saveTTS, saveMCP, saveModel, saveKnowledge, saveKnowledgeEntry, discardSettings, testLLM, selectSettingsSection, saveAllSettings, enterRoom, finishLeave, chooseSetupLlmMode, setupLlmMode, officialSupply,
-      onDiaryImportFile, normalizeRoomKnowledge, knowledgeContext, applyKnowledgeDraft, defaultKnowledgeEntries, applyPreset, applyTtsPreset, modelCatalog, syncModelCatalog };
+      pickDiaryFile, normalizeRoomKnowledge, knowledgeContext, applyKnowledgeDraft, defaultKnowledgeEntries, applyPreset, applyTtsPreset, modelCatalog, syncModelCatalog };
   `, ctx);
   ctx.api.loadSettings();
   return { ...ctx.api, store, navigation, read: k => JSON.parse(store.get(k)), set: (k,v) => store.set(k,JSON.stringify(v)), fail: () => { failWrites = true; }, switchAccount: () => { owner = 'user:2'; }, liveAccount: id => { session = { user: { id } }; }, memoryWrites: () => memoryWrites, imported: () => imported, leave: () => routeGuard() };
@@ -233,7 +234,7 @@ test('a delayed archive import cannot write into a different account', async () 
   const h = setup();
   let finish;
   const read = new Promise(resolve => { finish = resolve; });
-  const pending = h.onDiaryImportFile({ target: { files: [{ text: () => read }], value: 'file.json' } });
+  const pending = h.pickDiaryFile({ text: () => read });
   h.switchAccount(); finish('{}'); await pending;
   assert.equal(h.imported(), false);
   assert.match(h.toast.text, /账号已切换/);

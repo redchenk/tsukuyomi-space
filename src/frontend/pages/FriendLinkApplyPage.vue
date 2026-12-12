@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from '../components/TsButton.vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { authFetch, parseResponse } from '../api/client';
 import TsIcon from '../components/TsIcon.vue';
@@ -255,10 +256,10 @@ watch(() => form.avatar_url, () => {
 <template>
   <main data-ui-layout="content" class="page friend-link-page">
     <header class="friend-link-hero" data-material="content">
-      <button data-ui="quiet" class="friend-link-back" type="button" @click="go('/friend-links')">
+      <TsButton variant="quiet" class="friend-link-back" type="button" @click="go('/friend-links')">
         <TsIcon name="arrowLeft" :size="18" />
         <span>{{ copy.back }}</span>
-      </button>
+      </TsButton>
       <div class="friend-link-hero-copy">
         <span class="friend-link-eyebrow">{{ copy.eyebrow }}</span>
         <h1 class="ui-page-title">{{ copy.title }}</h1>
@@ -280,14 +281,14 @@ watch(() => form.avatar_url, () => {
           <span class="friend-link-success-icon"><TsIcon name="userCheck" :size="28" /></span>
           <h2>{{ copy.successTitle }}</h2>
           <p>{{ successMessage || copy.successDesc }}</p>
-          <button class="primary-btn" type="button" @click="go('/friend-links')">{{ copy.back }}</button>
+          <TsButton variant="primary" class="primary-btn" type="button" @click="go('/friend-links')">{{ copy.back }}</TsButton>
         </div>
 
         <div v-else-if="!isAuthed" class="friend-link-login-gate">
           <span class="friend-link-login-icon"><TsIcon name="userCheck" :size="28" /></span>
           <h2>{{ copy.loginTitle }}</h2>
           <p>{{ copy.loginDesc }}</p>
-          <button class="primary-btn" type="button" @click="go('/login')">{{ copy.login }}</button>
+          <TsButton variant="primary" class="primary-btn" type="button" @click="go('/login')">{{ copy.login }}</TsButton>
         </div>
 
         <form v-else class="friend-link-form" :aria-busy="submitting || discoveringAvatar" @submit.prevent="submitApplication">
@@ -313,7 +314,7 @@ watch(() => form.avatar_url, () => {
               <span>{{ copy.avatar }}</span>
               <input class="ui-field" v-model="form.avatar_url" type="url" maxlength="2048" inputmode="url" :placeholder="copy.avatarPlaceholder">
             </label>
-            <button
+            <TsButton variant="secondary"
               class="ghost-btn friend-link-avatar-action"
               :class="{ 'is-loading': discoveringAvatar }"
               type="button"
@@ -322,7 +323,7 @@ watch(() => form.avatar_url, () => {
             >
               <TsIcon :name="discoveringAvatar ? 'loader' : 'refresh'" :size="17" />
               <span>{{ discoveringAvatar ? copy.detectingAvatar : copy.autoAvatar }}</span>
-            </button>
+            </TsButton>
           </div>
 
           <div v-if="form.avatar_url" class="friend-link-avatar-preview">
@@ -356,10 +357,10 @@ watch(() => form.avatar_url, () => {
           <p v-if="errorMessage" class="friend-link-error" role="alert">{{ errorMessage }}</p>
 
           <div class="friend-link-form-actions ui-actions">
-            <button class="primary-btn" type="submit" :disabled="submitting || discoveringAvatar">
+            <TsButton variant="primary" class="primary-btn" type="submit" :disabled="submitting || discoveringAvatar">
               <TsIcon name="send" :size="18" />
               <span>{{ submitting ? copy.submitting : copy.submit }}</span>
-            </button>
+            </TsButton>
           </div>
         </form>
       </section>

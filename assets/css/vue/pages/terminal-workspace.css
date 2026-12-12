@@ -184,15 +184,9 @@ body .page.terminal-page .terminal-nav-btn {
     transition: color 140ms ease, background-color 140ms ease;
 }
 
-body .page.terminal-page .terminal-nav-btn:hover {
-    color: var(--terminal-ui-primary);
-    background: var(--terminal-ui-surface-subtle);
-    box-shadow: none;
-    transform: none;
-}
-
+body .page.terminal-page .terminal-nav-btn:hover,
 body .page.terminal-page .terminal-nav-btn.active {
-    color: var(--terminal-ui-primary);
+    color: var(--ts-accent-strong);
     background: var(--terminal-ui-primary-soft);
     box-shadow: none;
     transform: none;
@@ -1186,10 +1180,6 @@ body .page.terminal-page .terminal-login-card > :not(.terminal-login-mark, .term
 }
 
 /* Match shared surfaces in both themes without nested backdrop compositing. */
-body .page.terminal-page .terminal-nav-btn.active,
-body .page.terminal-page .terminal-nav-btn:hover {
-    background: var(--terminal-ui-primary-soft);
-}
 body .page.terminal-page :is(.terminal-brand-mark, .terminal-login-mark) {
     color: #fff;
     border-radius: var(--terminal-control-radius);

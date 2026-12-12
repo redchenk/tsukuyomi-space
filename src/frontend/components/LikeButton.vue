@@ -1,4 +1,6 @@
 <script setup>
+import { Toggle } from 'reka-ui';
+import { unrefElement } from '@vueuse/core';
 import { nextTick, onBeforeUnmount, onDeactivated, ref, watch } from 'vue';
 import TsIcon from './TsIcon.vue';
 import { playLikeBurst } from '../runtime/likeBurst';
@@ -26,8 +28,9 @@ async function activate() {
     // Only the initiating control celebrates a newly committed like.
     const added = await props.toggle();
     await nextTick();
-    if (added && props.pressed && button.value?.isConnected) {
-      stopBurst = playLikeBurst(button.value.querySelector('svg'), () => { stopBurst = undefined; });
+    const element = unrefElement(button);
+    if (added && props.pressed && element?.isConnected) {
+      stopBurst = playLikeBurst(element.querySelector('svg'), () => { stopBurst = undefined; });
     }
   } finally {
     pending.value = false;
@@ -36,13 +39,12 @@ async function activate() {
 </script>
 
 <template>
-  <button ref="button" data-ui="quiet" class="like-control" type="button" :aria-pressed="pressed"
-    :aria-busy="pending || disabled || undefined" :disabled="pending || disabled" @click="activate">
+  <Toggle ref="button" data-slot="toggle" data-ui="quiet" class="like-control" :model-value="pressed"
+    :aria-busy="pending || disabled || undefined" :disabled="pending || disabled" @update:model-value="activate">
     <TsIcon name="heart" :size="iconSize" /><slot />
-  </button>
+  </Toggle>
 </template>
 
 <style scoped>
-.like-control { --control-motion-enabled: 0; }
 .like-control[aria-pressed="true"] > svg { fill: currentColor; color: var(--danger); }
 </style>

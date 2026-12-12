@@ -8,6 +8,9 @@
     max-width: none;
     width: 100%;
     margin: 0;
+    /* The lake is positioned absolutely. Keep its fade above the footer
+       even when the mobile workspace is shorter than the artwork. */
+    min-height: calc(var(--drift-nav-clearance) + var(--drift-scene-height));
     padding: var(--drift-nav-clearance) 0 0;
     color: var(--pages-ink);
     transition-property: none;
@@ -74,35 +77,9 @@
     border-radius: var(--ts-radius-card);
     background: var(--pages-surface);
 }
-.drift-page :is(button, .drift-primary) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-width: 0;
-    min-height: 44px;
-    padding: 7px 14px;
-    border: 1px solid var(--pages-line);
-    border-radius: var(--ts-radius-control);
-    background: var(--pages-soft);
-    color: var(--pages-ink);
-    font: inherit;
-    font-size: .86rem;
-    line-height: 1.35;
-    text-decoration: none;
-}
-.drift-page button > svg { flex-shrink: 0; }
-.drift-page button:hover:not(:disabled) { background: var(--ts-state-hover); }
-.drift-page button:disabled { opacity: .53; cursor: default; }
 .drift-page :is(button, a, summary, textarea, h2):focus-visible {
     outline: 2px solid var(--ts-accent);
     outline-offset: 3px;
-}
-.drift-page .drift-tabs button { padding: 5px 4px; border-color: transparent; background: transparent; }
-.drift-page .drift-tabs button[aria-selected="true"] {
-    border-color: color-mix(in srgb, var(--ts-accent) 50%, var(--pages-line));
-    background: var(--ts-accent-soft);
-    color: var(--ts-accent);
 }
 
 .drift-panel {
@@ -140,16 +117,8 @@
     font-size: .83rem;
     line-height: 1.55;
 }
-.drift-page .drift-primary {
-    border-color: transparent;
-    background: var(--ts-unified-primary-bg);
-    color: var(--ts-unified-primary-text);
-    font-weight: 680;
-}
-.drift-page .drift-primary:hover:not(:disabled) { background: var(--ts-unified-primary-bg-hover); color: var(--ts-unified-primary-text); }
 .drift-page .drift-login { justify-self: start; }
-.drift-page .drift-quiet { border-color: transparent; background: transparent; color: var(--ts-accent); }
-.drift-page .drift-icon-button { width: 44px; padding: 0; flex-shrink: 0; }
+.drift-page .drift-icon-button { width: 44px; flex-shrink: 0; }
 
 .drift-compose, .drift-letter-form { display: grid; min-width: 0; gap: 12px; }
 .drift-writing-paper {
@@ -202,7 +171,7 @@
     justify-content: flex-end;
     gap: 7px;
 }
-.drift-workspace-foot .drift-daily-link { margin-inline-end: auto; min-height: 36px; padding: 5px 7px; }
+.drift-workspace-foot .drift-daily-link { margin-inline-end: auto; }
 .drift-rules, .drift-letter-options, .drift-translation { color: var(--pages-muted); font-size: .79rem; line-height: 1.65; }
 .drift-rules summary { min-height: 36px; padding: 7px 6px; cursor: pointer; }
 .drift-rules[open] { width: 100%; }
@@ -222,8 +191,6 @@
 .drift-prompt-context button { margin-top: 6px; }
 
 .drift-filters { display: flex; flex-wrap: wrap; gap: 6px; }
-.drift-page .drift-filters button { min-height: 36px; padding: 5px 9px; font-size: .78rem; }
-.drift-page .drift-filters button[aria-pressed="true"] { background: var(--ts-accent-soft); color: var(--ts-accent); }
 .drift-bottle-shelf { display: grid; gap: 8px; }
 .drift-page .drift-list-item {
     display: grid;
@@ -231,12 +198,8 @@
     justify-items: start;
     align-items: center;
     width: 100%;
-    padding: 10px;
-    text-align: start;
-    background: var(--pages-low);
 }
-.drift-page .drift-list-item.is-new { border-color: var(--ts-accent); background: var(--ts-accent-soft); }
-.drift-list-copy { display: grid; gap: 3px; width: 100%; min-width: 0; }
+.drift-list-copy { text-align: start; display: grid; gap: 3px; width: 100%; min-width: 0; }
 .drift-list-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 3px 7px; }
 .drift-list-meta small { color: var(--ts-accent); font-size: .69rem; }
 .drift-shelf-bottle { width: 24px; height: 36px; }
@@ -250,7 +213,6 @@
 }
 .drift-pagination { gap: 8px; color: var(--pages-muted); font-size: .8rem; }
 .drift-pagination p { flex: 1 0 max-content; }
-.drift-page :is(.drift-pagination-actions, .drift-page-jump) button { padding-inline: 10px; }
 .drift-page .drift-page-jump input {
     width: 4.4rem;
     min-height: 44px;
@@ -377,7 +339,7 @@
     .drift-page .drift-identity h1 { font-size: clamp(2rem, 8.5vw, 3rem); }
     .drift-identity h1 + p { margin-top: 6px; font-size: .88rem; max-width: 330px; text-wrap: pretty; }
 
-    .drift-page .drift-tabs button { font-size: clamp(.75rem, 3.6vw, .86rem); gap: 4px; }
+    .drift-page .drift-tabs button { gap: 4px; }
     .drift-page .drift-tabs button svg { width: 15px; height: 15px; }
     .drift-bottle-dialog :is(.drift-dialog-header, .drift-letter-scroll, .drift-reader-footer, .drift-letter-form) { padding-inline: 14px; }
 }

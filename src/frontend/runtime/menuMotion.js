@@ -36,7 +36,7 @@ function contentGroups(el) {
   const entries = [...el.querySelectorAll('[data-menu-item]')].filter(n => n.closest('[data-menu-surface]') === el);
   if (entries.length) return entries;
   const body = el.querySelector(':scope > .ts-sheet-body');
-  return [...(body || el).children].filter(n => !n.matches('summary, .sheet-handle, .ui-liquid-wave'));
+  return [...(body || el).children].filter(n => !n.matches('summary, .sheet-handle'));
 }
 function tracks(el, session) {
   const box = el.getBoundingClientRect();
@@ -45,7 +45,9 @@ function tracks(el, session) {
   const anchor = src || { left: box.left + box.width / 2 - 24, top: box.top, width: 48, height: 40 };
   const width = Math.min(box.width, anchor.width), height = Math.min(box.height, anchor.height);
   const clamp = n => Math.max(0, Math.min(1, n));
-  const left = (box.width-width) * clamp((anchor.left + anchor.width/2 - box.left) / box.width);
+  // Keep the sheet itself inside the viewport. If the trigger is already
+  // over the panel, its clipping origin alone can describe the movement.
+  const left = Math.max(0, Math.min(box.width - width, anchor.left - box.left));
   const top = (box.height-height) * clamp((anchor.top + anchor.height/2 - box.top) / box.height);
   const radius = getComputedStyle(el).borderTopLeftRadius;
   const inset = [top, box.width-width-left, box.height-height-top, left].map(n => n.toFixed(2)+'px').join(' ');

@@ -1,6 +1,10 @@
 <script setup>
+import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import TsButton from '../components/TsButton.vue';
+import TsButtonLink from '../components/TsButtonLink.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { useElementVisibility, useEventListener, useResizeObserver } from '@vueuse/core';
 import TsIcon from '../components/TsIcon.vue';
 import { wikiEntryPath } from '../data/cosmicKaguyaWikiEntries';
 import { decodeWikiHash, trustedWikiAssetPath, trustedWikiSourceUrl } from '../utils/wikiSecurity';
@@ -19,17 +23,13 @@ const activeMusicGroup = ref('all');
 const activeTerm = ref(null);
 const topSentinel = ref(null);
 const mobileToc = ref(null);
-const showBackToTop = ref(false);
-const termCloseButton = ref(null);
-const termDrawer = ref(null);
-let topObserver = null;
+const articleRef = ref(null);
+const topVisible = useElementVisibility(topSentinel, { initialValue: true });
+const showBackToTop = computed(() => !topVisible.value);
 let trackedSections = [];
 let sectionGeometry = [];
 let sectionSyncFrame = 0;
 let sectionGeometryFrame = 0;
-let articleResizeObserver = null;
-let lastTermTrigger = null;
-let previousBodyOverflow = '';
 
 const SECTION_ANCHOR_RATIO = 0.2;
 
@@ -56,44 +56,8 @@ function setActiveSection(id) {
   activeSection.value = id;
 }
 
-function openTerm(id, event) {
-  const entry = findTerm(id);
-  if (!entry) return;
-  lastTermTrigger = event?.currentTarget || document.activeElement;
-  activeTerm.value = entry;
-  previousBodyOverflow = document.body.style.overflow;
-  document.body.style.overflow = 'hidden';
-  nextTick(() => termCloseButton.value?.focus());
-}
-
-function closeTerm() {
-  activeTerm.value = null;
-  document.body.style.overflow = previousBodyOverflow;
-  nextTick(() => lastTermTrigger?.focus?.());
-}
-
-function closeTermAndGo(event) {
-  event?.preventDefault();
-  const targetId = activeTerm.value?.target;
-  activeTerm.value = null;
-  document.body.style.overflow = previousBodyOverflow;
-  if (targetId) nextTick(() => goToEntry(targetId));
-}
-
-function handleKeydown(event) {
-  if (event.key === 'Escape' && activeTerm.value) closeTerm();
-  if (event.key !== 'Tab' || !activeTerm.value || !termDrawer.value) return;
-  const focusable = Array.from(termDrawer.value.querySelectorAll('a[href], button:not([disabled])'));
-  if (!focusable.length) return;
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
+function openTerm(id) {
+  activeTerm.value = findTerm(id) || null;
 }
 
 function goToEntry(targetId, event) {
@@ -175,51 +139,30 @@ function queueSectionGeometryRefresh() {
   sectionGeometryFrame = window.requestAnimationFrame(refreshSectionGeometry);
 }
 
+useEventListener('scroll', queueActiveSectionSync, { passive: true });
+useEventListener('resize', queueSectionGeometryRefresh, { passive: true });
+useEventListener('load', queueSectionGeometryRefresh, { passive: true, once: true });
+useResizeObserver(articleRef, queueSectionGeometryRefresh);
+
 onMounted(() => {
   trackedSections = Array.from(document.querySelectorAll('[data-wiki-section]'));
-  window.addEventListener('scroll', queueActiveSectionSync, { passive: true });
-  window.addEventListener('resize', queueSectionGeometryRefresh, { passive: true });
-  window.addEventListener('load', queueSectionGeometryRefresh, { passive: true, once: true });
   queueSectionGeometryRefresh();
-
-  const article = document.getElementById('wiki-article');
-  if (article && typeof ResizeObserver === 'function') {
-    articleResizeObserver = new ResizeObserver(queueSectionGeometryRefresh);
-    articleResizeObserver.observe(article);
-  }
-
-  if (topSentinel.value) {
-    topObserver = new IntersectionObserver(([entry]) => {
-      showBackToTop.value = !entry.isIntersecting;
-    }, { threshold: 0 });
-    topObserver.observe(topSentinel.value);
-  }
-
-  document.addEventListener('keydown', handleKeydown);
   scrollToInitialHash();
 });
 
 onBeforeUnmount(() => {
-  window.removeEventListener('scroll', queueActiveSectionSync);
-  window.removeEventListener('resize', queueSectionGeometryRefresh);
-  window.removeEventListener('load', queueSectionGeometryRefresh);
   if (sectionSyncFrame) window.cancelAnimationFrame(sectionSyncFrame);
   if (sectionGeometryFrame) window.cancelAnimationFrame(sectionGeometryFrame);
   sectionSyncFrame = 0;
   sectionGeometryFrame = 0;
   trackedSections = [];
   sectionGeometry = [];
-  articleResizeObserver?.disconnect();
-  articleResizeObserver = null;
-  topObserver?.disconnect();
-  document.removeEventListener('keydown', handleKeydown);
-  document.body.style.overflow = previousBodyOverflow;
 });
 </script>
 
 <template>
   <main data-ui-layout="content" id="wiki-main" class="page wiki-page">
-    <a class="wiki-skip-link" href="#wiki-article">跳至 Wiki 正文</a>
+    <TsButtonLink class="ts-skip-link" data-native-navigation href="#wiki-article">跳至 Wiki 正文</TsButtonLink>
     <span ref="topSentinel" class="wiki-top-sentinel" aria-hidden="true"></span>
 
     <div class="wiki-shell" :inert="activeTerm ? true : undefined">
@@ -245,7 +188,7 @@ onBeforeUnmount(() => {
             <span class="wiki-unofficial-badge">非官方粉丝整理</span>
           </div>
           <p class="wiki-hero-lead">从虹色电线杆到虚拟空间“月读”，在歌声、直播与跨越时间的回应中，重新阅读一则属于网络时代的辉夜姬传说。</p>
-          <div class="wiki-hero-chips" aria-label="作品摘要">
+          <div class="wiki-hero-chips" role="group" aria-label="作品摘要">
             <span>原创动画电影</span>
             <span>2026</span>
             <span>音乐 × 科幻 × 青春</span>
@@ -311,19 +254,19 @@ onBeforeUnmount(() => {
           </div>
         </aside>
 
-        <article id="wiki-article" class="wiki-article" data-material="content">
+        <article id="wiki-article" ref="articleRef" tabindex="-1" class="wiki-article" data-material="content">
           <div class="wiki-notice" role="note">
             <div><span>粉丝整理</span><strong>非官方网站</strong></div>
             <p>正文为依据公开资料重新撰写的中文摘要，包含轻度剧透；完整结局默认折叠。页面标题依用户指定，角色中文名为本站通行译法，日文原名为准。资料核验至 {{ verifiedAt }}{{ interfaceLanguage === 'en' ? '.' : '。' }}</p>
-            <a href="https://www.cho-kaguyahime.com/" target="_blank" rel="noopener noreferrer">官方网站 <TsIcon name="external" :size="15" /></a>
+            <a class="wiki-source-link" href="https://www.cho-kaguyahime.com/" target="_blank" rel="noopener noreferrer">官方网站 <TsIcon name="external" :size="15" /></a>
           </div>
 
           <section id="overview" class="wiki-section" data-wiki-section tabindex="-1">
             <div class="wiki-section-heading"><span>01</span><div><small>OVERVIEW</small><h2>本作介绍</h2></div></div>
-            <p v-if="interfaceLanguage === 'en'">Cosmic Princess Kaguya! (超かぐや姫！) is an original animated feature inspired by <a class="wiki-text-link" href="#term-taketori">The Tale of the Bamboo Cutter</a>. It brings the bamboo-born child, rapid growth and return to the moon into the near future. Seventeen-year-old Iroha Sakayori meets Kaguya, who emerges from a rainbow-lit utility pole. In <button data-ui-part="disclosure" class="wiki-term-link" type="button" @click="openTerm('tsukuyomi', $event)">virtual Tsukuyomi</button>, they become creative partners: Kaguya sings on camera while Iroha writes music as her producer.</p><p v-else>《超かぐや姫！》是一部长篇原创动画电影，以古典<a class="wiki-text-link" href="#term-taketori">《竹取物语》</a>为母题，把“竹中诞生、迅速成长、月之迎接”移入稍近未来。17 岁的酒寄彩叶遇见从虹光电线杆中出现的辉夜，两人在<button data-ui-part="disclosure" class="wiki-term-link" type="button" @click="openTerm('tsukuyomi', $event)">虚拟空间“月读”</button>组成创作搭档：辉夜站上镜头前唱歌，彩叶则以制作人的身份写下旋律。</p>
+            <p v-if="interfaceLanguage === 'en'">Cosmic Princess Kaguya! (超かぐや姫！) is an original animated feature inspired by <a class="wiki-text-link" href="#term-taketori">The Tale of the Bamboo Cutter</a>. It brings the bamboo-born child, rapid growth and return to the moon into the near future. Seventeen-year-old Iroha Sakayori meets Kaguya, who emerges from a rainbow-lit utility pole. In <button data-ui-part="disclosure" class="wiki-term-link" type="button" @click="openTerm('tsukuyomi')">virtual Tsukuyomi</button>, they become creative partners: Kaguya sings on camera while Iroha writes music as her producer.</p><p v-else>《超かぐや姫！》是一部长篇原创动画电影，以古典<a class="wiki-text-link" href="#term-taketori">《竹取物语》</a>为母题，把“竹中诞生、迅速成长、月之迎接”移入稍近未来。17 岁的酒寄彩叶遇见从虹光电线杆中出现的辉夜，两人在<button data-ui-part="disclosure" class="wiki-term-link" type="button" @click="openTerm('tsukuyomi')">虚拟空间“月读”</button>组成创作搭档：辉夜站上镜头前唱歌，彩叶则以制作人的身份写下旋律。</p>
             <p>作品将网络直播、虚拟偶像与 VOCALOID 创作文化写进人物关系，让“相遇与离别”不只发生在月球和地球之间，也发生在创作者与观众、现实身份与虚拟人格之间。动画由 STUDIO COLORIDO 与 STUDIO CHROMATO 制作，山下清悟执导。<sup><a href="#ref-official">[1]</a></sup></p>
             <p>本作于 2025 年 11 月首次公开预告与视觉图，2026 年 1 月由 Netflix 全球上线，并在同年 2 月进入日本院线、3 月扩大至全国上映。音乐创作阵容汇集 ryo（supercell）、kz（livetune）、40mP、HoneyWorks、Aqu3ra 与 yuigot，让网络音乐本身成为剧情推进的一部分。</p>
-            <div class="wiki-work-highlights" aria-label="作品亮点">
+            <div class="wiki-work-highlights" role="group" aria-label="作品亮点">
               <div><span>叙事母题</span><strong>《竹取物语》的网络时代改写</strong></div>
               <div><span>核心舞台</span><strong>现实东京 × 虚拟空间“月读”</strong></div>
               <div><span>音乐阵容</span><strong>六组 VOCALOID 创作者参与</strong></div>
@@ -337,7 +280,7 @@ onBeforeUnmount(() => {
             <div class="wiki-section-heading"><span>02</span><div><small>STORY</small><h2>故事简介</h2></div></div>
             <blockquote class="wiki-story-lede">梦与希望汇聚的虚拟空间“月读”。少女们的相遇，以及为离别而设的舞台，就此拉开序幕。</blockquote>
             <p>酒寄彩叶一边读书，一边打工负担自己的生活。她最放松的时刻，是进入月读观看月见八千代的直播，或在游戏中赚取一点收入。一次夜归，她遇见散发虹光的奇异电线杆，其中出现的婴儿转眼成长为与她年纪相仿的少女。</p>
-            <p>彩叶称她为“辉夜”。向往好玩事物的辉夜决定成为主播，彩叶也重拾搁置的音乐才能。她们参加<button data-ui-part="disclosure" class="wiki-term-link" type="button" @click="openTerm('yachiyo-cup', $event)">八千代杯</button>、挑战<button data-ui-part="disclosure" class="wiki-term-link" type="button" @click="openTerm('black-onyx', $event)">Black onyX</button>，逐渐成为彼此不可替代的人。然而辉夜姬的故事始终绕不开回月之日：一首歌，能否抵达无法相见的时间？</p>
+            <p>彩叶称她为“辉夜”。向往好玩事物的辉夜决定成为主播，彩叶也重拾搁置的音乐才能。她们参加<button data-ui-part="disclosure" class="wiki-term-link" type="button" @click="openTerm('yachiyo-cup')">八千代杯</button>、挑战<button data-ui-part="disclosure" class="wiki-term-link" type="button" @click="openTerm('black-onyx')">Black onyX</button>，逐渐成为彼此不可替代的人。然而辉夜姬的故事始终绕不开回月之日：一首歌，能否抵达无法相见的时间？</p>
 
             <details class="wiki-spoiler">
               <summary><span><TsIcon name="shield" :size="19" /> 展开完整剧情与结局剧透</span><TsIcon class="wiki-spoiler-chevron" name="chevronDown" :size="18" /></summary>
@@ -351,15 +294,11 @@ onBeforeUnmount(() => {
 
           <section id="characters" class="wiki-section" data-wiki-section tabindex="-1">
             <div class="wiki-section-heading"><span>03</span><div><small>CHARACTERS</small><h2>登场人物</h2></div></div>
-            <div class="wiki-filter-bar" aria-label="角色筛选">
-              <button data-ui="choice"
-                v-for="group in localizedWiki.characterGroups"
-                :key="group.id"
-                type="button"
-                :aria-pressed="activeCharacterGroup === group.id"
-                @click="activeCharacterGroup = group.id"
-              >{{ $ui(group.label) }}</button>
-            </div>
+            <ToggleGroupRoot class="wiki-filter-bar" type="single" aria-label="角色筛选"
+              :model-value="activeCharacterGroup" @update:model-value="value => { if (value) activeCharacterGroup = value }">
+              <ToggleGroupItem v-for="group in localizedWiki.characterGroups" :key="group.id" :value="group.id"
+                data-ui="choice">{{ $ui(group.label) }}</ToggleGroupItem>
+            </ToggleGroupRoot>
             <p class="wiki-result-count" aria-live="polite">显示 {{ filteredCharacters.length }} 位角色</p>
             <div class="wiki-character-grid">
               <article
@@ -381,7 +320,8 @@ onBeforeUnmount(() => {
                   <p>{{ character.description }}</p>
                   <div v-if="character.relatedTerms.length" class="wiki-related-links">
                     <span>相关：</span>
-                    <button data-ui-part="row" v-for="termId in character.relatedTerms" :key="termId" type="button" @click="openTerm(termId, $event)">{{ findTerm(termId)?.label }}</button>
+                    <TsButton v-for="termId in character.relatedTerms" :key="termId" size="sm" aria-haspopup="dialog"
+                      @click="openTerm(termId)">{{ findTerm(termId)?.label }}</TsButton>
                   </div>
                 </div>
               </article>
@@ -404,15 +344,11 @@ onBeforeUnmount(() => {
           <section id="music" class="wiki-section" data-wiki-section tabindex="-1">
             <div class="wiki-section-heading"><span>05</span><div><small>MUSIC</small><h2>相关音乐</h2></div></div>
             <p>电影把网络音乐文化直接写入叙事。这里仅整理歌名、创作者、演唱角色与剧情位置，不提供音频或歌词全文；官方试听请前往作品 Music 页面。<sup><a href="#ref-music">[2]</a></sup></p>
-            <div class="wiki-filter-bar" aria-label="音乐筛选">
-              <button data-ui="choice"
-                v-for="group in localizedWiki.musicGroups"
-                :key="group.id"
-                type="button"
-                :aria-pressed="activeMusicGroup === group.id"
-                @click="activeMusicGroup = group.id"
-              >{{ $ui(group.label) }}</button>
-            </div>
+            <ToggleGroupRoot class="wiki-filter-bar" type="single" aria-label="音乐筛选"
+              :model-value="activeMusicGroup" @update:model-value="value => { if (value) activeMusicGroup = value }">
+              <ToggleGroupItem v-for="group in localizedWiki.musicGroups" :key="group.id" :value="group.id"
+                data-ui="choice">{{ $ui(group.label) }}</ToggleGroupItem>
+            </ToggleGroupRoot>
             <p class="wiki-result-count" aria-live="polite">显示 {{ filteredMusic.length }} 首曲目</p>
             <div class="wiki-music-list">
               <article v-for="song in filteredMusic" :id="song.id" :key="song.id" class="wiki-music-row" tabindex="-1">
@@ -421,7 +357,7 @@ onBeforeUnmount(() => {
                 <p>{{ song.note }}</p>
               </article>
             </div>
-            <a class="wiki-external-button" href="https://www.cho-kaguyahime.com/music/" target="_blank" rel="noopener noreferrer">前往官方 Music <TsIcon name="external" :size="16" /></a>
+            <a class="wiki-source-link" href="https://www.cho-kaguyahime.com/music/" target="_blank" rel="noopener noreferrer">前往官方 Music <TsIcon name="external" :size="16" /></a>
           </section>
 
           <section id="staff-cast" class="wiki-section" data-wiki-section tabindex="-1">
@@ -449,7 +385,7 @@ onBeforeUnmount(() => {
                 <p>收录电影正片的实体影像版本预定于该日发售。</p>
               </div>
             </div>
-            <div class="wiki-derivative-grid" aria-label="衍生作品">
+            <div class="wiki-derivative-grid" role="group" aria-label="衍生作品">
               <article v-for="work in localizedWiki.derivativeWorks" :key="work.type" class="wiki-derivative-card">
                 <img v-if="trustedWikiAssetPath(work.image)" :src="trustedWikiAssetPath(work.image)" :alt="work.imageAlt" loading="lazy" decoding="async" data-image-bloom>
                 <span>{{ work.type }}</span>
@@ -474,7 +410,7 @@ onBeforeUnmount(() => {
             <ol class="wiki-reference-list">
               <li v-for="(reference, index) in trustedReferences" :id="reference.id" :key="reference.id">
                 <span>[{{ index + 1 }}]</span>
-                <div><a :href="reference.url" target="_blank" rel="noopener noreferrer">{{ reference.label }} <TsIcon name="external" :size="14" /></a><p>{{ reference.scope }} <span>{{ $ui('核验日期：{0}', [verifiedAt]) }}</span></p></div>
+                <div><a class="wiki-source-link" :href="reference.url" target="_blank" rel="noopener noreferrer">{{ reference.label }} <TsIcon name="external" :size="14" /></a><p>{{ reference.scope }} <span>{{ $ui('核验日期：{0}', [verifiedAt]) }}</span></p></div>
               </li>
             </ol>
             <p class="wiki-image-credit">视觉说明：主视觉为本站为本页面制作的原创环境插画；公开素材不等于自由许可，因此交付包不包含官方角色图、动画截图、Logo 或商品扫描。请勿将本站页面误认为官方产品。</p>
@@ -495,21 +431,30 @@ onBeforeUnmount(() => {
         <aside class="wiki-info-panel" data-material="sidebar" aria-label="作品信息">
           <div class="wiki-info-head"><span>作品档案</span><strong>超かぐや姫！</strong></div>
           <dl><div v-for="([label, value]) in localizedWiki.infoRows" :key="label"><dt>{{ $ui(label) }}</dt><dd>{{ value }}</dd></div></dl>
-          <a href="https://www.netflix.com/sg-zh/title/81756595" target="_blank" rel="noopener noreferrer">Netflix 作品页 <TsIcon name="external" :size="15" /></a>
+          <a class="wiki-source-link" href="https://www.netflix.com/sg-zh/title/81756595" target="_blank" rel="noopener noreferrer">Netflix 作品页 <TsIcon name="external" :size="15" /></a>
           <small>资料核验至 {{ verifiedAt }}</small>
         </aside>
       </div>
     </div>
 
-    <button data-ui="icon" v-if="showBackToTop" class="wiki-back-to-top" type="button" aria-label="返回页面顶部" @click="scrollToTop"><TsIcon name="chevronUp" :size="20" /></button>
+    <TsButton variant="icon" v-if="showBackToTop" class="wiki-back-to-top" type="button" aria-label="返回页面顶部" @click="scrollToTop"><TsIcon name="chevronUp" :size="20" /></TsButton>
 
-    <button data-ui-part="overlay" v-if="activeTerm" class="wiki-term-scrim" type="button" aria-label="关闭词条速览" @click="closeTerm"></button>
-    <MenuTransition><aside v-if="activeTerm" ref="termDrawer" class="wiki-term-drawer" data-material="popover" role="dialog" aria-modal="true" :aria-labelledby="`term-title-${activeTerm.id}`">
-      <div class="wiki-term-drawer-head"><span>词条速览</span><button data-ui="secondary" ref="termCloseButton" type="button" aria-label="关闭词条速览" @click="closeTerm"><TsIcon name="x" :size="18" /></button></div>
-      <h2 :id="`term-title-${activeTerm.id}`">{{ activeTerm.label }}</h2>
-      <p>{{ activeTerm.summary }}</p>
-      <div class="wiki-tag-row"><span v-for="alias in activeTerm.aliases" :key="alias">{{ alias }}</span></div>
-      <RouterLink :to="wikiEntryPath('term', activeTerm.id)" @click="closeTerm">打开独立词条 <TsIcon name="arrowRight" :size="15" /></RouterLink>
-    </aside></MenuTransition>
+    <DialogRoot :open="Boolean(activeTerm)" @update:open="open => { if (!open) activeTerm = null }">
+      <DialogPortal v-if="activeTerm">
+        <DialogOverlay class="wiki-term-scrim" />
+        <DialogContent class="wiki-term-drawer" data-material="popover">
+          <div class="wiki-term-drawer-head">
+            <span>词条速览</span>
+            <DialogClose data-ui="icon" aria-label="关闭词条速览"><TsIcon name="x" :size="18" /></DialogClose>
+          </div>
+          <DialogTitle>{{ activeTerm.label }}</DialogTitle>
+          <DialogDescription>{{ activeTerm.summary }}</DialogDescription>
+          <div class="wiki-tag-row"><span v-for="alias in activeTerm.aliases" :key="alias">{{ alias }}</span></div>
+          <DialogClose as-child>
+            <RouterLink :to="wikiEntryPath('term', activeTerm.id)">打开独立词条 <TsIcon name="arrowRight" :size="15" /></RouterLink>
+          </DialogClose>
+        </DialogContent>
+      </DialogPortal>
+    </DialogRoot>
   </main>
 </template>

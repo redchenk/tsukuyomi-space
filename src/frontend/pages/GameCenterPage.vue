@@ -1,4 +1,5 @@
 <script setup>
+import TsButtonLink from '../components/TsButtonLink.vue';
 import { computed } from 'vue';
 import { gameCopy } from '../data/gameCopy';
 import TsIcon from '../components/TsIcon.vue';
@@ -24,14 +25,14 @@ const copy = computed(() => gameCopy(props.lang));
             <span>{{ copy.together }}</span>
           </div>
           <div class="game-card-copy"><p class="game-eyebrow">01 / {{ copy.boardTag }}</p><h2>{{ copy.gomoku }}</h2><p>{{ copy.gomokuDesc }}</p>
-            <a class="primary-btn game-entry" href="/game/gomoku" @click.prevent="emit('go', '/game/gomoku')">{{ copy.play }} <TsIcon name="arrowRight" :size="18" /></a>
+            <TsButtonLink variant="primary" class="primary-btn game-entry" href="/game/gomoku" @click.prevent="emit('go', '/game/gomoku')">{{ copy.play }} <TsIcon name="arrowRight" :size="18" /></TsButtonLink>
             <small>{{ copy.available }} · {{ copy.casual }} / {{ copy.challenge }}</small>
           </div>
         </article>
         <article class="game-card game-runner-card panel ui-panel">
           <div class="game-card-art game-runner-art" aria-hidden="true"><img :src="runnerArt" alt="" width="1024" height="768"></div>
           <div class="game-card-copy"><p class="game-eyebrow">02 / {{ copy.runnerTag }}</p><h2>{{ copy.runner }}</h2><p>{{ copy.runnerDesc }}</p>
-            <a class="primary-btn game-entry" href="/game/kaguya-run" @click.prevent="emit('go', '/game/kaguya-run')">{{ copy.run }} <TsIcon name="arrowRight" :size="18" /></a>
+            <TsButtonLink variant="primary" class="primary-btn game-entry" href="/game/kaguya-run" @click.prevent="emit('go', '/game/kaguya-run')">{{ copy.run }} <TsIcon name="arrowRight" :size="18" /></TsButtonLink>
             <small>{{ copy.available }} · {{ copy.runnerTag }}</small>
           </div>
         </article>

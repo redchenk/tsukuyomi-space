@@ -1,4 +1,6 @@
 <script setup>
+import TsButton from '../components/TsButton.vue';
+import { FocusScope } from 'reka-ui';
 import { dismissMenu } from '../runtime/menuMotion';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -8,7 +10,7 @@ import shared from '../../../shared/community-chat.cjs';
 import { chatCopy } from '../data/communityChatCopy';
 import { chatRequest, connectChannel } from '../services/communityChat';
 import { applyGrowthResult, loadGrowth } from '../services/userGrowth';
-import { useMediaQuery } from '../composables/useMediaQuery';
+import { useMediaQuery, useTextareaAutosize } from '@vueuse/core';
 import { useModalDialog } from '../composables/useModalDialog';
 import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
 import plazaArt from '../assets/navigation/plaza-gathering.webp';
@@ -22,18 +24,14 @@ const channel = computed(() => shared.channels.find(c => c.id === route.query.ch
 const label = c => c[props.lang] || c.zh;
 const mention = computed(() => ({zh:'@八千代',en:'@Yachiyo',ja:'@ヤチヨ'}[props.lang] || '@八千代'));
 const messages = ref([]), members = ref([]), status = ref('connecting'), older = ref(false), loadingOlder = ref(false);
-const draft = ref(''), reply = ref(null), working = ref(false), feedback = ref(''), feed = ref(null), input = ref(null);
+const { input: draft, textarea: input } = useTextareaAutosize();
+const reply = ref(null), working = ref(false), feedback = ref(''), feed = ref(null);
 const sheet = ref(''), action = ref(null), reports = ref([]), activeToday = ref(0), unread = ref({}), newBelow = ref(false);
 const rewarded = ref(false), moderator = computed(() => ['admin','super_admin'].includes(props.user?.role));
 const compact = useMediaQuery('(max-width: 760px)');
 const membersOpen = computed(() => sheet.value === 'members');
 const drawer = useModalDialog(() => compact.value && ['channels', 'members'].includes(sheet.value));
 watch(compact, () => { sheet.value = ''; });
-watch([draft, input], () => {
-  if (!input.value) return;
-  input.value.style.height = 'auto';
-  input.value.style.height = input.value.scrollHeight + 'px';
-}, { flush: 'post' });
 
 function closeChannelMenu() { dismissMenu(drawer.value, () => { sheet.value = ''; }); }
 function closeOnBackdrop(event) {
@@ -183,9 +181,11 @@ async function command(m, name) {
 
 <template>
   <main data-ui-layout="workspace" class="moon-chat">
-    <dialog data-menu-surface ref="drawer" class="mc-drawer" :class="{ 'mc-drawer-right': membersOpen }"
-      :aria-label="membersOpen ? copy.online : copy.channels"
-      @cancel.prevent="closeChannelMenu" @click="closeOnBackdrop"></dialog>
+    <FocusScope as-child loop :present="compact && ['channels', 'members'].includes(sheet)" @mount-auto-focus.prevent @unmount-auto-focus.prevent>
+      <dialog data-menu-surface ref="drawer" class="mc-drawer" :class="{ 'mc-drawer-right': membersOpen }"
+        :aria-label="membersOpen ? copy.online : copy.channels"
+        @cancel.prevent="closeChannelMenu" @click="closeOnBackdrop"></dialog>
+    </FocusScope>
 
     <Teleport v-if="!compact || (drawer && sheet === 'channels')" :to="drawer" :disabled="!compact">
       <aside class="mc-sidebar">
@@ -193,13 +193,13 @@ async function command(m, name) {
           <img class="mc-server-art" :src="plazaArt" alt="">
           <a class="mc-hub" href="/hub" :title="copy.hub" :aria-label="copy.hub"><img :src="brandLogo" alt="" width="34" height="34"></a>
           <component :is="compact ? 'h2' : 'h1'">{{ copy.title }}</component>
-          <button data-ui="icon" v-if="compact" type="button" class="mc-icon" data-modal-close :aria-label="copy.close" @click="closeChannelMenu"><TsIcon name="x"/></button>
+          <TsButton variant="icon" v-if="compact" type="button" class="mc-icon" data-modal-close :aria-label="copy.close" @click="closeChannelMenu"><TsIcon name="x"/></TsButton>
         </header>
         <nav class="mc-channels" :aria-label="copy.channels">
           <h2 class="mc-label">{{ copy.channels }}</h2>
           <button data-ui-part="row" v-for="c in shared.channels" :key="c.id" type="button" :aria-current="c.id === channel.id ? 'page' : undefined" @click="select(c)">
             <span class="mc-hash" aria-hidden="true">#</span><span>{{ label(c) }}</span>
-            <i v-if="unread[c.id]" class="mc-unread" :aria-label="copy.jump"></i>
+            <i v-if="unread[c.id]" class="mc-unread" role="img" :aria-label="copy.jump"></i>
           </button>
         </nav>
         <div class="mc-sidebar-bottom">
@@ -207,7 +207,7 @@ async function command(m, name) {
           <div class="mc-xp">
             <span class="mc-xp-icon"><TsIcon :name="rewarded?'check':'sparkles'" :size="18"/></span>
             <span><strong>{{ copy.growth }}</strong><small>{{ rewarded ? copy.awarded : copy.xp+' +'+shared.dailyXp+' XP' }}</small></span>
-            <button data-ui="icon" v-if="moderator" type="button" class="mc-icon" :title="copy.manage" :aria-label="copy.manage" @click="moderate"><TsIcon name="shield" :size="19"/></button>
+            <TsButton variant="icon" v-if="moderator" type="button" class="mc-icon" :title="copy.manage" :aria-label="copy.manage" @click="moderate"><TsIcon name="shield" :size="19"/></TsButton>
           </div>
         </div>
       </aside>
@@ -223,14 +223,14 @@ async function command(m, name) {
           <template v-else><span class="mc-hash" aria-hidden="true">#</span>{{ label(channel) }}</template>
         </component>
         <p v-if="!compact" class="mc-topic">{{ copy.topics[channel.id] }}</p>
-        <button data-ui="quiet" class="mc-icon mc-presence-trigger" type="button" :title="copy.online" :aria-label="copy.online" :aria-expanded="membersOpen" @click="sheet=membersOpen?'':'members'">
+        <TsButton variant="quiet" class="mc-icon mc-presence-trigger" type="button" :title="copy.online" :aria-label="copy.online" :aria-expanded="membersOpen" @click="sheet=membersOpen?'':'members'">
           <TsIcon name="users" :size="20"/><span>{{ members.length }}</span>
-        </button>
+        </TsButton>
       </header>
 
       <div ref="feed" class="mc-feed" role="log" :aria-label="label(channel)" aria-live="polite" @scroll="nearBottom() && (newBelow=false)">
         <div class="mc-timeline">
-          <button data-ui="secondary" v-if="older" class="mc-older" type="button" :disabled="loadingOlder" :aria-busy="loadingOlder" @click="earlier">{{ copy.older }}</button>
+          <TsButton variant="secondary" v-if="older" class="mc-older" type="button" :disabled="loadingOlder" :aria-busy="loadingOlder" @click="earlier">{{ copy.older }}</TsButton>
           <div v-else-if="!messages.length" class="mc-intro" :aria-busy="status === 'connecting'">
             <span class="mc-intro-mark"><TsIcon :name="channel.icon" :size="29"/></span>
             <h3>{{ status === 'live' ? copy.first : copy[status] }}</h3>
@@ -246,33 +246,33 @@ async function command(m, name) {
                 <p :class="{quiet:m.removed}">{{ m.removed?copy.removed:m.content }}</p>
                 <small v-if="m.aiStatus==='pending'||m.aiStatus==='failed'" class="mc-ai-status">{{ m.aiStatus==='pending'?copy.waiting:copy.failed }}</small>
               </div>
-              <button data-ui="icon" v-if="!m.removed && user" type="button" class="mc-icon mc-more" :aria-label="copy.actions" @click="showActions(m)"><TsIcon name="ellipsis" :size="18"/></button>
+              <TsButton variant="icon" v-if="!m.removed && user" type="button" class="mc-icon mc-more" :aria-label="copy.actions" @click="showActions(m)"><TsIcon name="ellipsis" :size="18"/></TsButton>
             </article>
           </template>
         </div>
       </div>
 
       <div class="mc-compose-wrap">
-        <button data-ui="secondary" v-if="newBelow" type="button" class="mc-new" @click="bottom">{{ copy.jump }} ↓</button>
+        <TsButton variant="secondary" v-if="newBelow" type="button" class="mc-new" @click="bottom">{{ copy.jump }} ↓</TsButton>
         <p v-if="feedback" class="mc-feedback" role="status">{{ feedback }}</p>
         <form v-if="user" class="mc-compose" @submit.prevent="send">
-          <div v-if="reply" class="mc-quote">{{ copy.reply }} · {{ speaker(reply) }} <button data-ui="secondary" type="button" :aria-label="copy.cancel" @click="reply=null"><TsIcon name="x" :size="16"/></button></div>
+          <div v-if="reply" class="mc-quote">{{ copy.reply }} · {{ speaker(reply) }} <TsButton variant="secondary" type="button" :aria-label="copy.cancel" @click="reply=null"><TsIcon name="x" :size="16"/></TsButton></div>
           <div class="mc-input-row">
             <button data-ui-part="tool" type="button" class="mc-mention" :title="mention+' · '+copy.free" :aria-label="mention+' · '+copy.free" @click="callYachiyo">
               <img :src="portrait" alt="" width="26" height="26"><span>{{ mention }}</span><small>{{ copy.free }}</small>
             </button>
             <textarea ref="input" v-model="draft" rows="1" maxlength="4000" :disabled="working" :aria-label="copy.placeholder+' #'+label(channel)" :placeholder="copy.placeholder+' #'+label(channel)+'…'" @keydown="keydown"></textarea>
-            <button data-ui="icon" type="submit" class="mc-icon mc-send" :aria-busy="working" :title="copy.send" :aria-label="copy.send" :disabled="working||!draft.trim()"><TsIcon name="send" :size="20"/></button>
+            <TsButton variant="icon" type="submit" class="mc-icon mc-send" :aria-busy="working" :title="copy.send" :aria-label="copy.send" :disabled="working||!draft.trim()"><TsIcon name="send" :size="20"/></TsButton>
           </div>
         </form>
-        <div v-else class="mc-guest"><p>{{ copy.guest }}</p><button data-ui="secondary" type="button" @click="login">{{ copy.login }} <TsIcon name="arrowRight" :size="16"/></button></div>
+        <div v-else class="mc-guest"><p>{{ copy.guest }}</p><TsButton variant="secondary" type="button" @click="login">{{ copy.login }} <TsIcon name="arrowRight" :size="16"/></TsButton></div>
       </div>
     </section>
 
     <Teleport v-if="!compact || drawer" :to="drawer" :disabled="!compact">
       <MenuTransition :enabled="!compact"><aside v-if="membersOpen" class="mc-roster">
         <header><h2>{{ copy.online }} <small>{{ members.length }}</small></h2>
-          <button data-ui="icon" class="mc-icon" type="button" data-modal-close :aria-label="copy.close" @click="closeChannelMenu"><TsIcon name="x" :size="18"/></button></header>
+          <TsButton variant="icon" class="mc-icon" type="button" data-modal-close :aria-label="copy.close" @click="closeChannelMenu"><TsIcon name="x" :size="18"/></TsButton></header>
         <div class="mc-roster-scroll">
           <button data-ui-part="tool" type="button" class="mc-assistant" :title="copy.ask" @click="callYachiyo">
             <img :src="portrait" alt="" width="36" height="36"><span><strong>{{ copy.yachiyo }}</strong><small>{{ copy.ai }} · {{ copy.free }}</small></span><TsIcon name="sparkles" :size="16"/>
@@ -286,9 +286,9 @@ async function command(m, name) {
     <MobileSheet :open="sheet==='manage' || sheet==='actions'" :title="sheet==='manage'?copy.manage:copy.actions" :close-label="copy.close" @close="sheet=''">
       <div class="mc-sheet">
         <template v-if="sheet==='actions'&&action"><p>{{ speaker(action) }} · {{ action.content.slice(0,96) }}</p>
-          <button data-ui="secondary" @click="chooseReply(action)">{{ copy.reply }}</button><button data-ui="secondary" v-if="action.userId===user?.id||moderator" @click="command(action,'remove')">{{ copy.withdraw }}</button><button data-ui="secondary" v-if="action.userId!==user?.id" @click="command(action,'report')">{{ copy.report }}</button></template>
+          <TsButton variant="secondary" @click="chooseReply(action)">{{ copy.reply }}</TsButton><TsButton variant="secondary" v-if="action.userId===user?.id||moderator" @click="command(action,'remove')">{{ copy.withdraw }}</TsButton><TsButton variant="secondary" v-if="action.userId!==user?.id" @click="command(action,'report')">{{ copy.report }}</TsButton></template>
         <template v-if="sheet==='manage'"><p>{{ copy.active }} · {{ activeToday }}</p><p v-if="!reports.length">{{ copy.noReports }}</p><div v-for="m in reports" :key="m.id"><strong>{{ speaker(m) }} · {{ m.reports }}</strong><p>{{ m.content }}</p>
-          <button data-ui="secondary" @click="command(m,'dismiss')">{{ copy.dismiss }}</button><button data-ui="secondary" @click="command(m,'remove')">{{ copy.withdraw }}</button><button data-ui="secondary" v-if="m.userId" @click="command(m,'mute')">{{ copy.mute }}</button></div></template>
+          <TsButton variant="secondary" @click="command(m,'dismiss')">{{ copy.dismiss }}</TsButton><TsButton variant="secondary" @click="command(m,'remove')">{{ copy.withdraw }}</TsButton><TsButton variant="secondary" v-if="m.userId" @click="command(m,'mute')">{{ copy.mute }}</TsButton></div></template>
       </div>
     </MobileSheet>
   </main>

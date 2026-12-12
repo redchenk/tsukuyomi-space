@@ -97,6 +97,8 @@ for (const width of [390, 1280]) {
         await expect(page.locator('#article-comments')).toBeFocused();
         await expect(page.locator('.comments-head')).toBeInViewport();
         const header = await page.locator('.site-header').boundingBox();
+        const offset = await page.locator('#article-comments').evaluate(el => parseFloat(getComputedStyle(el).scrollMarginTop));
+        expect(offset).toBeGreaterThan(header.height);
         expect((await page.locator('.comments-head').boundingBox()).y).toBeGreaterThan(header.y + header.height);
         if (width < 1081) {
             await shortcuts.getByRole('button', { name: '文章目录' }).click();

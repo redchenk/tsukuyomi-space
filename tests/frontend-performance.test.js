@@ -133,7 +133,7 @@ describe('constrained-device performance policy', () => {
         assert.match(styles, /grid-template-columns:\s*52px minmax\(0, 1fr\) 288px/);
         assert.match(styles, /\.ps-panels-scroll[^}]*overflow-y:\s*auto/s);
         assert.match(styles, /@media \(max-width: 760px\)/);
-        assert.match(page, /new ResizeObserver\(handleCanvasViewportResize\)/);
+        assert.match(page, /useResizeObserver\(canvasViewportRef, handleCanvasViewportResize\)/);
     });
 
     it('defers offscreen gallery canvases without delaying the editable pixel canvas', () => {
@@ -141,7 +141,9 @@ describe('constrained-device performance policy', () => {
         const arena = source('src/frontend/pages/ArenaPage.vue');
 
         assert.match(canvas, /deferOffscreen: \{ type: Boolean, default: false \}/);
-        assert.match(canvas, /new IntersectionObserver/);
+        assert.match(canvas, /useIntersectionObserver\(canvasRef,/);
+        assert.match(canvas, /visibility\.stop\(\)/);
+        assert.match(canvas, /!visibility\?\.isSupported\.value/);
         assert.match(canvas, /rootMargin: '700px 0px'/);
         assert.match(canvas, /if \(!renderReady\.value\) return/);
         assert.match(canvas, /function renderPixelChanges\(changes\)/);
@@ -229,7 +231,7 @@ describe('constrained-device performance policy', () => {
         assert.match(pet, /if \(motionReduced \|\| props\.reduced\) return/);
         assert.match(pet, /@click="activatePet"/);
         assert.match(pet, /if \(!gameInteraction\.value\) return openGuide\(\)/);
-        assert.match(pet, /role="dialog"/);
+        assert.match(pet, /<DialogContent class="site-guide-dialog"/);
     });
 
     it('uses the Room render budget while keeping the original model loading path', () => {

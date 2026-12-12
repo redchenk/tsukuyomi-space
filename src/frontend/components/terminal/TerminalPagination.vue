@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from '../TsButton.vue';
 import { computed } from 'vue';
 import TsIcon from '../TsIcon.vue';
 
@@ -43,7 +44,7 @@ function go(page) {
       {{ rangeStart }}-{{ rangeEnd }} / {{ totalItems }} {{ $ui(itemLabel) }}
     </div>
     <div class="terminal-pagination-controls">
-      <button data-ui="secondary"
+      <TsButton variant="secondary"
         class="terminal-page-btn terminal-page-nav"
         type="button"
         :disabled="currentPage <= 1"
@@ -53,10 +54,10 @@ function go(page) {
       >
         <TsIcon name="arrowLeft" :size="15" />
         <span>上一页</span>
-      </button>
+      </TsButton>
       <template v-for="item in pageItems" :key="item">
         <span v-if="typeof item === 'string'" class="terminal-page-gap" aria-hidden="true">...</span>
-        <button data-ui="secondary"
+        <TsButton variant="secondary"
           v-else
           class="terminal-page-btn"
           :class="{ active: item === currentPage }"
@@ -66,9 +67,9 @@ function go(page) {
           @click="go(item)"
         >
           {{ item }}
-        </button>
+        </TsButton>
       </template>
-      <button data-ui="secondary"
+      <TsButton variant="secondary"
         class="terminal-page-btn terminal-page-nav"
         type="button"
         :disabled="currentPage >= totalPages"
@@ -78,7 +79,7 @@ function go(page) {
       >
         <span>下一页</span>
         <TsIcon name="arrowRight" :size="15" />
-      </button>
+      </TsButton>
     </div>
   </nav>
 </template>

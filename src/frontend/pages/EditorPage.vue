@@ -1,4 +1,12 @@
 <script setup>
+import { useUploadPicker } from '../composables/useUploadPicker';
+import TsButtonLink from '../components/TsButtonLink.vue';
+import TsButton from '../components/TsButton.vue';
+import { useDebounceFn, useMediaQuery } from '@vueuse/core';
+import {
+  FocusScope, SplitterGroup, SplitterPanel, SplitterResizeHandle,
+  ToggleGroupItem, ToggleGroupRoot, ToolbarRoot, ToolbarButton
+} from 'reka-ui';
 import { useModalDialog } from '../composables/useModalDialog';
 import TsIcon from '../components/TsIcon.vue';
 import UploadProgress from '../components/UploadProgress.vue';
@@ -28,9 +36,8 @@ const articleUpload = useUploadProgress();
 const route = useRoute();
 const editorCoverInput = ref(null);
 const editorContentInput = ref(null);
-const editorAssetUploadInput = ref(null);
 const session = ref(getSession());
-const uploadAccept = ATTACHMENT_ACCEPT;
+const selectAsset = useUploadPicker('editorAssetUploadInput', ATTACHMENT_ACCEPT, uploadEditorAsset);
 const unlimitedAttachmentSize = computed(() => hasUnlimitedAttachmentSize(session.value?.user?.role));
 let assetUploadController = null;
 
@@ -81,33 +88,47 @@ const submitLabel = computed(() => {
   return editor.currentArticle ? props.t.editorUpdate : props.t.editorSubmit;
 });
 const previewSource = ref('');
-const editorView = ref(typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches ? 'write' : 'split');
+const stacked = useMediaQuery('(max-width: 760px)');
+const editorView = ref(stacked.value ? 'write' : 'split');
 const english = computed(() => props.lang === 'en');
 const snippets = computed(() => markdownTemplates(english.value));
 const copy = computed(() => english.value ? {
   write: 'Write', split: 'Split view', preview: 'Preview', insert: 'Insert a block…', help: 'Markdown guide',
   hint: 'Ctrl / ⌘ + B bold · I italic · K link · Shift + C code block. Lists continue with Enter.',
   empty: 'Your formatted article will appear here.', body: 'Article body', chars: 'characters',
-  attachment: 'Upload / choose attachment', mark: 'Highlight', spoiler: 'Spoiler', strike: 'Strikethrough',
+  attachment: 'Upload / choose attachment',
   sync: 'Preview uses the same formatting as the published article.', examples: 'Insert example',
   assetHint: 'Choose files from your attachment library. Images, video and audio keep their original links.'
 } : {
   write: '撰写', split: '分栏', preview: '预览', insert: '插入内容块…', help: 'Markdown 语法指南',
   hint: 'Ctrl / ⌘ + B 加粗 · I 斜体 · K 链接 · Shift + C 代码块；列表按 Enter 自动续写。',
   empty: '在左侧写下内容，这里会显示文章效果。', body: '文章正文', chars: '字符',
-  attachment: '上传 / 选择附件', mark: '高亮', spoiler: '防剧透', strike: '删除线',
+  attachment: '上传 / 选择附件',
   sync: '预览与发布后的文章使用同一套排版。', examples: '插入示例',
   assetHint: '可以上传或选择自己的附件；图片、视频和音频保留原始资源链接。'
 });
 const contentPreview = computed(() => renderMarkdown(previewSource.value, { lang: props.lang }));
 const contentLength = computed(() => Array.from(editor.form.content).length);
-let previewTimer;
-watch(() => editor.form.content, value => {
-  clearTimeout(previewTimer);
-  previewTimer = setTimeout(() => { previewSource.value = serializeEditorContent(value); }, 180);
-});
-watch(editorView, () => { clearTimeout(previewTimer); previewSource.value = serializeEditorContent(editor.form.content); });
-onBeforeUnmount(() => { clearTimeout(previewTimer); assetUploadController?.abort(); });
+const toolbar = [
+  { action: 'h2', icon: 'heading2', label: '二级标题' },
+  { action: 'h3', icon: 'heading3', label: '三级标题' },
+  { action: 'bold', icon: 'bold', label: '加粗', shortcut: 'B' },
+  { action: 'italic', icon: 'italic', label: '斜体', shortcut: 'I' },
+  { action: 'strike', icon: 'strikethrough', label: '删除线' },
+  { action: 'mark', icon: 'highlighter', label: '高亮' },
+  { action: 'spoiler', icon: 'eyeOff', label: '防剧透' },
+  { action: 'quote', icon: 'quote', label: '引用' },
+  { action: 'list', icon: 'list', label: '无序列表' },
+  { action: 'ordered', icon: 'listOrdered', label: '有序列表' },
+  { action: 'code', icon: 'code', label: '行内代码' },
+  { action: 'link', icon: 'link', label: '链接', shortcut: 'K' },
+  { action: 'hr', icon: 'minus', label: '分隔线' }
+];
+function updatePreview() { previewSource.value = serializeEditorContent(editor.form.content); }
+const schedulePreview = useDebounceFn(updatePreview, 180);
+watch(() => editor.form.content, () => { if (editorView.value !== 'write') schedulePreview(); });
+watch(editorView, () => { schedulePreview.cancel(); updatePreview(); });
+onBeforeUnmount(() => { schedulePreview.cancel(); assetUploadController?.abort(); });
 
 function maskEditorContentImages(content) {
   return String(content || '');
@@ -361,8 +382,7 @@ function useAsset(asset) {
   closeAssetPicker();
 }
 
-async function uploadEditorAsset(event) {
-  const file = event.target.files?.[0];
+async function uploadEditorAsset(file) {
   if (!file) return;
   if (editor.assetPicker.mode === 'cover' && !file.type.startsWith('image/')) {
     editor.assetPicker.message = '封面只能选择图片';
@@ -386,7 +406,6 @@ async function uploadEditorAsset(event) {
   finally {
     assetUploadController = null;
     editor.assetPicker.uploading = false;
-    if (editorAssetUploadInput.value) editorAssetUploadInput.value.value = '';
   }
 }
 
@@ -575,7 +594,7 @@ watch(currentArticleId, initEditor);
 
       <div v-if="!isAuthed" class="panel editor-login-notice">
         <p>{{ t.editorNeedLogin }}</p>
-        <a class="primary-btn" href="/login" @click.prevent="go('/login')">{{ t.editorLogin }}</a>
+        <TsButtonLink variant="primary" class="primary-btn" href="/login" @click.prevent="go('/login')">{{ t.editorLogin }}</TsButtonLink>
       </div>
 
       <LoadingSkeleton v-else-if="editor.loading" variant="editor" :count="1" :label="t.loading" />
@@ -586,10 +605,10 @@ watch(currentArticleId, initEditor);
         <div v-if="editor.message" class="form-message" :class="editor.messageType" role="status">{{ editor.message }}</div>
 
         <div class="form-group ui-field-group">
-          <a class="editor-jump ghost-btn" href="#editorContent" @click.prevent="editorContentInput?.focus()">{{ $ui('直接写正文') }}</a>
+          <TsButtonLink variant="secondary" class="editor-jump ghost-btn" href="#editorContent" @click.prevent="editorContentInput?.focus()">{{ $ui('直接写正文') }}</TsButtonLink>
           <div class="editor-cover-heading">
             <label for="editorCover">{{ t.editorFieldCover }}</label>
-            <button class="editor-asset-library-btn" data-ui="quiet" type="button" :disabled="coverPreparation.state.active || editor.submitting" @click="openAssetPicker('cover')"><TsIcon name="image" :size="17" />从附件库选择封面</button>
+            <TsButton class="editor-asset-library-btn" variant="quiet" type="button" :disabled="coverPreparation.state.active || editor.submitting" @click="openAssetPicker('cover')"><TsIcon name="image" :size="17" />从附件库选择封面</TsButton>
           </div>
           <UploadProgress :state="coverPreparation.state" @dismiss="coverPreparation.clear" />
           <div class="editor-cover-upload" :class="{ 'has-image': editor.coverImageBase64 }">
@@ -614,14 +633,14 @@ watch(currentArticleId, initEditor);
               alt=""
               data-image-bloom
             >
-            <button data-ui="quiet"
+            <TsButton variant="quiet"
               v-if="editor.coverImageBase64"
               type="button"
               class="editor-cover-remove"
               @click="removeEditorCover"
             >
               {{ t.editorRemove }}
-            </button>
+            </TsButton>
           </div>
         </div>
 
@@ -649,9 +668,9 @@ watch(currentArticleId, initEditor);
         <div class="form-group ui-field-group">
           <div class="editor-excerpt-heading">
             <label for="editorExcerpt">{{ t.editorFieldExcerpt }}</label>
-            <button class="ghost-btn" type="button" :disabled="editor.summarizing || editor.submitting" :aria-busy="editor.summarizing" @click="generateExcerpt">
+            <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="editor.summarizing || editor.submitting" :aria-busy="editor.summarizing" @click="generateExcerpt">
               {{ editor.summarizing ? t.editorSummaryGenerating : t.editorSummaryGenerate }}
-            </button>
+            </TsButton>
           </div>
           <textarea class="ui-field"
             id="editorExcerpt"
@@ -667,108 +686,108 @@ watch(currentArticleId, initEditor);
         <section class="editor-workbench" :data-view="editorView" :aria-label="copy.body">
           <div class="editor-workbench-head">
             <label for="editorContent">{{ t.editorFieldContent }}</label>
-            <div class="editor-view-switch" role="group" :aria-label="copy.preview">
-              <button data-ui="choice" v-for="view in ['write', 'split', 'preview']" :key="view" type="button" :aria-pressed="editorView === view" @click="editorView = view">{{ copy[view] }}</button>
-            </div>
+            <ToggleGroupRoot class="editor-view-switch" type="single" :aria-label="copy.preview"
+              :model-value="editorView" @update:model-value="value => { if (value) editorView = value }">
+              <ToggleGroupItem data-ui="choice" v-for="view in ['write', 'split', 'preview']" :key="view" :value="view">{{ copy[view] }}</ToggleGroupItem>
+            </ToggleGroupRoot>
           </div>
-          <div class="markdown-toolbar" role="group" aria-label="Markdown toolbar">
-            <button type="button" data-ui="quiet" title="Heading 2" @click="insertMarkdownTemplate('h2')">H2</button>
-            <button type="button" data-ui="quiet" title="Heading 3" @click="insertMarkdownTemplate('h3')">H3</button>
-            <button type="button" data-ui="quiet" aria-label="Bold" title="Ctrl / ⌘ + B" @click="insertMarkdownTemplate('bold')"><strong>B</strong></button>
-            <button type="button" data-ui="quiet" aria-label="Italic" title="Ctrl / ⌘ + I" @click="insertMarkdownTemplate('italic')"><em>I</em></button>
-            <button type="button" data-ui="quiet" :aria-label="copy.strike" @click="insertMarkdownTemplate('strike')"><s>S</s></button>
-            <button type="button" data-ui="quiet" @click="insertMarkdownTemplate('mark')">{{ copy.mark }}</button>
-            <button type="button" data-ui="quiet" @click="insertMarkdownTemplate('spoiler')">{{ copy.spoiler }}</button>
-            <button type="button" data-ui="quiet" aria-label="Quote" @click="insertMarkdownTemplate('quote')">“”</button>
-            <button type="button" data-ui="quiet" aria-label="Bullet list" @click="insertMarkdownTemplate('list')">• List</button>
-            <button type="button" data-ui="quiet" aria-label="Ordered list" @click="insertMarkdownTemplate('ordered')">1. List</button>
-            <button type="button" data-ui="quiet" aria-label="Inline code" @click="insertMarkdownTemplate('code')">{ }</button>
-            <button type="button" data-ui="quiet" title="Ctrl / ⌘ + K" @click="insertMarkdownTemplate('link')">Link</button>
-            <button type="button" data-ui="quiet" aria-label="Horizontal rule" @click="insertMarkdownTemplate('hr')">—</button>
+          <ToolbarRoot class="markdown-toolbar" aria-label="Markdown 工具栏">
+            <ToolbarButton v-for="tool in toolbar" :key="tool.action" type="button" data-ui="icon" :aria-label="$ui(tool.label)"
+              :title="$ui(tool.label) + (tool.shortcut ? ' · Ctrl / ⌘ + ' + tool.shortcut : '')"
+              :aria-keyshortcuts="tool.shortcut ? 'Control+' + tool.shortcut + ' Meta+' + tool.shortcut : undefined"
+              @click="insertMarkdownTemplate(tool.action)">
+              <TsIcon :name="tool.icon" :size="17" />
+            </ToolbarButton>
             <select class="markdown-insert-select" :aria-label="copy.insert" @change="insertSelectedSnippet">
               <option value="">{{ copy.insert }}</option>
               <option v-for="snippet in snippets" :key="snippet.id" :value="snippet.id">{{ snippet.label }}</option>
             </select>
-            <button type="button" data-ui="quiet" @click="insertRichEmbed('media')">{{ english ? 'Media card' : '媒体卡片' }}</button>
-            <button type="button" data-ui="quiet" @click="insertRichEmbed('iframe')">iframe</button>
-            <button type="button" class="primary-btn markdown-image-btn" @click="openAssetPicker('body')">{{ copy.attachment }}</button>
-          </div>
-          <div class="editor-panes">
-            <div class="editor-source-pane">
+            <ToolbarButton type="button" data-ui="quiet" @click="insertRichEmbed('media')">{{ english ? 'Media card' : '媒体卡片' }}</ToolbarButton>
+            <ToolbarButton type="button" data-ui="quiet" @click="insertRichEmbed('iframe')">iframe</ToolbarButton>
+            <ToolbarButton type="button" data-ui="primary" class="primary-btn markdown-image-btn" @click="openAssetPicker('body')">{{ copy.attachment }}</ToolbarButton>
+          </ToolbarRoot>
+          <SplitterGroup class="editor-panes" :direction="stacked ? 'vertical' : 'horizontal'" :keyboard-resize-by="5">
+            <SplitterPanel class="editor-source-pane" :min-size="30" :default-size="50">
               <textarea id="editorContent" ref="editorContentInput" v-model="editor.form.content"
                 :required="editorView !== 'preview'" :placeholder="t.editorContentPh" aria-describedby="editorMarkdownHint"
                 spellcheck="false" @keydown="handleContentKeydown"></textarea>
-            </div>
-            <div class="editor-preview-pane">
+            </SplitterPanel>
+            <SplitterResizeHandle v-if="!stacked && editorView === 'split'" class="editor-divider"
+              aria-label="调整编辑区和预览区宽度">
+              <TsIcon name="gripVertical" :size="16" />
+            </SplitterResizeHandle>
+            <SplitterPanel class="editor-preview-pane" :min-size="30" :default-size="50">
               <div class="editor-preview-head"><strong>{{ copy.preview }}</strong><span>{{ copy.sync }}</span></div>
               <section class="article-content editor-markdown-preview" :aria-label="copy.preview" @click="handleMarkdownClick" v-html="contentPreview"></section>
               <p v-if="!previewSource.trim()" class="editor-preview-empty">{{ copy.empty }}</p>
-            </div>
-          </div>
+            </SplitterPanel>
+          </SplitterGroup>
           <div class="editor-writing-status"><span id="editorMarkdownHint">{{ copy.hint }}</span><span>{{ contentLength.toLocaleString() }} {{ copy.chars }}</span></div>
           <p class="help-text">{{ copy.assetHint }}</p>
           <details class="editor-markdown-help">
             <summary>{{ copy.help }}</summary>
             <p>{{ english ? 'Select a template to insert at the cursor, then replace the example content. Highlight: ==text== · Spoiler: :spoiler[text] · Inline math: $x^2$.' : '从工具栏选择内容块即可在光标处插入，再替换示例内容。高亮：==文字== · 防剧透：:spoiler[内容] · 行内公式：$x^2$。' }}</p>
             <div class="editor-syntax-grid">
-              <article v-for="snippet in snippets" :key="snippet.id"><div><strong>{{ snippet.label }}</strong><button class="ghost-btn" type="button" @click="insertSnippet(snippet)">{{ copy.examples }}</button></div><pre><code>{{ snippet.source }}</code></pre></article>
+              <article v-for="snippet in snippets" :key="snippet.id"><div><strong>{{ snippet.label }}</strong><TsButton variant="secondary" class="ghost-btn" type="button" @click="insertSnippet(snippet)">{{ copy.examples }}</TsButton></div><pre><code>{{ snippet.source }}</code></pre></article>
             </div>
           </details>
         </section>
 
         <UploadProgress :state="articleUpload.state" @dismiss="articleUpload.clear" />
         <div class="btn-group">
-          <button type="submit" class="primary-btn" :disabled="editor.submitting || editor.summarizing || coverPreparation.state.active" :aria-busy="editor.submitting">{{ submitLabel }}</button>
-          <button type="button" class="ghost-btn" @click="cancelEdit">{{ t.cancel }}</button>
+          <TsButton variant="primary" type="submit" class="primary-btn" :disabled="editor.submitting || editor.summarizing || coverPreparation.state.active" :aria-busy="editor.submitting">{{ submitLabel }}</TsButton>
+          <TsButton variant="secondary" type="button" class="ghost-btn" @click="cancelEdit">{{ t.cancel }}</TsButton>
         </div>
       </form>
 
       <Teleport to="body">
-        <dialog v-if="editor.assetPicker.open" ref="assetModal" class="editor-asset-backdrop ts-modal-overlay" aria-label="附件库" @cancel.prevent="closeAssetPicker" @click.self="closeAssetPicker">
-          <section class="editor-asset-modal" data-material="popover" :aria-busy="editor.assetPicker.loading || editor.assetPicker.uploading">
-            <header class="editor-asset-head">
-              <div>
-                <span>Asset Library</span>
-                <h2>{{ editor.assetPicker.mode === 'cover' ? '选择封面图片' : '上传 / 选择附件' }}</h2>
-              </div>
-              <button class="ghost-btn" type="button" @click="closeAssetPicker">关闭</button>
-            </header>
-            <div class="editor-asset-tools">
-              <input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="editor-page-editor-assetpicker-search-query" v-model="editor.assetPicker.search" type="search" placeholder="搜索附件" @keydown.enter="loadAssetPicker">
-              <button class="ghost-btn" type="button" @click="loadAssetPicker">搜索</button>
-              <button class="primary-btn" type="button" :disabled="editor.assetPicker.uploading" :aria-busy="editor.assetPicker.uploading" @click="editorAssetUploadInput?.click()">
-                {{ editor.assetPicker.uploading ? '上传中...' : '上传附件' }}
-              </button>
-              <input ref="editorAssetUploadInput" type="file" :accept="uploadAccept" hidden @change="uploadEditorAsset">
-              <button class="primary-btn" type="button" @click="go('/attachments')">管理附件</button>
-            </div>
-            <p class="form-hint">{{ unlimitedAttachmentSize ? '管理员上传不限制文件大小。自动重试；24 小时内重新选择同一文件可续传。未完成的上传可在附件库取消。' : '单文件最大 100 MB。自动重试；24 小时内重新选择同一文件可续传。未完成的上传可在附件库取消。' }}</p>
-            <UploadProgress :state="assetUpload.state" cancelable @cancel="assetUploadController?.abort()" @dismiss="assetUpload.clear" />
-            <p v-if="editor.assetPicker.message" class="form-message error">{{ editor.assetPicker.message }}</p>
-            <LoadingSkeleton v-if="editor.assetPicker.loading" variant="gallery" :count="6" label="正在加载附件" />
-            <div v-else-if="editor.assetPicker.loadError" class="editor-asset-status error" role="alert">{{ editor.assetPicker.loadError }}</div>
-            <div v-else-if="!editor.assetPicker.assets.length" class="editor-asset-status">还没有可用附件。可以在这里直接上传，或点击“管理附件”进入附件库。</div>
-            <div v-else class="editor-asset-grid">
-              <button data-ui-part="row"
-                v-for="asset in editor.assetPicker.assets"
-                :key="asset.id"
-                type="button"
-                class="editor-asset-card" data-ui-shape="card"
-                :aria-label="`选择附件：${assetDisplayName(asset)}`"
-                :title="assetDisplayName(asset)"
-                @click="useAsset(asset)"
-              >
-                <div class="editor-asset-preview">
-                  <img v-if="assetPreviewType(asset) === 'image'" :src="assetUrl(asset)" alt="" loading="lazy" decoding="async" data-image-bloom>
-                  <video v-else-if="assetPreviewType(asset) === 'video'" :src="assetUrl(asset)" preload="metadata" muted playsinline aria-hidden="true"></video>
-                  <audio v-else-if="assetPreviewType(asset) === 'audio'" :src="assetUrl(asset)" preload="metadata" aria-hidden="true"></audio>
-                  <div v-else class="editor-asset-file">{{ asset.asset_type || 'file' }}</div>
+        <FocusScope as-child loop v-if="editor.assetPicker.open" @mount-auto-focus.prevent @unmount-auto-focus.prevent>
+          <dialog ref="assetModal" class="editor-asset-backdrop ts-modal-overlay" aria-label="附件库" @cancel.prevent="closeAssetPicker" @click.self="closeAssetPicker">
+            <section class="editor-asset-modal" data-material="popover" :aria-busy="editor.assetPicker.loading || editor.assetPicker.uploading">
+              <header class="editor-asset-head">
+                <div>
+                  <span>Asset Library</span>
+                  <h2>{{ editor.assetPicker.mode === 'cover' ? '选择封面图片' : '上传 / 选择附件' }}</h2>
                 </div>
-                <span class="editor-asset-name">{{ assetDisplayName(asset) }}</span>
-              </button>
-            </div>
-          </section>
-        </dialog>
+                <TsButton variant="secondary" class="ghost-btn" type="button" @click="closeAssetPicker">关闭</TsButton>
+              </header>
+              <div class="editor-asset-tools">
+                <input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="editor-page-editor-assetpicker-search-query" v-model="editor.assetPicker.search" type="search" placeholder="搜索附件" @keydown.enter="loadAssetPicker">
+                <TsButton variant="secondary" class="ghost-btn" type="button" @click="loadAssetPicker">搜索</TsButton>
+                <TsButton variant="primary" class="primary-btn" type="button" :disabled="editor.assetPicker.uploading" :aria-busy="editor.assetPicker.uploading" @click="selectAsset()">
+                  {{ editor.assetPicker.uploading ? '上传中...' : '上传附件' }}
+                </TsButton>
+                <input ref="editorAssetUploadInput" type="file" hidden>
+                <TsButton variant="primary" class="primary-btn" type="button" @click="go('/attachments')">管理附件</TsButton>
+              </div>
+              <p class="form-hint">{{ unlimitedAttachmentSize ? '管理员上传不限制文件大小。自动重试；24 小时内重新选择同一文件可续传。未完成的上传可在附件库取消。' : '单文件最大 100 MB。自动重试；24 小时内重新选择同一文件可续传。未完成的上传可在附件库取消。' }}</p>
+              <UploadProgress :state="assetUpload.state" cancelable @cancel="assetUploadController?.abort()" @dismiss="assetUpload.clear" />
+              <p v-if="editor.assetPicker.message" class="form-message error">{{ editor.assetPicker.message }}</p>
+              <LoadingSkeleton v-if="editor.assetPicker.loading" variant="gallery" :count="6" label="正在加载附件" />
+              <div v-else-if="editor.assetPicker.loadError" class="editor-asset-status error" role="alert">{{ editor.assetPicker.loadError }}</div>
+              <div v-else-if="!editor.assetPicker.assets.length" class="editor-asset-status">还没有可用附件。可以在这里直接上传，或点击“管理附件”进入附件库。</div>
+              <div v-else class="editor-asset-grid">
+                <button data-ui-part="row"
+                  v-for="asset in editor.assetPicker.assets"
+                  :key="asset.id"
+                  type="button"
+                  class="editor-asset-card" data-ui-shape="card"
+                  :aria-label="`选择附件：${assetDisplayName(asset)}`"
+                  :title="assetDisplayName(asset)"
+                  @click="useAsset(asset)"
+                >
+                  <div class="editor-asset-preview">
+                    <img v-if="assetPreviewType(asset) === 'image'" :src="assetUrl(asset)" alt="" loading="lazy" decoding="async" data-image-bloom>
+                    <video v-else-if="assetPreviewType(asset) === 'video'" :src="assetUrl(asset)" preload="metadata" muted playsinline aria-hidden="true"></video>
+                    <audio v-else-if="assetPreviewType(asset) === 'audio'" :src="assetUrl(asset)" preload="metadata" aria-hidden="true"></audio>
+                    <div v-else class="editor-asset-file">{{ asset.asset_type || 'file' }}</div>
+                  </div>
+                  <span class="editor-asset-name">{{ assetDisplayName(asset) }}</span>
+                </button>
+              </div>
+            </section>
+          </dialog>
+        </FocusScope>
       </Teleport>
     </div>
   </main>

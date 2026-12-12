@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from './TsButton.vue';
 import { computed } from 'vue';
 import MoonlightEntry from './MoonlightEntry.vue';
 
@@ -16,7 +17,7 @@ const introCopy = computed(() => ({ ...props.t, title: copy.value[0], subtitle: 
 </script>
 
 <template>
-  <div id="loadingOverlay" class="boot-splash room-entry-splash" :data-phase="phase"
+  <div id="loadingOverlay" class="boot-splash room-entry-splash" role="region" :data-phase="phase"
     :inert="phase === 'revealing'" :aria-busy="phase === 'loading'" :aria-label="copy[0]">
     <MoonlightEntry v-if="cinematic" :t="introCopy" :lang="lang" :progress="loaded ? 100 : 0"
       @skip="$emit('skip')" @keydown.esc.stop.prevent="$emit('skip')" />
@@ -27,10 +28,10 @@ const introCopy = computed(() => ({ ...props.t, title: copy.value[0], subtitle: 
       <p class="boot-splash-caption">TSUKUYOMI SPACE</p>
       <div class="boot-splash-line" aria-hidden="true"></div>
       <p class="room-entry-detail" role="status">{{ copy[phase === 'error' ? 3 : phase === 'stalled' ? 2 : 1] }}</p>
-      <div v-if="phase === 'error' || phase === 'stalled'" class="room-entry-actions">
-        <button data-ui-part="overlay" type="button" @click="$emit('retry')">{{ copy[4] }}</button>
-        <button data-ui-part="overlay" v-if="canEnter" type="button" @click="$emit('continue')">{{ copy[6] }}</button>
-        <button data-ui-part="overlay" type="button" @click="$emit('leave')">{{ copy[5] }}</button>
+      <div v-if="phase === 'error' || phase === 'stalled'" class="room-entry-actions" data-ui-tone="inverse">
+        <TsButton variant="primary" type="button" @click="$emit('retry')">{{ copy[4] }}</TsButton>
+        <TsButton variant="secondary" v-if="canEnter" type="button" @click="$emit('continue')">{{ copy[6] }}</TsButton>
+        <TsButton variant="secondary" type="button" @click="$emit('leave')">{{ copy[5] }}</TsButton>
       </div>
     </div>
   </div>

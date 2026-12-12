@@ -10,10 +10,7 @@
     flex: 0 0 auto;
     width: auto;
     min-width: max-content;
-    min-height: 38px;
-    padding: 0.5rem 0.75rem;
     aspect-ratio: auto;
-    white-space: nowrap;
 }
 
 .page.uc-page .uc-article-actions > .uc-icon-action > span,

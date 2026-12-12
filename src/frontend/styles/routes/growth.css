@@ -62,21 +62,13 @@
 
 .growth-room-button,
 .growth-checkin {
-  border: 1px solid rgba(191, 224, 255, 0.24);
-  color: inherit;
-  background: rgba(255, 255, 255, 0.08);
-  font: inherit;
-  font-weight: 800;
   cursor: pointer;
 }
 
 .growth-room-button {
-  min-height: 42px;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0 1rem;
-  border-radius: 999px;
 }
 
 .growth-overview,
@@ -182,15 +174,10 @@
 }
 
 .growth-checkin {
-  min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  padding: 0 1rem;
-  border-radius: 14px;
-  background: var(--ts-unified-primary-bg);
-  color: var(--on-accent);
 }
 
 .growth-checkin:disabled {
@@ -266,9 +253,7 @@ html[data-theme="dark"] .growth-error {
   transition: transform 180ms ease, border-color 180ms ease, background 180ms ease;
 }
 
-.growth-task:hover:not(:disabled),
-.growth-room-button:hover,
-.growth-checkin:hover:not(:disabled) {
+.growth-task:hover:not(:disabled) {
   transform: translateY(-1px);
   border-color: rgba(164, 218, 255, 0.42);
   background: rgba(147, 204, 247, 0.14);
@@ -528,7 +513,6 @@ html[data-theme="dark"] .growth-error {
 
   .growth-room-button {
     width: 42px;
-    padding: 0;
     justify-content: center;
   }
 
@@ -556,6 +540,4 @@ html[data-theme="dark"] .growth-error {
     transition: none;
   }
 }
-
-.growth-checkin:hover:not(:disabled) { background: var(--ts-unified-primary-bg-hover); }
 }

@@ -2,29 +2,13 @@ import { revealMenu, forgetMenu } from '../runtime/menuMotion';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { lockPageScroll } from '../utils/pageScrollLock';
 
-export function keepModalFocus(event, element) {
-  if (event.key !== 'Tab') return;
-  const controls = [...element.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled):not([type="hidden"]), select:not(:disabled), summary, textarea:not(:disabled), [tabindex="0"]')]
-    .filter(node => node.checkVisibility ? node.checkVisibility() : node.getClientRects().length);
-  const first = controls[0], last = controls.at(-1);
-  if (!first) { event.preventDefault(); return; }
-  if (event.shiftKey && (document.activeElement === first || document.activeElement === element)) {
-    event.preventDefault(); last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault(); first.focus();
-  }
-}
-
-// Native dialogs make the rest of the page inert and keep Tab inside the modal.
-export function useModalDialog(isOpen, { returnFocus } = {}) {
+// The native top layer makes the page inert. Reka FocusScope loops Tab within it.
+export function useModalDialog(isOpen, { returnFocus, initialFocus, origin, restorePosition = true } = {}) {
   const dialog = ref(null);
   let restoreScroll;
   let previousFocus;
   let revision = 0;
-  let removeKeys;
   function release() {
-    removeKeys?.();
-    removeKeys = null;
     forgetMenu(dialog.value);
     dialog.value?.close();
     restoreScroll?.();
@@ -37,16 +21,14 @@ export function useModalDialog(isOpen, { returnFocus } = {}) {
     if (!open) { release(); return; }
     previousFocus = returnFocus?.() || document.activeElement;
     const path = location.pathname + location.search;
-    restoreScroll = lockPageScroll(() => location.pathname + location.search === path);
+    restoreScroll = lockPageScroll(() => restorePosition && location.pathname + location.search === path);
     await nextTick();
     if (run !== revision || !isOpen() || !dialog.value) return;
     dialog.value.showModal();
     const node = dialog.value;
-    if (node.hasAttribute('data-menu-surface')) revealMenu(node, previousFocus);
-    const keepFocus = event => keepModalFocus(event, node);
-    node.addEventListener('keydown', keepFocus);
-    removeKeys = () => node.removeEventListener('keydown', keepFocus);
-    dialog.value.querySelector('[data-modal-close], button')?.focus({ preventScroll: true });
+    if (node.hasAttribute('data-menu-surface')) revealMenu(node, origin?.() || previousFocus);
+    const target = initialFocus?.() || node.querySelector('[data-modal-close]') || node.querySelector('button');
+    target?.focus({ preventScroll: true });
   }, { immediate: true });
   onBeforeUnmount(() => { ++revision; release(); });
   return dialog;

@@ -57,6 +57,26 @@
     scroll-padding-inline: var(--ui-gap);
   }
   .editor-workbench .markdown-insert-select { border-color: var(--line-strong); }
+  .editor-workbench .editor-panes {
+    border-radius: 0 0 var(--r-control) var(--r-control);
+    height: auto !important;
+  }
+  .editor-workbench .editor-preview-pane {
+    overflow: auto !important;
+    border-inline-start: 0;
+  }
+  .editor-panes[data-orientation="vertical"] > [data-panel] { flex: auto !important; }
+  .editor-divider {
+    display: grid;
+    place-items: center;
+    flex: 0 0 1.125rem;
+    color: var(--muted);
+    background: var(--paper);
+    border-inline: 1px solid var(--line);
+    transition: background-color var(--ui-transition-time);
+  }
+  .editor-divider:is(:hover, [data-resize-handle-active]) { background: var(--ts-accent-soft); color: var(--accent-ink); }
+  .editor-divider:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
   .editor-workbench .editor-preview-empty { text-align: center; text-wrap: pretty; }
   .editor-workbench #editorContent { font-size: inherit; line-height: 1.75; }
   .editor-workbench .editor-writing-status { font-size: var(--ui-control-type); }

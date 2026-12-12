@@ -1,4 +1,6 @@
 <script setup>
+import { useUploadPicker } from '../composables/useUploadPicker';
+import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
 import TsField from '../components/TsField.vue';
 import UploadProgress from '../components/UploadProgress.vue';
@@ -27,7 +29,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['auth-changed', 'go']);
-const ucAvatarInput = ref(null);
+const selectAvatar = useUploadPicker('ucAvatarInput', 'image/*', ucUploadAvatar);
 const avatarUpload = useUploadProgress();
 const ucUser = ref(props.user || null);
 const ucGrowth = ref(null);
@@ -631,8 +633,7 @@ async function ucSaveProfile() {
   }
 }
 
-async function ucUploadAvatar(event) {
-  const file = event.target.files[0];
+async function ucUploadAvatar(file) {
   if (!file || uc.avatarUploading) return;
   if (!file.type.startsWith('image/')) {
     ucShowToast(props.t.ucSelectImage, 'error');
@@ -660,7 +661,6 @@ async function ucUploadAvatar(event) {
     ucShowToast(error.message || props.t.ucAvatarUploadFailed, 'error');
   } finally {
     uc.avatarUploading = false;
-    event.target.value = '';
   }
 }
 
@@ -904,7 +904,7 @@ onUnmounted(() => {
         <div class="uc-eyebrow">User Center</div>
         <h1 class="ui-page-title">{{ t.ucNeedLogin }}</h1>
         <p>{{ t.ucLoginPrompt }}</p>
-        <a class="primary-btn" href="/login" @click.prevent="go('/login')">{{ t.ucGoLogin }}</a>
+        <TsButtonLink variant="primary" class="primary-btn" href="/login" @click.prevent="go('/login')">{{ t.ucGoLogin }}</TsButtonLink>
       </div>
     </div>
 
@@ -915,11 +915,11 @@ onUnmounted(() => {
       <UploadProgress :state="avatarUpload.state" @dismiss="avatarUpload.clear" />
       <section class="uc-hero" :aria-busy="uc.avatarUploading">
         <div class="uc-avatar-block">
-          <button data-ui="secondary" class="uc-avatar-upload" type="button" :disabled="uc.avatarUploading" :aria-label="ucCopy.avatarHint" :title="ucCopy.avatarHint" @click="ucAvatarInput?.click()">
+          <TsButton variant="secondary" class="uc-avatar-upload" type="button" :disabled="uc.avatarUploading" :aria-label="ucCopy.avatarHint" :title="ucCopy.avatarHint" @click="selectAvatar()">
             <img :src="ucAvatarSrc" alt="">
             <span class="uc-avatar-edit" aria-hidden="true"><TsIcon :name="uc.avatarUploading ? 'loader' : 'penLine'" :size="14" /></span>
-          </button>
-          <input ref="ucAvatarInput" type="file" accept="image/*" hidden @change="ucUploadAvatar">
+          </TsButton>
+          <input ref="ucAvatarInput" type="file" hidden>
         </div>
         <div class="uc-hero-info ui-heading">
           <div class="uc-eyebrow">YOUR SPACE</div>
@@ -935,9 +935,9 @@ onUnmounted(() => {
           </dl>
         </div>
         <div class="uc-hero-actions ui-actions">
-          <a class="ghost-btn uc-icon-action" :href="`/users/${encodeURIComponent(ucUser?.username || '')}`" @click.prevent="go(`/users/${encodeURIComponent(ucUser?.username || '')}`)"><TsIcon name="user" :size="17" /><span>{{ ucCopy.publicProfile }}</span></a>
-          <a class="primary-btn uc-icon-action" href="/editor" @click.prevent="go('/editor')"><TsIcon name="penLine" :size="17" /><span>{{ t.ucNewPost }}</span></a>
-          <button class="ghost-btn uc-refresh-action" type="button" :disabled="ucRefreshing || ucProfileDirty" :aria-busy="ucRefreshing" :aria-label="ucCopy.refresh" :title="ucCopy.refresh" @click="ucRefresh"><TsIcon :name="ucRefreshing ? 'loader' : 'refresh'" :size="17" /></button>
+          <TsButtonLink variant="secondary" class="ghost-btn uc-icon-action" :href="`/users/${encodeURIComponent(ucUser?.username || '')}`" @click.prevent="go(`/users/${encodeURIComponent(ucUser?.username || '')}`)"><TsIcon name="user" :size="17" /><span>{{ ucCopy.publicProfile }}</span></TsButtonLink>
+          <TsButtonLink variant="primary" class="primary-btn uc-icon-action" href="/editor" @click.prevent="go('/editor')"><TsIcon name="penLine" :size="17" /><span>{{ t.ucNewPost }}</span></TsButtonLink>
+          <TsButton variant="secondary" class="ghost-btn uc-refresh-action" type="button" :disabled="ucRefreshing || ucProfileDirty" :aria-busy="ucRefreshing" :aria-label="ucCopy.refresh" :title="ucCopy.refresh" @click="ucRefresh"><TsIcon :name="ucRefreshing ? 'loader' : 'refresh'" :size="17" /></TsButton>
         </div>
       </section>
       </template>
@@ -949,20 +949,20 @@ onUnmounted(() => {
             <section v-for="group in ucFilteredNavigation" :key="group.label" class="uc-nav-group">
               <h2>{{ group.label }}</h2>
               <template v-for="entry in group.entries" :key="entry.key">
-                <a v-if="entry.path" class="tab-btn uc-asset-tab" :href="entry.path" @click.prevent="go(entry.path)"><span><TsIcon :name="entry.icon" :size="18" />{{ entry.label }}</span><TsIcon name="chevronRight" :size="14" /></a>
-                <button v-else class="tab-btn" :class="{active: uc.tab === entry.key}" type="button" :aria-current="uc.tab === entry.key ? 'page' : undefined" @click="uc.tab = entry.key"><span><TsIcon :name="entry.icon" :size="18" />{{ entry.label }}</span><small v-if="entry.count !== undefined">{{ entry.count }}</small></button>
+                <TsButtonLink variant="choice" v-if="entry.path" class="tab-btn uc-asset-tab" :href="entry.path" @click.prevent="go(entry.path)"><span><TsIcon :name="entry.icon" :size="18" />{{ entry.label }}</span><TsIcon name="chevronRight" :size="14" /></TsButtonLink>
+                <TsButton variant="choice" v-else class="tab-btn" :class="{active: uc.tab === entry.key}" type="button" :aria-current="uc.tab === entry.key ? 'page' : undefined" @click="uc.tab = entry.key"><span><TsIcon :name="entry.icon" :size="18" />{{ entry.label }}</span><small v-if="entry.count !== undefined">{{ entry.count }}</small></TsButton>
               </template>
             </section>
-            <div v-if="!ucFilteredNavigation.length" class="uc-nav-empty"><p>{{ ucCopy.noSections }}</p><button class="ghost-btn" type="button" @click="ucNavigationQuery = ''">{{ ucCopy.clearSearch }}</button></div>
+            <div v-if="!ucFilteredNavigation.length" class="uc-nav-empty"><p>{{ ucCopy.noSections }}</p><TsButton variant="secondary" class="ghost-btn" type="button" @click="ucNavigationQuery = ''">{{ ucCopy.clearSearch }}</TsButton></div>
           </nav>
-          <button class="ghost-btn uc-icon-action uc-nav-logout" type="button" @click="logout"><TsIcon name="logOut" :size="17" /><span>{{ t.ucLogout }}</span></button>
+          <TsButton variant="secondary" class="ghost-btn uc-icon-action uc-nav-logout" type="button" @click="logout"><TsIcon name="logOut" :size="17" /><span>{{ t.ucLogout }}</span></TsButton>
         </aside>
         <div class="uc-mobile-navigation">
           <label for="ucSection">{{ ucCopy.navigation }}</label>
           <select id="ucSection" v-model="uc.tab">
             <optgroup v-for="group in ucNavigationGroups.slice(0, 2)" :key="group.label" :label="group.label"><option v-for="entry in group.entries" :key="entry.key" :value="entry.key">{{ entry.label }}</option></optgroup>
           </select>
-          <details v-menu-details class="uc-mobile-more"><summary>{{ ucCopy.materials }}<TsIcon name="chevronDown" :size="15" /></summary><div><a href="/gallery/manage" @click.prevent="go('/gallery/manage')"><TsIcon name="image" :size="17" />{{ ucCopy.gallery }}</a><a href="/attachments" @click.prevent="go('/attachments')"><TsIcon name="paperclip" :size="17" />{{ ucCopy.attachments }}</a><button data-ui="secondary" type="button" @click="logout"><TsIcon name="logOut" :size="17" />{{ t.ucLogout }}</button></div></details>
+          <details v-menu-details class="uc-mobile-more"><summary>{{ ucCopy.materials }}<TsIcon name="chevronDown" :size="15" /></summary><div><a href="/gallery/manage" @click.prevent="go('/gallery/manage')"><TsIcon name="image" :size="17" />{{ ucCopy.gallery }}</a><a href="/attachments" @click.prevent="go('/attachments')"><TsIcon name="paperclip" :size="17" />{{ ucCopy.attachments }}</a><TsButton variant="secondary" type="button" @click="logout"><TsIcon name="logOut" :size="17" />{{ t.ucLogout }}</TsButton></div></details>
         </div>
 
         <section ref="ucContentPanel" class="panel uc-content-panel ui-panel" tabindex="-1">
@@ -978,7 +978,7 @@ onUnmounted(() => {
               </div>
               <div class="uc-profile-footer">
                 <span class="uc-save-status"><TsIcon :name="ucProfileDirty ? 'penLine' : 'check'" :size="15" />{{ ucProfileDirty ? ucCopy.unsaved : ucCopy.saved }}</span>
-                <div class="uc-profile-buttons"><button class="ghost-btn" type="button" :disabled="!ucProfileDirty || uc.profileSaving" @click="ucResetProfile">{{ ucCopy.discard }}</button><TsButton variant="primary" class="uc-icon-action uc-save-btn" type="submit" :disabled="!ucProfileDirty || !ucProfileValid || uc.profileSaving"><TsIcon :name="uc.profileSaving ? 'loader' : 'check'" :size="17" /><span>{{ t.ucSaveProfile }}</span></TsButton></div>
+                <div class="uc-profile-buttons"><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="!ucProfileDirty || uc.profileSaving" @click="ucResetProfile">{{ ucCopy.discard }}</TsButton><TsButton variant="primary" class="uc-icon-action uc-save-btn" type="submit" :disabled="!ucProfileDirty || !ucProfileValid || uc.profileSaving"><TsIcon :name="uc.profileSaving ? 'loader' : 'check'" :size="17" /><span>{{ t.ucSaveProfile }}</span></TsButton></div>
               </div>
               <StatusLoader v-if="uc.profileSaving" :label="t.ucSaveProfile" compact />
             </div>
@@ -999,29 +999,29 @@ onUnmounted(() => {
               <h2 class="uc-section-title">{{ t.ucArticlesTab }}</h2>
               <div class="uc-article-tools">
                 <input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="user-center-page-uc-articlequery-query" form="uc-search-form" v-model="uc.articleQuery" class="uc-search" type="search" :aria-label="t.ucSearchArticles" :placeholder="t.ucSearchArticles">
-                <button class="ghost-btn uc-icon-action" type="button" :disabled="uc.articleLoading" :aria-busy="uc.articleLoading" @click="ucLoadArticles">
+                <TsButton variant="secondary" class="ghost-btn uc-icon-action" type="button" :disabled="uc.articleLoading" :aria-busy="uc.articleLoading" @click="ucLoadArticles">
                   <TsIcon name="refresh" :size="17" />
                   <span>{{ ucCopy.refreshArticles }}</span>
-                </button>
-                <a class="primary-btn uc-icon-action" href="/editor" @click.prevent="go('/editor')">
+                </TsButton>
+                <TsButtonLink variant="primary" class="primary-btn uc-icon-action" href="/editor" @click.prevent="go('/editor')">
                   <TsIcon name="penLine" :size="17" />
                   <span>{{ t.ucWriteNew }}</span>
-                </a>
+                </TsButtonLink>
               </div>
             </div>
             <div v-if="uc.articleError && uc.articles.length" class="form-message error" role="alert">{{ uc.articleError }}</div>
             <LoadingSkeleton v-if="uc.articleLoading && !uc.articles.length" variant="list" :count="5" :label="t.ucLoadingArticles" />
             <div v-else-if="uc.articleError && !uc.articles.length" class="uc-empty error" role="alert">{{ uc.articleError }}</div>
             <div v-else-if="uc.articles.length && !ucFilteredArticles.length" class="uc-empty">
-              <div class="ts-empty-title">{{ ucCopy.noMatches }}</div><div class="ts-empty-desc">{{ ucCopy.searchHint }}</div><button class="ghost-btn" type="button" @click="uc.articleQuery = ''">{{ ucCopy.clearSearch }}</button>
+              <div class="ts-empty-title">{{ ucCopy.noMatches }}</div><div class="ts-empty-desc">{{ ucCopy.searchHint }}</div><TsButton variant="secondary" class="ghost-btn" type="button" @click="uc.articleQuery = ''">{{ ucCopy.clearSearch }}</TsButton>
             </div>
             <div v-else-if="!ucFilteredArticles.length" class="uc-empty">
               <div class="ts-empty-title">{{ t.ucNoArticles }}</div>
               <div class="ts-empty-desc">{{ t.ucNoArticlesHint }}</div>
-              <a class="primary-btn uc-icon-action" href="/editor" @click.prevent="go('/editor')">
+              <TsButtonLink variant="primary" class="primary-btn uc-icon-action" href="/editor" @click.prevent="go('/editor')">
                 <TsIcon name="penLine" :size="17" />
                 <span>{{ t.ucNewPost }}</span>
-              </a>
+              </TsButtonLink>
             </div>
             <div v-else class="uc-article-list">
               <article v-for="article in ucFilteredArticles" :key="article.id" class="uc-article-item">
@@ -1035,18 +1035,18 @@ onUnmounted(() => {
                   </div>
                 </div>
                 <div class="uc-article-actions">
-                  <a data-ui="quiet" class="icon-btn uc-icon-action" :href="articlePath(article)" @click.prevent="go(articlePath(article))">
+                  <TsButtonLink variant="quiet" class="icon-btn uc-icon-action" :href="articlePath(article)" @click.prevent="go(articlePath(article))">
                     <TsIcon name="eye" :size="16" />
                     <span>{{ t.ucView }}</span>
-                  </a>
-                  <button data-ui="quiet" class="icon-btn uc-icon-action" type="button" @click="ucEditArticle(article.id)">
+                  </TsButtonLink>
+                  <TsButton variant="quiet" class="icon-btn uc-icon-action" type="button" @click="ucEditArticle(article.id)">
                     <TsIcon name="penLine" :size="16" />
                     <span>{{ t.ucEdit }}</span>
-                  </button>
-                  <button class="danger-btn uc-icon-action" type="button" @click="ucDeleteArticle(article.id)">
+                  </TsButton>
+                  <TsButton variant="danger" class="danger-btn uc-icon-action" type="button" @click="ucDeleteArticle(article.id)">
                     <TsIcon name="trash" :size="16" />
                     <span>{{ t.ucDelete }}</span>
-                  </button>
+                  </TsButton>
                 </div>
               </article>
             </div>
@@ -1057,21 +1057,21 @@ onUnmounted(() => {
               <h2 class="uc-section-title">{{ ucCopy.bookmarks }}</h2>
               <div class="uc-article-tools">
                 <input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="user-center-page-uc-bookmarkquery-query" form="uc-search-form" v-model="uc.bookmarkQuery" class="uc-search" type="search" :aria-label="ucCopy.bookmarks" placeholder="搜索收藏文章">
-                <button class="ghost-btn uc-icon-action" type="button" :disabled="uc.bookmarkLoading" :aria-busy="uc.bookmarkLoading" @click="ucLoadBookmarks">
+                <TsButton variant="secondary" class="ghost-btn uc-icon-action" type="button" :disabled="uc.bookmarkLoading" :aria-busy="uc.bookmarkLoading" @click="ucLoadBookmarks">
                   <TsIcon name="refresh" :size="17" />
                   <span>&#21047;&#26032;</span>
-                </button>
+                </TsButton>
               </div>
             </div>
             <LoadingSkeleton v-if="uc.bookmarkLoading" variant="list" :count="5" label="正在加载收藏列表" />
             <div v-else-if="uc.bookmarkError" class="uc-empty error" role="alert">{{ uc.bookmarkError }}</div>
             <div v-else-if="uc.bookmarks.length && !ucFilteredBookmarks.length" class="uc-empty">
-              <div class="ts-empty-title">{{ ucCopy.noMatches }}</div><div class="ts-empty-desc">{{ ucCopy.searchHint }}</div><button class="ghost-btn" type="button" @click="uc.bookmarkQuery = ''">{{ ucCopy.clearSearch }}</button>
+              <div class="ts-empty-title">{{ ucCopy.noMatches }}</div><div class="ts-empty-desc">{{ ucCopy.searchHint }}</div><TsButton variant="secondary" class="ghost-btn" type="button" @click="uc.bookmarkQuery = ''">{{ ucCopy.clearSearch }}</TsButton>
             </div>
             <div v-else-if="!ucFilteredBookmarks.length" class="uc-empty">
               <div class="ts-empty-title">还没有收藏文章</div>
               <div class="ts-empty-desc">在文章页点击收藏后，会在这里形成你的阅读清单。</div>
-              <a class="primary-btn" href="/stage" @click.prevent="go('/stage')">去主舞台看看</a>
+              <TsButtonLink variant="primary" class="primary-btn" href="/stage" @click.prevent="go('/stage')">去主舞台看看</TsButtonLink>
             </div>
             <div v-else class="uc-article-list">
               <article v-for="article in ucFilteredBookmarks" :key="article.id" class="uc-article-item">
@@ -1085,10 +1085,10 @@ onUnmounted(() => {
                   </div>
                 </div>
                 <div class="uc-article-actions">
-                  <a data-ui="quiet" class="icon-btn uc-icon-action" :href="articlePath(article)" @click.prevent="go(articlePath(article))">
+                  <TsButtonLink variant="quiet" class="icon-btn uc-icon-action" :href="articlePath(article)" @click.prevent="go(articlePath(article))">
                     <TsIcon name="eye" :size="16" />
                     <span>&#38405;&#35835;</span>
-                  </a>
+                  </TsButtonLink>
                 </div>
               </article>
             </div>
@@ -1099,23 +1099,23 @@ onUnmounted(() => {
               <h2 class="uc-section-title">{{ ucCopy.messages }}</h2>
               <div class="uc-article-tools">
                 <input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="user-center-page-uc-messagequery-query" form="uc-search-form" v-model="uc.messageQuery" class="uc-search" type="search" :aria-label="ucCopy.messages" placeholder="搜索留言">
-                <button class="ghost-btn uc-icon-action" type="button" :disabled="uc.messageLoading" :aria-busy="uc.messageLoading" @click="ucLoadMessages">
+                <TsButton variant="secondary" class="ghost-btn uc-icon-action" type="button" :disabled="uc.messageLoading" :aria-busy="uc.messageLoading" @click="ucLoadMessages">
                   <TsIcon name="refresh" :size="17" />
                   <span>刷新</span>
-                </button>
+                </TsButton>
               </div>
             </div>
             <LoadingSkeleton v-if="uc.messageLoading" variant="list" :count="5" label="正在加载留言列表" />
             <div v-else-if="uc.messageError" class="uc-empty error" role="alert">{{ uc.messageError }}</div>
             <div v-else-if="uc.messages.length && !ucFilteredMessages.length" class="uc-empty">
-              <div class="ts-empty-title">{{ ucCopy.noMatches }}</div><div class="ts-empty-desc">{{ ucCopy.searchHint }}</div><button class="ghost-btn" type="button" @click="uc.messageQuery = ''">{{ ucCopy.clearSearch }}</button>
+              <div class="ts-empty-title">{{ ucCopy.noMatches }}</div><div class="ts-empty-desc">{{ ucCopy.searchHint }}</div><TsButton variant="secondary" class="ghost-btn" type="button" @click="uc.messageQuery = ''">{{ ucCopy.clearSearch }}</TsButton>
             </div>
             <div v-else-if="!ucFilteredMessages.length" class="uc-empty">
               <div class="ts-empty-title">还没有留言</div>
-              <a class="primary-btn uc-icon-action" href="/plaza" @click.prevent="go('/plaza')">
+              <TsButtonLink variant="primary" class="primary-btn uc-icon-action" href="/plaza" @click.prevent="go('/plaza')">
                 <TsIcon name="message" :size="17" />
                 <span>去留言墙</span>
-              </a>
+              </TsButtonLink>
             </div>
             <div v-else class="uc-article-list uc-message-list">
               <article v-for="message in ucFilteredMessages" :id="`uc-message-${message.id}`" :key="message.id" class="uc-article-item uc-message-item" :aria-busy="uc.messageSaving === message.id || uc.messageDeleting === message.id">
@@ -1138,28 +1138,28 @@ onUnmounted(() => {
                 </div>
                 <div class="uc-article-actions">
                   <template v-if="uc.messageEditing === message.id">
-                    <button class="primary-btn uc-icon-action" type="button" :disabled="uc.messageSaving === message.id" :aria-busy="uc.messageSaving === message.id" @click="ucSaveMessage(message)">
+                    <TsButton variant="primary" class="primary-btn uc-icon-action" type="button" :disabled="uc.messageSaving === message.id" :aria-busy="uc.messageSaving === message.id" @click="ucSaveMessage(message)">
                       <TsIcon name="userCheck" :size="16" />
                       <span :role="uc.messageSaving === message.id ? 'status' : undefined">{{ uc.messageSaving === message.id ? '保存中' : '保存' }}</span>
-                    </button>
-                    <button class="ghost-btn uc-icon-action" type="button" :disabled="uc.messageSaving === message.id" @click="ucCancelMessageEdit(message.id)">
+                    </TsButton>
+                    <TsButton variant="secondary" class="ghost-btn uc-icon-action" type="button" :disabled="uc.messageSaving === message.id" @click="ucCancelMessageEdit(message.id)">
                       <TsIcon name="x" :size="16" />
                       <span>取消</span>
-                    </button>
+                    </TsButton>
                   </template>
                   <template v-else>
-                    <a data-ui="quiet" class="icon-btn uc-icon-action" :href="messagePath(message)" @click.prevent="go(messagePath(message))">
+                    <TsButtonLink variant="quiet" class="icon-btn uc-icon-action" :href="messagePath(message)" @click.prevent="go(messagePath(message))">
                       <TsIcon name="eye" :size="16" />
                       <span>查看</span>
-                    </a>
-                    <button data-ui="quiet" class="icon-btn uc-icon-action" type="button" @click="ucStartMessageEdit(message)">
+                    </TsButtonLink>
+                    <TsButton variant="quiet" class="icon-btn uc-icon-action" type="button" @click="ucStartMessageEdit(message)">
                       <TsIcon name="penLine" :size="16" />
                       <span>编辑</span>
-                    </button>
-                    <button class="danger-btn uc-icon-action" type="button" :disabled="uc.messageDeleting === message.id" :aria-busy="uc.messageDeleting === message.id" @click="ucDeleteMessage(message)">
+                    </TsButton>
+                    <TsButton variant="danger" class="danger-btn uc-icon-action" type="button" :disabled="uc.messageDeleting === message.id" :aria-busy="uc.messageDeleting === message.id" @click="ucDeleteMessage(message)">
                       <TsIcon name="trash" :size="16" />
                       <span :role="uc.messageDeleting === message.id ? 'status' : undefined">{{ uc.messageDeleting === message.id ? '删除中' : '删除' }}</span>
-                    </button>
+                    </TsButton>
                   </template>
                 </div>
               </article>
@@ -1171,28 +1171,28 @@ onUnmounted(() => {
               <h2 class="uc-section-title">{{ isAdminUser ? '全站像素画管理' : '我的像素画' }}</h2>
               <div class="uc-article-tools">
                 <input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="user-center-page-uc-pixelquery-query" form="uc-search-form" v-model="uc.pixelQuery" class="uc-search" type="search" :aria-label="ucCopy.pixels" placeholder="搜索像素画">
-                <a class="primary-btn uc-icon-action" href="/pixel" @click.prevent="go('/pixel')">
+                <TsButtonLink variant="primary" class="primary-btn uc-icon-action" href="/pixel" @click.prevent="go('/pixel')">
                   <TsIcon name="palette" :size="17" />
                   <span>新建像素画</span>
-                </a>
-                <button class="ghost-btn uc-icon-action" type="button" :disabled="uc.pixelLoading" :aria-busy="uc.pixelLoading" @click="ucLoadPixelArtworks">
+                </TsButtonLink>
+                <TsButton variant="secondary" class="ghost-btn uc-icon-action" type="button" :disabled="uc.pixelLoading" :aria-busy="uc.pixelLoading" @click="ucLoadPixelArtworks">
                   <TsIcon name="refresh" :size="17" />
                   <span>刷新</span>
-                </button>
+                </TsButton>
               </div>
             </div>
             <LoadingSkeleton v-if="uc.pixelLoading" variant="pixel" :count="4" label="正在加载像素画列表" />
             <div v-else-if="uc.pixelError" class="uc-empty error" role="alert">{{ uc.pixelError }}</div>
             <div v-else-if="uc.pixelArtworks.length && !ucFilteredPixelArtworks.length" class="uc-empty">
-              <div class="ts-empty-title">{{ ucCopy.noMatches }}</div><div class="ts-empty-desc">{{ ucCopy.searchHint }}</div><button class="ghost-btn" type="button" @click="uc.pixelQuery = ''">{{ ucCopy.clearSearch }}</button>
+              <div class="ts-empty-title">{{ ucCopy.noMatches }}</div><div class="ts-empty-desc">{{ ucCopy.searchHint }}</div><TsButton variant="secondary" class="ghost-btn" type="button" @click="uc.pixelQuery = ''">{{ ucCopy.clearSearch }}</TsButton>
             </div>
             <div v-else-if="!ucFilteredPixelArtworks.length" class="uc-empty">
               <div class="ts-empty-title">还没有像素画</div>
               <div class="ts-empty-desc">从月光像素工坊开始新建作品，发布后会在这里管理。</div>
-              <a class="primary-btn uc-icon-action" href="/pixel" @click.prevent="go('/pixel')">
+              <TsButtonLink variant="primary" class="primary-btn uc-icon-action" href="/pixel" @click.prevent="go('/pixel')">
                 <TsIcon name="palette" :size="17" />
                 <span>去新建像素画</span>
-              </a>
+              </TsButtonLink>
             </div>
             <div v-else class="uc-pixel-grid">
               <article v-for="artwork in ucFilteredPixelArtworks" :key="artwork.id" class="uc-pixel-card" :aria-busy="uc.pixelDeleting === artwork.id">
@@ -1223,18 +1223,18 @@ onUnmounted(() => {
                   </div>
                 </div>
                 <div class="uc-article-actions uc-pixel-actions">
-                  <a data-ui="quiet" class="icon-btn uc-icon-action" :href="pixelArtworkPath(artwork)" @click.prevent="go(pixelArtworkPath(artwork))">
+                  <TsButtonLink variant="quiet" class="icon-btn uc-icon-action" :href="pixelArtworkPath(artwork)" @click.prevent="go(pixelArtworkPath(artwork))">
                     <TsIcon name="eye" :size="16" />
                     <span>查看</span>
-                  </a>
-                  <button data-ui="quiet" class="icon-btn uc-icon-action" type="button" @click="ucEditPixelArtwork(artwork)">
+                  </TsButtonLink>
+                  <TsButton variant="quiet" class="icon-btn uc-icon-action" type="button" @click="ucEditPixelArtwork(artwork)">
                     <TsIcon name="penLine" :size="16" />
                     <span>编辑</span>
-                  </button>
-                  <button class="danger-btn uc-icon-action" type="button" :disabled="uc.pixelDeleting === artwork.id" :aria-busy="uc.pixelDeleting === artwork.id" @click="ucDeletePixelArtwork(artwork)">
+                  </TsButton>
+                  <TsButton variant="danger" class="danger-btn uc-icon-action" type="button" :disabled="uc.pixelDeleting === artwork.id" :aria-busy="uc.pixelDeleting === artwork.id" @click="ucDeletePixelArtwork(artwork)">
                     <TsIcon name="trash" :size="16" />
                     <span :role="uc.pixelDeleting === artwork.id ? 'status' : undefined">{{ uc.pixelDeleting === artwork.id ? '删除中' : '删除' }}</span>
-                  </button>
+                  </TsButton>
                 </div>
               </article>
             </div>
@@ -1244,7 +1244,7 @@ onUnmounted(() => {
             <div class="panel-links" style="display:flex;flex-wrap:wrap;gap:16px;margin-bottom:24px"><RouterLink to="/privacy">{{ lang === 'zh' ? '隐私政策' : 'Privacy policy' }}</RouterLink><RouterLink to="/delete-account">{{ lang === 'zh' ? '申请注销账号' : 'Request account deletion' }}</RouterLink></div>
             <div class="uc-section-head">
               <h2 class="uc-section-title">{{ t.ucSecurity }}</h2>
-              <button type="button" class="ghost-btn" @click="go('/oauth/connections')">{{ lang === 'en' ? 'Authorized apps' : lang === 'ja' ? '連携アプリ' : '已授权应用' }}</button>
+              <TsButton variant="secondary" type="button" class="ghost-btn" @click="go('/oauth/connections')">{{ lang === 'en' ? 'Authorized apps' : lang === 'ja' ? '連携アプリ' : '已授权应用' }}</TsButton>
             </div>
             <div v-if="uc.passwordMsg" class="form-message" :class="uc.passwordMsgType">{{ uc.passwordMsg }}</div>
             <div class="uc-security-grid">
@@ -1254,10 +1254,10 @@ onUnmounted(() => {
                   <div class="form-group ui-field-group">
                     <label for="ucCurrentPassword">{{ t.ucCurrentPassword }}</label>
                     <input class="ui-field" id="ucCurrentPassword" name="current-password" v-model="uc.password.current" type="password" autocomplete="current-password" :placeholder="t.ucCurrentPasswordPh">
-                    <button data-ui="quiet" v-if="ucUser?.has_real_email" class="uc-password-reset-link" type="button" @click="go('/login?forgot=1&redirect=%2Fuser-center')">
+                    <TsButton variant="quiet" v-if="ucUser?.has_real_email" class="uc-password-reset-link" type="button" @click="go('/login?forgot=1&redirect=%2Fuser-center')">
                       <TsIcon name="mail" :size="14" />
                       <span>没有当前密码？使用邮箱验证</span>
-                    </button>
+                    </TsButton>
                   </div>
                   <div class="form-group ui-field-group">
                     <label for="ucNewPassword">{{ t.ucNewPassword }}</label>
@@ -1268,10 +1268,10 @@ onUnmounted(() => {
                     <input class="ui-field" id="ucConfirmNewPassword" name="confirm-password" v-model="uc.password.confirm" type="password" autocomplete="new-password" :placeholder="t.ucConfirmNewPasswordPh">
                   </div>
                   <div>
-                    <button class="primary-btn uc-icon-action" type="submit" :disabled="uc.passwordChanging" :aria-busy="uc.passwordChanging">
+                    <TsButton variant="primary" class="primary-btn uc-icon-action" type="submit" :disabled="uc.passwordChanging" :aria-busy="uc.passwordChanging">
                       <TsIcon name="lock" :size="17" />
                       <span>{{ t.ucChangePassword }}</span>
-                    </button>
+                    </TsButton>
                     <StatusLoader v-if="uc.passwordChanging" label="正在更新密码" compact />
                   </div>
                 </div>
@@ -1289,10 +1289,10 @@ onUnmounted(() => {
                     <p>{{ ucQQDescription }}</p>
                     <small v-if="ucQQBoundDate">绑定于 {{ ucQQBoundDate }}</small>
                     <div v-if="ucQQBound" class="uc-oauth-actions">
-                      <button v-if="!uc.qqUnlinkOpen" class="danger-btn uc-icon-action" type="button" @click="ucToggleQQUnlink">
+                      <TsButton variant="danger" v-if="!uc.qqUnlinkOpen" class="danger-btn uc-icon-action" type="button" @click="ucToggleQQUnlink">
                         <TsIcon name="x" :size="16" />
                         <span>解绑 QQ</span>
-                      </button>
+                      </TsButton>
                       <form v-else class="uc-oauth-unlink-form" autocomplete="on" :aria-busy="uc.qqUnlinking" @submit.prevent="ucUnlinkQQ">
                         <input type="hidden" name="username" :value="ucUser?.username" autocomplete="username">
                         <label for="ucQqUnlinkPassword">输入当前密码确认解绑</label>
@@ -1306,13 +1306,13 @@ onUnmounted(() => {
                           placeholder="当前密码"
                         >
                         <div class="uc-oauth-unlink-buttons">
-                          <button class="danger-btn uc-icon-action" type="submit" :disabled="uc.qqUnlinking">
+                          <TsButton variant="danger" class="danger-btn uc-icon-action" type="submit" :disabled="uc.qqUnlinking">
                             <TsIcon name="x" :size="16" />
                             <span>{{ uc.qqUnlinking ? '正在解绑' : '确认解绑' }}</span>
-                          </button>
-                          <button data-ui="quiet" class="icon-btn uc-icon-action" type="button" :disabled="uc.qqUnlinking" @click="ucToggleQQUnlink">
+                          </TsButton>
+                          <TsButton variant="quiet" class="icon-btn uc-icon-action" type="button" :disabled="uc.qqUnlinking" @click="ucToggleQQUnlink">
                             取消
-                          </button>
+                          </TsButton>
                         </div>
                       </form>
                     </div>
@@ -1326,15 +1326,15 @@ onUnmounted(() => {
                     <p>{{ ucGitHubAccount ? ucGitHubCopy.linked : ucGitHubCopy.hint }}</p>
                     <small v-if="ucGitHubAccount?.nickname">{{ ucGitHubAccount.nickname }}</small>
                     <div class="uc-oauth-actions">
-                      <button data-ui="quiet" v-if="!ucGitHubAccount" class="icon-btn uc-icon-action" type="button" :disabled="uc.githubStarting || uc.profileLoading" @click="ucBindGitHub"><TsIcon name="link" :size="16" /><span>{{ ucGitHubCopy.bind }}</span></button>
-                      <button v-else-if="!uc.githubUnlinkOpen" class="danger-btn uc-icon-action" type="button" @click="ucToggleGitHubUnlink"><TsIcon name="x" :size="16" /><span>{{ ucGitHubCopy.unlink }}</span></button>
+                      <TsButton variant="quiet" v-if="!ucGitHubAccount" class="icon-btn uc-icon-action" type="button" :disabled="uc.githubStarting || uc.profileLoading" @click="ucBindGitHub"><TsIcon name="link" :size="16" /><span>{{ ucGitHubCopy.bind }}</span></TsButton>
+                      <TsButton variant="danger" v-else-if="!uc.githubUnlinkOpen" class="danger-btn uc-icon-action" type="button" @click="ucToggleGitHubUnlink"><TsIcon name="x" :size="16" /><span>{{ ucGitHubCopy.unlink }}</span></TsButton>
                       <form v-else class="uc-oauth-unlink-form" :aria-busy="uc.githubUnlinking" @submit.prevent="ucUnlinkGitHub">
                         <input type="hidden" name="username" :value="ucUser?.username" autocomplete="username">
                         <label for="ucGitHubUnlinkPassword">{{ ucGitHubCopy.password }}</label>
                         <input id="ucGitHubUnlinkPassword" v-model="uc.githubPassword" name="current-password" type="password" required maxlength="128" autocomplete="current-password">
                         <div class="uc-oauth-unlink-buttons">
-                          <button class="danger-btn" type="submit" :disabled="uc.githubUnlinking">{{ ucGitHubCopy.confirm }}</button>
-                          <button data-ui="quiet" class="icon-btn" type="button" :disabled="uc.githubUnlinking" @click="ucToggleGitHubUnlink">{{ ucGitHubCopy.cancel }}</button>
+                          <TsButton variant="danger" class="danger-btn" type="submit" :disabled="uc.githubUnlinking">{{ ucGitHubCopy.confirm }}</TsButton>
+                          <TsButton variant="quiet" class="icon-btn" type="button" :disabled="uc.githubUnlinking" @click="ucToggleGitHubUnlink">{{ ucGitHubCopy.cancel }}</TsButton>
                         </div>
                       </form>
                     </div>
@@ -1348,15 +1348,15 @@ onUnmounted(() => {
                     <p>{{ ucGoogleAccount ? ucGoogleCopy.linked : ucGoogleCopy.hint }}</p>
                     <small v-if="ucGoogleAccount?.nickname">{{ ucGoogleAccount.nickname }}</small>
                     <div class="uc-oauth-actions">
-                      <button data-ui="quiet" v-if="!ucGoogleAccount" class="icon-btn uc-icon-action" type="button" :disabled="uc.googleStarting || uc.profileLoading" @click="ucBindGoogle"><TsIcon name="link" :size="16" /><span>{{ ucGoogleCopy.bind }}</span></button>
-                      <button v-else-if="!uc.googleUnlinkOpen" class="danger-btn uc-icon-action" type="button" @click="ucToggleGoogleUnlink"><TsIcon name="x" :size="16" /><span>{{ ucGoogleCopy.unlink }}</span></button>
+                      <TsButton variant="quiet" v-if="!ucGoogleAccount" class="icon-btn uc-icon-action" type="button" :disabled="uc.googleStarting || uc.profileLoading" @click="ucBindGoogle"><TsIcon name="link" :size="16" /><span>{{ ucGoogleCopy.bind }}</span></TsButton>
+                      <TsButton variant="danger" v-else-if="!uc.googleUnlinkOpen" class="danger-btn uc-icon-action" type="button" @click="ucToggleGoogleUnlink"><TsIcon name="x" :size="16" /><span>{{ ucGoogleCopy.unlink }}</span></TsButton>
                       <form v-else class="uc-oauth-unlink-form" :aria-busy="uc.googleUnlinking" @submit.prevent="ucUnlinkGoogle">
                         <input type="hidden" name="username" :value="ucUser?.username" autocomplete="username">
                         <label for="ucGoogleUnlinkPassword">{{ ucGoogleCopy.password }}</label>
                         <input id="ucGoogleUnlinkPassword" v-model="uc.googlePassword" name="current-password" type="password" required maxlength="128" autocomplete="current-password">
                         <div class="uc-oauth-unlink-buttons">
-                          <button class="danger-btn" type="submit" :disabled="uc.googleUnlinking">{{ ucGoogleCopy.confirm }}</button>
-                          <button data-ui="quiet" class="icon-btn" type="button" :disabled="uc.googleUnlinking" @click="ucToggleGoogleUnlink">{{ ucGoogleCopy.cancel }}</button>
+                          <TsButton variant="danger" class="danger-btn" type="submit" :disabled="uc.googleUnlinking">{{ ucGoogleCopy.confirm }}</TsButton>
+                          <TsButton variant="quiet" class="icon-btn" type="button" :disabled="uc.googleUnlinking" @click="ucToggleGoogleUnlink">{{ ucGoogleCopy.cancel }}</TsButton>
                         </div>
                       </form>
                     </div>
@@ -1366,10 +1366,10 @@ onUnmounted(() => {
                 <h3>{{ t.ucSecurityTip }}</h3>
                 <p>{{ t.ucSecurityTipText }}</p>
                 <div style="margin-top:1rem;">
-                  <button class="danger-btn uc-icon-action" type="button" @click="logout">
+                  <TsButton variant="danger" class="danger-btn uc-icon-action" type="button" @click="logout">
                     <TsIcon name="logOut" :size="17" />
                     <span>{{ t.ucExitLogin }}</span>
-                  </button>
+                  </TsButton>
                 </div>
               </aside>
             </div>
@@ -1385,12 +1385,12 @@ onUnmounted(() => {
               <p class="uc-growth-value">{{ ucGrowth.level.nextLevel ? `${ucGrowth.level.progressXp} / ${ucGrowth.level.requiredXp} ${ucCopy.xp}` : ucCopy.maxLevel }}</p>
             </template>
             <p v-else>{{ ucCopy.growthUnavailable }}</p>
-            <a class="ghost-btn uc-icon-action" href="/growth" @click.prevent="go('/growth')"><span>{{ ucCopy.growthOpen }}</span><TsIcon name="arrowRight" :size="16" /></a>
+            <TsButtonLink variant="secondary" class="ghost-btn uc-icon-action" href="/growth" @click.prevent="go('/growth')"><span>{{ ucCopy.growthOpen }}</span><TsIcon name="arrowRight" :size="16" /></TsButtonLink>
           </section>
           <section class="panel uc-support-card ui-panel">
             <h2><TsIcon name="shield" :size="19" />{{ ucCopy.security }}</h2>
             <dl class="uc-binding-status"><div><dt>{{ ucCopy.email }}</dt><dd>{{ ucUser?.has_real_email ? ucCopy.linked : ucCopy.unlinked }}</dd></div><div><dt>{{ ucCopy.qq }}</dt><dd>{{ ucQQBound ? ucCopy.linked : ucCopy.unlinked }}</dd></div></dl>
-            <button class="ghost-btn uc-icon-action" type="button" @click="ucOpenSecurity"><span>{{ ucCopy.securityOpen }}</span><TsIcon name="arrowRight" :size="16" /></button>
+            <TsButton variant="secondary" class="ghost-btn uc-icon-action" type="button" @click="ucOpenSecurity"><span>{{ ucCopy.securityOpen }}</span><TsIcon name="arrowRight" :size="16" /></TsButton>
           </section>
           <a class="panel uc-room-link" href="/room" @click.prevent="go('/room')"><TsIcon name="moonStar" :size="24" /><div><strong>{{ ucCopy.room }}</strong><p>{{ ucCopy.roomHint }}</p><span>{{ ucCopy.roomOpen }}<TsIcon name="arrowRight" :size="15" /></span></div></a>
         </aside>

@@ -472,9 +472,10 @@ describe('room chat end-chat wiring', () => {
         assert.match(panel, /chat\.confirmEndChat\(\)/);
         assert.match(panel, /chat\.closeEndChatDialog\(\)/);
         // All states remain visible in the centred overlay on short phone screens.
-        assert.match(panel, /v-if="endChat\.visible"/);
+        assert.match(panel, /<DialogRoot :open="endChat\.visible"/);
         assert.match(panel, /v-if="!diaryPreviewOpen"/);
-        assert.match(panel, /role="dialog"/);
+        assert.match(panel, /<DialogContent/);
+        assert.match(panel, /<DialogTitle/);
     });
 
     it('registers the diary panel with the room panel system', () => {
@@ -484,8 +485,9 @@ describe('room chat end-chat wiring', () => {
 
         // \u65e5\u8bb0 === 日记
         assert.match(panels, /\{ id: 'diaryPanel', label: '\\u65e5\\u8bb0', icon: 'book' \}/);
-        assert.match(panels, /diaryPanel: \{ top: .*right: .* \}/);
-        assert.match(panels, /diaryPanel: false,/);
+        assert.match(page, /<TabsTrigger[^>]*in room\.panels\.panelButtons/);
+        assert.match(panels, /mobileTool: null,/);
+        assert.match(panels, /desktopPanel: 'chatPanel'/);
         assert.match(page, /import RoomDiaryPanel from '\.\.\/components\/room\/RoomDiaryPanel\.vue';/);
         assert.match(page, /<RoomDiaryPanel[\s\S]*:diary="room\.diary"/);
         assert.match(state, /const diary = useRoomDiary\(\);/);

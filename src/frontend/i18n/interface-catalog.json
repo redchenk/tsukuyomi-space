@@ -1,4 +1,92 @@
 {
+  "收件箱筛选": {
+    "en": "Inbox filters",
+    "ja": "受信箱の絞り込み"
+  },
+  "外观与偏好": {
+    "en": "Appearance & preferences",
+    "ja": "表示と設定"
+  },
+  "账号绑定方式": {
+    "en": "Account linking method",
+    "ja": "アカウント連携方法"
+  },
+  "登录方式": {
+    "en": "Sign-in method",
+    "ja": "ログイン方法"
+  },
+  "附件范围": {
+    "en": "Attachment scope",
+    "ja": "添付ファイルの範囲"
+  },
+  "来信筛选": {
+    "en": "Filter letters",
+    "ja": "手紙の絞り込み"
+  },
+  "快捷插入": {
+    "en": "Quick insert",
+    "ja": "クイック挿入"
+  },
+  "二级标题": {
+    "en": "Heading 2",
+    "ja": "見出し 2"
+  },
+  "三级标题": {
+    "en": "Heading 3",
+    "ja": "見出し 3"
+  },
+  "加粗": {
+    "en": "Bold",
+    "ja": "太字"
+  },
+  "斜体": {
+    "en": "Italic",
+    "ja": "斜体"
+  },
+  "删除线": {
+    "en": "Strikethrough",
+    "ja": "取り消し線"
+  },
+  "高亮": {
+    "en": "Highlight",
+    "ja": "ハイライト"
+  },
+  "防剧透": {
+    "en": "Spoiler",
+    "ja": "ネタバレ防止"
+  },
+  "引用": {
+    "en": "Quote",
+    "ja": "引用"
+  },
+  "无序列表": {
+    "en": "Bullet list",
+    "ja": "箇条書き"
+  },
+  "有序列表": {
+    "en": "Ordered list",
+    "ja": "番号付きリスト"
+  },
+  "行内代码": {
+    "en": "Inline code",
+    "ja": "インラインコード"
+  },
+  "链接": {
+    "en": "Link",
+    "ja": "リンク"
+  },
+  "分隔线": {
+    "en": "Horizontal rule",
+    "ja": "区切り線"
+  },
+  "Markdown 工具栏": {
+    "en": "Markdown toolbar",
+    "ja": "Markdown ツールバー"
+  },
+  "调整编辑区和预览区宽度": {
+    "en": "Resize editor and preview",
+    "ja": "編集欄とプレビュー欄の幅を調整"
+  },
   "月白纸面与四季插画承托作品，宋体标出章节，黑体照顾每一行信息。": {
     "en": "Moon-white pages and seasonal illustrations frame each work. Serif headings mark chapters, and sans serif keeps details easy to read.",
     "ja": "月白の紙面と四季の挿絵が作品を彩ります。章には明朝体、案内や本文には読みやすいゴシック体を使います。"
@@ -27,9 +115,9 @@
     "en": "Each colour has a role for backgrounds, text, descriptions or actions. Change the season or theme to inspect its actual values.",
     "ja": "背景、本文、説明、操作にはそれぞれ専用の色があります。季節やテーマを切り替えると実際の色の値を確認できます。"
   },
-  "同一操作区只强调一个主动作。切换忙碌状态、输入长文字，或用 Tab 键查看焦点。": {
-    "en": "Each action group highlights one primary action. Try the busy state, enter long text or press Tab to check focus.",
-    "ja": "操作グループで強調する主操作は一つです。処理中の状態や長い入力、Tab キーでのフォーカスを試せます。"
+  "按 Tab 键查看焦点，进入筛选组后用方向键移动，按空格选中。切换语言、栏宽或忙碌状态，检查文字与按钮的排列。": {
+    "en": "Press Tab to follow focus. Within a filter group, use the arrow keys to move and Space to select. Try different languages, widths and busy states to check the layout.",
+    "ja": "Tab キーでフォーカスを確認できます。フィルター内では矢印キーで移動し、スペースキーで選択します。言語、列幅、処理中の状態を切り替えて、文字とボタンの配置を確認できます。"
   },
   "状态卡片": {
     "en": "Status cards",
@@ -1947,8 +2035,20 @@
     "en": "Explore what you can do",
     "ja": "できることを見る"
   },
+  "今天过得怎么样？": {
+    "en": "How was your day?",
+    "ja": "今日はどんな一日だった？"
+  },
+  "想和你聊聊天": {
+    "en": "Let’s talk",
+    "ja": "少し話したいな"
+  },
+  "给我一点鼓励": {
+    "en": "A little encouragement",
+    "ja": "ちょっと励ましてほしい"
+  },
   "角色加载失败：": {
-    "en": "Character failed to load:",
+    "en": "The character could not load. ",
     "ja": "キャラクターの読み込みに失敗："
   },
   "。文字聊天仍可使用；请重新进入房间重试。": {
@@ -9998,6 +10098,10 @@
   "跟随站点默认": {
     "en": "Use site default",
     "ja": "サイトの既定値を使用"
+  },
+  "跳至对话区": {
+    "en": "Skip to conversation",
+    "ja": "会話エリアへ移動"
   },
   "跳至 Wiki 正文": {
     "en": "Skip to Wiki content",

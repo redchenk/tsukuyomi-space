@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from './TsButton.vue';
 import { computed, onMounted, ref } from 'vue';
 import { replyCopy } from '../services/messageThreads.mjs';
 
@@ -45,8 +46,8 @@ async function submit() {
     <blockquote v-if="target.content" class="message-reply-quote">{{ target.content.slice(0, 100) }}{{ target.content.length > 100 ? '…' : '' }}</blockquote>
     <textarea ref="input" v-model="text" :class="variant === 'article' ? 'comment-input' : 'plaza-textarea plaza-reply-textarea'" maxlength="220" :aria-label="label" :placeholder="t.replyContentRequired"></textarea>
     <div :class="variant === 'article' ? 'comment-actions' : 'plaza-msg-footer'">
-      <button class="primary-btn" type="button" :disabled="submitting" :aria-busy="submitting" @click="submit">{{ t.publishReply }}</button>
-      <button class="ghost-btn" type="button" :disabled="submitting" @click="text = ''; emit('cancel')">{{ copy.cancel }}</button>
+      <TsButton variant="primary" class="primary-btn" type="button" :disabled="submitting" :aria-busy="submitting" @click="submit">{{ t.publishReply }}</TsButton>
+      <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="submitting" @click="text = ''; emit('cancel')">{{ copy.cancel }}</TsButton>
     </div>
     <StatusLoader v-if="submitting" :label="t.syncing" compact />
   </div>

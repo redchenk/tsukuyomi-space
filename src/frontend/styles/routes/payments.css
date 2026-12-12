@@ -19,7 +19,7 @@ body .page.payments-page .payment-wallet { display: grid; grid-template-columns:
 .payment-wallet-main { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .payment-balance { display: block; max-width: 100%; overflow-wrap: anywhere; margin-top: 14px; color: var(--ts-text-strong); font-size: clamp(32px, 5.6vw, 48px); font-weight: 500; line-height: 1.25; font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
 .payment-wallet-main p { margin: 14px 0 20px; }
-.payments-page .primary-btn, .payments-page .ghost-btn { display: inline-flex; gap: 7px; align-items: center; justify-content: center; min-height: 44px; max-width: 100%; text-align: center; white-space: normal; line-height: 1.6; }
+.payments-page .primary-btn, .payments-page .ghost-btn { display: inline-flex; gap: 7px; align-items: center; justify-content: center; max-width: 100%; text-align: center; }
 .payment-wallet-detail { display: grid; align-content: center; gap: 22px; margin: 0; padding-left: 32px; border-left: 1px solid var(--ts-border); }
 .payment-wallet-detail dt, .payment-price-grid dt { color: var(--ts-muted); font-size: 12px; line-height: 1.7; }
 .payment-wallet-detail dd, .payment-price-grid dd { margin: 6px 0 0; font-size: 22px; color: var(--ts-text-strong); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

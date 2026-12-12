@@ -608,7 +608,7 @@ test('phone pixel canvas paints with one finger without page scroll or pointer c
         const canvas = page.getByRole('img', { name: 'pixel canvas', exact: true });
         const brushButton = page.locator('.ps-tool-group .ps-tool').first();
         await expect(canvas).toBeVisible();
-        await expect(brushButton).toHaveClass(/active/);
+        await expect(brushButton).toHaveAttribute('aria-pressed', 'true');
         expect(await canvas.evaluate((element) => getComputedStyle(element).touchAction)).toBe('none');
         await canvas.evaluate((element) => {
             window.__pixelPointerTrace = [];

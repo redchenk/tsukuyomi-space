@@ -29,6 +29,8 @@ test('the notification dot follows new arrivals and successful inbox visits', as
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/gallery');
   await expect(dot).toBeVisible();
+  await expect(account).toHaveAccessibleName('账号菜单');
+  await expect(account).toHaveAccessibleDescription('有新通知');
   await expect(dot).toHaveCSS('animation-iteration-count', 'infinite');
   await expect(dot).toHaveCSS('animation-duration', '1.8s');
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -54,6 +56,8 @@ test('the notification dot follows new arrivals and successful inbox visits', as
   await page.locator('.notifications-actions .primary-btn').click();
   await expect(page.locator('.notification-card.unread').first()).toBeVisible();
   await expect(dot).toHaveCount(0);
+  await expect(account).toHaveAccessibleName('账号菜单');
+  await expect(account).toHaveAccessibleDescription('');
   await expect(otherDot).toHaveCount(0);
   await other.close();
   await page.goto('/gallery');

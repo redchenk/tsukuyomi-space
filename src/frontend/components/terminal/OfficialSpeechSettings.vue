@@ -1,4 +1,6 @@
 <script setup>
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import TsButton from '../TsButton.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 const props = defineProps({ request: { type: Function, required: true } });
 const config = ref(null), primary = ref(null), fish = ref(null), newKey = ref('');
@@ -51,18 +53,19 @@ onUnmounted(() => { controller.abort(); newKey.value = ''; });
     <p v-if="error" class="form-message error" role="alert">{{ error }}</p>
     <p v-if="notice" class="form-message success" role="status">{{ notice }}</p>
     <div class="speech-actions">
-      <button class="ghost-btn" type="button" :disabled="busy || checking" @click="load">重新读取配置</button>
-      <button class="ghost-btn" type="button" :disabled="busy || checking || !config" @click="check">{{ checking ? '检测中' : '检测音源' }}</button>
+      <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="busy || checking" @click="load">重新读取配置</TsButton>
+      <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="busy || checking || !config" @click="check">{{ checking ? '检测中' : '检测音源' }}</TsButton>
     </div>
     <p v-if="!config && busy" role="status">正在读取语音配置…</p>
     <template v-if="config">
-      <div class="speech-sources" aria-label="官方音源">
-        <button data-ui="choice" v-for="id in ['default','fish-audio']" :key="id" type="button" :aria-pressed="selected === id" :disabled="busy" @click="selected = id; notice = ''; error = ''">
+      <ToggleGroupRoot class="speech-sources" aria-label="官方音源" type="single" :model-value="selected"
+        @update:model-value="value => { if (value !== undefined) { selected = value; notice = ''; error = '' } }">
+        <ToggleGroupItem data-ui="choice" :value="id" v-for="id in ['default','fish-audio']" :key="id" :disabled="busy">
           <strong>{{ id === 'default' ? config.primary.protocol : 'Fish Audio' }}</strong>
           <span>{{ (id === 'default' ? config.primary.enabled : config.fish.enabled) ? '已启用' : '已关闭' }}</span>
           <small v-if="health">{{ (id === 'default' ? health.primary.online : health.fish.online) ? '算力在线' : '算力离线' }}</small>
-        </button>
-      </div>
+        </ToggleGroupItem>
+      </ToggleGroupRoot>
       <form @submit.prevent="save"><fieldset :disabled="busy || checking">
         <legend>{{ selected === 'default' ? '主音源' : 'Fish Audio' }}</legend>
         <label class="terminal-check"><input v-model="draft.enabled" type="checkbox" /> 启用此音源</label>
@@ -77,7 +80,7 @@ onUnmounted(() => { controller.abort(); newKey.value = ''; });
           <label>更换 Fish 密钥<input v-model="newKey" type="password" autocomplete="new-password" maxlength="512" placeholder="留空保留现有密钥" /></label>
           <small>{{ config.fish.hasKey ? '已配置密钥' : '尚未配置密钥' }}</small>
         </template>
-        <button class="primary-btn" type="submit" :disabled="busy || checking">保存音源设置</button>
+        <TsButton variant="primary" class="primary-btn" type="submit" :disabled="busy || checking">保存音源设置</TsButton>
       </fieldset></form>
     </template>
   </section>
@@ -85,8 +88,7 @@ onUnmounted(() => { controller.abort(); newKey.value = ''; });
 <style scoped>
 .speech-settings { min-width: 0; }
 .speech-actions,.speech-sources { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
-.speech-sources button { display: grid; gap: .25rem; flex: 1; min-width: 8rem; text-align: left; padding: .8rem 1rem; background: var(--ts-surface); color: inherit; border-radius: 12px; border: 1px solid var(--ts-border); cursor: pointer; }
-.speech-sources button[aria-pressed="true"] { border-color: var(--ts-accent); }
+.speech-sources button { display: grid; gap: .25rem; flex: 1; min-width: 8rem; text-align: left; cursor: pointer; }
 .speech-sources span,.speech-settings p,.speech-settings small { color: var(--ts-muted); font-size: .85rem; }
 .speech-settings fieldset { display: grid; gap: .85rem; min-width: 0; padding: 1rem; border-radius: 12px; border: 1px solid var(--ts-border); }
 .speech-settings legend { padding-inline: .35rem; }

@@ -1,4 +1,5 @@
 <script setup>
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { nameInitial } from '../utils/userName.mjs';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -294,18 +295,20 @@ watch(username, loadProfile, { immediate: true });
           <template v-if="profileArticles.length">
             <p v-if="limited" class="creator-scope">{{ tr('筛选、排序和主题分布仅涵盖本页展示的文章。', 'Filters, sorting and topics cover the articles shown on this page.', '絞り込み・並べ替え・テーマの集計対象はこのページの記事です。') }}</p>
             <div class="creator-filters">
-              <div class="creator-chips" role="group" :aria-label="tr('文章分类', 'Categories', 'カテゴリー')">
-                <TsFilterChip :selected="category === null" @click="category = null">{{ tr('全部', 'All', 'すべて') }}</TsFilterChip>
-                <TsFilterChip v-for="[key, count] in categories" :key="key" :selected="category === key" @click="category = key">{{ categoryLabel(key) }} {{ count }}</TsFilterChip>
-              </div>
+              <ToggleGroupRoot class="creator-chips" type="single" :aria-label="tr('文章分类', 'Categories', 'カテゴリー')"
+                :model-value="category ?? 0" @update:model-value="value => { if (value !== undefined) category = value === 0 ? null : value }">
+                <TsFilterChip :value="0">{{ tr('全部', 'All', 'すべて') }}</TsFilterChip>
+                <TsFilterChip v-for="[key, count] in categories" :key="key" :value="key">{{ categoryLabel(key) }} {{ count }}</TsFilterChip>
+              </ToggleGroupRoot>
               <div class="creator-tools">
                 <label class="creator-search shelf-field"><TsIcon name="search" :size="16" />
                   <input v-model="search" type="search" :aria-label="tr('搜索本页文章', 'Search articles on this page', 'このページの記事を検索')" :placeholder="tr('搜索标题或摘要', 'Search titles or summaries', 'タイトル・概要を検索')">
                 </label>
-                <div class="creator-sort" role="group" :aria-label="tr('文章排序', 'Sort articles', '並べ替え')">
-                  <TsButton size="sm" :variant="sort === 'latest' ? 'choice' : 'quiet'" :aria-pressed="sort === 'latest'" @click="sort = 'latest'">{{ tr('最新', 'Latest', '新着') }}</TsButton>
-                  <TsButton size="sm" :variant="sort === 'popular' ? 'choice' : 'quiet'" :aria-pressed="sort === 'popular'" @click="sort = 'popular'">{{ tr('热门', 'Popular', '人気') }}</TsButton>
-                </div>
+                <ToggleGroupRoot class="creator-sort" type="single" :aria-label="tr('文章排序', 'Sort articles', '並べ替え')"
+                  :model-value="sort" @update:model-value="value => { if (value) sort = value }">
+                  <TsFilterChip size="sm" value="latest">{{ tr('最新', 'Latest', '新着') }}</TsFilterChip>
+                  <TsFilterChip size="sm" value="popular">{{ tr('热门', 'Popular', '人気') }}</TsFilterChip>
+                </ToggleGroupRoot>
               </div>
             </div>
           </template>
@@ -332,13 +335,14 @@ watch(username, loadProfile, { immediate: true });
           </div>
         </section>
         <aside v-if="profileArticles.length" class="creator-rail">
-          <section class="creator-panel creator-side">
-            <h2>{{ limited ? tr('本页主题分布', 'Topics on this page', 'このページのテーマ') : tr('主题分布', 'Topics', 'テーマ分布') }}</h2>
-            <button v-for="[key, count] in categories" :key="key" data-ui-part="row" type="button" class="creator-topic" :aria-pressed="category === key" @click="category = category === key ? null : key">
+          <ToggleGroupRoot as="section" class="creator-panel creator-side" type="single" orientation="vertical"
+            aria-labelledby="creator-topics" :model-value="category" @update:model-value="category = $event ?? null">
+            <h2 id="creator-topics">{{ limited ? tr('本页主题分布', 'Topics on this page', 'このページのテーマ') : tr('主题分布', 'Topics', 'テーマ分布') }}</h2>
+            <ToggleGroupItem v-for="[key, count] in categories" :key="key" data-ui-part="row" class="creator-topic" :value="key">
               <span>{{ categoryLabel(key) }}</span><small>{{ formatNumber(count) }} · {{ Math.round(100 * count / profileArticles.length) }}%</small>
               <progress :value="count" :max="profileArticles.length" aria-hidden="true"></progress>
-            </button>
-          </section>
+            </ToggleGroupItem>
+          </ToggleGroupRoot>
           <section class="creator-panel creator-side">
             <h2>{{ tr('创作档案', 'Writing record', '創作記録') }}</h2>
             <dl class="creator-record">

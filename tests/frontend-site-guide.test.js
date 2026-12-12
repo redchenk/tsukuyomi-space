@@ -13,8 +13,8 @@ describe('global AI guide and visible user levels', () => {
         const guide = source('src/frontend/services/siteGuideLlm.js');
 
         assert.match(app, /<SitePet[^>]+@go="go"/);
-        assert.match(pet, /role="dialog"/);
-        assert.match(pet, /aria-modal="true"/);
+        assert.match(pet, /<DialogContent class="site-guide-dialog"/);
+        assert.match(pet, /<DialogTitle>/);
         assert.match(pet, /v-if="!llmStatus\.configured"/);
         assert.match(pet, /navigate\('\/room\/settings\?setup=1'\)/);
         assert.doesNotMatch(pet, /v-html/);

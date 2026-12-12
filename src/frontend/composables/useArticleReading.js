@@ -1,3 +1,4 @@
+import { useEventListener, useRafFn, useResizeObserver } from '@vueuse/core';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { createArticleNavigation } from '../utils/articleNavigation';
 
@@ -8,8 +9,6 @@ export function useArticleReading(contentRef, renderedContent) {
   const progress = ref(0);
   const plainText = ref('');
   const tocOpen = ref(false);
-  let frame = 0;
-  let resizeObserver;
   let alive = true;
   let nodes = [];
   let headingOffsets = [];
@@ -17,7 +16,6 @@ export function useArticleReading(contentRef, renderedContent) {
   const navigation = createArticleNavigation(() => contentRef.value?.closest('.article-reader'));
 
   function measure() {
-    frame = 0;
     const content = contentRef.value;
     if (!content) return;
     const box = content.getBoundingClientRect();
@@ -32,9 +30,7 @@ export function useArticleReading(contentRef, renderedContent) {
     activeHeading.value = nodes[index]?.id || '';
   }
 
-  function schedule() {
-    if (!frame) frame = requestAnimationFrame(measure);
-  }
+  const { resume: schedule } = useRafFn(measure, { immediate: false, once: true });
 
   function onLayoutChange() {
     layoutChanged = true;
@@ -44,7 +40,6 @@ export function useArticleReading(contentRef, renderedContent) {
   async function indexHeadings() {
     await nextTick();
     if (!alive) return;
-    resizeObserver?.disconnect();
     const content = contentRef.value;
     nodes = content ? [...content.querySelectorAll('h2, h3')] : [];
     headings.value = nodes.map((node, index) => {
@@ -53,7 +48,6 @@ export function useArticleReading(contentRef, renderedContent) {
       return { id: node.id, text: node.textContent.trim(), level: Number(node.tagName.slice(1)) };
     }).filter((heading) => heading.text);
     plainText.value = content?.textContent || '';
-    if (content) resizeObserver?.observe(content);
     onLayoutChange();
   }
 
@@ -67,20 +61,16 @@ export function useArticleReading(contentRef, renderedContent) {
     navigation.cancel();
     void indexHeadings();
   }, { flush: 'post' });
+  useResizeObserver(contentRef, onLayoutChange);
+  useEventListener(window, 'scroll', schedule, { passive: true });
+  useEventListener(window, 'resize', onLayoutChange, { passive: true });
   onMounted(() => {
     tocOpen.value = window.matchMedia('(min-width: 1100px)').matches;
-    resizeObserver = new ResizeObserver(onLayoutChange);
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', onLayoutChange, { passive: true });
     indexHeadings();
   });
   onBeforeUnmount(() => {
     alive = false;
     navigation.cancel();
-    if (frame) cancelAnimationFrame(frame);
-    resizeObserver?.disconnect();
-    window.removeEventListener('scroll', schedule);
-    window.removeEventListener('resize', onLayoutChange);
   });
   return { headings, activeHeading, progress, plainText, tocOpen, goToHeading, scrollToTarget: navigation.jump };
 }

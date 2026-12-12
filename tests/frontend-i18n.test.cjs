@@ -57,6 +57,12 @@ test('compiler preserves user bindings, form values, protocol identities and pro
  assert.match(result.code,/mode === '协议ID'/);assert.match(result.code,/user\['昵称'\]/);assert.match(result.code,/buildPrompt\('原始指令'\)/);
  assert.deepEqual(parse(result.code).errors,[]);
 });
+test('explicit translations keep their original key and parameter values', () => {
+ const source = `<template><span :title="$ui('{0}的日记', [author])">{{ $ui('{0}的日记', ['用户昵称']) }}</span></template>`;
+ const result = transformInterface(source, 'Diary.vue');
+ assert.equal(result.code, source);
+ assert.deepEqual(result.entries, ['{0}的日记']);
+});
 function runtime() {
  let code=fs.readFileSync('src/frontend/i18n/runtime.js','utf8').replace(/^import.*;\n/gm,'').replace(/export /g,'');
  code=code.replace(/import\('virtual:tsukuyomi-interface-(en|ja)'\)/g,(_,lang)=>`Promise.resolve({default:locales.${lang}})`);

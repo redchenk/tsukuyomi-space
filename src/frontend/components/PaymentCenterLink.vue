@@ -1,4 +1,5 @@
 <script setup>
+import TsButtonLink from './TsButtonLink.vue';
 import { computed } from 'vue';
 import { navigationCopy } from '../services/siteNavigation';
 import TsIcon from './TsIcon.vue';
@@ -8,11 +9,11 @@ const copy = computed(() => navigationCopy(props.lang));
 </script>
 
 <template>
-  <RouterLink data-ui="accent" class="payment-center-link" to="/payments" :aria-label="copy.payments + ' · ' + copy.topUp" :title="copy.descriptions.payments">
+  <TsButtonLink variant="accent" class="payment-center-link" to="/payments" :aria-label="copy.payments + ' · ' + copy.topUp" :title="copy.descriptions.payments">
     <TsIcon name="creditCard" :size="17" />
     <span class="payment-full-label">{{ copy.payments }}</span>
     <span class="payment-short-label">{{ copy.topUp }}</span>
-  </RouterLink>
+  </TsButtonLink>
 </template>
 
 <style scoped>

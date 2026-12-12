@@ -1,4 +1,5 @@
 <script setup>
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import KaguyaSourceArticle from '../components/KaguyaSourceArticle.vue';
 import TsIcon from '../components/TsIcon.vue';
@@ -155,17 +156,12 @@ onUnmounted(() => document.body.classList.remove('wiki-entry-open'));
             '--entry-image-position': activeImage?.imageLayout?.position || 'center center'
           }"
         >
-          <div v-if="imageVariants.length > 1" class="wiki-entry-image-variants" role="group" aria-label="辉夜形象切换">
-            <button data-ui-part="canvas"
-              v-for="variant in imageVariants"
-              :key="variant.id"
-              type="button"
-              :aria-pressed="activeImageVariantId === variant.id"
-              @click="activeImageVariantId = variant.id"
-            >
+          <ToggleGroupRoot v-if="imageVariants.length > 1" class="wiki-entry-image-variants" type="single" aria-label="辉夜形象切换"
+            :model-value="activeImageVariantId" @update:model-value="value => { if (value) activeImageVariantId = value }">
+            <ToggleGroupItem v-for="variant in imageVariants" :key="variant.id" :value="variant.id" data-ui="choice">
               {{ $ui(variant.label) }}
-            </button>
-          </div>
+            </ToggleGroupItem>
+          </ToggleGroupRoot>
           <div class="wiki-entry-image-frame">
             <img v-if="trustedWikiAssetPath(activeImage?.image)" :key="activeImage.image" :src="trustedWikiAssetPath(activeImage.image)" :alt="activeImage.imageAlt" decoding="async" data-image-bloom>
             <div v-else class="wiki-entry-image-placeholder" role="img" :aria-label="`${entry.title}图片预留位置`">

@@ -1,4 +1,6 @@
 <script setup>
+import TsButtonLink from '../components/TsButtonLink.vue';
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import TsButton from '../components/TsButton.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import TsIcon from '../components/TsIcon.vue';
@@ -75,8 +77,8 @@ onUnmounted(() => {
           <div class="download-app-identity"><img :src="appIcon" alt="" width="76" height="76" /><div><h2>{{ copy.app }}</h2><p>{{ copy.native }}</p></div></div>
           <div class="download-version"><strong>{{ release.tag }}</strong><span class="download-badge">{{ release.preview ? copy.preview : copy.stable }}</span></div>
           <p class="download-recommendation">{{ heroTarget ? `${copy.recommended} · ${heroTarget} · ${size(heroAsset.size)}` : copy.choose }}</p>
-          <a data-ui="primary" v-if="heroAsset" class="download-button" :href="heroAsset.href" rel="noopener noreferrer" referrerpolicy="no-referrer"><TsIcon name="download" :size="18" />{{ heroAction }}</a>
-          <a data-ui="primary" v-else class="download-button" href="#downloads"><TsIcon name="download" :size="18" />{{ copy.choose }}</a>
+          <TsButtonLink variant="primary" v-if="heroAsset" class="download-button" :href="heroAsset.href" rel="noopener noreferrer" referrerpolicy="no-referrer"><TsIcon name="download" :size="18" />{{ heroAction }}</TsButtonLink>
+          <TsButtonLink variant="primary" v-else class="download-button" href="#downloads"><TsIcon name="download" :size="18" />{{ copy.choose }}</TsButtonLink>
           <a class="download-other" href="#downloads">{{ copy.other }}</a>
         </div>
       </section>
@@ -84,10 +86,11 @@ onUnmounted(() => {
       <p class="download-beta-note"><RouterLink to="/apply">{{ lang === 'zh' ? '参与 Google Play 封闭测试 · 报名与加入教程' : 'Join the Google Play closed test · Apply and read the guide' }}</RouterLink></p>
       <section class="download-release-bar" :aria-label="copy.release">
         <div><span class="download-source">{{ sourceLabel }}</span><span>{{ copy.published }} {{ publishedDate }}</span></div>
-        <div v-if="catalog.stable && catalog.preview" class="download-channels" role="group" :aria-label="copy.release">
-          <TsButton variant="choice" type="button" :aria-pressed="!release.preview" @click="channel = 'stable'">{{ copy.stable }}</TsButton>
-          <TsButton variant="choice" type="button" :aria-pressed="release.preview" @click="channel = 'preview'">{{ copy.preview }}</TsButton>
-        </div>
+        <ToggleGroupRoot v-if="catalog.stable && catalog.preview" class="download-channels" :aria-label="copy.release" type="single" :model-value="release.preview ? 'preview' : 'stable'"
+          @update:model-value="value => { if (value !== undefined) channel = value }">
+          <ToggleGroupItem data-ui="choice" value="stable">{{ copy.stable }}</ToggleGroupItem>
+          <ToggleGroupItem data-ui="choice" value="preview">{{ copy.preview }}</ToggleGroupItem>
+        </ToggleGroupRoot>
         <div class="download-release-actions ui-actions"><a :href="release.url" target="_blank" rel="noopener noreferrer">{{ copy.versionNotes }}<TsIcon name="external" :size="14" /></a><TsButton type="button" :disabled="loading" @click="refresh(true)">{{ loading ? copy.checking : copy.check }}</TsButton></div>
       </section>
       <p v-if="failed" class="download-status" role="status">{{ source === 'verified' ? copy.checkFailed : copy.checkFailedCached }}</p>
@@ -100,7 +103,7 @@ onUnmounted(() => {
             <div class="download-platform-heading"><div class="download-device-icon"><TsIcon :name="platform.icon" :size="25" /></div><div><h3>{{ platform.name }}</h3><p>{{ platform.target }}</p></div><span v-if="platform.recommended" class="download-badge">{{ copy.recommended }}</span></div>
             <p class="download-platform-note">{{ platform.note }}</p>
             <div class="download-package-label"><span>{{ platform.format }}</span><span v-if="platform.asset">{{ size(platform.asset.size) }}</span></div>
-            <a data-ui="primary" v-if="platform.asset" class="download-button" :href="platform.asset.href" rel="noopener noreferrer" referrerpolicy="no-referrer"><TsIcon name="download" :size="17" />{{ platform.action }}</a>
+            <TsButtonLink variant="primary" v-if="platform.asset" class="download-button" :href="platform.asset.href" rel="noopener noreferrer" referrerpolicy="no-referrer"><TsIcon name="download" :size="17" />{{ platform.action }}</TsButtonLink>
             <p v-else class="download-status">{{ copy.unavailable }}</p>
             <div class="download-platform-resources">
               <a v-if="platform.key === 'ohos' && platform.asset" class="download-signing-guide" :href="platform.guideHref" target="_blank" rel="noopener noreferrer">{{ platform.guideAction }}<TsIcon name="external" :size="14" /></a>

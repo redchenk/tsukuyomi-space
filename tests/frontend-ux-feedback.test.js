@@ -93,18 +93,20 @@ test('plaza likes survive list hydration while pending and roll back on failure'
   assert.equal(c.plaza.messages[0].viewer_liked, false);
   assert.equal(c.pendingLikes.m, undefined);
 });
-test('search wraps with ArrowUp, keeps input focus, ignores IME and opens the selected result', async () => {
-  const c = { results: { value: [{ resultKey: 'page-a', path: '/a' }, { resultKey: 'article-b', path: '/articles/b' }] }, activeKey: { value: '' }, normalizedQuery: { value: 'test' }, nextTick: async () => {}, document: { getElementById: () => ({ scrollIntoView: () => {} }) }, navigate: (_, item) => { c.path = item.path; } };
-  c.activeIndex = { get value() { return c.results.value.findIndex(r => r.resultKey === c.activeKey.value); } };
-  c.activeId = { get value() { return 'site-result-' + c.activeIndex.value; } };
-  const api = functions('components/SiteSearch.vue', ['chooseResult', 'submitSearch'], c);
-  await api.chooseResult({ key: 'ArrowUp', isComposing: true });
-  assert.equal(c.activeKey.value, '');
-  await api.chooseResult({ key: 'ArrowUp', preventDefault() {} });
-  assert.equal(c.activeKey.value, 'article-b');
-  api.submitSearch({}); assert.equal(c.path, '/articles/b');
-  await api.chooseResult({ key: 'ArrowDown', preventDefault() {} });
-  assert.equal(c.activeKey.value, 'page-a');
+test('search submits the highlighted native link or falls back to the article search page', () => {
+  let selected;
+  const c = {
+    listbox: { value: { highlightedElement: { click() { selected = 'highlighted'; } } } },
+    dialog: { value: { querySelector() { return null; } } },
+    normalizedQuery: { value: 'test' }, allArticlesPath: { value: '/stage?q=test' },
+    navigate: (_, item) => { selected = item.path; }
+  };
+  const { submitSearch } = functions('components/SiteSearch.vue', ['submitSearch'], c);
+  submitSearch({});
+  assert.equal(selected, 'highlighted');
+  c.listbox.value.highlightedElement = null;
+  submitSearch({});
+  assert.equal(selected, '/stage?q=test');
 });
 test('chat follows new chunks at bottom but never moves a reader viewing history', () => {
   const node = { scrollHeight: 1000, clientHeight: 300, scrollTop: 700 };

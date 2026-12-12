@@ -62,3 +62,28 @@ test('Japanese navigation fits narrow screens and retains account actions', asyn
   expect(await page.locator('.site-header').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.locator('.header-account').click(); await expect(page.locator('#site-navigation a[href="/login"]')).toBeVisible();
 });
+
+test('search cycles through real links and lets an IME finish without navigating', async ({ page }) => {
+  await hub(page);
+  await page.keyboard.press('Control+k');
+  const dialog = page.locator('#site-search');
+  const input = dialog.getByRole('combobox');
+  const options = dialog.getByRole('option');
+  await expect(input).toBeFocused();
+  await expect(options.first()).toHaveAttribute('data-highlighted', '');
+  await input.press('ArrowUp');
+  await expect(options.last()).toHaveAttribute('data-highlighted', '');
+  await input.press('ArrowDown');
+  await expect(options.first()).toHaveAttribute('data-highlighted', '');
+  await input.evaluate(el => {
+    el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true }));
+    el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+  });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/hub$/);
+  const url = new URL(await options.first().getAttribute('href'), page.url()).href;
+  await input.press('Enter');
+  await expect(page).toHaveURL(url);
+  await expect(dialog).not.toBeVisible();
+});

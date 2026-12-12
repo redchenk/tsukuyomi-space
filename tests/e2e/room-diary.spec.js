@@ -43,14 +43,24 @@ for (const width of [1280, 390]) {
     expect(chatRequests[0].systemPrompt).not.toContain('蓝色的海');
     expect(chatRequests[0].systemPrompt).not.toContain('Aoi');
     expect(chatRequests[0].systemPrompt).toContain('你是月见八千代');
-    if (width <= 860) {
-      await page.locator('.room-tools-disclosure > summary').click();
-      await page.getByRole('button', { name: '结束聊天', exact: true }).click();
-    } else {
-      await page.locator('#endChatBtn').click();
+    async function askToEndChat() {
+      if (width <= 860) {
+        await page.locator('.room-tools-disclosure > summary').click();
+        await page.getByRole('button', { name: '结束聊天', exact: true }).click();
+      } else {
+        await page.locator('#endChatBtn').click();
+      }
     }
+    await askToEndChat();
     const dialog = page.getByRole('dialog', { name: '结束聊天', exact: true });
     await expect(dialog).toBeVisible();
+    const keepChatting = dialog.getByRole('button', { name: '继续聊天' });
+    await expect(keepChatting).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
+    expect(chatRequests).toHaveLength(1);
+    await askToEndChat();
+    await expect(keepChatting).toBeFocused();
     const box = await dialog.boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);

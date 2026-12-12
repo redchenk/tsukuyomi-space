@@ -1,4 +1,6 @@
 <script setup>
+import { ToolbarButton, ToolbarRoot } from 'reka-ui';
+import TsButton from './TsButton.vue';
 import { computed, nextTick, ref } from 'vue';
 import TsIcon from './TsIcon.vue';
 
@@ -52,16 +54,16 @@ async function submit() {
       <span class="plaza-char-count">{{ charCount }}</span>
     </div>
     <textarea id="plaza-message-input" ref="input" v-model="text" class="plaza-textarea" maxlength="300" :placeholder="t.composerPlaceholder" @keydown.ctrl.enter.prevent="submit" @keydown.meta.enter.prevent="submit"></textarea>
-    <div class="plaza-moods">
-      <button v-for="mood in moods" :key="mood.prefix" class="chip" type="button" :disabled="submitting" @click="insert(mood.prefix + ' ', { prefix: true })">
+    <ToolbarRoot class="plaza-moods" aria-label="快捷插入">
+      <ToolbarButton data-ui="choice" v-for="mood in moods" :key="mood.prefix" class="chip" type="button" :disabled="submitting" @click="insert(mood.prefix + ' ', { prefix: true })">
         {{ mood.label }}
-      </button>
-      <button class="chip" type="button" :disabled="submitting" @click="insert('#' + copy.topic + '#', { select: copy.topic.length, suffix: 1 })"><TsIcon name="message" :size="15" />{{ copy.topic }}</button>
-      <button class="chip" type="button" :disabled="submitting" @click="insert('@')"><TsIcon name="user" :size="15" />{{ copy.mention }}</button>
-    </div>
+      </ToolbarButton>
+      <ToolbarButton data-ui="choice" class="chip" type="button" :disabled="submitting" @click="insert('#' + copy.topic + '#', { select: copy.topic.length, suffix: 1 })"><TsIcon name="message" :size="15" />{{ copy.topic }}</ToolbarButton>
+      <ToolbarButton data-ui="choice" class="chip" type="button" :disabled="submitting" @click="insert('@')"><TsIcon name="user" :size="15" />{{ copy.mention }}</ToolbarButton>
+    </ToolbarRoot>
     <div class="plaza-composer-actions">
       <span class="plaza-char-count">{{ copy.hint }}</span>
-      <button class="primary-btn" type="button" :disabled="submitting || !text.trim()" :aria-busy="submitting" @click="submit"><TsIcon name="send" :size="16" />{{ t.publish }}</button>
+      <TsButton variant="primary" class="primary-btn" type="button" :disabled="submitting || !text.trim()" :aria-busy="submitting" @click="submit"><TsIcon name="send" :size="16" />{{ t.publish }}</TsButton>
     </div>
     <StatusLoader v-if="submitting" :label="t.syncing" compact />
   </div>

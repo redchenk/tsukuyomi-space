@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from '../TsButton.vue';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { uiText } from '../../i18n/runtime';
 
@@ -33,7 +34,7 @@ onUnmounted(() => { sequence++; controller?.abort(); });
       <form class="usage-filters" @submit.prevent="load">
         <label>统计天数<select v-model="days"><option value="7">7 天</option><option value="30">30 天</option><option value="90">90 天</option></select></label>
         <label>截至日期<input v-model="end" type="date" min="2000-01-01" :max="data?.today.date" /></label>
-        <button class="ghost-btn" type="submit" :disabled="loading">{{ loading ? '读取中…' : '查询' }}</button>
+        <TsButton variant="secondary" class="ghost-btn" type="submit" :disabled="loading">{{ loading ? '读取中…' : '查询' }}</TsButton>
       </form>
     </div>
     <p v-if="error" class="usage-error" role="alert">{{ error }}</p>
@@ -69,7 +70,6 @@ onUnmounted(() => { sequence++; controller?.abort(); });
 .usage-heading p, .usage-range { margin: 6px 0 0; font-size: .82rem; opacity: .75; }
 .usage-filters label { display: grid; gap: 5px; font-size: .8rem; }
 .usage-filters input, .usage-filters select { min-height: 40px; width: auto; max-width: 100%; padding: 7px 10px; border: 1px solid var(--ts-border); border-radius: 8px; color: inherit; background: var(--ts-surface); font: inherit; box-sizing: border-box; }
-.usage-filters button { min-height: 40px; }
 .usage-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .usage-card { display: grid; gap: 12px; padding: 18px; }
 .usage-card h4 { font-size: .9rem; }

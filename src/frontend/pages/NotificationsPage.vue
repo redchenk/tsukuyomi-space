@@ -1,4 +1,6 @@
 <script setup>
+import TsButtonLink from '../components/TsButtonLink.vue';
+import TsButton from '../components/TsButton.vue';
 import { nameInitial } from '../utils/userName.mjs';
 import { computed, onMounted, reactive } from 'vue';
 import { authFetch, authHeaders, noStoreUrl, parseResponse } from '../api/client';
@@ -203,11 +205,11 @@ onMounted(loadNotifications);
         </div>
         <div v-if="inbox.attempted && !inbox.access" class="notifications-actions ui-actions">
           <span v-if="inbox.initialized" class="notifications-count">{{ unreadLabel }}</span>
-          <button v-if="inbox.initialized" class="ghost-btn" type="button" :disabled="!inbox.unread || inbox.loading" @click="markAllRead">全部已读</button>
-          <button class="primary-btn" type="button" :disabled="inbox.loading" :aria-busy="inbox.loading" @click="loadNotifications()">
+          <TsButton variant="secondary" v-if="inbox.initialized" class="ghost-btn" type="button" :disabled="!inbox.unread || inbox.loading" @click="markAllRead">全部已读</TsButton>
+          <TsButton variant="primary" class="primary-btn" type="button" :disabled="inbox.loading" :aria-busy="inbox.loading" @click="loadNotifications()">
             <TsIcon name="refresh" :size="16" />
             {{ inbox.message ? $ui('重试') : $ui('刷新') }}
-          </button>
+          </TsButton>
         </div>
       </header>
 
@@ -215,8 +217,8 @@ onMounted(loadNotifications);
       <div v-else-if="inbox.access" class="notifications-empty ui-empty" role="status">
         <TsIcon name="mail" :size="28" />
         <h2>{{ inbox.access === 401 ? $ui('登录后查看站内信') : $ui('当前账号无法查看站内信') }}</h2>
-        <RouterLink v-if="inbox.access === 401" class="primary-btn" to="/login?redirect=/notifications">前往登录</RouterLink>
-        <RouterLink v-else class="ghost-btn" to="/hub">返回大厅</RouterLink>
+        <TsButtonLink variant="primary" v-if="inbox.access === 401" class="primary-btn" to="/login?redirect=/notifications">前往登录</TsButtonLink>
+        <TsButtonLink variant="secondary" v-else class="ghost-btn" to="/hub">返回大厅</TsButtonLink>
       </div>
       <div v-else-if="inbox.message" class="notifications-status error ui-empty" role="alert">
         <p>{{ inbox.message }}</p>
@@ -245,8 +247,8 @@ onMounted(loadNotifications);
             </div>
             <p>{{ notificationContent(item) }}</p>
             <div class="notification-tools">
-              <button v-if="item.link" class="primary-btn compact" type="button" @click="openNotification(item)">查看</button>
-              <button v-if="item.unread" class="ghost-btn compact" type="button" @click="markRead(item)">标为已读</button>
+              <TsButton variant="primary" v-if="item.link" class="primary-btn compact" type="button" @click="openNotification(item)">查看</TsButton>
+              <TsButton variant="secondary" v-if="item.unread" class="ghost-btn compact" type="button" @click="markRead(item)">标为已读</TsButton>
               <span v-else>已读</span>
             </div>
           </div>
@@ -260,7 +262,7 @@ onMounted(loadNotifications);
       >
         <span class="notifications-page-summary">{{ pageSummary }}</span>
         <div class="notifications-page-controls">
-          <button data-ui="secondary"
+          <TsButton variant="secondary"
             class="notifications-page-button notifications-page-nav"
             type="button"
             :disabled="inbox.page <= 1"
@@ -269,10 +271,10 @@ onMounted(loadNotifications);
           >
             <TsIcon name="arrowLeft" :size="16" />
             <span>{{ paginationCopy.previous }}</span>
-          </button>
+          </TsButton>
           <template v-for="item in paginationItems" :key="item">
             <span v-if="isPageGap(item)" class="notifications-page-gap" aria-hidden="true">...</span>
-            <button data-ui="secondary"
+            <TsButton variant="secondary"
               v-else
               class="notifications-page-button"
               :class="{ active: item === inbox.page }"
@@ -282,9 +284,9 @@ onMounted(loadNotifications);
               @click="changePage(item)"
             >
               {{ item }}
-            </button>
+            </TsButton>
           </template>
-          <button data-ui="secondary"
+          <TsButton variant="secondary"
             class="notifications-page-button notifications-page-nav"
             type="button"
             :disabled="inbox.page >= inbox.totalPages"
@@ -293,7 +295,7 @@ onMounted(loadNotifications);
           >
             <span>{{ paginationCopy.next }}</span>
             <TsIcon name="arrowRight" :size="16" />
-          </button>
+          </TsButton>
         </div>
       </nav>
     </section>

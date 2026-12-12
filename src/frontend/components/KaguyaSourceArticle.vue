@@ -29,21 +29,30 @@ const sourceMap = {
 const article = computed(() => localizeWikiSourceArticle(props.sourceKey === 'kaguya'
   ? parseKaguyaMediaWiki(sourceMap[props.sourceKey])
   : parseMediaWikiArticle(sourceMap[props.sourceKey] || '')));
+// The source may start with fields, before its first group heading.
+const profileGroups = computed(() => {
+  const groups = [];
+  for (const row of article.value.profileRows) {
+    if (row.group || !groups.length) groups.push({ title: row.group ? row.label : '', rows: [] });
+    if (!row.group) groups.at(-1).rows.push(row);
+  }
+  return groups;
+});
 const visibleSections = computed(() => article.value.sections.filter((section) => section.id !== 'source-notes'));
 </script>
 
 <template>
   <section id="source-profile" class="wiki-entry-section wiki-source-profile" tabindex="-1">
     <div class="wiki-entry-section-title"><span>00</span><h2>基本资料（源条目）</h2></div>
-    <dl>
-      <template v-for="row in article.profileRows" :key="`${row.label}-${row.valueHtml}`">
-        <div v-if="row.group" class="wiki-source-profile-group">{{ row.label }}</div>
-        <div v-else class="wiki-source-profile-row">
+    <template v-for="(group, index) in profileGroups" :key="index">
+      <h3 v-if="group.title" class="wiki-source-profile-group">{{ group.title }}</h3>
+      <dl v-if="group.rows.length">
+        <div v-for="row in group.rows" :key="`${row.label}-${row.valueHtml}`" class="wiki-source-profile-row">
           <dt>{{ row.label }}</dt>
           <dd v-html="row.valueHtml"></dd>
         </div>
-      </template>
-    </dl>
+      </dl>
+    </template>
   </section>
 
   <section

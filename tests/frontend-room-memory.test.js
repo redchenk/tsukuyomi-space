@@ -329,8 +329,9 @@ describe('room Live2D mobile quality parity', () => {
         assert.doesNotMatch(localBridge, /requestAnimationFrame\(flushLocalCubismFrame\)/);
         assert.match(bodyActuator, /const stageSettings = readModelStageSettings\(\);/);
         assert.match(bodyActuator, /lastContainer\?\.isConnected/);
-        assert.match(panels, /requestAnimationFrame\(applyPanelDrag\)/);
-        assert.match(panels, /style\.transform = `translate3d/);
+        // Utility panels are tabs now. Retired drag listeners must not run on every pointer movement.
+        assert.doesNotMatch(panels, /pointermove|requestAnimationFrame|roomPanelPositions/);
+        assert.match(source('src/frontend/pages/RoomPage.vue'), /<TabsRoot[^>]*:unmount-on-hide="false"/);
         assert.match(manager, /this\._models\.at\(i\)\?\.release\(\)/);
         assert.match(manager, /CubismRenderer\.staticRelease\(\)/);
         assert.match(glManager, /WEBGL_lose_context/);

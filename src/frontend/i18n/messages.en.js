@@ -35,7 +35,7 @@ export const en = {
   resetPasswordSubtitle: 'Verify your email, then set a new password', resetCodeSent: 'If the email is registered, a verification code will be sent to it.',
   resetPasswordFailed: 'Password reset failed', resetPasswordSuccess: 'Password reset. Signing you in...', resetAndLogin: 'Reset and sign in',
   resettingPassword: 'Resetting password', backToLogin: 'Back to sign in', passwordTooShort: 'Password must be at least 8 characters',
-  showPassword: 'Show password', hidePassword: 'Hide password', loginSubtitle: 'Welcome back. Sign in to your account.',
+  showPassword: 'Show password', hidePassword: 'Hide password', loginSubtitle: 'Use your password or a code sent to your email.',
   registerSubtitle: 'Create a new Tsukuyomi Space account', noAccount: 'New here?', haveAccount: 'Already have an account?',
   loginSuccess: 'Signed in. Redirecting...', registerSuccess: 'Account created. Redirecting...', codeSent: 'Code sent. Check your email.', passwordMismatch: 'The passwords do not match.',
   stageTitle: 'Main Stage', stageSubtitle: 'Blog articles', searchPlaceholder: 'Search articles...', newPost: 'New post', filterAll: 'All',

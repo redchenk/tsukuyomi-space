@@ -58,13 +58,24 @@ test('skip intro on a narrow screen waits only for Hub and returns to a usable e
 
 test('skip intro interrupts the playing departure film and reaches Hub', async ({ page }) => {
   await entry(page);
-  await page.locator('.access-enter').click();
-  await expect(page.locator('.access-page')).toHaveAttribute('data-nightfall', 'playing');
-  await expect(page.locator('.access-content')).toHaveAttribute('inert', '');
-  const skip = page.getByRole('button', { name: /跳过动画|スキップ|Skip intro/ });
-  await expect(skip).toBeEnabled();
   const nightfall = await page.locator('.access-nightfall').elementHandle();
-  await skip.click();
+  // Inspect the short-lived state at the real click, before Vue handles it.
+  await page.locator('.access-skip').evaluate(button => {
+    button.addEventListener('click', event => {
+      window.skipDuringFilm = {
+        trusted: event.isTrusted,
+        playing: button.closest('.access-page').dataset.nightfall,
+        locked: document.querySelector('.access-content').hasAttribute('inert'),
+        enabled: !button.disabled && button.getAttribute('aria-disabled') !== 'true'
+      };
+    }, { capture: true, once: true });
+  });
+  await page.locator('.access-enter').click();
+  await page.locator('.access-page[data-nightfall="playing"]')
+    .getByRole('button', { name: /跳过动画|スキップ|Skip intro/ }).click();
+  expect(await page.evaluate(() => window.skipDuringFilm)).toEqual({
+    trusted: true, playing: 'playing', locked: true, enabled: true
+  });
   await expect(page.locator('.access-gate')).toHaveCount(0);
   await expect(page).toHaveURL(/\/hub$/);
   await expect(page.locator('.hub h1')).toBeFocused();
@@ -264,6 +275,7 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       const observe = () => {
         const splash = document.getElementById('boot-splash');
         if (splash && getComputedStyle(splash).opacity === '1'
+          && getComputedStyle(splash).visibility === 'visible' && splash.getBoundingClientRect().height > 0
           && document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('#boot-splash')) {
           window.brandFrames.push(performance.now());
         }
@@ -274,7 +286,10 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     for (const reload of [false, true]) {
       if (reload) await page.reload({ waitUntil: 'domcontentloaded' });
       else await page.goto('/', { waitUntil: 'domcontentloaded' });
-      await expect(page.locator('#boot-splash')).toBeVisible();
+      // The driver may resume after the splash has already been dismissed.
+      await expect.poll(() => page.evaluate(() => window.brandFrames.length), {
+        message: 'The splash is fully visible above the entry'
+      }).toBeGreaterThan(0);
       if (!reload) await page.screenshot({ path: `output/access-transition/${test.info().project.name}-boot-${reducedMotion}.png` });
       await expect(page.locator('#boot-splash')).toHaveCount(0);
       const duration = await page.evaluate(() => window.brandFrames.at(-1) - window.brandFrames[0]);

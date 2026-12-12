@@ -10,6 +10,13 @@
 .text-link:hover { color: var(--accent-hover); text-decoration-color: currentColor; }
 :where(input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='color']), textarea, select) { padding: 11px 14px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-control); }
 :where(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
+/* A translated hint must not grow a one-row composer before the first keystroke. */
+textarea[rows="1"]:placeholder-shown,
+textarea[rows="1"]::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 :where(input, textarea, select):focus-visible { outline-offset: 2px; }
 :where(.form-group, .form-field) { display: grid; gap: 8px; margin-bottom: 18px; }
 :where(.form-group, .form-field) label { font-size: 14px; font-weight: 500; }
@@ -25,6 +32,8 @@
 :where(.tag, .badge) { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--accent); }
 :where(.empty-state, .status-message, .stage-status, .gallery-empty) { padding: 64px 24px; text-align: center; color: var(--muted); }
 .sr-only, .ts-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.ts-skip-link { position: fixed; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); z-index: 220; }
+.ts-skip-link:not(:focus) { clip-path: inset(50%); pointer-events: none; }
 .route-stage { position: relative; }
 .route-progress { position: fixed; inset: 0 0 auto; height: 2px; z-index: 200; background: var(--accent); transform-origin: left; animation: route-progress 2s var(--ease) both; }
 @keyframes route-progress { from { transform: scaleX(.1); } to { transform: scaleX(.92); } }
@@ -33,8 +42,6 @@
 .visit-popup-kicker { font-size: 13px; color: var(--accent); }
 .visit-popup-card h2 { margin: 12px 0 20px; font-family: var(--serif); }
 .visit-popup-card .primary-btn { margin-top: 24px; }
-[data-segmented], .ts-segmented { position: relative; isolation: isolate; }
-.segmented-indicator, .ts-segmented-indicator { position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none; background: var(--soft); border-radius: var(--r-pill); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }
 ::view-transition-group(site-header), ::view-transition-group(mobile-dock) { animation-duration: 0s; }
 @media (max-width: 1080px) { .content-shell { padding-bottom: calc(92px + env(safe-area-inset-bottom)); } }

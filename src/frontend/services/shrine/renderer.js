@@ -9,8 +9,10 @@ import { shrinePose } from './camera.js';
 
 const images = import.meta.glob('../../assets/access/shrine/materials/*.webp', { eager: true, import: 'default' });
 
-export async function createShrineRenderer(canvas, signal) {
-  const context = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true });
+// The offline frame renderer can still use a software context.
+export async function createShrineRenderer(canvas, signal, context = canvas.getContext('webgl2', {
+  alpha: false, antialias: false, depth: true
+})) {
   if (!context) throw new Error('WebGL2 unavailable');
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   // Empty pixels in the reflection target reveal the reflected sky.

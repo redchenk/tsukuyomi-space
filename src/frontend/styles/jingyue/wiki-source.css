@@ -11,7 +11,7 @@
 .wiki-source-profile-row { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 18px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 .wiki-source-profile-row dt { color: var(--muted); }
 .wiki-source-profile-row dd { margin: 0; overflow-wrap: anywhere; }
-.wiki-source-profile-group { font-weight: 600; font-size: 14px; padding: 18px 0; color: var(--accent); }
+.wiki-source-profile-group { margin: 0; font-weight: 600; font-size: 14px; padding: 18px 0; color: var(--accent-hover); }
 .wiki-source-content { display: flow-root; overflow-wrap: anywhere; }
 .wiki-source-content h3 { font: 600 23px var(--serif); margin: 28px 0 18px; }
 .wiki-source-content h4 { font-size: 18px; margin: 24px 0 16px; }
