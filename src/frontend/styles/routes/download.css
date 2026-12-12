@@ -16,9 +16,9 @@
   .download-app-identity h2 { font-family: var(--ts-font-serif); font-size: 23px; }
   .download-app-identity p { font-size: 12px; color: var(--ts-muted); margin-top: 7px; }
   .download-version { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 23px 0 12px; font-size: 16px; font-variant-numeric: tabular-nums; }
-  .download-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 6px; background: var(--ts-accent-soft); color: var(--ts-accent); font-size: 10px; font-weight: 600; line-height: 1.7; }
+  .download-badge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 6px; background: var(--ts-accent-soft); color: var(--accent-ink); font-size: 10px; font-weight: 600; line-height: 1.7; }
   .download-recommendation { min-height: 22px; font-size: 12px; color: var(--ts-muted); margin-bottom: 17px !important; }
-  .download-page .download-button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px; border: 1px solid transparent; border-radius: var(--ts-radius-button); background: var(--ts-accent); color: var(--on-accent); text-decoration: none; font-family: var(--ts-font-sans); font-size: 13px; font-weight: 600; line-height: 1.6; text-align: center; }
+  .download-page .download-button { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; text-align: center; }
   .download-button svg { flex-shrink: 0; }
   .download-page .download-button:hover { filter: brightness(.94); }
   .download-other { display: block; margin: 13px auto 0; text-align: center; color: var(--ts-muted); font-size: 12px; text-underline-offset: 4px; }
@@ -26,9 +26,8 @@
   .download-release-bar > div:first-child, .download-release-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
   .download-source { color: var(--ts-text); }
   .download-release-actions a { display: inline-flex; align-items: center; gap: 5px; color: var(--ts-accent); text-decoration: none; }
-  .download-release-actions button, .download-channels button { min-height: 36px; border: 1px solid var(--ts-border); background: var(--ts-surface); border-radius: var(--ts-radius-button); padding: 6px 12px; color: var(--ts-text); font-size: 12px; cursor: pointer; }
+  .download-release-actions button, .download-channels button { cursor: pointer; }
   .download-channels { display: flex; gap: 5px; }
-  .download-channels button[aria-pressed="true"] { border-color: var(--ts-accent); background: var(--ts-accent-soft); color: var(--ts-accent); }
   .download-release-actions button:disabled { opacity: .65; cursor: wait; }
   .download-page .download-status { margin: 12px 0; font-size: 12px; line-height: 1.8; color: var(--ts-muted); }
   .download-page .download-beta-note { margin-top: 12px; font-size: 12px; color: var(--ts-muted); }

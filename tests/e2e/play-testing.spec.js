@@ -5,6 +5,8 @@ async function open(page) {
   await expect(page.locator('#loadingOverlay')).toBeHidden();
   await expect(page.getByRole('heading',{name:'申请参与测试',exact:true})).toBeVisible();
   await expect(page.locator('#play-email')).toBeVisible();
+  await expect(page.locator('.apply-check a[href="#data-use"]')).toHaveCSS('text-decoration-line', 'underline');
+  await expect(page.locator('.apply-check a[href="/privacy"]')).toHaveCSS('text-decoration-line', 'underline');
 }
 async function fill(page,email) {
   await page.locator('#play-email').fill(email);

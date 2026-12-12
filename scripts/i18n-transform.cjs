@@ -54,6 +54,14 @@ function transformInterface(source, filename) {
     edits.push({ start, end, replacement });
     if (text) entries.add(text);
   };
+  // Explicit translations already own their argument list. Collect the key
+  // for catalog validation, leaving placeholders and user parameters intact.
+  const alreadyTranslated = (node, parents) => {
+    if (!parents.some(parent => parent.type === 'CallExpression' && /^(?:uiText|\$ui)$/.test(targetName(parent.callee)))) return false;
+    const call = parents[0];
+    if (call?.arguments?.[0] === node && node.type === 'StringLiteral' && humanText(node.value)) entries.add(node.value);
+    return true;
+  };
   const encodeLiteral = (node, code, fn) => {
     const value = literalSource(node);
     if (!value || !humanText(value.source)) return code.slice(node.start, node.end);
@@ -63,7 +71,7 @@ function transformInterface(source, filename) {
       const nested = [];
       walk(parameter, (child, parents) => {
         if (parents.some(parent => ['TemplateLiteral', 'StringLiteral'].includes(parent.type))) return;
-        if (isDataLiteral(child, parents)) return;
+        if (isDataLiteral(child, parents) || alreadyTranslated(child, parents)) return;
         const parent = parents[0];
         if (parent?.type === 'ObjectProperty' && parent.key === child) return;
         if (parent?.type === 'MemberExpression' && parent.property === child) return;
@@ -88,7 +96,7 @@ function transformInterface(source, filename) {
     catch (_) { return; }
     walk(ast, (node, parents) => {
       if (parents.some(parent => ['StringLiteral', 'TemplateLiteral'].includes(parent.type))) return;
-      if (isDataLiteral(node, parents)) return;
+      if (isDataLiteral(node, parents) || alreadyTranslated(node, parents)) return;
       // Do not turn a property name (or a data lookup key) into a function call.
       const parent = parents[0];
       if (parent?.type === 'ObjectProperty' && parent.key === node && !parent.computed) return;

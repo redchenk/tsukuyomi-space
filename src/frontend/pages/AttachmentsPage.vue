@@ -1,4 +1,8 @@
 <script setup>
+import { useUploadPicker } from '../composables/useUploadPicker';
+import TsButtonLink from '../components/TsButtonLink.vue';
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import TsButton from '../components/TsButton.vue';
 import UploadProgress from '../components/UploadProgress.vue';
 import { useUploadProgress } from '../composables/useUploadProgress';
 
@@ -9,7 +13,6 @@ import { uploadAttachment, ATTACHMENT_ACCEPT, hasUnlimitedAttachmentSize } from 
 
 const emit = defineEmits(['go']);
 const route = useRoute();
-const fileInput = ref(null);
 const session = ref(getSession());
 
 const state = reactive({
@@ -31,7 +34,7 @@ const state = reactive({
 
 const isAuthed = computed(() => Boolean(session.value));
 const canManageAllAssets = computed(() => Boolean(session.value?.admin || ['admin', 'super_admin'].includes(session.value?.user?.role)));
-const uploadAccept = ATTACHMENT_ACCEPT;
+const selectAsset = useUploadPicker('fileInput', ATTACHMENT_ACCEPT, uploadAsset);
 const unlimitedAttachmentSize = computed(() => hasUnlimitedAttachmentSize(session.value?.user?.role));
 const assetUpload = useUploadProgress();
 let uploadController = null;
@@ -141,8 +144,7 @@ async function cancelPendingUpload(upload) {
   } catch (error) { showMessage(error.message, 'error'); }
 }
 
-async function uploadAsset(event) {
-  const file = event.target.files?.[0];
+async function uploadAsset(file) {
   if (!file || state.uploading) return;
   state.uploading = true;
   state.message = '';
@@ -160,7 +162,6 @@ async function uploadAsset(event) {
   finally {
     uploadController = null;
     state.uploading = false;
-    if (fileInput.value) fileInput.value.value = '';
     await loadPendingUploads();
   }
 }
@@ -223,7 +224,7 @@ onBeforeUnmount(() => {
     <section v-if="!isAuthed" class="panel attachments-empty ui-panel">
       <h1 class="ui-page-title">附件库</h1>
       <p>登录后可以管理自己上传的图片附件。</p>
-      <button class="primary-btn" type="button" @click="go('/login')">去登录</button>
+      <TsButton variant="primary" class="primary-btn" type="button" @click="go('/login')">去登录</TsButton>
     </section>
 
     <template v-else>
@@ -234,11 +235,11 @@ onBeforeUnmount(() => {
           <p>{{ unlimitedAttachmentSize ? '管理图片、音视频与文档，支持复制 Markdown 或从编辑器插入。管理员上传不限制文件大小，支持自动重试和断点续传。' : '管理图片、音视频与文档，支持复制 Markdown 或从编辑器插入。单文件最大 100 MB，支持自动重试和断点续传。' }}</p>
         </div>
         <div class="attachments-actions">
-          <button class="ghost-btn" type="button" @click="go('/editor')">写文章</button>
-          <button class="primary-btn" type="button" :disabled="state.uploading" :aria-busy="state.uploading" @click="fileInput?.click()">
+          <TsButton variant="secondary" class="ghost-btn" type="button" @click="go('/editor')">写文章</TsButton>
+          <TsButton variant="primary" class="primary-btn" type="button" :disabled="state.uploading" :aria-busy="state.uploading" @click="selectAsset()">
             {{ state.uploading ? '上传中...' : '上传文件' }}
-          </button>
-          <input ref="fileInput" type="file" :accept="uploadAccept" hidden @change="uploadAsset">
+          </TsButton>
+          <input ref="fileInput" type="file" hidden>
         </div>
       </header>
 
@@ -248,7 +249,7 @@ onBeforeUnmount(() => {
         <p>未完成的上传会保留 24 小时。点击“上传文件”重新选择同一文件，即可校验后继续。</p>
         <div v-for="upload in state.pendingUploads" :key="upload.id" class="attachments-pending-row">
           <div class="attachments-pending-info"><strong>{{ upload.fileName }}</strong><span>已确认 {{ Math.floor(upload.received / upload.size * 100) }}%{{ upload.processing ? ' · 正在保存' : '' }}</span></div>
-          <button class="ghost-btn" type="button" :disabled="upload.processing" @click="cancelPendingUpload(upload)">取消上传</button>
+          <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="upload.processing" @click="cancelPendingUpload(upload)">取消上传</TsButton>
         </div>
       </section>
 
@@ -263,13 +264,14 @@ onBeforeUnmount(() => {
           <option value="document">文档</option>
           <option value="file">文件</option>
         </select>
-        <button class="ghost-btn" type="button" @click="loadAssets(1)">搜索</button>
-        <button class="ghost-btn" type="button" @click="resetFilters">重置</button>
+        <TsButton variant="secondary" class="ghost-btn" type="button" @click="loadAssets(1)">搜索</TsButton>
+        <TsButton variant="secondary" class="ghost-btn" type="button" @click="resetFilters">重置</TsButton>
         </div>
-        <div v-if="canManageAllAssets" class="attachments-scope-tools">
-          <button class="chip" type="button" :class="{ active: state.scope === 'mine' }" @click="state.scope = 'mine'; loadAssets(1)">我的附件</button>
-          <button class="chip" type="button" :class="{ active: state.scope === 'all' }" @click="state.scope = 'all'; loadAssets(1)">全部附件</button>
-        </div>
+        <ToggleGroupRoot v-if="canManageAllAssets" class="attachments-scope-tools" aria-label="附件范围" type="single" :model-value="state.scope"
+          @update:model-value="value => { if (value !== undefined) { state.scope = value; loadAssets(1) } }">
+          <ToggleGroupItem data-ui="choice" value="mine" class="chip" :class="{ active: state.scope === 'mine' }">我的附件</ToggleGroupItem>
+          <ToggleGroupItem data-ui="choice" value="all" class="chip" :class="{ active: state.scope === 'all' }">全部附件</ToggleGroupItem>
+        </ToggleGroupRoot>
       </section>
 
       <section class="panel attachments-upload-options ui-panel">
@@ -285,16 +287,16 @@ onBeforeUnmount(() => {
       <LoadingSkeleton v-if="state.loading" variant="gallery" :count="8" label="正在加载附件" />
       <section v-else-if="state.loadError" class="attachments-status ui-empty" role="alert">
         <p>{{ state.loadError }}</p>
-        <button class="ghost-btn" type="button" @click="loadAssets(state.requestedPage, state.appliedSearch)">重试</button>
+        <TsButton variant="secondary" class="ghost-btn" type="button" @click="loadAssets(state.requestedPage, state.appliedSearch)">重试</TsButton>
       </section>
       <section v-else-if="!state.assets.length" class="panel attachments-empty ui-panel ui-empty" role="status">
         <template v-if="state.appliedSearch || state.type !== 'all'">
           <h2>没有匹配的附件</h2>
-          <button class="ghost-btn" type="button" @click="resetFilters">清除筛选</button>
+          <TsButton variant="secondary" class="ghost-btn" type="button" @click="resetFilters">清除筛选</TsButton>
         </template>
         <template v-else>
           <h2>还没有附件</h2>
-          <button class="primary-btn" type="button" :disabled="state.uploading" @click="fileInput?.click()">上传文件</button>
+          <TsButton variant="primary" class="primary-btn" type="button" :disabled="state.uploading" @click="selectAsset()">上传文件</TsButton>
         </template>
       </section>
       <section v-else class="attachments-grid">
@@ -320,17 +322,17 @@ onBeforeUnmount(() => {
             <code>{{ asset.storage_key }}</code>
           </div>
           <div class="attachments-card-actions">
-            <button class="ghost-btn" type="button" @click="copyMarkdown(asset)">复制 Markdown</button>
-            <a class="ghost-btn" :href="assetUrl(asset)" target="_blank" rel="noopener noreferrer">打开</a>
-            <button class="danger-btn" type="button" @click="deleteAsset(asset)">删除</button>
+            <TsButton variant="secondary" class="ghost-btn" type="button" @click="copyMarkdown(asset)">复制 Markdown</TsButton>
+            <TsButtonLink variant="secondary" class="ghost-btn" :href="assetUrl(asset)" target="_blank" rel="noopener noreferrer">打开</TsButtonLink>
+            <TsButton variant="danger" class="danger-btn" type="button" @click="deleteAsset(asset)">删除</TsButton>
           </div>
         </article>
       </section>
 
       <div v-if="state.totalPages > 1" class="attachments-pager">
-        <button class="ghost-btn" type="button" :disabled="state.page <= 1" @click="loadAssets(state.page - 1, state.appliedSearch)">上一页</button>
+        <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="state.page <= 1" @click="loadAssets(state.page - 1, state.appliedSearch)">上一页</TsButton>
         <span>{{ state.page }} / {{ state.totalPages || 1 }}</span>
-        <button class="ghost-btn" type="button" :disabled="state.page >= state.totalPages" @click="loadAssets(state.page + 1, state.appliedSearch)">下一页</button>
+        <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="state.page >= state.totalPages" @click="loadAssets(state.page + 1, state.appliedSearch)">下一页</TsButton>
       </div>
     </template>
   </main>

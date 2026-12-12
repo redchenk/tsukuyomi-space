@@ -3,6 +3,7 @@ const { it, describe } = require('node:test');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const vue = require('vue');
+const { useDebounceFn } = require('@vueuse/core');
 const source = file => fs.readFileSync(file, 'utf8');
 const strip = code => code.replace(/^import .*?;\s*$/gm, '').replace(/^export /gm, '');
 const deferred = () => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
@@ -84,7 +85,7 @@ function page(overrides = {}) {
         setTimeout: fn => { const id = Symbol(); timers.set(id, fn); return id; }, clearTimeout: id => timers.delete(id),
         onMounted: () => {}, onUnmounted: () => {}, onActivated: () => {}, onDeactivated: () => {}, useContentTranslationRefresh: () => {},
         defineProps: () => ({ lang: 'zh', t: { plazaLoadFailed: '无法读取留言', refresh: '刷新' } }), defineEmits: () => () => {},
-        useMediaQuery: () => vue.ref(false),
+        useCompactLayout: () => vue.ref(false), useMediaQuery: () => vue.ref(false), useDebounceFn,
         useRoute: () => route, useRouter: () => ({ replace: options => { location.hash = options.hash || ''; route.hash = location.hash; return Promise.resolve(); } }),
         getSession: () => currentSession, loadCurrentSession: () => new Promise(() => {}),
         useUserLevels: () => ({ hydrateUserLevels: () => new Promise(() => {}), userLevel: () => null }),
@@ -100,9 +101,8 @@ function page(overrides = {}) {
         ...overrides };
     const script = source('src/frontend/pages/PlazaPage.vue').match(/<script setup>([\s\S]*?)<\/script>/)[1];
     vm.runInNewContext(`${strip(source('src/frontend/services/messageThreads.mjs'))}\n${strip(script)}\nplazaMounted = true;
-        globalThis.api = { plaza, session, refreshPlaza, loadPlazaMessages, fetchPlazaReplies, plazaToggleReplies, plazaSyncPageWithHash, plazaReplyTarget };`, context);
-    return { ...context.api, calls, location, route, account: value => { currentSession = value; context.api.session.value = value; },
-        runTimers: async () => { const scheduled = [...timers.values()]; timers.clear(); await Promise.all(scheduled.map(fn => fn())); } };
+        globalThis.api = { plaza, reloadPlaza, session, refreshPlaza, loadPlazaMessages, fetchPlazaReplies, plazaToggleReplies, plazaSyncPageWithHash, plazaReplyTarget };`, context);
+    return { ...context.api, calls, location, route, account: value => { currentSession = value; context.api.session.value = value; } };
 }
 
 describe('Plaza progressive loading', () => {
@@ -124,7 +124,9 @@ describe('Plaza progressive loading', () => {
         p.plaza.query = 'new search'; await vue.nextTick();
         old.resolve(payload(1)); await pending;
         assert.equal(p.plaza.messages.length, 0);
-        await p.runTimers();
+        assert.equal(p.reloadPlaza.isPending.value, true);
+        p.reloadPlaza.flush();
+        await new Promise(setImmediate);
         assert.equal(p.plaza.messages[0].id, 2);
         assert.equal(p.plaza.loading, false);
     });

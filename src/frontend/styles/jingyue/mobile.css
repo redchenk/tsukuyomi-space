@@ -16,7 +16,10 @@
 .ts-sheet-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 24px 24px 12px; }
 .ts-sheet-head h2 { font: 600 24px/1.4 var(--serif); }
 .ts-sheet-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 8px 24px 24px; }
-.sheet-handle, .explore-mobile, .mini-player, .journal-sort-button, .article-reading-tools { display: none; }
+/* VueUse pointer swipe defaults to pan-y. These vertical handles own the
+   gesture; scrolling remains native everywhere else in each sheet. */
+.sheet-handle, .room-sheet-handle, .ps-sheet-grip { touch-action: none !important; }
+.sheet-handle, .explore-mobile, .mini-player, .article-reading-tools { display: none; }
 .sheet-options { display: grid; gap: 4px; }
 .sheet-options button { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 8px 16px; text-align: left; border-radius: 14px; }
 .sheet-options [aria-pressed='true'] { background: var(--soft); color: var(--accent); }
@@ -42,8 +45,8 @@
   .mobile-dock, .article-reading-tools, .mini-player { left: max(12px, var(--safe-l)); right: max(12px, var(--safe-r)); margin-inline: auto; width: min(440px, calc(100% - 24px - var(--safe-l) - var(--safe-r))); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(16px); border: 0; box-shadow: 0 6px 28px color-mix(in srgb, var(--ink) 14%, transparent); }
   .mobile-dock { bottom: calc(var(--dock-gap) + var(--safe-b)); height: var(--dock-h); padding: 6px; gap: 0; transform: none; border-radius: 24px; transition: transform 240ms var(--ease); }
   .mobile-dock.is-hidden:not(:focus-within) { transform: translateY(calc(100% + var(--dock-gap) + var(--safe-b) + 12px)); }
-  .mobile-dock > :is(a, button) { z-index: 1; height: 52px; min-height: 52px; padding: 3px 0; gap: 1px; border: 0; background: transparent; font-size: 12px; font-weight: 600; color: var(--muted); }
-  .mobile-dock :is([aria-current='page'], [aria-expanded='true']) { color: var(--accent); border: 0; font-weight: 600; }
+  .mobile-dock > :is(a, button) { z-index: 1; height: 52px; min-height: 52px; padding: 3px 0; gap: 1px; border: 0; background: transparent; font-size: 12px; font-weight: 600; color: var(--control-muted); }
+  .mobile-dock :is([aria-current='page'], [aria-expanded='true']) { color: var(--accent-ink); border: 0; font-weight: 600; }
   .dock-indicator { position: absolute; top: 6px; left: 6px; width: calc((100% - 12px) / var(--dock-count)); height: 52px; border-radius: 18px; background: color-mix(in srgb, var(--accent) 10%, transparent); transform: translateX(calc(var(--dock-index, 0) * 100%)); transition: transform 320ms var(--ease-sheet); pointer-events: none; }
   .mobile-dock .dock-room > .dock-icon { background: none; }
   .dock-avatar { width: 28px; height: 28px; object-fit: cover; object-position: 50% 20%; border-radius: 50%; }
@@ -111,7 +114,6 @@
   .journal-tabs { gap: 4px; width: 100%; scroll-padding-inline: 8px; scrollbar-width: none; }
   .journal-tabs button { min-width: var(--tap); min-height: 48px; padding-inline: 12px; white-space: nowrap; }
   .journal-tools { width: 100%; justify-content: space-between; min-width: 0; }
-  .journal-tools select { display: none; }
   .journal-sort-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap); padding-inline: 8px; font-size: 14px; white-space: nowrap; }
   .journal-search { flex: 1; min-width: 0; }
   .journal-search input { width: 100%; min-width: 0; }
@@ -132,6 +134,10 @@
   .ts-sheet .plaza-textarea { min-height: 140px; max-height: 30dvh; }
   .ts-sheet .plaza-composer-actions { position: sticky; bottom: 0; background: var(--surface); padding-top: 12px; }
   .room-conversation-surface { --sheet-top: min(52%, calc(100% - 260px)); top: var(--sheet-top); transition: top 320ms var(--ease-sheet); contain: layout; }
+  /* Reserve space for wrapped welcome actions until a conversation starts. */
+  .room-conversation-surface[data-detent='peek']:has(.room-chat-welcome) {
+    --sheet-top: max(124px, min(50%, calc(100% - 358px)));
+  }
   .room-conversation-surface[data-detent='half'] { --sheet-top: min(30%, calc(100% - 300px)); }
   .room-conversation-surface[data-detent='full'] { --sheet-top: max(68px, calc(var(--safe-t) + 56px)); }
   .room-conversation-surface.is-resizing, .is-keyboard-open .room-conversation-surface { transition: none; }

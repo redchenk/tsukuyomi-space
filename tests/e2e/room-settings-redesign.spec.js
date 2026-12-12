@@ -102,7 +102,7 @@ test(`all Room settings categories fit the mobile ${theme} layout`, async ({ pag
     await expect(drawer.locator('[data-modal-close]')).toBeInViewport();
     await drawer.locator('[data-modal-close]').click();
     await expect(page.getByRole('button', { name: '打开音乐', exact: true })).toBeFocused();
-    await expect(page.locator('.settings-savebar .primary-btn')).toHaveCSS('border-radius', '999px');
+    await expect(page.locator('.settings-savebar').getByRole('button', { name: '保存修改', exact: true })).toHaveCSS('border-radius', '8px');
 });
 }
 

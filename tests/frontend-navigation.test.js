@@ -106,10 +106,10 @@ describe('dynamic article categories', () => {
 });
 
 describe('mobile keyboard viewport', () => {
-    const context = {};
+    const context = { createSharedComposable: require('@vueuse/core').createSharedComposable };
     const code = fs.readFileSync(path.join(projectRoot, 'src/frontend/composables/useMobileKeyboard.js'), 'utf8')
-        .replace(/^import .*;\r?\n/m, '')
-        .replace(/export function /g, 'function ')
+        .replace(/^import .*;\r?\n/gm, '')
+        .replace(/^export /gm, '')
         .concat('\nglobalThis.readViewport = readKeyboardViewport;');
     vm.runInNewContext(code, context);
     const read = (overrides) => context.readViewport({ height: 844, viewportHeight: 844, mobile: true, editable: true, ...overrides });
@@ -197,10 +197,10 @@ describe('frontend navigation routes', () => {
 
     it('switches between Chinese and Japanese and supports a forced English build', () => {
         const app = source('src/frontend/App.vue');
-        const shell = source('src/frontend/layouts/AppShell.vue');
+        const shell = source('src/frontend/components/SiteNavigationSheet.vue');
         const messages = source('src/frontend/i18n/messages.js');
         const i18nModule = source('src/frontend/i18n/index.js');
-        const icons = source('src/frontend/components/TsIcon.vue');
+        const icons = source('src/frontend/components/uiIcons.mjs');
         const seo = source('src/frontend/utils/seo.js');
         const client = source('src/frontend/api/client.js');
         const runtimeInterface = source('src/frontend/i18n/runtime.js');
@@ -225,7 +225,7 @@ describe('frontend navigation routes', () => {
         assert.match(i18nModule, /export function alternateLanguage/);
         assert.match(messages, /switchToJapanese: '切换为日语'/);
         assert.match(messages, /switchToChinese: '中国語に切り替え'/);
-        assert.match(icons, /languages:\s*\[/);
+        assert.match(icons, /languages: Languages\b/);
         assert.match(seo, /documentLanguage\(localStorage\.getItem\('lang'\)\)/);
         assert.doesNotMatch(seo, /document\.documentElement\.lang = 'zh-CN'/);
         assert.equal(packageJson.scripts['build:web:overseas'], 'vite build --mode overseas --config vite.frontend.config.js');
@@ -282,7 +282,7 @@ describe('frontend navigation routes', () => {
 
     it('links the story section to Stage and individual previews to their article', () => {
         const hub = source('src/frontend/pages/HubPage.vue');
-        assert.match(hub, /<RouterLink to="\/stage" class="ghost-btn">/);
+        assert.match(hub, /<TsButtonLink variant="secondary" to="\/stage" class="ghost-btn">/);
         assert.match(hub, /class="featured-story" :to="articlePath\(featured\)"/);
         assert.match(hub, /const articlePath = article => article\?\.id \?/);
     });
@@ -408,11 +408,11 @@ describe('frontend navigation routes', () => {
 
     it('links the existing Agent OS app from the side navigation with a Lucide icon', () => {
         const shell = source('src/frontend/layouts/AppShell.vue');
-        const icons = source('src/frontend/components/TsIcon.vue');
+        const icons = source('src/frontend/components/uiIcons.mjs');
 
         assert.match(shell, /path: '\/agent-os'.+icon: 'bot'.+spa: false/);
-        assert.match(icons, /bot:\s*\[/);
-        assert.match(icons, /M12 8V4H8/);
+        assert.match(icons, /bot: Bot\b/);
+        assert.match(icons, /from '@lucide\/vue'/);
     });
 
     it('loads the Kaguya game only on its isolated public route', () => {
@@ -527,6 +527,9 @@ describe('frontend navigation routes', () => {
         assert.match(arena, /@update:model-value="chooseColor"/);
         assert.doesNotMatch(chooseColor, /addCustomColor|customColors\.value\s*=/);
         assert.match(picker, /type="color"[\s\S]*@input="emit\('update:modelValue'/);
+        assert.match(picker, /<ColorAreaRoot\b[\s\S]*?x-channel="saturation" y-channel="brightness"/);
+        assert.match(picker, /<SliderRoot\b/);
+        assert.doesNotMatch(picker, /@pointer(?:down|move|up)|setPointerCapture|@keydown|\.getBoundingClientRect\(/);
         assert.match(pixelApi, /const MAX_PALETTE_COLORS = 64/);
     });
 
@@ -564,7 +567,7 @@ describe('frontend navigation routes', () => {
             assert.match(page, /class="[^"]*like-btn[^"]*"/);
             assert.match(page, /<LikeButton[\s\S]*?:pressed=/);
         }
-        assert.match(likeButton, /:aria-pressed="pressed"/);
+        assert.match(likeButton, /<Toggle[^>]+:model-value="pressed"/);
         assert.match(likeButton, /fill: currentColor; color: var\(--danger\)/);
         assert.doesNotMatch(`${arena}\n${article}\n${plaza}`, /localStorage\.(?:getItem|setItem)\(`(?:pixel_art_)?liked_/);
         assert.match(arena, /Boolean\(artwork\?\.viewer_liked\)/);
@@ -651,7 +654,8 @@ describe('platform material surfaces', () => {
         const shell = source('src/frontend/layouts/AppShell.vue');
         const sheet = source('src/frontend/components/MobileSheet.vue');
         const modal = source('src/frontend/composables/useModalDialog.js');
-        assert.match(shell, /<MobileSheet :open="navOpen"/);
+        assert.match(shell, /<SiteNavigationSheet v-if="navOpen"/);
+        assert.match(source('src/frontend/components/SiteNavigationSheet.vue'), /<MobileSheet open id="site-navigation"/);
         assert.match(sheet, /<dialog ref="dialog"/);
         assert.match(modal, /dialog.value.showModal\(\)/);
         assert.match(modal, /previousFocus.focus\(\{ preventScroll: true \}\)/);

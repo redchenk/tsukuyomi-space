@@ -70,7 +70,9 @@
     "url": "https://github.com/redchenk/tsukuyomi-space.git"
   },
   "dependencies": {
+    "@lucide/vue": "1.90.0",
     "@vitejs/plugin-vue": "^6.0.6",
+    "@vueuse/core": "14.4.0",
     "@zilliz/milvus2-sdk-node": "^3.0.3",
     "alipay-sdk": "4.14.0",
     "animejs": "^4.5.0",
@@ -97,6 +99,7 @@
     "nodemailer": "^9.1.1",
     "postal-mime": "^2.7.5",
     "redis": "^5.12.1",
+    "reka-ui": "2.12.0",
     "sanitize-html": "^2.17.6",
     "three": "0.186.1",
     "vite": "^8.0.5",

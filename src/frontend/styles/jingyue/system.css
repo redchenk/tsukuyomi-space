@@ -18,13 +18,14 @@
   --ui-transition-time: var(--fast);
 }
 @layer components {
-  /* Compact actions are pills. Multi-line cards need room in their corners. */
+  /* Only ordinary actions share the button shape. Media and canvas controls
+     keep their actual geometry, and rows can use straight dividing lines. */
   [data-ui-shape="card"] { border-radius: var(--r-media) !important; }
-  :where(button, input:is([type="button"], [type="submit"], [type="reset"]), [role="button"],
-    [data-ui], a.menu-link, .site-search-result, summary):not(:where([class*="scrim"], .gomoku-cell)) {
+  :where([data-ui]) { display: inline-flex; align-items: center; justify-content: center; }
+  :where([data-ui], .primary-btn, .ghost-btn, .danger-btn, .filter-btn, .tab-btn, .chip,
+    .stage-new-btn, .stage-page-btn, .site-tool-button, .icon-button):not([data-ui-part]) {
     border-radius: var(--r-button) !important;
   }
-  :where([data-ui]) { display: inline-flex; align-items: center; justify-content: center; }
 }
 
 /* Layout may hide a control at a breakpoint or position a floating button.
@@ -45,8 +46,10 @@
   padding-block: .5rem;
   padding-inline: var(--ui-action-inset, .875rem);
   border: 1px solid var(--ui-edge);
+  box-shadow: none;
   border-radius: var(--r-button);
   background: var(--ui-bg);
+  background-clip: padding-box;
   color: var(--ui-fg);
   font: 500 var(--ui-control-type)/1.4 var(--sans);
   text-align: center;
@@ -56,43 +59,47 @@
   transition: background-color var(--ui-transition-time), color var(--ui-transition-time), border-color var(--ui-transition-time);
 }
 :root :is([data-ui="primary"], .primary-btn, .stage-new-btn):not([data-ui-part]) {
-  --ui-bg: var(--accent);
-  --ui-over: var(--accent-hover);
-  --ui-edge: var(--accent);
+  --ui-bg: var(--control-ink);
+  --ui-over: color-mix(in srgb, var(--control-ink) 82%, var(--accent));
+  --ui-edge: transparent;
   --ui-fg: var(--on-accent);
 }
-:root :is([data-ui="accent"], [data-ui="danger"], .danger-btn):not([data-ui-part]) {
-  --ui-fg: var(--accent);
-  --ui-edge: var(--accent-line);
-  --ui-bg: var(--paper-tint);
-  --ui-fg: var(--accent-ink);
+:root [data-ui="accent"]:not([data-ui-part]) {
+  --ui-bg: var(--accent-ink);
+  --ui-over: color-mix(in srgb, var(--accent-ink) 80%, var(--ink));
+  --ui-fg: var(--on-accent);
+  --ui-edge: transparent;
 }
 :root :is([data-ui="danger"], .danger-btn):not([data-ui-part]) {
   --ui-fg: var(--danger);
-  --ui-bg: var(--surface);
-  --ui-edge: color-mix(in srgb, var(--danger) 35%, var(--surface));
-  --ui-over: var(--ts-unified-danger-bg);
+  --ui-bg: var(--ts-unified-danger-bg);
+  --ui-edge: transparent;
+  --ui-over: color-mix(in srgb, var(--danger) 14%, var(--surface));
+  --ui-focus: var(--danger);
 }
 :root :is([data-ui="quiet"], [data-ui="ghost"], [data-ui="icon"]):not([data-ui-part]) {
   --ui-bg: transparent;
   --ui-edge: transparent;
-  --ui-fg: var(--muted);
+  --ui-fg: var(--control-muted);
   --ui-action-inset: .5rem;
 }
 :root :is([data-ui="choice"], .chip, .tab-btn, .filter-btn):not([data-ui-part]) {
   --ui-action-inset: .75rem;
   --ui-bg: transparent;
   --ui-edge: transparent;
-  --ui-fg: var(--muted);
+  --ui-fg: var(--control-muted);
 }
 /* Selection also applies to toggles embedded in toolbars and older button groups. */
 :root :is([data-ui], .ghost-btn, .primary-btn, .chip, .filter-btn, .tab-btn):is([aria-pressed="true"], [aria-selected="true"]),
+:root [data-ui="secondary"][data-highlighted],
+:root [data-ui="secondary"][aria-current="page"],
 :root :is([data-ui="choice"], .chip, .tab-btn, .filter-btn):is(.active, .is-active, .selected, [aria-current="page"]) {
   --ui-bg: var(--ts-accent-soft);
   --ui-edge: var(--accent-line);
+  --ui-over: var(--ts-accent-soft);
   --ui-fg: var(--accent-ink);
 }
-:root [data-ui="icon"]:not([data-ui-part]) {
+:root [data-ui="icon"]:not([data-ui-part], .site-tool-button) {
   inline-size: var(--ui-action-height, var(--ui-touch));
   padding: 0;
 }
@@ -109,6 +116,7 @@
   }
 }
 :root :is([data-ui], [data-ui-part], .primary-btn, .ghost-btn, .danger-btn, .icon-button, .site-tool-button, .tab-btn, .filter-btn, .chip, .ui-field):focus-visible {
+  box-shadow: var(--ts-focus-ring);
   outline: 2px solid var(--ui-focus);
   outline-offset: 2px;
 }
@@ -127,7 +135,67 @@
     min-block-size: max(var(--ui-touch), var(--ui-action-height, 0px));
   }
 }
-.ts-button { position: relative; }
+/* Reka supplies keyboard, form and checked-state semantics. */
+[data-slot="switch"] {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--ui-touch);
+  height: var(--ui-touch);
+  cursor: pointer;
+}
+[data-slot="switch"]::before {
+  content: "";
+  width: 2.375rem;
+  height: 1.375rem;
+  border-radius: var(--r-pill);
+  background: var(--muted);
+}
+[data-slot="switch"] > span {
+  position: absolute;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--surface);
+  transform: translateX(-.5rem);
+  transition: transform var(--ui-transition-time);
+}
+[data-slot="switch"][data-state="checked"]::before { background: var(--accent-ink); }
+[data-slot="switch"][data-state="checked"] > span { transform: translateX(.5rem); }
+[data-slot="switch"]:focus-visible { outline: 2px solid var(--ui-focus); border-radius: var(--r-button); }
+:root .ui-action-list [data-ui="ghost"],
+:root [role="menuitem"][data-ui="ghost"] { justify-content: flex-start; text-align: start; cursor: pointer; }
+:root [role="menuitem"][data-ui="ghost"][data-highlighted] { --ui-bg: var(--soft); --ui-fg: var(--ink); outline: none; }
+/* Buttons placed over full-bleed artwork keep the same geometry and focus ring. */
+:root [data-ui-tone="inverse"] [data-ui] {
+  --ui-fg: #fff;
+  --ui-edge: rgb(255 255 255 / 40%);
+  --ui-bg: rgb(13 18 35 / 48%);
+  --ui-over: rgb(13 18 35 / 75%);
+  --ui-focus: #fff;
+}
+:root [data-ui-tone="inverse"] :is([data-ui="primary"], [data-ui="icon"]) {
+  --ui-bg: #f7f9fc;
+  --ui-over: #e5e9f3;
+  --ui-fg: #202b46;
+  --ui-edge: transparent;
+}
+/* Header tools inherit the foreground over the illustration as well as on paper. */
+:root .site-header .site-tool-button[data-ui="icon"] {
+  --ui-fg: currentColor;
+  padding: 0;
+  border: 0;
+}
+:root .site-header.on-hero .site-tool-button { --ui-over: rgb(255 255 255 / 12%); }
+:root .site-header:not(.on-hero) .header-music.active { --ui-fg: var(--accent); }
+[role="tab"] { border-radius: var(--r-button); }
+[data-slot="button"] > .ts-icon { flex: none; pointer-events: none; }
+.ts-button[aria-busy="true"] { position: relative; opacity: 1; }
+:root [data-ui]:is([aria-invalid="true"], [data-invalid]) {
+  --ui-edge: var(--danger);
+  --ui-focus: var(--danger);
+}
 [data-ui-layout] { min-inline-size: 0; }
 .ui-page { width: min(var(--page-width), calc(100% - 2 * var(--gutter))); margin-inline: auto; padding-block: var(--ui-section); }
 .ui-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-stack); align-content: start; }
@@ -214,10 +282,10 @@
   }
 }
 
-/* Give keyboard users a continuous route through sticky toolbars and overlays. */
-:where(main, dialog) :where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
-  scroll-margin-block: .75rem;
-}
+/* Keep closed disclosures out of the focus scope in browsers where details
+   uses an internal content slot, leaving child computed styles visible. */
+:root dialog details:not([open]) > :not(summary) { display: none; }
+
 :root :is(.site-header.on-hero, .access-page, .home-hero, .live2d-control-panel) {
   --ui-focus: var(--art-moon);
 }

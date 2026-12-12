@@ -1,4 +1,7 @@
 <script setup>
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import { useResizeObserver } from '@vueuse/core';
+import TsButton from '../components/TsButton.vue';
 import GrowthReportPanel from '../components/GrowthReportPanel.vue';
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { apiFetch, noStoreUrl, saveUserSession, getSession, clearSession } from '../api/client';
@@ -898,12 +901,7 @@ function revealActivePanel() {
   }
 }
 watch(() => terminal.activePanel, revealActivePanel, { flush: 'post' });
-watch(panelNav, (nav, previous, onCleanup) => {
-  if (!nav || typeof ResizeObserver === 'undefined') return;
-  const observer = new ResizeObserver(revealActivePanel);
-  observer.observe(nav);
-  onCleanup(() => observer.disconnect());
-});
+useResizeObserver(panelNav, revealActivePanel);
 
 watch(() => terminal.userSearch, () => {
   terminal.userPage = 1;
@@ -973,7 +971,7 @@ onUnmounted(() => {
         <div v-if="terminal.loginMessage" class="form-message error" role="alert">{{ terminal.loginMessage }}</div>
         <label>管理员账号<input name="terminal-login-username" v-model="terminal.login.username" autocomplete="username" required></label>
         <label>密码<input name="terminal-login-password" v-model="terminal.login.password" type="password" autocomplete="current-password" required></label>
-        <button class="primary-btn" type="submit" :disabled="terminal.loading" :aria-busy="terminal.loading">{{ terminal.loading ? '连接中...' : '连接终端' }}</button>
+        <TsButton variant="primary" class="primary-btn" type="submit" :disabled="terminal.loading" :aria-busy="terminal.loading">{{ terminal.loading ? '连接中...' : '连接终端' }}</TsButton>
         <StatusLoader v-if="terminal.loading" label="正在连接终端" compact />
       </form>
     </section>
@@ -992,10 +990,10 @@ onUnmounted(() => {
             <span class="terminal-status-dot" :class="{ busy: terminal.loading }"></span>
             {{ terminal.admin?.username }} / {{ terminal.admin?.role }}
           </span>
-          <button class="ghost-btn" type="button" @click="$emit('go', '/gallery/manage')"><TsIcon name="image" :size="16" />图库</button>
-          <button class="ghost-btn" type="button" @click="$emit('go', '/attachments')"><TsIcon name="paperclip" :size="16" />附件</button>
-          <button class="ghost-btn" type="button" @click="$emit('go', '/hub')"><TsIcon name="home" :size="16" />大厅</button>
-          <button class="danger-btn" type="button" @click="logout"><TsIcon name="logOut" :size="16" />退出</button>
+          <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/gallery/manage')"><TsIcon name="image" :size="16" />图库</TsButton>
+          <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/attachments')"><TsIcon name="paperclip" :size="16" />附件</TsButton>
+          <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/hub')"><TsIcon name="home" :size="16" />大厅</TsButton>
+          <TsButton variant="danger" class="danger-btn" type="button" @click="logout"><TsIcon name="logOut" :size="16" />退出</TsButton>
         </div>
       </header>
 
@@ -1039,13 +1037,13 @@ onUnmounted(() => {
               <p>{{ activePanelMeta.desc }}</p>
             </div>
             <div class="terminal-context-actions">
-              <button class="ghost-btn" type="button" :disabled="terminal.loading" :aria-busy="terminal.loading" @click="loadPanel(terminal.activePanel)">
+              <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="terminal.loading" :aria-busy="terminal.loading" @click="loadPanel(terminal.activePanel)">
                 <TsIcon :name="terminal.loading ? 'loader' : 'refresh'" :class="{ 'ts-status-loader-icon': terminal.loading }" :size="16" />
                 {{ terminal.loading ? '同步中' : '刷新' }}
-              </button>
-              <button v-if="terminal.activePanel === 'articles'" class="primary-btn" type="button" @click="$emit('go', '/editor')"><TsIcon name="plus" :size="16" />新建文章</button>
-              <button v-if="terminal.activePanel === 'settings'" class="primary-btn" type="button" @click="saveSettings"><TsIcon name="bookmark" :size="16" />保存配置</button>
-              <button v-if="terminal.activePanel === 'notifications'" class="primary-btn" type="button" :disabled="terminal.notificationSaving" @click="saveNotificationSettings"><TsIcon name="bookmark" :size="16" />{{ terminal.notificationSaving ? '保存中' : '保存通知设置' }}</button>
+              </TsButton>
+              <TsButton variant="primary" v-if="terminal.activePanel === 'articles'" class="primary-btn" type="button" @click="$emit('go', '/editor')"><TsIcon name="plus" :size="16" />新建文章</TsButton>
+              <TsButton variant="primary" v-if="terminal.activePanel === 'settings'" class="primary-btn" type="button" @click="saveSettings"><TsIcon name="bookmark" :size="16" />保存配置</TsButton>
+              <TsButton variant="primary" v-if="terminal.activePanel === 'notifications'" class="primary-btn" type="button" :disabled="terminal.notificationSaving" @click="saveNotificationSettings"><TsIcon name="bookmark" :size="16" />{{ terminal.notificationSaving ? '保存中' : '保存通知设置' }}</TsButton>
             </div>
           </div>
           <OfficialServicesManager v-if="terminal.activePanel === 'official-services' && canManageAccounts" :request="adminApi" :revision="terminal.servicesRevision" />
@@ -1069,9 +1067,9 @@ onUnmounted(() => {
                 </div>
               </div>
               <div class="terminal-hero-actions">
-                <button class="primary-btn" type="button" @click="loadPanel('articles')"><TsIcon name="fileText" :size="16" />文章</button>
-                <button class="ghost-btn" type="button" @click="$emit('go', '/gallery/manage')"><TsIcon name="image" :size="16" />图库</button>
-                <button class="ghost-btn" type="button" @click="$emit('go', '/attachments')"><TsIcon name="paperclip" :size="16" />附件</button>
+                <TsButton variant="primary" class="primary-btn" type="button" @click="loadPanel('articles')"><TsIcon name="fileText" :size="16" />文章</TsButton>
+                <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/gallery/manage')"><TsIcon name="image" :size="16" />图库</TsButton>
+                <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/attachments')"><TsIcon name="paperclip" :size="16" />附件</TsButton>
               </div>
             </div>
             <div class="terminal-cards">
@@ -1111,11 +1109,12 @@ onUnmounted(() => {
                 <TsIcon name="search" :size="16" aria-hidden="true" />
                 <input autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="terminal-page-terminal-articlesearch-query" v-model="terminal.articleSearch" type="search" autocomplete="off" placeholder="搜索标题、分类或 ID">
               </form>
-              <div class="terminal-segmented" aria-label="文章状态">
-                <button data-ui="choice" type="button" :class="{ active: terminal.articleStatusFilter === 'all' }" @click="terminal.articleStatusFilter = 'all'">全部</button>
-                <button data-ui="choice" type="button" :class="{ active: terminal.articleStatusFilter === 'published' }" @click="terminal.articleStatusFilter = 'published'">已发布</button>
-                <button data-ui="choice" type="button" :class="{ active: terminal.articleStatusFilter === 'draft' }" @click="terminal.articleStatusFilter = 'draft'">草稿</button>
-              </div>
+              <ToggleGroupRoot class="terminal-segmented" aria-label="文章状态" type="single" :model-value="terminal.articleStatusFilter"
+                @update:model-value="value => { if (value !== undefined) terminal.articleStatusFilter = value }">
+                <ToggleGroupItem data-ui="choice" value="all" :class="{ active: terminal.articleStatusFilter === 'all' }">全部</ToggleGroupItem>
+                <ToggleGroupItem data-ui="choice" value="published" :class="{ active: terminal.articleStatusFilter === 'published' }">已发布</ToggleGroupItem>
+                <ToggleGroupItem data-ui="choice" value="draft" :class="{ active: terminal.articleStatusFilter === 'draft' }">草稿</ToggleGroupItem>
+              </ToggleGroupRoot>
               <span class="terminal-toolbar-count">{{ filteredArticles.length }} 篇</span>
             </div>
             <div class="terminal-table-wrap terminal-article-table" tabindex="0" role="region" aria-label="文章列表，可横向滚动"><table><thead><tr><th>ID</th><th>标题</th><th>分类</th><th>阅读</th><th>状态</th><th>置顶</th><th>更新时间</th><th>操作</th></tr></thead><tbody>
@@ -1124,7 +1123,7 @@ onUnmounted(() => {
                 <td><span class="terminal-badge" :class="item.status === 'published' ? 'ok' : 'warn'">{{ item.status === 'published' ? '已发布' : '草稿' }}</span></td>
                 <td><span class="terminal-badge" :class="item.pinned_at ? 'hot' : ''">{{ item.pinned_at ? '已置顶' : '普通' }}</span></td>
                 <td>{{ formatDate(item.updated_at || item.created_at) }}</td>
-                <td><div class="terminal-actions ui-actions"><button class="ghost-btn" type="button" @click="$emit('go', `/editor?id=${item.id}`)">编辑</button><button class="ghost-btn" type="button" @click="toggleArticle(item.id)">切换</button><button class="ghost-btn" type="button" @click="toggleArticlePin(item)">{{ item.pinned_at ? '取消置顶' : '置顶' }}</button><button class="danger-btn" type="button" @click="deleteArticle(item.id)">删除</button></div></td>
+                <td><div class="terminal-actions ui-actions"><TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', `/editor?id=${item.id}`)">编辑</TsButton><TsButton variant="secondary" class="ghost-btn" type="button" @click="toggleArticle(item.id)">切换</TsButton><TsButton variant="secondary" class="ghost-btn" type="button" @click="toggleArticlePin(item)">{{ item.pinned_at ? '取消置顶' : '置顶' }}</TsButton><TsButton variant="danger" class="danger-btn" type="button" @click="deleteArticle(item.id)">删除</TsButton></div></td>
               </tr>
               <tr v-if="!pagedArticles.length"><td colspan="8"><div class="terminal-empty">没有符合条件的文章</div></td></tr>
             </tbody></table></div>
@@ -1152,11 +1151,12 @@ onUnmounted(() => {
                 <TsIcon name="search" :size="16" aria-hidden="true" />
                 <input autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="terminal-page-terminal-messagesearch-query" v-model="terminal.messageSearch" type="search" autocomplete="off" placeholder="搜索作者、内容或文章">
               </form>
-              <div class="terminal-segmented" aria-label="留言状态">
-                <button data-ui="choice" type="button" :class="{ active: terminal.messageStatusFilter === 'all' }" @click="terminal.messageStatusFilter = 'all'">全部状态</button>
-                <button data-ui="choice" type="button" :class="{ active: terminal.messageStatusFilter === 'pending' }" @click="terminal.messageStatusFilter = 'pending'">待审核</button>
-                <button data-ui="choice" type="button" :class="{ active: terminal.messageStatusFilter === 'approved' }" @click="terminal.messageStatusFilter = 'approved'">已通过</button>
-              </div>
+              <ToggleGroupRoot class="terminal-segmented" aria-label="留言状态" type="single" :model-value="terminal.messageStatusFilter"
+                @update:model-value="value => { if (value !== undefined) terminal.messageStatusFilter = value }">
+                <ToggleGroupItem data-ui="choice" value="all" :class="{ active: terminal.messageStatusFilter === 'all' }">全部状态</ToggleGroupItem>
+                <ToggleGroupItem data-ui="choice" value="pending" :class="{ active: terminal.messageStatusFilter === 'pending' }">待审核</ToggleGroupItem>
+                <ToggleGroupItem data-ui="choice" value="approved" :class="{ active: terminal.messageStatusFilter === 'approved' }">已通过</ToggleGroupItem>
+              </ToggleGroupRoot>
               <select v-model="terminal.messageSourceFilter" aria-label="留言来源">
                 <option value="all">全部来源</option>
                 <option value="plaza">留言墙</option>
@@ -1192,14 +1192,14 @@ onUnmounted(() => {
                 <td>{{ formatDate(item.created_at) }}</td>
                 <td>
                   <div class="terminal-actions terminal-message-actions ui-actions">
-                    <button v-if="item.status !== 'approved' && !item.moderation?.blocked" class="primary-btn compact" type="button" title="通过留言" :aria-label="`通过留言 ${item.id}`" @click="approveMessage(item)">
+                    <TsButton variant="primary" v-if="item.status !== 'approved' && !item.moderation?.blocked" class="primary-btn compact" type="button" title="通过留言" :aria-label="`通过留言 ${item.id}`" @click="approveMessage(item)">
                       <TsIcon name="userCheck" :size="16" />
                       <span>通过</span>
-                    </button>
-                    <button class="danger-btn compact" type="button" title="删除留言" :aria-label="`删除留言 ${item.id}`" @click="deleteMessage(item.id)">
+                    </TsButton>
+                    <TsButton variant="danger" class="danger-btn compact" type="button" title="删除留言" :aria-label="`删除留言 ${item.id}`" @click="deleteMessage(item.id)">
                       <TsIcon name="trash" :size="16" />
                       <span>删除</span>
-                    </button>
+                    </TsButton>
                   </div>
                 </td>
               </tr>
@@ -1266,7 +1266,7 @@ onUnmounted(() => {
                       :aria-label="`编辑 ${item.nickname || item.username} 的昵称`"
                       :disabled="terminal.userNicknameSaving[item.id]"
                     >
-                    <button class="ghost-btn compact" type="button" :disabled="terminal.userNicknameSaving[item.id] || !String(terminal.nicknameDrafts[item.id] || '').trim() || String(terminal.nicknameDrafts[item.id] || '').trim() === (item.nickname || item.username)" :aria-busy="Boolean(terminal.userNicknameSaving[item.id])" @click="changeUserNickname(item)">{{ terminal.userNicknameSaving[item.id] ? '保存中' : '保存昵称' }}</button>
+                    <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="terminal.userNicknameSaving[item.id] || !String(terminal.nicknameDrafts[item.id] || '').trim() || String(terminal.nicknameDrafts[item.id] || '').trim() === (item.nickname || item.username)" :aria-busy="Boolean(terminal.userNicknameSaving[item.id])" @click="changeUserNickname(item)">{{ terminal.userNicknameSaving[item.id] ? '保存中' : '保存昵称' }}</TsButton>
                   </div>
                 </td>
                 <td>{{ item.email || '未绑定邮箱' }}</td>
@@ -1278,7 +1278,7 @@ onUnmounted(() => {
                     <option value="admin">admin</option>
                     <option value="banned">banned</option>
                   </select>
-                  <button class="ghost-btn compact" type="button" :disabled="!canManageAccounts || terminal.userRoleSaving[item.id] || terminal.roleDrafts[item.id] === item.role || item.username === 'admin'" :aria-busy="Boolean(terminal.userRoleSaving[item.id])" @click="changeUserRole(item)">{{ terminal.userRoleSaving[item.id] ? '保存中' : '保存' }}</button>
+                  <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="!canManageAccounts || terminal.userRoleSaving[item.id] || terminal.roleDrafts[item.id] === item.role || item.username === 'admin'" :aria-busy="Boolean(terminal.userRoleSaving[item.id])" @click="changeUserRole(item)">{{ terminal.userRoleSaving[item.id] ? '保存中' : '保存' }}</TsButton>
                 </td>
                 <td>
                   <input
@@ -1291,9 +1291,9 @@ onUnmounted(() => {
                     data-1p-ignore="true"
                     placeholder="新密码"
                   >
-                  <button class="ghost-btn compact" type="button" :disabled="!canManageAccounts || !terminal.passwordDrafts[item.id]" @click="resetUserPassword(item)">重置</button>
+                  <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="!canManageAccounts || !terminal.passwordDrafts[item.id]" @click="resetUserPassword(item)">重置</TsButton>
                 </td>
-                <td><button class="danger-btn" type="button" :disabled="!canManageAccounts || item.role === 'admin' || item.username === 'admin'" @click="deleteUser(item.id)">删除</button></td>
+                <td><TsButton variant="danger" class="danger-btn" type="button" :disabled="!canManageAccounts || item.role === 'admin' || item.username === 'admin'" @click="deleteUser(item.id)">删除</TsButton></td>
               </tr>
             </tbody></table></div>
             <TerminalPagination
@@ -1322,7 +1322,7 @@ onUnmounted(() => {
                 <label>当前密码<input name="terminal-adminpassword-currentpassword" v-model="terminal.adminPassword.currentPassword" type="password" autocomplete="current-password" required></label>
                 <label>新密码<input name="terminal-adminpassword-newpassword" v-model="terminal.adminPassword.newPassword" type="password" autocomplete="new-password" required></label>
                 <label>确认新密码<input name="terminal-adminpassword-confirmpassword" v-model="terminal.adminPassword.confirmPassword" type="password" autocomplete="new-password" required></label>
-                <button class="primary-btn" type="submit">更新密码</button>
+                <TsButton variant="primary" class="primary-btn" type="submit">更新密码</TsButton>
               </form>
             </div>
           </div>
@@ -1330,7 +1330,7 @@ onUnmounted(() => {
           <div v-show="!terminal.loading && !terminal.loadError && terminal.activePanel === 'links'">
             <div class="terminal-panel-head terminal-review-head">
               <div><h2>审核队列</h2><p>核对站点信息与回链后决定是否收录</p></div>
-              <button class="ghost-btn" type="button" @click="$emit('go', '/friend-links')"><TsIcon name="external" :size="16" />查看公开页</button>
+              <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/friend-links')"><TsIcon name="external" :size="16" />查看公开页</TsButton>
             </div>
             <form class="terminal-link-create" :aria-busy="terminal.linkCreating" @submit.prevent="createLink">
               <div class="terminal-link-create-title">
@@ -1343,18 +1343,19 @@ onUnmounted(() => {
                 <label>头像链接<input name="terminal-newlink-avatar-url" v-model.trim="terminal.newLink.avatar_url" type="url" maxlength="2048" inputmode="url" placeholder="留空自动获取" autocomplete="url"></label>
                 <label>站点描述<input v-model.trim="terminal.newLink.description" type="text" minlength="6" maxlength="160" autocomplete="off" required></label>
                 <label>友链页<input name="terminal-newlink-backlink-url" v-model.trim="terminal.newLink.backlink_url" type="url" maxlength="2048" inputmode="url" placeholder="用于自动检查回链" autocomplete="url"></label>
-                <button class="primary-btn" type="submit" :disabled="terminal.linkCreating">
+                <TsButton variant="primary" class="primary-btn" type="submit" :disabled="terminal.linkCreating">
                   <TsIcon :name="terminal.linkCreating ? 'loader' : 'plus'" :size="16" />
                   {{ terminal.linkCreating ? '添加中' : '添加友链' }}
-                </button>
+                </TsButton>
               </div>
             </form>
-            <div class="terminal-review-filters" aria-label="友链审核状态">
-              <button data-ui="choice" type="button" :class="{ active: terminal.linkReviewFilter === 'pending' }" @click="terminal.linkReviewFilter = 'pending'">待审核 <span>{{ linkReviewCounts.pending }}</span></button>
-              <button data-ui="choice" type="button" :class="{ active: terminal.linkReviewFilter === 'active' }" @click="terminal.linkReviewFilter = 'active'">已通过 <span>{{ linkReviewCounts.active }}</span></button>
-              <button data-ui="choice" type="button" :class="{ active: terminal.linkReviewFilter === 'rejected' }" @click="terminal.linkReviewFilter = 'rejected'">未通过 <span>{{ linkReviewCounts.rejected }}</span></button>
-              <button data-ui="choice" type="button" :class="{ active: terminal.linkReviewFilter === 'all' }" @click="terminal.linkReviewFilter = 'all'">全部 <span>{{ linkReviewCounts.all }}</span></button>
-            </div>
+            <ToggleGroupRoot class="terminal-review-filters" aria-label="友链审核状态" type="single" :model-value="terminal.linkReviewFilter"
+              @update:model-value="value => { if (value !== undefined) terminal.linkReviewFilter = value }">
+              <ToggleGroupItem data-ui="choice" value="pending" :class="{ active: terminal.linkReviewFilter === 'pending' }">待审核 <span>{{ linkReviewCounts.pending }}</span></ToggleGroupItem>
+              <ToggleGroupItem data-ui="choice" value="active" :class="{ active: terminal.linkReviewFilter === 'active' }">已通过 <span>{{ linkReviewCounts.active }}</span></ToggleGroupItem>
+              <ToggleGroupItem data-ui="choice" value="rejected" :class="{ active: terminal.linkReviewFilter === 'rejected' }">未通过 <span>{{ linkReviewCounts.rejected }}</span></ToggleGroupItem>
+              <ToggleGroupItem data-ui="choice" value="all" :class="{ active: terminal.linkReviewFilter === 'all' }">全部 <span>{{ linkReviewCounts.all }}</span></ToggleGroupItem>
+            </ToggleGroupRoot>
             <div class="terminal-table-wrap terminal-review-table" tabindex="0" role="region" aria-label="友链列表，可横向滚动"><table><thead><tr><th>站点</th><th>申请人</th><th>简介</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody>
               <tr v-for="item in pagedReviewLinks" :key="item.id">
                 <td><div class="terminal-link-site"><span class="terminal-link-avatar" aria-hidden="true"><span>{{ item.name?.slice(0, 1) || '?' }}</span><img v-if="item.avatar_url" :src="item.avatar_url" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="$event.currentTarget.hidden = true"></span><div><strong>{{ item.name }}</strong><a :href="item.url" :title="item.url" target="_blank" rel="noopener noreferrer">{{ item.url }}</a></div></div></td>
@@ -1362,7 +1363,7 @@ onUnmounted(() => {
                 <td>{{ item.description || '—' }}<br><a v-if="item.backlink_url" :href="item.backlink_url" target="_blank" rel="noopener noreferrer">检查回链</a><small v-if="item.note" class="terminal-review-note">{{ item.note }}</small></td>
                 <td><span class="terminal-badge" :class="{ ok: item.status === 'active', warn: item.status === 'pending', hot: item.status === 'rejected' }">{{ item.status === 'pending' ? '待审核' : (item.status === 'active' ? '已通过' : '未通过') }}</span><small v-if="item.status === 'active'" class="terminal-link-monitor" :class="`is-${item.monitor_status || 'unchecked'}`">{{ linkMonitorLabel(item) }} · {{ item.has_backlink ? '有回链' : '无回链' }}</small></td>
                 <td>{{ formatDate(item.updated_at || item.created_at) }}</td>
-                <td><div class="terminal-row-actions"><button class="ghost-btn terminal-icon-action" type="button" :disabled="terminal.linkAvatarLoading[item.id] || terminal.linkStatusSaving[item.id]" title="自动获取头像" aria-label="自动获取头像" @click="refreshLinkAvatar(item.id)"><TsIcon :name="terminal.linkAvatarLoading[item.id] ? 'loader' : 'refresh'" :size="15" /></button><button v-if="item.status === 'active'" class="ghost-btn terminal-icon-action" type="button" :disabled="terminal.linkCheckLoading[item.id] || terminal.linkStatusSaving[item.id]" title="立即检测可达性与回链" aria-label="立即检测可达性与回链" @click="checkLink(item.id)"><TsIcon :name="terminal.linkCheckLoading[item.id] ? 'loader' : 'eye'" :size="15" /></button><button v-if="item.status !== 'active'" class="primary-btn" type="button" :disabled="terminal.linkStatusSaving[item.id]" :aria-busy="Boolean(terminal.linkStatusSaving[item.id])" @click="updateLinkStatus(item.id, 'active')"><TsIcon v-if="terminal.linkStatusSaving[item.id]" name="loader" :size="15" />{{ terminal.linkStatusSaving[item.id] ? '处理中' : '通过' }}</button><button v-if="item.status !== 'rejected'" class="ghost-btn" type="button" :disabled="terminal.linkStatusSaving[item.id]" @click="updateLinkStatus(item.id, 'rejected')">{{ item.status === 'active' ? '撤下' : '拒绝' }}</button><button class="danger-btn" type="button" :disabled="terminal.linkStatusSaving[item.id]" @click="deleteLink(item.id)">删除</button></div></td>
+                <td><div class="terminal-row-actions"><TsButton variant="secondary" class="ghost-btn terminal-icon-action" type="button" :disabled="terminal.linkAvatarLoading[item.id] || terminal.linkStatusSaving[item.id]" title="自动获取头像" aria-label="自动获取头像" @click="refreshLinkAvatar(item.id)"><TsIcon :name="terminal.linkAvatarLoading[item.id] ? 'loader' : 'refresh'" :size="15" /></TsButton><TsButton variant="secondary" v-if="item.status === 'active'" class="ghost-btn terminal-icon-action" type="button" :disabled="terminal.linkCheckLoading[item.id] || terminal.linkStatusSaving[item.id]" title="立即检测可达性与回链" aria-label="立即检测可达性与回链" @click="checkLink(item.id)"><TsIcon :name="terminal.linkCheckLoading[item.id] ? 'loader' : 'eye'" :size="15" /></TsButton><TsButton variant="primary" v-if="item.status !== 'active'" class="primary-btn" type="button" :disabled="terminal.linkStatusSaving[item.id]" :aria-busy="Boolean(terminal.linkStatusSaving[item.id])" @click="updateLinkStatus(item.id, 'active')"><TsIcon v-if="terminal.linkStatusSaving[item.id]" name="loader" :size="15" />{{ terminal.linkStatusSaving[item.id] ? '处理中' : '通过' }}</TsButton><TsButton variant="secondary" v-if="item.status !== 'rejected'" class="ghost-btn" type="button" :disabled="terminal.linkStatusSaving[item.id]" @click="updateLinkStatus(item.id, 'rejected')">{{ item.status === 'active' ? '撤下' : '拒绝' }}</TsButton><TsButton variant="danger" class="danger-btn" type="button" :disabled="terminal.linkStatusSaving[item.id]" @click="deleteLink(item.id)">删除</TsButton></div></td>
               </tr>
               <tr v-if="!filteredReviewLinks.length"><td colspan="6"><div class="terminal-empty">当前筛选下没有友链申请</div></td></tr>
             </tbody></table></div>
@@ -1438,7 +1439,7 @@ onUnmounted(() => {
               </div>
               <p class="terminal-setting-note">邮件只会发送到用户已绑定的真实邮箱；异地判断依据 IP 定位，首次登录只建立基线。此处控制全站邮件范围，不会关闭站内信。</p>
             </div>
-            <div class="terminal-notification-actions"><button class="primary-btn" type="submit" :disabled="terminal.notificationSaving">{{ terminal.notificationSaving ? '保存中…' : '保存通知设置' }}</button></div>
+            <div class="terminal-notification-actions"><TsButton variant="primary" class="primary-btn" type="submit" :disabled="terminal.notificationSaving">{{ terminal.notificationSaving ? '保存中…' : '保存通知设置' }}</TsButton></div>
           </form>
 
           <form v-show="!terminal.loading && !terminal.loadError && terminal.activePanel === 'settings'" class="terminal-settings" autocomplete="off" :aria-busy="terminal.ossTest.loading || terminal.ossImport.loading || terminal.ossImport.scanning" @submit.prevent="saveSettings">
@@ -1525,10 +1526,10 @@ onUnmounted(() => {
               <label v-if="terminal.ossCredentialsEditing">新的 AccessKey Secret<input autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="oss-replacement-secret" v-model="terminal.settings.ossAccessKeySecret" type="password" autocomplete="new-password" placeholder="填写阿里云 AccessKey Secret，不是网站登录密码"></label>
               <label class="terminal-check"><input v-model="terminal.settings.ossForcePathStyle" type="checkbox"> 使用路径风格访问</label>
               <div class="terminal-oss-actions">
-                <button class="primary-btn" type="submit">保存对象存储设置</button>
-                <button class="ghost-btn" type="button" :disabled="terminal.ossTest.loading" :aria-busy="terminal.ossTest.loading" @click="testOssSettings">
+                <TsButton variant="primary" class="primary-btn" type="submit">保存对象存储设置</TsButton>
+                <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="terminal.ossTest.loading" :aria-busy="terminal.ossTest.loading" @click="testOssSettings">
                   {{ terminal.ossTest.loading ? '测试中...' : '测试对象存储' }}
-                </button>
+                </TsButton>
                 <StatusLoader v-if="terminal.ossTest.loading" label="正在测试对象存储" compact />
                 <span v-else-if="terminal.ossTest.message" class="terminal-oss-result" :class="terminal.ossTest.type" :role="terminal.ossTest.type === 'error' ? 'alert' : 'status'">
                   {{ terminal.ossTest.message }}
@@ -1566,12 +1567,12 @@ onUnmounted(() => {
                 </label>
                 <label class="terminal-oss-import-note">备注<textarea v-model="terminal.ossImport.description" rows="2" placeholder="可选"></textarea></label>
                 <div class="terminal-oss-actions">
-                  <button class="ghost-btn" type="button" :disabled="terminal.ossImport.loading" :aria-busy="terminal.ossImport.loading" @click="registerOssAsset">
+                  <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="terminal.ossImport.loading" :aria-busy="terminal.ossImport.loading" @click="registerOssAsset">
                     {{ terminal.ossImport.loading ? '登记中...' : '登记 OSS 资源' }}
-                  </button>
-                  <button class="ghost-btn" type="button" :disabled="terminal.ossImport.scanning" :aria-busy="terminal.ossImport.scanning" @click="scanOssAssets">
+                  </TsButton>
+                  <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="terminal.ossImport.scanning" :aria-busy="terminal.ossImport.scanning" @click="scanOssAssets">
                     {{ terminal.ossImport.scanning ? '扫描中...' : '扫描并登记' }}
-                  </button>
+                  </TsButton>
                   <StatusLoader v-if="terminal.ossImport.loading" label="正在登记 OSS 资源" compact />
                   <StatusLoader v-else-if="terminal.ossImport.scanning" label="正在扫描 OSS 资源" compact />
                   <span v-else-if="terminal.ossImport.message" class="terminal-oss-result" :class="terminal.ossImport.type" :role="terminal.ossImport.type === 'error' ? 'alert' : 'status'">

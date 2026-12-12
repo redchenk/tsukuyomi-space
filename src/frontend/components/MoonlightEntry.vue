@@ -1,4 +1,5 @@
 <script setup>
+import { FocusScope } from 'reka-ui';
 import { computed, ref } from 'vue';
 import badge from '../../../assets/icons/icon-512.png';
 import corridor from '../assets/entry/moonlight-corridor.webp';
@@ -30,43 +31,45 @@ const frames = [moonHouse, kaguya, wiki, iroha, gallery, yachiyo];
 </script>
 
 <template>
-  <div class="moonlight-entry" :class="{ 'is-direct': !fromAccess, 'is-water-mirror': fromAccess }"
-    role="dialog" aria-modal="true" :aria-label="copy.arrival" @keydown.tab.prevent>
-    <div v-if="!fromAccess" class="moon-entry-set" aria-hidden="true">
-      <img class="moon-entry-corridor" :src="corridor" alt="" data-image-bloom="off" fetchpriority="high">
-      <div class="moon-entry-vignette"></div>
-      <div class="moon-entry-direct-copy">
-        <p class="access-kicker">TSUKUYOMI SPACE</p>
-        <p class="access-title">{{ t.title }}</p>
-        <p class="access-subtitle">{{ t.subtitle }}</p>
-      </div>
-      <div class="moon-entry-frames">
-        <figure v-for="(art, index) in frames" :key="art" class="moon-entry-frame"
-          :class="{ 'moon-entry-frame-pixel': index === 0 }">
-          <img :src="art" alt="" data-image-bloom="off">
-          <figcaption><span>0{{ index + 1 }}</span>{{ copy.frames[index] }}</figcaption>
-        </figure>
-      </div>
-      <div class="moon-entry-seal">
-        <div class="moon-entry-orbit">
-          <div class="moon-entry-ticks"></div>
-          <i v-for="index in 8" :key="index" :style="{ '--orbit-angle': (index - 1) * 45 + 'deg' }"></i>
+  <FocusScope as-child loop @unmount-auto-focus.prevent>
+    <div class="moonlight-entry" :class="{ 'is-direct': !fromAccess, 'is-water-mirror': fromAccess }"
+      role="dialog" aria-modal="true" :aria-label="copy.arrival">
+      <div v-if="!fromAccess" class="moon-entry-set" aria-hidden="true">
+        <img class="moon-entry-corridor" :src="corridor" alt="" data-image-bloom="off" fetchpriority="high">
+        <div class="moon-entry-vignette"></div>
+        <div class="moon-entry-direct-copy">
+          <p class="access-kicker">TSUKUYOMI SPACE</p>
+          <p class="access-title">{{ t.title }}</p>
+          <p class="access-subtitle">{{ t.subtitle }}</p>
         </div>
-        <div class="moon-entry-badge"><img :src="badge" alt="" data-image-bloom="off" fetchpriority="high"></div>
-      </div>
-      <div class="moon-entry-welcome">
-        <div class="moon-entry-portrait">
-          <img :src="welcome" alt="" width="1055" height="1490" data-image-bloom="off" fetchpriority="high" @load="guideReady = true">
-          <span v-show="guideReady" class="moon-entry-hand-light"><i class="moon-entry-hand-ring"></i></span>
+        <div class="moon-entry-frames">
+          <figure v-for="(art, index) in frames" :key="art" class="moon-entry-frame"
+            :class="{ 'moon-entry-frame-pixel': index === 0 }">
+            <img :src="art" alt="" data-image-bloom="off">
+            <figcaption><span>0{{ index + 1 }}</span>{{ copy.frames[index] }}</figcaption>
+          </figure>
         </div>
-        <div class="moon-entry-slogan">
-          <p class="moon-entry-speaker">{{ copy.guide }}</p>
-          <p class="moon-entry-words"><span>{{ copy.greeting }}</span> <span>{{ copy.invitation }}</span></p>
+        <div class="moon-entry-seal">
+          <div class="moon-entry-orbit">
+            <div class="moon-entry-ticks"></div>
+            <i v-for="index in 8" :key="index" :style="{ '--orbit-angle': (index - 1) * 45 + 'deg' }"></i>
+          </div>
+          <div class="moon-entry-badge"><img :src="badge" alt="" data-image-bloom="off" fetchpriority="high"></div>
         </div>
+        <div class="moon-entry-welcome">
+          <div class="moon-entry-portrait">
+            <img :src="welcome" alt="" width="1055" height="1490" data-image-bloom="off" fetchpriority="high" @load="guideReady = true">
+            <span v-show="guideReady" class="moon-entry-hand-light"><i class="moon-entry-hand-ring"></i></span>
+          </div>
+          <div class="moon-entry-slogan">
+            <p class="moon-entry-speaker">{{ copy.guide }}</p>
+            <p class="moon-entry-words"><span>{{ copy.greeting }}</span> <span>{{ copy.invitation }}</span></p>
+          </div>
+        </div>
+        <div class="moon-entry-glare"></div>
       </div>
-      <div class="moon-entry-glare"></div>
+      <span v-if="waiting" class="moon-entry-loading" role="status">{{ t.accessOpening }} · {{ progress }}%</span>
+      <button data-ui-part="overlay" class="moon-entry-skip" type="button" @click="$emit('skip')">{{ copy.skip }}</button>
     </div>
-    <span v-if="waiting" class="moon-entry-loading" role="status">{{ t.accessOpening }} · {{ progress }}%</span>
-    <button data-ui-part="overlay" class="moon-entry-skip" type="button" @click="$emit('skip')">{{ copy.skip }}</button>
-  </div>
+  </FocusScope>
 </template>

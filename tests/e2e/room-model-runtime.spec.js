@@ -179,3 +179,29 @@ for (const [locale, labels] of [['en', ['Model parameters and capabilities', 'Re
     await expect(page.locator('.diagnostic-result')).toBeVisible();
   });
 }
+
+test('settings defer the chat engine and a cancelled download never sends a diagnostic', async ({ page }) => {
+  // Separate the current view from the router's intentional idle warm-up of /room.
+  await page.addInitScript(() => Object.defineProperty(window, 'requestIdleCallback', { value: undefined, configurable: true }));
+  let delay = false, moduleRequests = 0, prompts = 0, resume;
+  const gate = new Promise(resolve => { resume = resolve; });
+  await page.route(/\/assets\/useRoomChat-[^/]+\.js$/, async route => {
+    moduleRequests++;
+    if (delay) await gate;
+    await route.continue();
+  });
+  await setup(page, route => {
+    prompts++;
+    return route.abort();
+  });
+  await openWorkbench(page);
+  expect(moduleRequests).toBe(0);
+  delay = true;
+  try {
+    await page.getByRole('button', { name: '开始模型测试' }).click();
+    await expect.poll(() => moduleRequests).toBe(1);
+    await page.getByRole('button', { name: '取消测试' }).click();
+  } finally { resume(); }
+  await expect(result(page)).toContainText('已取消');
+  expect(prompts).toBe(0);
+});

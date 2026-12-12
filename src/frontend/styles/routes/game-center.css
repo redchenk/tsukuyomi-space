@@ -38,15 +38,16 @@
 .gomoku-table { min-width: 0; padding: 20px; }
 .gomoku-players { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 .gomoku-players > span { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 20px; }
-.gomoku-players > span.active { background: color-mix(in srgb, var(--ts-accent) 10%, transparent); color: var(--ts-accent); }
+.gomoku-players > span.active { background: color-mix(in srgb, var(--ts-accent) 10%, transparent); color: var(--ts-accent-strong); }
 .gomoku-players small { color: var(--ts-text-muted); font-size: 11px; }
+.gomoku-players > span.active small { color: inherit; }
 .gomoku-player-stone { width: 15px; height: 15px; border-radius: 50%; box-shadow: 0 1px 3px #0003; flex-shrink: 0; }
 .gomoku-player-stone.black, .gomoku-stone.black { background: radial-gradient(circle at 32% 25%, #61647e, #292b42 65%, #1b1c2f); border: 1px solid #72748f; }
 .gomoku-player-stone.white, .gomoku-stone.white { background: radial-gradient(circle at 32% 25%, #fff, #f4f5ff 60%, #d8dbea); border: 1px solid #b6baca; }
 .gomoku-status { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 42px; padding: 4px 10px; }
 .gomoku-status strong { font-size: 14px; }
 .gomoku-status > span { color: var(--ts-text-muted); font-size: 11px; }
-.gomoku-board-frame { max-width: none; margin: 0 auto; padding: 10px 21px 16px; background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--ts-accent) 8%, transparent), transparent 75%), var(--pages-bg); border: 1px solid color-mix(in srgb, var(--ts-accent) 25%, var(--pages-line)); border-radius: 16px; color: var(--pages-muted); box-shadow: inset 0 0 32px color-mix(in srgb, var(--ts-accent) 3%, transparent); }
+.gomoku-board-frame { max-width: none; margin: 0 auto; padding: 10px 21px 16px; background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--ts-accent) 8%, transparent), transparent 75%), var(--pages-bg); border: 1px solid color-mix(in srgb, var(--ts-accent) 25%, var(--pages-line)); border-radius: 16px; color: var(--pages-ink); box-shadow: inset 0 0 32px color-mix(in srgb, var(--ts-accent) 3%, transparent); }
 .gomoku-columns { display: grid; grid-template-columns: repeat(15, 1fr); text-align: center; font-size: 10px; height: 20px; align-items: center; }
 .gomoku-board { width: 100%; aspect-ratio: 1; display: grid; grid-template-rows: repeat(15, 1fr); touch-action: manipulation; }
 .gomoku-row { display: grid; grid-template-columns: repeat(15, 1fr); position: relative; min-height: 0; }
@@ -68,7 +69,7 @@
 .gomoku-cell.is-winning .gomoku-stone { outline: 3px solid var(--ts-accent); outline-offset: 1px; }
 .gomoku-hint-mark { position: absolute; inset: 16%; border: 2px dashed var(--ts-accent); border-radius: 50%; z-index: 2; background: color-mix(in srgb, var(--ts-accent) 12%, transparent); }
 .gomoku-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
-.gomoku-controls > button { flex: 1; min-height: 44px; padding: 8px; font-size: 13px; }
+.gomoku-controls > button { flex: 1; }
 .gomoku-controls button:disabled { opacity: .45; cursor: default; }
 .gomoku-storage { color: var(--ts-text-muted); font-size: 11px; text-align: center; line-height: 1.65; margin: 14px 0 0; }
 .gomoku-options { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-width: 0; }
@@ -76,7 +77,7 @@
 .gomoku-options summary { cursor: pointer; font-weight: 600; min-height: 26px; line-height: 26px; }
 .gomoku-settings label { display: block; margin: 16px 0 7px; color: var(--ts-text-secondary); }
 .gomoku-settings select { width: 100%; border: 1px solid var(--ts-border); background: var(--ts-surface); color: var(--ts-text); border-radius: 9px; padding: 9px; min-height: 42px; }
-.gomoku-settings button { width: 100%; margin-top: 18px; min-height: 44px; }
+.gomoku-settings button { width: 100%; margin-top: 18px; }
 .gomoku-rules p { font-size: 12px; line-height: 1.85; color: var(--ts-text-secondary); }
 .gomoku-restart { max-width: 430px; width: calc(100vw - 32px); padding: 24px; border: 1px solid var(--ts-border); border-radius: 20px; color: var(--ts-text); background: var(--ts-surface, #fff); }
 .gomoku-restart::backdrop { background: #21192d88; }
@@ -84,7 +85,7 @@
 .gomoku-restart p { color: var(--ts-text-secondary); font-size: 13px; }
 .gomoku-restart > div { display: flex; gap: 10px; justify-content: end; margin-top: 24px; }
 .game-center-page :is(a, button):focus-visible, .gomoku-page :is(a, button, select, summary, textarea, input):focus-visible { outline: 2px solid var(--ts-accent); outline-offset: 3px; }
-.content-shell .page.gomoku-page { width: min(var(--page-width), 100%); padding-inline: clamp(12px, 2vw, 32px); }
+.content-shell .page.gomoku-page { --board-gutter: clamp(12px, 2vw, 32px); width: min(var(--page-width), 100%); padding-inline: var(--board-gutter); }
 .gomoku-wrap { max-width: 1480px; }
 .gomoku-header { max-width: 800px; margin-inline: auto; }
 @media (max-width: 1000px) { .gomoku-layout { gap: 16px; } .gomoku-table { padding: 14px; } }
@@ -94,15 +95,20 @@
   .game-card-copy { padding: 20px; }
   .game-card-art { height: 224px; }
   .game-mini-board { width: 175px; right: 7%; }
-  .gomoku-layout { grid-template-columns: 1fr; }
+  /* Use the full screen width for the 15 columns. Keep the controls inset. */
+  .content-shell .page.gomoku-page { padding-block-start: var(--ui-gap); }
+  .gomoku-layout { grid-template-columns: minmax(0, 1fr); }
   .gomoku-options { grid-template-columns: 1fr; }
-  .gomoku-table { padding: 10px; }
-  .gomoku-board-frame { padding: 6px 14px 8px; }
+  .gomoku-layout .gomoku-table { width: auto; margin-inline: calc(-1 * var(--board-gutter)); padding: 10px 0; border-inline: 0; border-radius: 0; }
+  .gomoku-table > :not(.gomoku-board-frame) { margin-inline: var(--board-gutter); }
+  .gomoku-board-frame { padding: 6px 14px 8px; border-inline: 0; border-radius: 0; }
+  .gomoku-row-label { right: calc(100% + 1px); }
   .gomoku-players > span { padding: 6px; gap: 5px; }
   .gomoku-status { padding-inline: 5px; }
   .gomoku-status strong { font-size: 13px; }
   .gomoku-header { margin-bottom: 16px; }
-  .gomoku-controls { gap: 7px; }
+  .gomoku-controls { gap: var(--ui-gap); margin-top: 12px; }
+  .gomoku-storage { margin-top: var(--ui-gap); }
 }
 
 @media (prefers-reduced-motion: reduce) { .game-library .panel { transition: none; } }

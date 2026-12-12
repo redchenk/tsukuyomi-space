@@ -175,6 +175,16 @@ test('large square board stays centered and cells never overlap', async ({ page 
   expect(top.y + top.height).toBeLessThanOrEqual(below.y + 1);
   await expect(page.locator('.site-pet')).toHaveCount(1);
   await expect(page.locator('.gomoku-companion, .gomoku-yachiyo')).toHaveCount(0);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const first = await cell(page, 0).boundingBox();
+    const last = await cell(page, 224).boundingBox();
+    const label = await page.locator('.gomoku-row-label').first().boundingBox();
+    expect(label.x).toBeGreaterThanOrEqual(0);
+    expect(label.x + label.width).toBeLessThanOrEqual(first.x);
+    expect(last.x + last.width).toBeLessThanOrEqual(width);
+    if (width === 390) expect(Math.min(first.width, first.height)).toBeGreaterThanOrEqual(24);
+  }
 });
 
 async function configureModel(page) {

@@ -65,13 +65,21 @@ test('OCR puts recognized text into the composer and never sends it automaticall
   await chooser.setFiles({ name: 'example.pdf', mimeType: 'application/pdf', buffer: Buffer.from('fixture') });
   await expect(page.locator('#chatInput')).toHaveValue('识别到的文字'); expect(chats).toBe(0);
 });
-test('refused content is removed and is never persisted as a successful turn', async ({ page }) => {
+test('a provider refusal replaces the filtered stream in the transcript and saved history', async ({ page }) => {
   await setup(page);
   await page.route('**/api/chat/deepseek/chat/completions', r => r.fulfill({ contentType: 'text/event-stream', body: reply('不应保存的内容').replace('"finish_reason":"stop"', '"finish_reason":"content_filter"') }));
   await open(page); await page.locator('#chatInput').fill('测试拒答'); await page.locator('#sendChatBtn').click();
-  await expect(page.locator('.chat-generation-notice.error')).toContainText('安全检查');
-  await expect(page.locator('.chat-message.assistant')).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('roomChatHistory:guest'))).toBeNull();
+  const refusal = '这个请求我不能回答。';
+  const assistant = page.locator('.chat-message.assistant');
+  await expect(assistant).toHaveCount(1);
+  await expect(assistant).toContainText(refusal);
+  await expect(page.locator('#app')).not.toContainText('不应保存的内容');
+  const history = await page.evaluate(() => JSON.parse(localStorage.getItem('roomChatHistory:guest')));
+  expect(history.filter(item => item.role === 'assistant').map(item => item.content)).toEqual([refusal]);
+  expect(JSON.stringify(history)).not.toContain('不应保存的内容');
+  await page.reload();
+  await expect(assistant).toContainText(refusal);
+  await expect(page.locator('#app')).not.toContainText('不应保存的内容');
 });
 
 test('voice input releases the microphone, supplies PCM WAV to ASR and waits for user send', async ({ page }) => {

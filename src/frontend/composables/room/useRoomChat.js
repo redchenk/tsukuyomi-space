@@ -2006,14 +2006,6 @@ export function useRoomChat({ live2d, world, diary = null }) {
     }
   }
 
-  function onDrop(event) {
-    const file = [...event.dataTransfer?.files || []][0];
-    if (!file) return;
-    event.preventDefault();
-    if (/^image\//.test(file.type)) attachImage(file);
-    else if (deepseekInput.supported()) deepseekInput.attach(file);
-  }
-
   function destroy() {
     deepseekInput.destroy();
     turnContextSnapshot = null;
@@ -2073,7 +2065,6 @@ export function useRoomChat({ live2d, world, diary = null }) {
     regenerateReply,
     playTTS,
     stopTTS,
-    onDrop,
     destroy,
     endChatState,
     openEndChatDialog,

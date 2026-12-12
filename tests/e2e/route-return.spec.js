@@ -256,7 +256,13 @@ test('cached Stage filters stay visible during a slow or failed refresh', async 
         await expect(page.locator('.journal-title')).toHaveCount(6);
         await expect(page.locator('.stage-page')).toHaveAttribute('aria-busy', 'false');
         await expect(page.locator('.journal-search input')).toHaveValue('moon');
-        await expect(page.locator('.journal-tools select')).toHaveValue('daily');
+        await expect(page).toHaveURL(/[?&]sort=daily(?:&|$)/);
+        if (page.viewportSize().width <= 860) {
+            await expect(page.getByRole('button', { name: '文章排序' })).toContainText('每日推荐');
+            await expect(page.locator('.journal-tools select')).toHaveCount(0);
+        } else {
+            await expect(page.getByRole('combobox', { name: '文章排序' })).toHaveValue('daily');
+        }
         expect(await page.evaluate(() => document.querySelector('.stage-page') === window.__stageNode)).toBe(true);
     } finally { release(); }
     await expect(page.locator('.journal-error')).toHaveCount(0);

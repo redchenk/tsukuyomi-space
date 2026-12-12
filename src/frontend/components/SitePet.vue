@@ -1,4 +1,6 @@
 <script setup>
+import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui';
+import TsButton from './TsButton.vue';
 import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref, unref, watch } from 'vue';
 import { askSiteGuide, readSiteGuideLlmStatus } from '../services/siteGuideLlm';
 import TsIcon from './TsIcon.vue';
@@ -123,7 +125,6 @@ const asking = ref(false);
 const error = ref('');
 const llmStatus = ref(readSiteGuideLlmStatus());
 const inputElement = ref(null);
-const dialogElement = ref(null);
 const messageElement = ref(null);
 let currentSequence = IDLE_SEQUENCE;
 let sequenceIndex = 1;
@@ -131,7 +132,6 @@ let loopsRemaining = Infinity;
 let frameTimerId = 0;
 let actionTimerId = 0;
 let motionReduced = false;
-let previousBodyOverflow = '';
 
 const copy = computed(() => COPY[props.lang] || COPY.zh);
 const petStyle = computed(() => {
@@ -249,13 +249,17 @@ watch(() => gameInteraction.value?.state.status, status => {
   } else if (status === 'idle') playClickAction();
 });
 
-async function openGuide() {
+function openGuide() {
   llmStatus.value = readSiteGuideLlmStatus();
   error.value = '';
   dialogOpen.value = true;
   playClickAction();
-  await nextTick();
-  (llmStatus.value.configured ? inputElement.value : dialogElement.value)?.focus();
+}
+
+function focusGuideInput(event) {
+  if (!llmStatus.value.configured || !inputElement.value) return;
+  event.preventDefault();
+  inputElement.value.focus();
 }
 
 function closeGuide() {
@@ -271,6 +275,12 @@ function navigate(path) {
 async function scrollMessages() {
   await nextTick();
   if (messageElement.value) messageElement.value.scrollTop = messageElement.value.scrollHeight;
+}
+
+function sendOnEnter(event) {
+  if (event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  event.currentTarget.form.requestSubmit();
 }
 
 async function submitQuestion(preset = '') {
@@ -298,35 +308,6 @@ async function submitQuestion(preset = '') {
   }
 }
 
-function handleDialogKeydown(event) {
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    closeGuide();
-    return;
-  }
-  if (event.key !== 'Tab') return;
-  const focusable = [...dialogElement.value?.querySelectorAll('button:not([disabled]), a[href], textarea:not([disabled])') || []];
-  if (!focusable.length) return;
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-}
-
-watch(dialogOpen, (open) => {
-  if (open) {
-    previousBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-  } else {
-    document.body.style.overflow = previousBodyOverflow;
-  }
-});
-
 watch(() => props.openOnMount, open => { if (open) openGuide(); });
 
 watch(() => [props.reduced, props.floating], ([reduced]) => {
@@ -351,7 +332,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.clearTimeout(frameTimerId);
   window.clearTimeout(actionTimerId);
-  if (dialogOpen.value) document.body.style.overflow = previousBodyOverflow;
 });
 </script>
 
@@ -366,31 +346,22 @@ onBeforeUnmount(() => {
   </div>
 
   </Teleport>
-  <Teleport to="body">
-    <MenuTransition>
-      <div v-if="dialogOpen" class="site-guide-backdrop" @mousedown.self="closeGuide">
-        <section
-          ref="dialogElement"
-          data-menu-body
-          class="site-guide-dialog"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="site-guide-title"
-          tabindex="-1"
-          @keydown="handleDialogKeydown"
-        >
+  <DialogRoot :open="dialogOpen" @update:open="open => { if (!open) closeGuide() }">
+    <DialogPortal>
+      <DialogOverlay class="site-guide-backdrop">
+        <DialogContent class="site-guide-dialog" @open-auto-focus="focusGuideInput">
           <header class="site-guide-header">
             <div class="site-guide-heading">
               <span class="site-guide-mark"><TsIcon name="sparkles" :size="20" /></span>
               <div>
                 <span class="site-guide-eyebrow">{{ copy.eyebrow }}</span>
-                <h2 id="site-guide-title">{{ copy.title }}</h2>
-                <p>{{ copy.subtitle }}</p>
+                <DialogTitle>{{ copy.title }}</DialogTitle>
+                <DialogDescription>{{ copy.subtitle }}</DialogDescription>
               </div>
             </div>
-            <button data-ui="icon" class="site-guide-icon-btn" type="button" :aria-label="copy.close" @click="closeGuide">
+            <DialogClose data-ui="icon" class="site-guide-icon-btn" :aria-label="copy.close">
               <TsIcon name="x" :size="20" />
-            </button>
+            </DialogClose>
           </header>
 
           <div class="site-guide-status" :class="{ connected: llmStatus.configured }">
@@ -399,9 +370,9 @@ onBeforeUnmount(() => {
               <strong>{{ llmStatus.configured ? copy.connected : copy.noModel }}</strong>
               <span>{{ llmStatus.configured ? modelLabel : copy.noModelBody }}</span>
             </div>
-            <button data-ui="primary" v-if="!llmStatus.configured" class="site-guide-setup" type="button" @click="navigate('/room/settings?setup=1')">
+            <TsButton variant="primary" v-if="!llmStatus.configured" class="site-guide-setup" type="button" @click="navigate('/room/settings?setup=1')">
               {{ copy.setup }}
-            </button>
+            </TsButton>
           </div>
 
           <div class="site-guide-body" :aria-busy="asking">
@@ -417,9 +388,9 @@ onBeforeUnmount(() => {
                     <strong>{{ guideText(guide)[0] }}</strong>
                     <p>{{ guideText(guide)[1] }}</p>
                   </div>
-                  <button data-ui="quiet" type="button" :aria-label="`${copy.open} ${guideText(guide)[0]}`" @click="navigate(guide.path)">
+                  <TsButton variant="quiet" type="button" :aria-label="`${copy.open} ${guideText(guide)[0]}`" @click="navigate(guide.path)">
                     <TsIcon name="arrowRight" :size="16" />
-                  </button>
+                  </TsButton>
                 </article>
               </div>
             </section>
@@ -429,9 +400,9 @@ onBeforeUnmount(() => {
                 <h3 id="site-guide-chat-title">{{ copy.ask }}</h3>
               </div>
               <div class="site-guide-suggestions">
-                <button data-ui-part="tool" v-for="suggestion in copy.suggestions" :key="suggestion" type="button" :disabled="asking" @click="submitQuestion(suggestion)">
+                <TsButton variant="secondary" v-for="suggestion in copy.suggestions" :key="suggestion" type="button" :disabled="asking" @click="submitQuestion(suggestion)">
                   {{ suggestion }}
-                </button>
+                </TsButton>
               </div>
 
               <div ref="messageElement" class="site-guide-messages" aria-live="polite">
@@ -439,7 +410,7 @@ onBeforeUnmount(() => {
                 <div v-for="(item, index) in messages" :key="`${item.role}-${index}`" class="site-guide-message" :class="item.role">
                   <span>{{ item.role === 'assistant' ? copy.title : (lang === 'en' ? 'You' : lang === 'ja' ? 'あなた' : '你') }}</span>
                   <p>{{ item.content }}</p>
-                  <div v-if="item.sources?.length" class="site-guide-sources" aria-label="参考资料">
+                  <div v-if="item.sources?.length" class="site-guide-sources" role="group" aria-label="参考资料">
                     <a v-for="(source, sourceIndex) in item.sources" :key="source.id" :href="source.url" target="_blank" rel="noopener noreferrer">[{{ sourceIndex + 1 }}] {{ source.title }}<span v-if="source.section"> · {{ source.section }}</span></a>
                   </div>
                 </div>
@@ -458,19 +429,19 @@ onBeforeUnmount(() => {
                   maxlength="800"
                   :placeholder="copy.placeholder"
                   :disabled="asking"
-                  @keydown.enter.exact.prevent="submitQuestion()"
+                  @keydown.enter.exact="sendOnEnter"
                 ></textarea>
-                <button data-ui-part="tool" type="submit" :disabled="asking || !question.trim()" :aria-busy="asking">
+                <TsButton variant="primary" type="submit" :disabled="asking || !question.trim()" :aria-busy="asking">
                   <TsIcon :class="{ 'ts-status-loader-icon': asking }" :name="asking ? 'loader' : 'send'" :size="17" />
                   <span>{{ asking ? copy.sending : copy.send }}</span>
-                </button>
+                </TsButton>
               </form>
             </section>
           </div>
-        </section>
-      </div>
-    </MenuTransition>
-  </Teleport>
+        </DialogContent>
+      </DialogOverlay>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <style scoped>
@@ -571,13 +542,7 @@ onBeforeUnmount(() => {
   width: 2.7rem;
   aspect-ratio: 1;
   place-items: center;
-  padding: 0;
-  border: 1px solid var(--guide-line);
-  border-radius: var(--ts-radius-button, 999px);
-  color: var(--guide-ink);
-  background: var(--ts-readable-control-bg, rgba(255, 255, 255, 0.08));
   cursor: pointer;
-  transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
 }
 
 .site-guide-status {
@@ -595,7 +560,7 @@ onBeforeUnmount(() => {
 .site-guide-status span { display: block; }
 .site-guide-status strong { color: var(--guide-ink); font-size: 0.85rem; }
 .site-guide-status span { margin-top: 0.28rem; color: var(--guide-muted); font-size: 0.78rem; line-height: 1.55; overflow-wrap: anywhere; }
-.site-guide-setup { flex: 0 0 auto; min-height: 2.65rem; padding: 0.55rem 0.95rem; border: 0; border-radius: var(--ts-radius-button, 999px); color: #fff; background: var(--ts-gradient-brand, #6552b3); box-shadow: var(--ts-shadow-sm); font-size: 0.77rem; font-weight: 750; cursor: pointer; }
+.site-guide-setup { flex: 0 0 auto; cursor: pointer; }
 
 .site-guide-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 1.1rem 1.4rem 1.4rem; }
 .site-guide-help + .site-guide-chat { margin-top: 1.25rem; padding-top: 1.2rem; border-top: 1px solid var(--guide-line); }
@@ -611,11 +576,10 @@ onBeforeUnmount(() => {
 .site-guide-card strong { display: block; color: var(--guide-ink); font-size: 0.86rem; line-height: 1.35; }
 .site-guide-card p { display: -webkit-box; margin: 0.28rem 0 0; overflow: hidden; color: var(--guide-muted); font-size: 0.75rem; line-height: 1.48; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .site-guide-card button:hover,
-.site-guide-icon-btn:hover { border-color: var(--ts-border-strong, rgba(174, 242, 255, 0.38)); background: var(--ts-readable-control-hover, rgba(255, 255, 255, 0.14)); transform: translateY(-1px); }
+.site-guide-icon-btn:hover { transform: translateY(-1px); }
 
 .site-guide-suggestions { display: flex; gap: 0.5rem; margin-bottom: 0.8rem; overflow-x: auto; padding-bottom: 0.25rem; scrollbar-width: thin; }
-.site-guide-suggestions button { flex: 0 0 auto; max-width: min(19rem, 78vw); min-height: 2.4rem; padding: 0.5rem 0.78rem; overflow: hidden; border: 1px solid var(--guide-line); border-radius: var(--ts-radius-button, 999px); color: var(--guide-ink); background: var(--ts-readable-control-bg, rgba(255, 255, 255, 0.08)); font-size: 0.76rem; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.site-guide-suggestions button:hover { border-color: var(--ts-border-strong, rgba(174, 242, 255, 0.38)); background: var(--ts-readable-control-hover, rgba(255, 255, 255, 0.14)); }
+.site-guide-suggestions button { flex: 0 0 auto; max-width: min(19rem, 78vw); overflow: hidden; cursor: pointer; }
 
 .site-guide-messages { max-height: 17rem; min-height: 5rem; overflow: auto; overscroll-behavior: contain; padding: 0.25rem; }
 .site-guide-sources { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.6rem; font-size: 0.78rem; }
@@ -634,7 +598,7 @@ onBeforeUnmount(() => {
 .site-guide-form textarea { flex: 1; min-width: 0; min-height: 3.2rem; max-height: 8rem; resize: vertical; padding: 0.78rem 0.9rem; border: 1px solid var(--guide-line); border-radius: var(--ts-radius-lg, 18px); color: var(--guide-ink); background: var(--ts-readable-input-bg, var(--ts-surface-strong, #101829)); font: inherit; font-size: 0.85rem; line-height: 1.5; }
 .site-guide-form textarea::placeholder { color: var(--guide-muted); opacity: 1; }
 .site-guide-form textarea:focus { border-color: var(--ts-border-strong, rgba(174, 242, 255, 0.38)); outline: none; box-shadow: var(--ts-focus-ring, 0 0 0 3px rgba(86, 190, 217, 0.24)); }
-.site-guide-form button { display: inline-flex; flex: 0 0 auto; min-height: 3.2rem; align-items: center; justify-content: center; gap: 0.45rem; padding: 0.7rem 1.15rem; border: 0; border-radius: var(--ts-radius-button, 999px); color: #fff; background: var(--ts-gradient-brand, #6552b3); font-size: 0.82rem; font-weight: 800; cursor: pointer; }
+.site-guide-form button { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 0.45rem; cursor: pointer; }
 .site-guide-form button:disabled { cursor: not-allowed; opacity: 0.55; }
 
 .site-guide-dialog :is(button, textarea):focus-visible { outline: 2px solid var(--ts-accent, #9b8cff); outline-offset: 3px; }

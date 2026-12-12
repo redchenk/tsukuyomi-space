@@ -194,7 +194,8 @@ describe('delete wiring', () => {
         assert.match(panel, /@click="requestDelete\(selected\)"/);
         assert.match(panel, /props\.diary\.deleteEntry\?\.\(entry\)/);
         // Rows must not be buttons, or the nested delete button would be invalid.
-        assert.match(panel, /<button class="diary-entry-select" type="button"/);
+        assert.match(panel, /<ToggleGroupItem class="diary-entry-select" :value="entry\.diaryId"/);
+        assert.match(panel, /<\/ToggleGroupItem>\s*<TsButton variant="danger"\s+class="diary-list-delete"/);
         assert.doesNotMatch(panel, /<button[\s\S]{0,300}?class="diary-list-item"/);
     });
 

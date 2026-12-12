@@ -268,7 +268,8 @@ test('Wiki page keeps spoilers collapsed and exposes interactive entry points', 
   assert.match(page, /v-model="searchQuery"/);
   assert.match(page, /activeCharacterGroup/);
   assert.match(page, /activeMusicGroup/);
-  assert.match(page, /role="dialog"/);
+  assert.match(page, /<DialogContent class="wiki-term-drawer"/);
+  assert.match(page, /<DialogTitle>/);
   assert.match(page, /rel="noopener noreferrer"/);
   assert.match(page, /非官方网站/);
 });
@@ -280,7 +281,9 @@ test('Wiki navigation uses cached geometry and binary search while scrolling', (
   assert.match(page, /function refreshSectionGeometry\(\)/);
   assert.match(page, /top: scrollTop \+ section\.getBoundingClientRect\(\)\.top/);
   assert.match(page, /while \(low <= high\)/);
-  assert.match(page, /new ResizeObserver\(queueSectionGeometryRefresh\)/);
+  assert.match(page, /useResizeObserver\(articleRef, queueSectionGeometryRefresh\)/);
+  assert.match(page, /useElementVisibility\(topSentinel/);
+  assert.match(page, /id="wiki-article" ref="articleRef"/);
   assert.doesNotMatch(page, /for \(const section of trackedSections\)[\s\S]{0,300}getBoundingClientRect/);
 });
 

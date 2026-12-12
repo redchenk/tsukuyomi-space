@@ -35,7 +35,7 @@
 }
 .drift-lake-scene::before {
     z-index: 1;
-    background: radial-gradient(ellipse at 3% 10%, #0a1526b3, transparent 44%);
+    background: radial-gradient(ellipse at 3% 10%, var(--media-scrim) 23%, transparent 46%);
 }
 .drift-lake-scene::after {
     background: linear-gradient(to bottom, transparent 64%, color-mix(in srgb, var(--pages-bg) 55%, transparent) 87%, var(--pages-bg));

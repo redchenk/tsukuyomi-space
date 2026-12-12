@@ -1,4 +1,6 @@
 <script setup>
+import TsButtonLink from './TsButtonLink.vue';
+import TsButton from './TsButton.vue';
 import DeepseekTariff from './DeepseekTariff.vue';
 import { translateFeedback } from '../i18n/runtime';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
@@ -60,7 +62,7 @@ defineExpose({ reload: load });
 
 <template>
   <section id="models" class="panel payment-models ui-panel" aria-labelledby="payment-models-title" :aria-busy="loading">
-    <div class="payment-section-heading"><div><span class="eyebrow">OFFICIAL API</span><h2 id="payment-models-title">站内直供</h2></div><button type="button" class="ghost-btn" :disabled="loading" @click="load">{{ loading ? '读取中…' : '刷新用量' }}</button></div>
+    <div class="payment-section-heading"><div><span class="eyebrow">OFFICIAL API</span><h2 id="payment-models-title">站内直供</h2></div><TsButton variant="secondary" type="button" class="ghost-btn" :disabled="loading" @click="load">{{ loading ? '读取中…' : '刷新用量' }}</TsButton></div>
     <p v-if="error" class="form-message error" role="alert">{{ translateFeedback(error) }}</p>
     <p v-if="loading" role="status">正在读取模型与用量…</p>
     <p v-else-if="!dashboard">暂时无法读取直供服务。充值与订单仍可独立使用。</p>
@@ -77,7 +79,7 @@ defineExpose({ reload: load });
         <p v-else class="payment-muted">售价尚未公布。</p><DeepseekTariff :model="model" />
       </article>
       <p class="payment-fine">单价为每百万 Token 的人民币金额。请求接纳时锁定售价，按最终用量结算；冻结金额尚未扣费。</p>
-      <RouterLink class="ghost-btn" to="/room/settings">前往聊天模型设置</RouterLink>
+      <TsButtonLink variant="secondary" class="ghost-btn" to="/room/settings">前往聊天模型设置</TsButtonLink>
     </template>
   </section>
 
@@ -97,7 +99,7 @@ defineExpose({ reload: load });
         <strong v-if="item.status === 'released'">未扣费</strong><strong v-else-if="item.billing_mode === 'sponsored'">免扣费</strong><strong v-else-if="item.charged_atoms !== null && item.charged_atoms !== undefined">¥{{ moneyAtoms(item.charged_atoms) }}</strong><span v-else class="payment-muted">尚未结算</span>
       </li>
     </ol>
-    <button v-if="usage?.next_cursor" type="button" class="ghost-btn" :disabled="moreBusy" @click="more">{{ moreBusy ? '读取中…' : '加载更多记录' }}</button>
+    <TsButton variant="secondary" v-if="usage?.next_cursor" type="button" class="ghost-btn" :disabled="moreBusy" @click="more">{{ moreBusy ? '读取中…' : '加载更多记录' }}</TsButton>
   </section>
-  <RouterLink v-if="dashboard?.me.operator" class="ghost-btn" to="/terminal?panel=official-services">管理站内 LLM 与 TTS</RouterLink>
+  <TsButtonLink variant="secondary" v-if="dashboard?.me.operator" class="ghost-btn" to="/terminal?panel=official-services">管理站内 LLM 与 TTS</TsButtonLink>
 </template>

@@ -1,4 +1,6 @@
 <script setup>
+import TsButtonLink from '../TsButtonLink.vue';
+import TsButton from '../TsButton.vue';
 import { requestAbortScope } from '../../utils/requestTimeout.mjs';
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { apiFetch } from '../../api/client';
@@ -36,7 +38,7 @@ onBeforeUnmount(() => { disposed = true; lifetime.abort(); clearInterval(timer);
 <template>
   <div class="official-tts-status" :class="{ compact }" aria-live="polite">
     <div class="official-tts-heading">
-      <strong>{{ engine === 'fish-audio' ? '官方 Fish Audio' : '官方直供 · 八千代语音' }}</strong><button data-ui="quiet" v-if="compact" class="text-btn" type="button" :aria-expanded="detailsOpen" @click="detailsOpen = !detailsOpen">服务详情</button>
+      <strong>{{ engine === 'fish-audio' ? '官方 Fish Audio' : '官方直供 · 八千代语音' }}</strong><TsButton variant="quiet" v-if="compact" class="text-btn" type="button" :aria-expanded="detailsOpen" @click="detailsOpen = !detailsOpen">服务详情</TsButton>
       <span :class="['official-tts-badge', { online: selected?.online }]">{{ selected?.online ? '算力在线' : !selected ? '检测中' : '算力离线' }}</span>
     </div>
     <div v-show="!compact || detailsOpen">
@@ -45,8 +47,8 @@ onBeforeUnmount(() => { disposed = true; lifetime.abort(); clearInterval(timer);
     <p>¥0.05 / 条 · 使用网站余额，无需填写 API 密钥。成功合成后扣费，失败不收费。超级管理员沿用无限额度。</p>
     <p class="field-hint">{{ selected?.online ? '可选用官方直供。离线时自动暂停，恢复在线后即可继续使用。' : '当前暂不可用，算力恢复后会自动开放。你也可以使用自己配置的语音服务。' }} 每条最多 1,000 字，同一页面会话内缓存有效时重播不重复扣费；缓存最长保留 24 小时。</p>
     <div class="button-row">
-      <button class="ghost-btn" type="button" :disabled="checking" @click="refresh">{{ checking ? '正在检测…' : '检测算力' }}</button>
-      <a data-ui="quiet" class="text-btn" href="/payments">余额与充值</a>
+      <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="checking" @click="refresh">{{ checking ? '正在检测…' : '检测算力' }}</TsButton>
+      <TsButtonLink variant="quiet" class="text-btn" href="/payments">余额与充值</TsButtonLink>
     </div>
     </div>
   </div>
@@ -61,5 +63,5 @@ onBeforeUnmount(() => { disposed = true; lifetime.abort(); clearInterval(timer);
 .official-tts-status a { color: var(--ts-accent); text-underline-offset: 4px; }
 .official-tts-status.compact { padding: 10px 12px; margin: 12px 0; }
 .compact .official-tts-heading { gap: 8px; font-size: 12px; }
-.compact .official-tts-heading button { margin-left: auto; padding: 4px; min-height: 32px; font-size: 12px; }
+.compact .official-tts-heading button { margin-left: auto; }
 </style>

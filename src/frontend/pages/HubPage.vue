@@ -1,9 +1,9 @@
 <script setup>
 import { onBeforeRouteLeave, RouterLink } from 'vue-router';
-import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { apiFetch, apiUrl, loadPublicSettings, parseResponse } from '../api/client';
 import { loadStageArticles } from '../services/stageArticles';
-import { announcementContent, noticeSummary } from '../../../shared/notice-markdown.mjs';
+import { announcementContent } from '../../../shared/notice-content.mjs';
 import { siteArt } from '../data/siteArt';
 import { activeSeason } from '../composables/useSeasonTheme';
 import { storeRoomEntryDraft } from '../services/roomEntryDraft.mjs';
@@ -11,16 +11,16 @@ import { nameInitial } from '../utils/userName.mjs';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
 import TsIcon from '../components/TsIcon.vue';
-import NoticeMarkdown from '../components/NoticeMarkdown.vue';
 import HubHeroScene from '../components/HubHeroScene.vue';
 import wikiArt from '../assets/navigation/wiki-study.webp';
 import gameArt from '../assets/navigation/kaguya-run.webp';
 import driftArt from '../assets/drift/lantern/lake-wide.webp';
 const props = defineProps({ lang: { type: String, default: 'zh' }, t: Object });
 const emit = defineEmits(['go']);
+const noticeExpanded = ref(false);
 const tr = (zh, en, ja) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
 const draft = ref(''), draftError = ref(false);
-const content = ref(null), articles = ref([]), notice = ref(null);
+const content = ref(null), articles = ref([]), notice = shallowRef(null);
 const loading = ref(true), refreshing = ref(false), error = ref(false), storiesError = ref(false);
 const messages = computed(() => Array.isArray(content.value?.messages) ? content.value.messages.slice(0, 3) : []);
 const suggestions = computed(() => [
@@ -66,10 +66,25 @@ async function load() {
   const run = ++requestId;
   refreshing.value = true;
   // The optional announcement shouldn't delay stories or the community preview.
-  loadPublicSettings().then(settings => {
+  loadPublicSettings().then(async settings => {
     if (run !== requestId) return;
     const text = announcementContent(settings);
-    notice.value = text ? { content: text, title: noticeSummary(text) } : null;
+    if (!text) {
+      notice.value = null;
+      noticeExpanded.value = false;
+      return;
+    }
+    // Warming the Hub from another route must not download the Markdown parser.
+    const [markdown, view] = await Promise.all([
+      import('../../../shared/notice-markdown.mjs'),
+      import('../components/NoticeMarkdown.vue')
+    ]).catch(() => []);
+    if (run !== requestId) return;
+    notice.value = {
+      content: text,
+      title: markdown ? markdown.noticeSummary(text) : Array.from(text).slice(0, 100).join(''),
+      renderer: view?.default
+    };
   }).catch(() => {});
 
   const [preview, listing] = await Promise.allSettled([
@@ -122,23 +137,23 @@ watch(() => props.lang, load);
         <p class="hero-eyebrow"><span></span> {{ season }}</p>
         <h1 id="home-title">{{ tr('给日常', 'A little light,', '日々に、') }}<br>{{ tr('留一点月光。', 'a little closer.', '月明かりを。') }}</h1>
         <p class="hero-description">{{ tr('故事、灵感，还有一直等你的八千代。', 'Stories, little discoveries, and Yachiyo waiting for you.', '物語とひらめき、そしてあなたを待つ八千代。') }}<br>{{ tr('在这里，慢一点也没关系。', 'There’s no hurry here.', 'ここでは、ゆっくりでいい。') }}</p>
-        <form class="hero-composer" @submit.prevent="enterRoom()">
+        <form class="hero-composer" data-ui-tone="inverse" @submit.prevent="enterRoom()">
           <TsIcon name="message" :size="21" />
           <label class="sr-only" for="home-chat">{{ tr('和八千代说点什么', 'Say something to Yachiyo', '八千代に話しかける') }}</label>
           <input id="home-chat" v-model="draft" maxlength="2000" autocomplete="off" enterkeyhint="go" :aria-describedby="draftError ? 'home-chat-error' : undefined" @input="draftError = false" :placeholder="tr('和八千代说点什么…', 'Say something to Yachiyo…', '八千代に話しかけて…')">
-          <button data-ui-part="tool" type="submit" :aria-label="tr('带着这句话进入房间', 'Enter the room with your message', 'メッセージを持って部屋へ')"><TsIcon name="arrowRight" :size="22" /></button>
+          <TsButton variant="icon" type="submit" :aria-label="tr('带着这句话进入房间', 'Enter the room with your message', 'メッセージを持って部屋へ')"><TsIcon name="arrowRight" :size="22" /></TsButton>
         </form>
         <p v-if="draftError" id="home-chat-error" class="hero-draft-error" role="alert">
           {{ tr('浏览器暂时无法保存草稿，请进入房间后输入。', 'Draft storage is unavailable. Please type in the room.', '下書きを保存できません。部屋に入ってから入力してください。') }}
           <RouterLink to="/room">{{ tr('进入房间', 'Enter the room', '部屋に入る') }} <TsIcon name="arrowRight" :size="16" /></RouterLink>
         </p>
-        <div class="hero-suggestions"><button data-ui-part="tool" v-for="text in suggestions" :key="text" @click="enterRoom(text)">{{ text }}<TsIcon name="arrowUpRight" :size="13" /></button></div>
+        <div class="hero-suggestions" data-ui-tone="inverse"><TsButton variant="secondary" size="sm" v-for="text in suggestions" :key="text" @click="enterRoom(text)">{{ text }}<TsIcon name="arrowUpRight" :size="13" /></TsButton></div>
       </div>
       <div class="hero-footnote"><span><i></i> {{ tr('月见八千代', 'TSUKIMI YACHIYO', '月見ヤチヨ') }}</span><a href="#under-the-moon">{{ tr('向下，发现更多', 'A little more to discover', '下にスクロールしてもっと見る') }}<TsIcon name="chevronDown" :size="17" /></a></div>
     </HubHeroScene>
 
     <div class="home-content">
-      <details v-if="notice" class="home-notice">
+      <details v-if="notice" class="home-notice" @toggle="noticeExpanded = $event.currentTarget.open">
         <summary>
           <span class="notice-label"><TsIcon name="bell" :size="16" />{{ tr('月读公告', 'NOTICE', 'お知らせ') }}</span>
           <span class="notice-title">{{ notice.title }}</span>
@@ -148,7 +163,8 @@ watch(() => props.lang, load);
             <TsIcon name="chevronDown" :size="16" />
           </span>
         </summary>
-        <NoticeMarkdown class="home-notice-content" :content="notice.content" />
+        <p v-if="!notice.renderer" class="home-notice-content">{{ notice.content }}</p>
+        <component v-else-if="noticeExpanded" :is="notice.renderer" class="home-notice-content" :content="notice.content" />
       </details>
       <section id="under-the-moon" class="home-section home-journal" aria-labelledby="journal-title">
         <header class="home-section-heading">
@@ -157,7 +173,7 @@ watch(() => props.lang, load);
             <h2 id="journal-title" tabindex="-1">{{ tr('月下新鲜事', 'Under the moon', '月の下の新着') }}</h2>
             <p>{{ tr('把值得记录的日常，变成值得阅读的故事。', 'Everyday moments, made into stories worth keeping.', '日々の出来事を、心に残る物語に。') }}</p>
           </div>
-          <RouterLink to="/stage" class="ghost-btn">{{ tr('全部文章', 'All stories', '記事一覧') }}<TsIcon name="arrowRight" :size="18" /></RouterLink>
+          <TsButtonLink variant="secondary" to="/stage" class="ghost-btn">{{ tr('全部文章', 'All stories', '記事一覧') }}<TsIcon name="arrowRight" :size="18" /></TsButtonLink>
         </header>
         <LoadingSkeleton v-if="loading" variant="hub" :count="2" :label="tr('正在加载文章', 'Loading stories', '記事を読み込んでいます')" />
         <div v-else-if="featured" class="home-stories" :class="{ 'single-story': !latest.length && !storiesError }">

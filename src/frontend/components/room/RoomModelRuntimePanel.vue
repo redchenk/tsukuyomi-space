@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from '../TsButton.vue';
 import { computed, ref } from 'vue';
 import runtime from '../../../../shared/model-runtime.cjs';
 import RoomModelDiagnostics from './RoomModelDiagnostics.vue';
@@ -46,7 +47,7 @@ const parameterSource = source => ({ builtin: '请求默认值', provider: '供�
       <p class="field-hint">参数按内置、供应商、当前模型依次覆盖；留空沿用上一级。修改后使用页面上的保存按钮。</p>
       <div class="runtime-level-row">
         <label>编辑范围<select v-model="level" name="room-runtime-level"><option value="model">当前模型</option><option value="provider">当前供应商端点</option></select></label>
-        <button type="button" class="ghost-btn compact" @click="reset">恢复此范围的默认设置</button>
+        <TsButton variant="secondary" type="button" class="ghost-btn compact" @click="reset">恢复此范围的默认设置</TsButton>
       </div>
       <p class="field-hint">当前协议：{{ runtime.protocolFor(settings.apiUrl) }}。供应商配置适用于同一端点下的模型。</p>
       <p v-if="resolved.error" class="field-hint error" role="alert">{{ resolved.error }}</p>

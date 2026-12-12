@@ -18,8 +18,8 @@
   --serif: 'Source Han Serif SC', 'Songti SC', 'Noto Serif SC', 'Yu Mincho', Georgia, serif;
   --sans: 'MiSans', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Segoe UI', system-ui, Arial, sans-serif;
   --display: 'Songti SC', 'Noto Serif SC', var(--serif);
-  --r-control: 12px;
-  --r-button: var(--r-pill);
+  --r-control: 8px;
+  --r-button: var(--r-control);
   /* Ink and highlights printed over full-colour illustrations in either theme. */
   --art-indigo: #101629;
   --art-indigo-light: #25273e;
@@ -32,12 +32,19 @@
   --lens-orb: #fff8df;
   --lens-border: rgb(81 51 75 / .27);
   --lens-star: #f4edf6;
-  --r-media: 20px;
-  --r-panel: 28px;
+  --media-scrim: #0a1526b3;
+  --r-media: 16px;
+  --r-panel: 20px;
   --r-pill: 999px;
   --shadow: 0 16px 48px rgb(41 32 49 / 10%);
   --ease: cubic-bezier(.16, 1, .3, 1);
-  --fast: 160ms;
+  --fast: 150ms;
+  --control-ink: color-mix(in srgb, var(--ink) 78%, var(--accent));
+  --control-rim: color-mix(in srgb, var(--ink) 19%, var(--surface));
+  --control-shade: color-mix(in srgb, var(--ink) 14%, transparent);
+  --control-pearl: color-mix(in srgb, var(--surface) 80%, transparent);
+  --control-settle: var(--ease);
+  --control-release: var(--ts-ease-spring);
   --motion: 240ms;
   --header-height: 76px;
   --page-width: 1240px;
@@ -117,9 +124,10 @@
   --ts-border: var(--line); --ts-border-strong: var(--line-strong); --ts-divider: var(--line);
   --ts-text: var(--ink); --ts-text-strong: var(--ink); --ts-muted: var(--muted); --ts-text-secondary: var(--muted); --ts-text-muted: var(--muted);
   --ts-accent: var(--accent); --ts-accent-strong: var(--accent-hover); --ts-accent-2: var(--accent); --ts-cyan: var(--accent);
-  --ts-accent-soft: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --ts-accent-soft: color-mix(in srgb, var(--accent) 9%, var(--paper));
   --accent-line: color-mix(in srgb, var(--accent) 32%, var(--surface));
   --accent-ink: var(--accent-hover);
+  --control-muted: color-mix(in srgb, var(--muted) 82%, var(--ink));
   --paper-tint: color-mix(in srgb, var(--accent) 4%, var(--surface));
   --ts-gradient-brand: var(--accent); --ts-gradient-brand-hover: var(--accent-hover);
   --ts-font-sans: var(--sans); --ts-font-serif: var(--serif); --ts-panel-serif: 'Songti SC', 'Noto Serif SC', 'Yu Mincho', var(--serif);
@@ -145,3 +153,14 @@
   --surface-1: var(--surface); --border-subtle: var(--line); --glass-shadow: var(--shadow); --float-shadow: var(--shadow);
 }
 @media (max-width: 860px) { :root { --header-height: 64px; } }
+
+@supports not (color: color-mix(in srgb, black, white)) {
+  :root {
+    --control-ink: var(--ink);
+    --ts-accent-soft: var(--soft);
+    --accent-line: var(--line-strong);
+    --paper-tint: var(--paper);
+    --ts-unified-danger-bg: var(--surface);
+    --ts-focus-ring: 0 0 0 3px var(--line-strong);
+  }
+}

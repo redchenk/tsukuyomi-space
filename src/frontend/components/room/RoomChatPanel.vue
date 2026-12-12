@@ -1,14 +1,22 @@
 <script setup>
+import { useUploadPicker } from '../../composables/useUploadPicker';
+import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, Toggle, ToolbarButton, ToolbarRoot } from 'reka-ui';
+import TsButton from '../TsButton.vue';
+import TsToggle from '../TsToggle.vue';
+import { onClickOutside, onKeyStroke, useDropZone, useFocus, useResizeObserver, useTextareaAutosize } from '@vueuse/core';
 import { splitKnowledgeReply } from '../../services/siteKnowledge.mjs';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import TsIconButton from '../TsIconButton.vue';
 import TsIcon from '../TsIcon.vue';
-import RoomDraggablePanel from './RoomDraggablePanel.vue';
+import RoomPromptSources from './RoomPromptSources.vue';
+import RoomPanel from './RoomPanel.vue';
 import RoomChatImage from './RoomChatImage.vue';
 import RoomDeepseekDetails from './RoomDeepseekDetails.vue';
 import NoticeMarkdown from '../NoticeMarkdown.vue';
 import UploadProgress from '../UploadProgress.vue';
 import { getSession } from '../../api/client';
 import { isEnglishSite } from '../../utils/siteVariant';
+import { uiText } from '../../i18n/runtime';
 import { formatTimeMinute as messageTime, parseAppDate } from '../../utils/time';
 import { splitRoomReply } from '../../services/room/roomReplyPresentation.mjs';
 import { memoryRetrievalNotice } from '../../services/room/roomMemoryRetrieval.mjs';
@@ -17,15 +25,14 @@ import { useSpeechInput } from '../../composables/room/useSpeechInput';
 
 const props = defineProps({
   chat: { type: Object, required: true },
-  mobile: { type: Boolean, default: false },
-  panelStyle: { type: Object, required: true }
+  mobile: { type: Boolean, default: false }
 });
 
-const emit = defineEmits(['close', 'focus', 'drag-start', 'share', 'growth', 'open-diary', 'help']);
-const imageInputRef = ref(null);
-const documentInputRef = ref(null);
-const ocrInputRef = ref(null);
+const emit = defineEmits(['close', 'share', 'growth', 'open-diary', 'help']);
 const deepseekInput = computed(() => props.chat.deepseekInput);
+const selectImage = useUploadPicker('imageInputRef', 'image/*', file => props.chat.attachImage(file));
+const selectDocument = useUploadPicker('documentInputRef', () => deepseekInput.value?.supported() ? '*/*' : DOCUMENT_ACCEPT, attachDocument);
+const selectOcr = useUploadPicker('ocrInputRef', 'image/*,.pdf,.doc,.docx,.ppt,.pptx', file => deepseekInput.value?.attach(file, true));
 const chatToolSwitches = [
   { key: 'thinking', label: '深度思考', icon: 'sparkles' },
   { key: 'search', label: '联网搜索', icon: 'search' },
@@ -41,7 +48,7 @@ let voiceOwner = '';
 const inputOwner = () => String(getSession()?.user?.id || 'guest');
 const composerNotice = ref('');
 const transcriptRef = ref(null);
-const composerRef = ref(null);
+const { textarea: composerRef } = useTextareaAutosize({ input: computed(() => props.chat.input.value) });
 const editingMessageId = ref('');
 const editDraft = ref('');
 const editSubmitting = ref(false);
@@ -82,27 +89,34 @@ function returnToLatest() {
   transcriptRef.value?.scrollTo({ top: transcriptRef.value.scrollHeight, behavior: 'instant' });
 }
 defineExpose({ readEarlierMessages });
-let transcriptObserver;
 let followingLatestMessage = true;
 
-function closeMessageMenus(event) {
-  if (!props.mobile || (event.type === 'keydown' && event.key !== 'Escape')) return;
-  const attachMenu = attachMenuRef.value;
-  if (attachMenu?.open && !(event.type === 'pointerdown' && attachMenu.contains(event.target))) {
-    attachMenu.open = false;
-    if (event.type === 'keydown') attachMenu.querySelector('summary')?.focus();
-  }
-  for (const menu of transcriptRef.value?.querySelectorAll('.room-message-options[open]') || []) {
-    if (event.type === 'pointerdown' && menu.contains(event.target)) continue;
-    menu.open = false;
-    if (event.type === 'keydown') menu.querySelector('summary')?.focus();
-  }
+// One native disclosure group for the phone composer and message actions.
+// Keep a reference only to the open item, even for very long conversations.
+const activeDisclosure = shallowRef(null);
+function trackDisclosure(menu) {
+  if (!props.mobile) return;
+  if (menu.open) activeDisclosure.value = menu;
+  else if (activeDisclosure.value === menu) activeDisclosure.value = null;
+}
+function closeDisclosure(restoreFocus = false) {
+  const menu = activeDisclosure.value;
+  if (!props.mobile || !menu?.open) return;
+  menu.open = false;
+  if (restoreFocus) menu.querySelector('summary')?.focus();
+}
+onClickOutside(activeDisclosure, () => closeDisclosure());
+onKeyStroke('Escape', () => closeDisclosure(true));
+function updateAttachments(event) {
+  attachmentsOpen.value = event.target.open;
+  trackDisclosure(event.target);
 }
 
 // Inline actions add a row to the message. Keep it inside the scrollable
 // transcript instead of letting the fixed composer cover it on short screens.
 async function placeMessageMenu(event) {
   const menu = event.currentTarget;
+  trackDisclosure(menu);
   menu?.closest('.chat-message')?.classList.toggle('has-open-menu', Boolean(menu.open));
   if (!props.mobile || !menu?.open) return;
   await nextTick();
@@ -135,21 +149,12 @@ function rememberTranscriptPosition() {
   }
 }
 
-onMounted(() => {
-  document.addEventListener('pointerdown', closeMessageMenus);
-  document.addEventListener('keydown', closeMessageMenus);
-  // Keep the bottom anchored only while the reader is following the conversation.
-  if (typeof ResizeObserver === 'undefined') return;
-  transcriptObserver = new ResizeObserver(followTranscript);
-  if (transcriptRef.value) transcriptObserver.observe(transcriptRef.value);
-});
+// Follow resize only while the reader is at the latest message.
+useResizeObserver(transcriptRef, followTranscript);
 onBeforeUnmount(() => {
   attachmentRevision++;
   clearTimeout(copiedTimer);
   clearTimeout(noticeTimer);
-  transcriptObserver?.disconnect();
-  document.removeEventListener('pointerdown', closeMessageMenus);
-  document.removeEventListener('keydown', closeMessageMenus);
 });
 
 const generationState = computed(() => props.chat.generationState?.value || { status: 'idle', error: '' });
@@ -219,15 +224,6 @@ function handleEditKeydown(event, message) {
   }
 }
 
-function resizeComposer() {
-  const node = composerRef.value;
-  if (!node) return;
-  node.style.height = 'auto';
-  // The stylesheet owns the cap: taller on desktop, shorter over the phone scene.
-  const cap = Number.parseFloat(getComputedStyle(node).maxHeight) || 112;
-  node.style.height = `${Math.min(node.scrollHeight, cap)}px`;
-}
-
 function handleComposerKeydown(event) {
   if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || event.shiftKey) return;
   event.preventDefault();
@@ -282,32 +278,33 @@ function fileSummary(attachment) {
 
 function pickImage() {
   closeAttachMenu();
-  imageInputRef.value?.click();
+  selectImage();
 }
 
 function pickDocument() {
   closeAttachMenu();
-  documentInputRef.value?.click();
+  selectDocument();
 }
 
 function closeAttachMenu() {
   if (attachMenuRef.value && props.mobile) attachMenuRef.value.open = false;
 }
 
-function handleDrop(event) {
-  const files = [...event.dataTransfer?.files || []];
-  if (deepseekInput.value?.supported() && files.some(file => !/^image\//.test(file.type))) {
-    event.preventDefault();
-    deepseekInput.value.attach(files.find(file => !/^image\//.test(file.type)));
+const chatBody = ref(null);
+useDropZone(chatBody, { onDrop: handleDrop, preventDefaultForUnhandled: true });
+function handleDrop(files) {
+  if (!files?.length) return;
+  const attachment = files.find(file => !file.type.startsWith('image/'));
+  if (attachment && deepseekInput.value?.supported()) {
+    deepseekInput.value.attach(attachment);
     return;
   }
-  const textFile = files.find(isDocumentFile);
-  if (textFile && !files.some(file => /^image\//.test(file.type))) {
-    event.preventDefault();
-    attachDocument(textFile);
-    return;
+  const image = files.find(file => file.type.startsWith('image/'));
+  if (image) props.chat.attachImage(image);
+  else {
+    const document = files.find(isDocumentFile);
+    if (document) attachDocument(document);
   }
-  props.chat.onDrop(event);
 }
 
 function voiceErrorMessage(code) {
@@ -337,7 +334,6 @@ function toggleVoice() {
 }
 
 watch(() => props.chat.resetting.value, resetting => { if (resetting) { attachmentRevision++; documentAttachment.value = null; voice.cancel(); } }, { flush: 'sync' });
-watch(() => props.chat.input.value, () => nextTick(resizeComposer));
 watch(() => props.chat.messages.value.map((message) => message.id), (ids) => {
   if (editingMessageId.value && !ids.includes(editingMessageId.value)) cancelEdit();
 });
@@ -346,7 +342,6 @@ watch(() => props.chat.messages.value.map(message => `${message.id}:${message.co
   followTranscript();
 }, { flush: 'post' });
 onMounted(() => nextTick(() => {
-  resizeComposer();
   // Initial restored history opens at the latest turn once.
   const node = transcriptRef.value;
   if (node && hasConversation.value) node.scrollTop = node.scrollHeight;
@@ -375,13 +370,19 @@ function replyParts(message) {
 }
 
 const endChat = computed(() => props.chat.endChatState?.value || { status: 'idle', visible: false });
+// The dialog opens before the conversation loads. Focus the safe action once it exists.
+useFocus(useTemplateRef('continueChat'), { initialValue: true, preventScroll: true });
 const endChatBusy = computed(() => endChat.value.status === 'generating');
 const sessionTurns = computed(() => (typeof props.chat.sessionTurnCount === 'function' ? props.chat.sessionTurnCount() : 0));
 // The composable owns the fallback name; the panel only renders what it gets.
 const characterName = computed(() => String(props.chat.characterName?.value || '').trim() || '角色');
 const panelTitle = computed(() => `与${characterName.value}聊天`);
 const hasConversation = computed(() => props.chat.messages.value.some((message) => message.role !== 'system'));
-const displayedMessages = computed(() => props.chat.messages.value.filter(message => !props.mobile || message.role !== 'system' || !['Live2D 已就绪', 'Live2D is ready'].includes(message.content)));
+// The stage and companion header reflect actual renderer readiness. History
+// also contains a legacy startup marker, even on devices where loading failed.
+const displayedMessages = computed(() => props.chat.messages.value.filter(message =>
+  message.role !== 'system' || !['Live2D 已就绪', 'Live2D is ready'].includes(message.content)
+));
 // The latest reply keeps its actions in view; older turns reveal them on hover,
 // focus or (on phones) a tap.
 const latestReplyId = computed(() => displayedMessages.value
@@ -394,17 +395,16 @@ function isFreshMessage(message) {
   return Boolean(sentAt) && Date.now() - sentAt < 6000;
 }
 const englishRoom = isEnglishSite();
-const quickMessages = englishRoom
-  ? ['How was your day?', 'Let’s talk', 'A little encouragement']
-  : ['今天过得怎么样？', '想和你聊聊天', '给我一点鼓励'];
+const quickMessages = computed(() => [
+  uiText('今天过得怎么样？'), uiText('想和你聊聊天'), uiText('给我一点鼓励')
+]);
 
 function useQuickMessage(message) {
   props.chat.input.value = message;
   document.getElementById('chatInput')?.focus();
 }
 
-// Only a finished entry opens the centred overlay; confirm/progress/error stay
-// inside the chat panel so they never cover the room.
+// Keep the confirmation, progress and the completed entry in one focus scope.
 const diaryPreviewOpen = computed(() => Boolean(endChat.value.entry) && endChat.value.status === 'done');
 const diaryAuthorName = computed(() => endChat.value.entry?.characterName || '角色');
 
@@ -417,11 +417,6 @@ const diaryPreviewText = computed(() => {
     .replace(/\s*【日记书写时间为[^】]*】\s*$/u, '')
     .trim();
 });
-
-function closePreviewOnEscape(event) {
-  if (event.key !== 'Escape' || !endChat.value.visible) return;
-  onEndChatBackdrop();
-}
 
 /**
  * Backdrop click: dismisses the diary text, or cancels the confirm step. The
@@ -440,9 +435,6 @@ function openDiaryPanel() {
   props.chat.dismissDiaryText();
   emit('open-diary');
 }
-
-onMounted(() => window.addEventListener('keydown', closePreviewOnEscape));
-onBeforeUnmount(() => window.removeEventListener('keydown', closePreviewOnEscape));
 
 function ttsStatus(chat, messageId) {
   return chat.ttsState.value.messageId === messageId ? chat.ttsState.value.status : 'idle';
@@ -479,17 +471,14 @@ function endChatStatusLabel() {
 </script>
 
 <template>
-  <RoomDraggablePanel
+  <RoomPanel
     panel-id="chatPanel"
     panel-class="room-chat-panel"
-    :panel-style="panelStyle"
     :title="panelTitle"
     @close="emit('close')"
-    @focus="emit('focus')"
-    @drag-start="emit('drag-start', $event)"
   >
-    <div class="panel-content chat-body" @dragover.prevent @drop="handleDrop">
-      <div class="chat-session-header" aria-label="会话操作">
+    <div ref="chatBody" class="panel-content chat-body">
+      <div class="chat-session-header" role="group" aria-label="会话操作">
         <button data-ui-part="row" v-if="showDailyGrowthPrompt(chat)" class="room-growth-strip" type="button" aria-label="查看月契成长" @click="emit('growth')">
           <span class="room-growth-mobile-label">Lv.{{ chat.growth.value.level.level }}</span>
           <span class="room-growth-icon"><TsIcon name="sparkles" :size="16" /></span>
@@ -500,35 +489,32 @@ function endChatStatusLabel() {
           <span class="room-growth-progress" aria-hidden="true"><i :style="{ width: `${chat.growth.value.level.progressPercent}%` }"></i></span>
           <TsIcon name="arrowRight" :size="16" />
         </button>
-        <div class="chat-session-toolbar">
-          <span class="chat-session-label">当前会话</span>
-          <button data-ui="secondary" class="room-desktop-history" type="button" :disabled="!hasConversation" aria-label="查看本次对话开头" title="查看本次对话开头" @click="readEarlierMessages"><TsIcon name="history" :size="18" /></button>
-          <button data-ui-part="tool"
-            class="chat-session-new-btn"
-            type="button"
-            :disabled="generationBusy || chat.resetting.value || endChatBusy"
-            :aria-busy="chat.resetting.value"
-            title="新建会话"
-            aria-label="新建会话"
-            @click="chat.startNewSession"
-          >
-            <TsIcon :class="{ 'ts-status-loader-icon': chat.resetting.value }" :name="chat.resetting.value ? 'loader' : 'squarePen'" :size="16" />
-            <span :role="chat.resetting.value ? 'status' : undefined">{{ chat.resetting.value ? '正在新建' : '新建会话' }}</span>
-          </button>
-        </div>
+        <ToolbarRoot class="chat-session-toolbar" aria-label="当前会话">
+          <ToolbarButton as-child :disabled="!hasConversation">
+            <TsButton variant="icon" size="sm" class="room-desktop-history" aria-label="查看本次对话开头"
+              title="查看本次对话开头" @click="readEarlierMessages"><TsIcon name="history" :size="18" /></TsButton>
+          </ToolbarButton>
+          <ToolbarButton as-child :disabled="generationBusy || chat.resetting.value || endChatBusy">
+            <TsButton size="sm" class="chat-session-new-btn" :busy="chat.resetting.value"
+              title="新建会话" aria-label="新建会话" @click="chat.startNewSession">
+              <TsIcon :class="{ 'ts-status-loader-icon': chat.resetting.value }" :name="chat.resetting.value ? 'loader' : 'squarePen'" :size="16" />
+              <span :role="chat.resetting.value ? 'status' : undefined">{{ chat.resetting.value ? '正在新建' : '新建会话' }}</span>
+            </TsButton>
+          </ToolbarButton>
+        </ToolbarRoot>
       </div>
       <div class="room-transcript-viewport">
-        <div id="chatMessages" :ref="bindTranscript" class="room-chat-messages" style="overflow-anchor: none" tabindex="0" aria-label="聊天记录" :aria-busy="generationBusy" @scroll.passive="rememberTranscriptPosition">
+        <div id="chatMessages" :ref="bindTranscript" class="room-chat-messages" role="region" style="overflow-anchor: none" tabindex="0" aria-label="聊天记录" :aria-busy="generationBusy" @scroll.passive="rememberTranscriptPosition">
           <div v-if="!hasConversation" class="room-chat-welcome">
             <span class="room-chat-welcome-avatar" aria-hidden="true"></span>
             <strong>这一刻，慢慢聊</strong>
             <p>今天的小事、想说的话，都可以留在这里。</p>
             <p class="field-hint">先完成聊天设置，再在下方发一句话。收到回复后，就可以继续聊了；语音可以稍后开启。</p>
             <div class="room-chat-welcome-actions">
-              <button data-ui-part="tool" v-if="chat.canStartConversation()" class="chat-session-new-btn chat-opener-btn" type="button"
+              <TsButton variant="primary" v-if="chat.canStartConversation()" class="chat-opener-btn" type="button"
                 :disabled="chat.sending.value || chat.resetting.value || endChatBusy" :title="`让${characterName}先开口`"
-                @click="chat.startConversation()"><TsIcon name="sparkles" :size="16" /><span>我先说</span></button>
-              <button v-if="!chat.sharedConversation.value" class="ghost-btn room-chat-guide-btn" type="button" @click="emit('help')">第一次使用 / 发现功能</button>
+                @click="chat.startConversation()"><TsIcon name="sparkles" :size="16" /><span>我先说</span></TsButton>
+              <TsButton variant="secondary" v-if="!chat.sharedConversation.value" class="ghost-btn room-chat-guide-btn" type="button" @click="emit('help')">第一次使用 / 发现功能</TsButton>
             </div>
           </div>
           <div
@@ -586,14 +572,14 @@ function endChatStatusLabel() {
               </div>
             </template>
             <div v-if="message.role !== 'system'" class="chat-message-footer">
-              <button data-ui-part="tool"
+              <Toggle
                 v-if="message.role === 'assistant' && !message.pending"
                 class="chat-voice-play"
                 :class="`is-${ttsStatus(chat, message.id)}`"
                 type="button"
-                :aria-pressed="ttsStatus(chat, message.id) !== 'idle'"
+                :model-value="ttsStatus(chat, message.id) !== 'idle'"
                 :aria-busy="ttsStatus(chat, message.id) === 'loading'"
-                @click="toggleSpeech(message)"
+                @update:model-value="toggleSpeech(message)"
               >
                 <span class="chat-voice-glyph" aria-hidden="true">
                   <TsIcon v-if="ttsStatus(chat, message.id) === 'loading'" class="ts-status-loader-icon" name="loader" :size="14" />
@@ -601,10 +587,10 @@ function endChatStatusLabel() {
                   <TsIcon v-else name="play" :size="13" :stroke-width="2.4" />
                 </span>
                 <span>{{ ttsLabel(chat, message.id) }}</span>
-              </button>
+              </Toggle>
               <time v-if="!message.pending && messageTime(message.createdAt)" class="chat-message-time" title="UTC+8">{{ messageTime(message.createdAt) }}</time>
               <span v-if="message.failed" class="chat-message-failed">未送达</span>
-              <details v-menu-details v-if="!message.pending && editingMessageId !== message.id" class="room-message-options" :open="!mobile" @toggle="placeMessageMenu">
+              <details v-menu-details v-if="!message.pending && editingMessageId !== message.id" class="room-message-options" :name="mobile ? 'chat-options' : undefined" :open="!mobile" @toggle="placeMessageMenu">
                 <summary :aria-label="message.role === 'user' ? '这条消息的操作' : '这条回复的操作'"><TsIcon name="ellipsis" :size="18" /></summary>
                 <div v-if="message.role === 'user'" class="chat-message-actions">
                   <button data-ui-part="tool" v-if="message.failed && !generationBusy" class="chat-tts-btn chat-action-text" type="button" @click="chat.retryLastTurn()"><TsIcon name="refresh" :size="15" /><span>重试</span></button>
@@ -622,6 +608,12 @@ function endChatStatusLabel() {
               </details>
             </div>
           </div>
+          <details v-if="chat.promptTrace?.value" class="room-prompt-trace">
+            <summary>{{ $ui('本轮参考') }}</summary>
+            <RoomPromptSources :trace="chat.promptTrace.value" />
+            <p>{{ $ui('称呼与明确约定') }}：{{ chat.memoryTrace?.value.continuityCount || 0 }}</p>
+            <p v-if="chat.promptTrace.value.omittedBlocks.length || chat.promptTrace.value.worldBook.omitted.length">{{ $ui('部分可选参考因篇幅限制未带入。') }}</p>
+          </details>
           <div v-if="generationInterrupted" class="chat-generation-notice" :class="generationState.status" :role="generationState.status === 'error' ? 'alert' : 'status'">
             <div class="room-recovery-body">
               <span>{{ generationMessage }}</span>
@@ -643,9 +635,11 @@ function endChatStatusLabel() {
         <div class="room-transcript-fade" aria-hidden="true"></div>
         <button data-ui-part="tool" v-if="readingHistory && hasConversation" class="room-return-latest" type="button" @click="returnToLatest"><TsIcon name="arrowDown" :size="16" /><span>回到最新消息</span></button>
       </div>
-      <div v-if="!hasConversation" class="room-chat-suggestions" aria-label="聊天开场建议">
-        <button data-ui-part="tool" v-for="message in quickMessages" :key="message" type="button" @click="useQuickMessage(message)">{{ message }}</button>
-      </div>
+      <ToolbarRoot v-if="!hasConversation" class="room-chat-suggestions" aria-label="聊天开场建议">
+        <ToolbarButton v-for="message in quickMessages" :key="message" as-child>
+          <TsButton size="sm" @click="useQuickMessage(message)">{{ message }}</TsButton>
+        </ToolbarButton>
+      </ToolbarRoot>
       <div v-if="memoryRetrievalNotice(chat.memoryTrace?.value, englishRoom)" class="chat-generation-notice room-memory-trace" role="status"
         :title="[chat.memoryTrace?.value.reason, chat.memoryTrace?.value.fallbackReason].filter(Boolean).join(' / ')">
         {{ memoryRetrievalNotice(chat.memoryTrace?.value, englishRoom) }}
@@ -653,38 +647,43 @@ function endChatStatusLabel() {
       <div v-if="chat.diaryRecordingError?.value" class="chat-generation-notice" role="alert">{{ chat.diaryRecordingError.value }}</div>
       <div v-if="chat.memorySaveError?.value" class="chat-generation-notice" role="status">{{ chat.memorySaveError.value }}</div>
       <UploadProgress v-if="chat.imageUploadState" class="room-image-upload" :state="chat.imageUploadState" @dismiss="chat.dismissImageUpload()" />
-      <div v-if="!mobile && deepseekInput?.supported()" class="room-deepseek-toolbar" aria-label="对话能力">
-        <button v-for="tool in chatToolSwitches" :key="tool.key" data-ui="secondary" type="button" :aria-pressed="deepseekInput.features.value[tool.key]" :disabled="generationBusy" @click="deepseekInput.toggle(tool.key)">{{ $ui(tool.label) }}</button>
-        <button data-ui="secondary" type="button" :disabled="generationBusy || deepseekBusy" @click="ocrInputRef?.click()">提取文字</button>
-      </div>
-      <input v-if="deepseekInput?.supported()" ref="ocrInputRef" type="file" hidden accept="image/*,.pdf,.doc,.docx,.ppt,.pptx" aria-label="OCR 提取文字" @change="deepseekInput.attach($event.target.files?.[0], true); $event.target.value = ''">
+      <ToolbarRoot v-if="!mobile && deepseekInput?.supported()" class="room-deepseek-toolbar" aria-label="对话能力">
+        <ToolbarButton v-for="tool in chatToolSwitches" :key="tool.key" as-child :disabled="generationBusy">
+          <TsToggle variant="secondary" :pressed="deepseekInput.features.value[tool.key]" :disabled="generationBusy"
+            @update:pressed="deepseekInput.toggle(tool.key)">{{ $ui(tool.label) }}</TsToggle>
+        </ToolbarButton>
+        <ToolbarButton as-child :disabled="generationBusy || deepseekBusy">
+          <TsButton variant="secondary" :disabled="generationBusy || deepseekBusy" @click="selectOcr()">提取文字</TsButton>
+        </ToolbarButton>
+      </ToolbarRoot>
+      <input v-if="deepseekInput?.supported()" ref="ocrInputRef" type="file" hidden aria-label="OCR 提取文字">
       <p v-if="deepseekInput?.recording.value || deepseekInput?.status.value" class="room-deepseek-notice" role="status">{{ deepseekInput.recording.value ? '正在录音，点击「结束录音」转成文字（最长 2 分钟）' : deepseekInput.status.value }}</p>
       <p v-if="deepseekInput?.error.value" class="room-deepseek-notice" role="alert">{{ deepseekInput.error.value }}</p>
-      <ul v-if="deepseekInput?.files.value.length" class="room-file-list"><li v-for="file in deepseekInput.files.value" :key="file.id">{{ file.name }} <button data-ui="secondary" type="button" :aria-label="`移除 ${file.name}`" @click="deepseekInput.remove(file.id)">移除</button></li></ul>
+      <ul v-if="deepseekInput?.files.value.length" class="room-file-list"><li v-for="file in deepseekInput.files.value" :key="file.id">{{ file.name }} <TsButton variant="secondary" type="button" :aria-label="`移除 ${file.name}`" @click="deepseekInput.remove(file.id)">移除</TsButton></li></ul>
       <p v-if="composerNotice" class="chat-composer-notice" role="status">{{ composerNotice }}</p>
       <div v-if="chat.imageAttachment.value || documentAttachment" class="chat-attachment-tray">
         <div v-if="chat.imageAttachment.value" id="chatImagePreview" class="chat-image-preview">
           <img :src="chat.imageAttachment.value.dataUrl" :alt="chat.imageAttachment.value.name">
-          <button data-ui-part="tool" class="panel-btn" type="button" aria-label="&#31227;&#38500;" @click="chat.clearImage"><TsIcon name="x" :size="14" /></button>
+          <TsIconButton icon="x" class="chat-remove-attachment" :label="$ui('移除')" @click="chat.clearImage" />
         </div>
         <div v-if="documentAttachment" class="chat-file-preview">
           <span class="chat-file-icon" aria-hidden="true"><TsIcon name="fileText" :size="20" /></span>
           <span class="chat-file-copy"><strong>{{ documentAttachment.name }}</strong><small>{{ formatFileSize(documentAttachment.size) }} · {{ fileSummary(documentAttachment) }}</small></span>
-          <button data-ui-part="tool" class="panel-btn" type="button" aria-label="移除文件" @click="attachmentRevision++; documentAttachment = null"><TsIcon name="x" :size="14" /></button>
+          <TsIconButton icon="x" class="chat-remove-attachment" :label="$ui('移除文件')" @click="attachmentRevision++; documentAttachment = null" />
         </div>
       </div>
       <div class="chat-input-row" :class="{ 'is-busy': generationBusy, 'is-listening': recordingVoice, 'has-attachments-open': mobile && attachmentsOpen }">
-        <input ref="imageInputRef" id="chatImageInput" type="file" accept="image/*" hidden @change="chat.attachImage($event.target.files?.[0]); $event.target.value = ''">
-        <input ref="documentInputRef" id="chatFileInput" aria-label="添加对话文件" type="file" :accept="deepseekInput?.supported() ? '*/*' : DOCUMENT_ACCEPT" hidden @change="attachDocument($event.target.files?.[0]); $event.target.value = ''">
+        <input ref="imageInputRef" id="chatImageInput" type="file" hidden>
+        <input ref="documentInputRef" id="chatFileInput" aria-label="添加对话文件" type="file" hidden>
         <textarea id="chatInput" ref="composerRef" v-model="chat.input.value" rows="1" :aria-label="englishRoom ? 'Message' : '输入消息'" enterkeyhint="send" :placeholder="recordingVoice ? '正在听，请说话…' : englishRoom ? 'Message, Enter to send' : `和${characterName}说点什么…`" @keydown="handleComposerKeydown"></textarea>
-        <details v-menu-details ref="attachMenuRef" class="chat-attach-menu" :open="!mobile" @toggle="attachmentsOpen = $event.target.open">
+        <details v-menu-details ref="attachMenuRef" class="chat-attach-menu" :name="mobile ? 'chat-options' : undefined" :open="!mobile" @toggle="updateAttachments">
           <summary :aria-label="deepseekInput?.supported() ? $ui('对话工具和附件') : $ui('添加图片或文件')"><TsIcon name="plus" :size="22" :stroke-width="2" /></summary>
           <div class="chat-attach-options" :class="{ 'has-chat-tools': mobile && deepseekInput?.supported() }">
             <template v-if="mobile && deepseekInput?.supported()">
-              <button v-for="tool in chatToolSwitches" :key="tool.key" data-ui-part="tool" class="panel-btn chat-attach-btn" type="button" :aria-pressed="deepseekInput.features.value[tool.key]" :disabled="generationBusy" @click="deepseekInput.toggle(tool.key)">
+              <Toggle v-for="tool in chatToolSwitches" :key="tool.key" class="panel-btn chat-attach-btn" type="button" :model-value="deepseekInput.features.value[tool.key]" :disabled="generationBusy" @update:model-value="deepseekInput.toggle(tool.key)">
                 <TsIcon :name="tool.icon" :size="18" /><span>{{ $ui(tool.label) }}</span>
-              </button>
-              <button data-ui-part="tool" class="panel-btn chat-attach-btn" type="button" :disabled="generationBusy || deepseekBusy" @click="closeAttachMenu(); ocrInputRef?.click()">
+              </Toggle>
+              <button data-ui-part="tool" class="panel-btn chat-attach-btn" type="button" :disabled="generationBusy || deepseekBusy" @click="closeAttachMenu(); selectOcr()">
                 <TsIcon name="scan" :size="18" /><span>提取文字</span>
               </button>
             </template>
@@ -698,11 +697,11 @@ function endChatStatusLabel() {
             </button>
           </div>
         </details>
-        <button data-ui-part="tool" id="voiceInputBtn" class="panel-btn chat-voice-input" type="button" :class="{ 'is-listening': recordingVoice, 'has-attachments-open': mobile && attachmentsOpen }" :aria-pressed="recordingVoice" :disabled="(generationBusy || deepseekInput?.working.value) && !recordingVoice" :title="recordingVoice ? '结束录音' : '语音输入'" :aria-label="recordingVoice ? '结束录音' : '语音输入'" @click="toggleVoice">
+        <Toggle id="voiceInputBtn" class="panel-btn chat-voice-input" type="button" :class="{ 'is-listening': recordingVoice, 'has-attachments-open': mobile && attachmentsOpen }" :model-value="recordingVoice" :disabled="(generationBusy || deepseekInput?.working.value) && !recordingVoice" :title="recordingVoice ? '结束录音' : '语音输入'" :aria-label="recordingVoice ? '结束录音' : '语音输入'" @update:model-value="toggleVoice">
           <span v-if="recordingVoice" class="chat-voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           <TsIcon v-else name="mic" :size="20" :stroke-width="1.9" />
           <span>{{ recordingVoice ? '停止' : '语音' }}</span>
-        </button>
+        </Toggle>
         <span class="room-composer-keyhint">Enter 发送 · Shift + Enter 换行</span>
         <button data-ui-part="tool" v-if="generationStoppable" id="stopChatBtn" class="panel-btn chat-stop-btn" type="button" aria-label="停止生成" title="停止生成" @click="chat.stopGeneration()">
           <span class="chat-stop-icon" aria-hidden="true"></span>
@@ -737,82 +736,59 @@ function endChatStatusLabel() {
       </div>
     </div>
 
-  </RoomDraggablePanel>
+  </RoomPanel>
 
-  <!-- Every end-chat state renders as a centred overlay. Placed inside the chat
-       panel it could be pushed off-screen on short phones and collide with the
-       bottom dock, so it is teleported to the body and centred instead. -->
-  <Teleport to="body">
-    <div
-      v-if="endChat.visible"
-      class="endchat-backdrop"
-      role="presentation"
-      @click.self="onEndChatBackdrop()"
-    >
-      <!-- Confirm / progress / failure -->
-      <section
-        v-if="!diaryPreviewOpen"
-        class="endchat-card"
-        data-material="popover"
-        role="dialog"
-        aria-modal="true"
-        aria-label="结束聊天"
-      >
-        <p class="endchat-title">{{ endChat.message }}</p>
-        <p v-if="endChat.detail" class="endchat-detail">{{ endChat.detail }}</p>
-        <div class="endchat-actions">
-          <template v-if="endChat.status === 'confirm'">
-            <button class="primary-btn" type="button" @click="chat.confirmEndChat()">确认结束并写日记</button>
-            <button class="ghost-btn" type="button" @click="chat.confirmEndChatWithoutDiary()">结束但不写日记</button>
-            <button class="ghost-btn" type="button" @click="chat.closeEndChatDialog()">继续聊天</button>
-          </template>
-          <template v-else-if="endChat.status === 'generating'">
-            <button class="primary-btn" type="button" disabled aria-busy="true">正在生成日记…</button>
+  <DialogRoot :open="endChat.visible" @update:open="open => { if (!open) onEndChatBackdrop() }">
+    <DialogPortal>
+      <DialogOverlay class="endchat-backdrop">
+        <DialogContent :class="diaryPreviewOpen ? 'diary-preview-card' : 'endchat-card'" data-material="popover"
+          @escape-key-down="event => { if (endChatBusy) event.preventDefault() }"
+          @pointer-down-outside="event => { if (endChatBusy) event.preventDefault() }">
+          <DialogTitle class="sr-only">{{ diaryPreviewOpen ? $ui('{0}的日记', [diaryAuthorName]) : $ui('结束聊天') }}</DialogTitle>
+          <template v-if="!diaryPreviewOpen">
+            <DialogDescription class="endchat-title">{{ endChat.message }}</DialogDescription>
+            <p v-if="endChat.detail" class="endchat-detail">{{ endChat.detail }}</p>
+            <div class="endchat-actions">
+              <template v-if="endChat.status === 'confirm'">
+                <DialogClose as-child><TsButton ref="continueChat" class="ghost-btn">继续聊天</TsButton></DialogClose>
+                <TsButton variant="primary" class="primary-btn" @click="chat.confirmEndChat()">确认结束并写日记</TsButton>
+                <TsButton class="ghost-btn" @click="chat.confirmEndChatWithoutDiary()">结束但不写日记</TsButton>
+              </template>
+              <TsButton v-else-if="endChatBusy" variant="primary" class="primary-btn" loading>正在生成日记…</TsButton>
+              <template v-else>
+                <TsButton variant="primary" class="primary-btn" @click="chat.exportDiaryArchive()">导出存档</TsButton>
+                <TsButton v-if="endChat.status === 'error'" class="ghost-btn" @click="chat.confirmEndChat()">重试</TsButton>
+                <DialogClose as-child><TsButton class="ghost-btn">关闭</TsButton></DialogClose>
+              </template>
+            </div>
           </template>
           <template v-else>
-            <button class="primary-btn" type="button" @click="chat.exportDiaryArchive()">导出存档</button>
-            <button v-if="endChat.status === 'error'" class="ghost-btn" type="button" @click="chat.confirmEndChat()">重试</button>
-            <button class="ghost-btn" type="button" @click="chat.closeEndChatDialog()">关闭</button>
+            <header class="diary-preview-head">
+              <div class="diary-preview-heading">
+                <span class="diary-preview-kicker">{{ diaryAuthorName }} · 日记</span>
+                <DialogDescription as="strong">{{ endChat.entry.date }} {{ endChat.entry.time }}</DialogDescription>
+              </div>
+              <DialogClose data-ui="icon" class="diary-preview-close" aria-label="关闭日记" title="关闭日记">
+                <TsIcon name="x" :size="20" />
+              </DialogClose>
+            </header>
+            <div class="diary-preview-body"><pre>{{ diaryPreviewText }}</pre></div>
+            <footer class="diary-preview-actions">
+              <TsButton variant="primary" class="primary-btn" @click="chat.exportDiaryArchive()">导出存档</TsButton>
+              <TsButton class="ghost-btn" @click="openDiaryPanel()">打开日记本</TsButton>
+              <TsButton class="ghost-btn" @click="chat.closeEndChatDialog()">继续聊天</TsButton>
+            </footer>
           </template>
-        </div>
-      </section>
-
-      <!-- The freshly written diary, at a comfortable reading width -->
-      <section
-        v-else
-        class="diary-preview-card"
-        data-material="popover"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="`${diaryAuthorName}的日记`"
-      >
-        <header class="diary-preview-head">
-          <div class="diary-preview-heading">
-            <span class="diary-preview-kicker">{{ diaryAuthorName }} · 日记</span>
-            <strong>{{ endChat.entry.date }} {{ endChat.entry.time }}</strong>
-          </div>
-          <button data-ui="quiet"
-            class="diary-preview-close"
-            type="button"
-            aria-label="关闭日记"
-            title="关闭日记"
-            @click="chat.dismissDiaryText()"
-          >×</button>
-        </header>
-        <div class="diary-preview-body">
-          <pre>{{ diaryPreviewText }}</pre>
-        </div>
-        <footer class="diary-preview-actions">
-          <button class="primary-btn" type="button" @click="chat.exportDiaryArchive()">导出存档</button>
-          <button class="ghost-btn" type="button" @click="openDiaryPanel()">打开日记本</button>
-          <button class="ghost-btn" type="button" @click="chat.closeEndChatDialog()">继续聊天</button>
-        </footer>
-      </section>
-    </div>
-  </Teleport>
+        </DialogContent>
+      </DialogOverlay>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
 <style scoped>
+.room-prompt-trace { flex: none; color: var(--chat-muted, var(--muted)); font-size: var(--ts-font-size-xs); line-height: 1.6; overflow-wrap: anywhere; }
+.room-prompt-trace > summary { width: fit-content; padding-block: .75rem; cursor: pointer; }
+.room-prompt-trace > p { margin: .25rem 0; }
 .chat-knowledge-sources { display: flex; flex-wrap: wrap; gap: 0.4em; width: fit-content; max-width: 100%; margin-top: 0.5em; padding: 0.35em 0.7em; border: 1px solid var(--ts-border); border-radius: 12px; color: var(--ts-text); background: var(--ts-surface-strong); font-size: 0.85em; line-height: 1.6; }
 .chat-knowledge-sources a { color: inherit; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .room-image-upload.upload-progress-card {
@@ -833,12 +809,12 @@ function endChatStatusLabel() {
 <style scoped>
 .chat-content.notice-markdown { white-space: normal; }
 .room-deepseek-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem .8rem; padding:.35rem 20px; }
-.room-deepseek-toolbar button, .room-file-list button { appearance:none; border:0; background:transparent; color:var(--ts-muted); font:inherit; font-size:.76rem; padding:.5rem 0; cursor:pointer; }
-.room-deepseek-toolbar button[aria-pressed="true"] { color:var(--ts-accent); text-decoration:underline; text-underline-offset:5px; }
+.room-deepseek-toolbar button, .room-file-list button { appearance:none; cursor:pointer; }
+.room-deepseek-toolbar button[aria-pressed="true"] { text-decoration:underline; text-underline-offset:5px; }
 .room-deepseek-toolbar button:disabled { opacity:.45; cursor:default; }
 .room-deepseek-notice { font-size:.78rem; color:var(--ts-muted); margin:.25rem 0; }
 .room-file-list { list-style:none; margin:.25rem 0; padding:0; font-size:.8rem; overflow-wrap:anywhere; }
-@media(max-width:720px) { .room-deepseek-toolbar { gap:0 .85rem; } .room-deepseek-toolbar button { min-height:44px; } .chat-reply-part :deep(pre), .chat-reply-part :deep(code) { background:transparent; border:0; } }
+@media(max-width:720px) { .room-deepseek-toolbar { gap:0 .85rem; } .chat-reply-part :deep(pre), .chat-reply-part :deep(code) { background:transparent; border:0; } }
 </style>
 
 <style scoped>

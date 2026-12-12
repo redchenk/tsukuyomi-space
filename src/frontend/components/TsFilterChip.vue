@@ -1,8 +1,12 @@
 <script setup>
-import TsButton from './TsButton.vue';
-defineProps({ selected: Boolean });
+import { ToggleGroupItem } from 'reka-ui';
+import { actionSize } from './uiControl';
+
+defineProps({ value: { type: [String, Number], required: true }, size: actionSize });
 </script>
 
 <template>
-  <TsButton variant="choice" :aria-pressed="selected"><slot /></TsButton>
+  <ToggleGroupItem :value="value" class="ts-button" data-slot="toggle-group-item" data-ui="choice" :data-size="size">
+    <slot />
+  </ToggleGroupItem>
 </template>

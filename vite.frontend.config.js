@@ -164,10 +164,13 @@ export default defineConfig(({ mode }) => {
       rollupOptions: {
         input: { index: frontendRoot + '/index.html', compat: frontendRoot + '/compat/index.html' },
         output: {
-          manualChunks(id) {
-            if (id.includes('node_modules/vue') || id.includes('node_modules/@vue') || id.includes('node_modules/vue-router')) {
-              return 'vue-vendor';
-            }
+          // Keep Vue independently cacheable. Collect only the static dependency tree
+          // of main.js. Routes, optional timelines and the WebGL renderer stay lazy.
+          codeSplitting: {
+            groups: [
+              { name: 'vue-vendor', test: /\/node_modules\/(?:vue|@vue|vue-router)\//, priority: 20, includeDependenciesRecursively: false },
+              { name: 'index', test: /\/src\/frontend\/main\.js$/, includeDependenciesRecursively: true }
+            ]
           }
         }
       }

@@ -1,4 +1,7 @@
 <script setup>
+import TsButtonLink from '../components/TsButtonLink.vue';
+import TsButton from '../components/TsButton.vue';
+import { TabsContent, TabsList, TabsRoot, TabsTrigger, ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { authFetch, parseResponse, getSession, loadCurrentSession } from '../api/client';
@@ -43,7 +46,6 @@ const replyReceipt = ref(null);
 const writingArea = ref(null);
 const composeArea = ref(null);
 const panelHeading = ref(null);
-const tabBar = ref(null);
 const lakeScene = ref(null);
 const landing = ref(false);
 const leavingWriter = ref(false);
@@ -209,16 +211,6 @@ async function selectTab(key) {
   await router.push({ query: key === 'write' ? {} : { tab: key } });
   await nextTick();
   window.scrollTo({ top: 0, behavior: 'instant' });
-}
-function tabKeydown(event, index) {
-  const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
-  if (!keys.includes(event.key) || busy.value || lanternShot.value) return;
-  event.preventDefault();
-  const size = tabs.value.length;
-  const next = event.key === 'Home' ? 0 : event.key === 'End' ? size - 1
-    : (index + (event.key === 'ArrowRight' ? 1 : -1) + size) % size;
-  tabBar.value?.querySelectorAll('[role="tab"]')[next]?.focus();
-  selectTab(tabs.value[next].key);
 }
 async function showDialog(nextPhase) {
   phase.value = nextPhase;
@@ -449,16 +441,15 @@ watch(() => route.query.daily, value => {
         <p>{{ copy.intro }}</p>
       </header>
 
-      <div class="drift-workspace">
-        <nav ref="tabBar" class="drift-tabs" role="tablist" :aria-label="copy.navigation">
-          <button data-ui="choice" v-for="(tab, index) in tabs" :id="`drift-tab-${tab.key}`" :key="tab.key" type="button"
-            role="tab" :aria-selected="activeTab === tab.key" :aria-controls="activeTab === tab.key ? `drift-panel-${tab.key}` : undefined"
-            :tabindex="activeTab === tab.key ? 0 : -1" :disabled="busy" @click="selectTab(tab.key)" @keydown="tabKeydown($event, index)">
+      <TabsRoot class="drift-workspace" :model-value="activeTab" @update:model-value="selectTab">
+        <TabsList as="nav" class="drift-tabs" :aria-label="copy.navigation">
+          <TabsTrigger v-for="tab in tabs" :key="tab.key" :id="`drift-tab-${tab.key}`"
+            data-ui="choice" :value="tab.key" :disabled="busy || Boolean(lanternShot)">
             <TsIcon :name="tab.icon" :size="17" />{{ tab.label }}
-          </button>
-        </nav>
+          </TabsTrigger>
+        </TabsList>
 
-        <section :id="`drift-panel-${activeTab}`" class="drift-panel" role="tabpanel" :aria-labelledby="`drift-tab-${activeTab}`">
+        <TabsContent as="section" :id="`drift-panel-${activeTab}`" :value="activeTab" class="drift-panel">
           <header class="drift-panel-heading">
             <div>
               <h2 ref="panelHeading" tabindex="-1">{{ activeTab === 'bottles' ? copy.mine : activeTab === 'sea' ? copy.sea : composingPrompt ? copy.dailyWrite : copy.write }}</h2>
@@ -466,21 +457,21 @@ watch(() => route.query.daily, value => {
               <p v-else-if="activeTab === 'bottles'">{{ copy.lettersHint }}</p>
               <p v-else-if="!composingPrompt">{{ lake.writeHint }}</p>
             </div>
-            <button data-ui="icon" v-if="session && activeTab === 'bottles'" type="button" class="drift-icon-button" :aria-label="copy.refresh" :disabled="busy" @click="run(() => load())">
+            <TsButton variant="icon" v-if="session && activeTab === 'bottles'" type="button" class="drift-icon-button" :aria-label="copy.refresh" :disabled="busy" @click="run(() => load())">
               <TsIcon name="refresh" :size="18" />
-            </button>
+            </TsButton>
           </header>
           <p v-if="notice && !sentLetter && phase === 'idle'" class="drift-notice" role="status">{{ notice }}</p>
           <p v-if="loading" class="drift-loading" role="status">{{ copy.loading }}</p>
-          <RouterLink data-ui="primary" v-else-if="!session" :to="{ path: '/login', query: { redirect: route.fullPath } }" class="drift-primary drift-login">
+          <TsButtonLink variant="primary" v-else-if="!session" :to="{ path: '/login', query: { redirect: route.fullPath } }" class="drift-primary drift-login">
             {{ copy.login }}<TsIcon name="arrowRight" :size="17" />
-          </RouterLink>
+          </TsButtonLink>
 
           <form v-else-if="activeTab === 'write'" class="drift-compose" @submit.prevent="run(send)">
             <aside v-if="composingPrompt" id="drift-composing-context" class="drift-prompt-context" aria-live="polite">
               <strong>{{ copy.dailyTitle }}</strong><time>{{ composingPrompt.date }}</time><p>{{ promptText(composingPrompt) }}</p>
               <p v-if="promptStale && !pendingDaily">{{ copy.promptChanged }}</p>
-              <button data-ui="secondary" v-if="promptStale && !pendingDaily" type="button" :disabled="busy" @click="composingPrompt = dailyPrompt; notice = ''">{{ copy.useTodayPrompt }}</button>
+              <TsButton variant="secondary" v-if="promptStale && !pendingDaily" type="button" :disabled="busy" @click="composingPrompt = dailyPrompt; notice = ''">{{ copy.useTodayPrompt }}</TsButton>
             </aside>
             <aside v-else-if="inspiration" id="drift-composing-context" class="drift-prompt-context"><p>{{ promptText(inspiration) }}</p></aside>
             <div class="drift-writing-paper">
@@ -491,53 +482,53 @@ watch(() => route.query.daily, value => {
               <small>{{ [...activeDraft].length }} / 2000</small>
             </div>
             <footer class="drift-compose-actions">
-              <button data-ui="secondary" v-if="!composingPrompt" class="drift-quiet" type="button" :disabled="busy" @click="inspire">
+              <TsButton variant="secondary" v-if="!composingPrompt" class="drift-quiet" type="button" :disabled="busy" @click="inspire">
                 <TsIcon name="sparkles" :size="16" />{{ copy.inspire }}
-              </button>
-              <button data-ui="secondary" v-else class="drift-quiet" type="button" :disabled="busy" @click="writeBottle">{{ copy.cancel }}</button>
-              <button data-ui="primary" class="drift-primary" type="submit" :disabled="busy || !!sentLetter || (promptStale && !pendingDaily) || !activeDraft.trim()">
+              </TsButton>
+              <TsButton variant="secondary" v-else class="drift-quiet" type="button" :disabled="busy" @click="writeBottle">{{ copy.cancel }}</TsButton>
+              <TsButton variant="primary" class="drift-primary" type="submit" :disabled="busy || !!sentLetter || (promptStale && !pendingDaily) || !activeDraft.trim()">
                 <TsIcon name="send" :size="16" />{{ busy || sentLetter ? lake.sending : composingPrompt && pendingDaily ? copy.confirmSubmission : lake.send }}
-              </button>
+              </TsButton>
             </footer>
           </form>
 
           <div v-else-if="activeTab === 'sea'" class="drift-sea-actions">
-            <button data-ui="primary" class="drift-primary" type="button" :disabled="busy" @click="run(pick)">
+            <TsButton variant="primary" class="drift-primary" type="button" :disabled="busy" @click="run(pick)">
               <TsIcon name="sparkles" :size="18" />{{ copy.pick }}
-            </button>
-            <button data-ui="secondary" type="button" :disabled="busy" @click="writeBottle">
+            </TsButton>
+            <TsButton variant="secondary" type="button" :disabled="busy" @click="writeBottle">
               <TsIcon name="penLine" :size="18" />{{ lake.again }}
-            </button>
+            </TsButton>
           </div>
 
           <template v-else>
-            <div class="drift-filters">
-              <button data-ui="choice" v-for="item in [{ key: 'all', label: copy.all }, { key: 'sent', label: copy.sentFilter }, { key: 'received', label: copy.receivedFilter }]"
-                :key="item.key" type="button" :aria-pressed="filter === item.key" :disabled="busy" @click="selectBottleFilter(item.key)">{{ item.label }}</button>
-            </div>
+            <ToggleGroupRoot class="drift-filters" aria-label="来信筛选" type="single" :model-value="filter"
+              @update:model-value="value => { if (value !== undefined) selectBottleFilter(value) }">
+              <ToggleGroupItem data-ui="choice" :value="item.key" v-for="item in [{ key: 'all', label: copy.all }, { key: 'sent', label: copy.sentFilter }, { key: 'received', label: copy.receivedFilter }]" :key="item.key" :disabled="busy">{{ item.label }}</ToggleGroupItem>
+            </ToggleGroupRoot>
             <nav v-if="bottleTotalPages > 1" class="drift-pagination" :aria-label="copy.pagination">
               <p aria-live="polite">{{ bottlePageSummary }}</p>
               <div class="drift-pagination-actions ui-actions">
-                <button data-ui="secondary" type="button" :aria-label="copy.previousPage" :title="copy.previousPage" :disabled="busy || bottlePage <= 1" @click="goToBottlePage(bottlePage - 1)">
+                <TsButton variant="secondary" type="button" :aria-label="copy.previousPage" :title="copy.previousPage" :disabled="busy || bottlePage <= 1" @click="goToBottlePage(bottlePage - 1)">
                   <TsIcon name="arrowLeft" :size="18" />
-                </button>
-                <button data-ui="secondary" type="button" :aria-label="copy.nextPage" :title="copy.nextPage" :disabled="busy || bottlePage >= bottleTotalPages" @click="goToBottlePage(bottlePage + 1)">
+                </TsButton>
+                <TsButton variant="secondary" type="button" :aria-label="copy.nextPage" :title="copy.nextPage" :disabled="busy || bottlePage >= bottleTotalPages" @click="goToBottlePage(bottlePage + 1)">
                   <TsIcon name="arrowRight" :size="18" />
-                </button>
+                </TsButton>
               </div>
               <form class="drift-page-jump" @submit.prevent="jumpToBottlePage">
                 <input type="number" name="page" min="1" :max="bottleTotalPages" required inputmode="numeric" enterkeyhint="go"
                   autocomplete="off" :aria-label="copy.pageNumber" :placeholder="`1–${bottleTotalPages}`" :disabled="busy">
-                <button data-ui="secondary" type="submit" :disabled="busy">{{ copy.jumpPage }}</button>
+                <TsButton variant="secondary" type="submit" :disabled="busy">{{ copy.jumpPage }}</TsButton>
               </form>
             </nav>
             <div v-if="!bottles.length && filter === 'all'" class="drift-empty">
               <DriftBottle /><div><h3>{{ copy.noBottles }}</h3><p>{{ copy.noBottlesHint }}</p></div>
-              <button data-ui="secondary" type="button" @click="selectTab('sea')">{{ copy.sea }}<TsIcon name="arrowRight" :size="16" /></button>
+              <TsButton variant="secondary" type="button" @click="selectTab('sea')">{{ copy.sea }}<TsIcon name="arrowRight" :size="16" /></TsButton>
             </div>
             <p v-else-if="!bottles.length" class="drift-empty">{{ copy.emptyFilter }}</p>
             <div v-else class="drift-bottle-shelf">
-              <button data-ui-part="row" v-for="b in bottles" :key="b.id" class="drift-list-item" :class="{ 'is-new': b.id === lastSentId }" type="button" :disabled="busy" @click="run(() => open(b.id))">
+              <TsButton v-for="b in bottles" :key="b.id" class="drift-list-item" :data-highlighted="b.id === lastSentId || undefined" type="button" :disabled="busy" @click="run(() => open(b.id))">
                 <DriftBottle class="drift-shelf-bottle" />
                 <span class="drift-list-copy">
                   <span class="drift-list-meta"><small>{{ b.user_id === session.user.id ? copy.sent : `${copy.from} ${b.nickname}` }}</small><small>{{ bottleStatus(b) }}</small></span>
@@ -546,22 +537,22 @@ watch(() => route.query.daily, value => {
                   <time>{{ dateLabel(b.created_at) }}</time>
                 </span>
                 <TsIcon name="chevronRight" :size="17" />
-              </button>
+              </TsButton>
             </div>
           </template>
-        </section>
+        </TabsContent>
 
         <div v-if="session" class="drift-workspace-foot">
-          <button data-ui="secondary" v-if="dailyPrompt && !composingPrompt && activeTab !== 'bottles'" class="drift-quiet drift-daily-link" type="button" :disabled="busy" @click="run(writeDaily)">
+          <TsButton variant="secondary" v-if="dailyPrompt && !composingPrompt && activeTab !== 'bottles'" class="drift-quiet drift-daily-link" type="button" :disabled="busy" @click="run(writeDaily)">
             <TsIcon name="moonStar" :size="15" />{{ copy.dailyWrite }}
-          </button>
+          </TsButton>
           <details class="drift-rules"><summary>{{ copy.rules }}</summary><p>{{ copy.rule }}</p></details>
         </div>
-      </div>
+      </TabsRoot>
     </div>
 
     <dialog ref="bottleDialog" class="drift-bottle-dialog" :class="{ 'is-writing': writing, 'is-sealed': phase === 'sealed' }" aria-labelledby="drift-letter-title" @close="dialogClosed">
-      <header class="drift-dialog-header"><div><p class="drift-eyebrow">A MESSAGE IN A BOTTLE</p><h2 id="drift-letter-title">{{ dialogTitle }}</h2></div><button data-ui="icon" class="drift-icon-button" :aria-label="copy.closeWindow" @click="closeDialog"><TsIcon name="x" :size="21" /></button></header>
+      <header class="drift-dialog-header"><div><p class="drift-eyebrow">A MESSAGE IN A BOTTLE</p><h2 id="drift-letter-title">{{ dialogTitle }}</h2></div><TsButton variant="icon" class="drift-icon-button" :aria-label="copy.closeWindow" @click="closeDialog"><TsIcon name="x" :size="21" /></TsButton></header>
       <p v-if="notice" class="drift-dialog-notice" role="status">{{ notice }}</p>
       <template v-if="current">
         <div v-if="phase === 'sealed'" class="drift-found">
@@ -574,28 +565,28 @@ watch(() => route.query.daily, value => {
             <strong>{{ copy.replyReceipt[replyStatus] }}</strong>
           </div>
           <div ref="letterScroll" class="drift-letter-scroll">
-            <div class="drift-letter-byline"><DriftBottle /><div><span>{{ copy.from }} {{ current.bottle.nickname }}</span><time>{{ dateLabel(current.bottle.created_at) }}</time></div><button data-ui="icon" class="drift-icon-button" :aria-label="copy.refreshChat" :disabled="busy || refreshing" @click="run(() => loadThread(current.bottle.id))"><TsIcon name="refresh" :size="17" /></button></div>
+            <div class="drift-letter-byline"><DriftBottle /><div><span>{{ copy.from }} {{ current.bottle.nickname }}</span><time>{{ dateLabel(current.bottle.created_at) }}</time></div><TsButton variant="icon" class="drift-icon-button" :aria-label="copy.refreshChat" :disabled="busy || refreshing" @click="run(() => loadThread(current.bottle.id))"><TsIcon name="refresh" :size="17" /></TsButton></div>
             <article class="drift-paper drift-original-paper"><p class="drift-content" translate="no">{{ current.bottle.content }}</p><small v-if="current.bottle.status !== 'approved'" class="drift-letter-status">{{ copy[current.bottle.status] }}</small></article>
             <p v-if="!current.bottle.recipient_id" class="drift-thread-note">{{ copy.waitingHint }}</p>
             <section v-if="current.replies.length" class="drift-correspondence" :aria-label="copy.correspondence"><header><h3>{{ copy.correspondence }}<small>{{ current.replies.length }}</small></h3></header><article v-for="r in current.replies" :key="r.id" class="drift-reply"><header><span>{{ r.user_id === session.user.id ? copy.you : current.peer?.nickname }}</span><time>{{ dateLabel(r.created_at) }}</time></header><p class="drift-content" translate="no">{{ r.content }}</p><small v-if="r.status !== 'approved'" class="drift-letter-status">{{ copy[r.status] }}</small></article></section>
-            <button data-ui="secondary" v-if="hasNewLetters" class="drift-new-letter" @click="latestLetters">{{ copy.newLetter }}<TsIcon name="chevronDown" :size="16" /></button>
-            <details v-if="lang === 'en'" class="drift-translation"><summary>{{ copy.translate }}</summary><p>{{ copy.translationHint }}</p><button data-ui="quiet" :disabled="busy" @click="run(translate)">{{ copy.translate }}</button><p v-if="translated" class="drift-content" translate="no">{{ translated }}</p><small>{{ copy.original }}</small></details>
-            <details class="drift-letter-options"><summary>{{ copy.more }}</summary><div class="drift-actions"><template v-if="current.peer"><RouterLink :to="`/users/${encodeURIComponent(current.peer.username)}`" @click="closeDialog">{{ copy.profile }}</RouterLink><button data-ui="secondary" :disabled="busy || current.blocked" @click="run(follow)">{{ copy.follow }}</button></template><button data-ui="secondary" :disabled="busy" @click="run(() => act('close'))">{{ copy.close }}</button><template v-if="current.peer"><button data-ui="danger" :disabled="busy" @click="run(() => act('block'))">{{ copy.block }}</button><button data-ui="secondary" :disabled="busy" @click="run(() => act('report'))">{{ copy.report }}</button></template></div></details>
+            <TsButton variant="secondary" v-if="hasNewLetters" class="drift-new-letter" @click="latestLetters">{{ copy.newLetter }}<TsIcon name="chevronDown" :size="16" /></TsButton>
+            <details v-if="lang === 'en'" class="drift-translation"><summary>{{ copy.translate }}</summary><p>{{ copy.translationHint }}</p><TsButton variant="quiet" :disabled="busy" @click="run(translate)">{{ copy.translate }}</TsButton><p v-if="translated" class="drift-content" translate="no">{{ translated }}</p><small>{{ copy.original }}</small></details>
+            <details class="drift-letter-options"><summary>{{ copy.more }}</summary><div class="drift-actions"><template v-if="current.peer"><RouterLink :to="`/users/${encodeURIComponent(current.peer.username)}`" @click="closeDialog">{{ copy.profile }}</RouterLink><TsButton variant="secondary" :disabled="busy || current.blocked" @click="run(follow)">{{ copy.follow }}</TsButton></template><TsButton variant="secondary" :disabled="busy" @click="run(() => act('close'))">{{ copy.close }}</TsButton><template v-if="current.peer"><TsButton variant="danger" :disabled="busy" @click="run(() => act('block'))">{{ copy.block }}</TsButton><TsButton variant="secondary" :disabled="busy" @click="run(() => act('report'))">{{ copy.report }}</TsButton></template></div></details>
           </div>
         </template>
         <footer v-if="phase === 'sealed' || reading" class="drift-reader-footer">
           <p v-if="current.bottle.closed || current.blocked" class="drift-thread-note">{{ copy.closed }}</p>
           <div class="drift-letter-actions">
-            <button data-ui="secondary" v-if="canReturn" type="button" :disabled="busy" @click="run(throwBack)">
+            <TsButton variant="secondary" v-if="canReturn" type="button" :disabled="busy" @click="run(throwBack)">
               <TsIcon name="undo" :size="17" />{{ copy.throwBack }}
-            </button>
-            <button data-ui="secondary" v-else-if="reading" type="button" @click="closeDialog">{{ copy.putAway }}</button>
-            <button data-ui="primary" v-if="phase === 'sealed'" type="button" class="drift-primary" :disabled="busy" @click="showDialog('read')">
+            </TsButton>
+            <TsButton variant="secondary" v-else-if="reading" type="button" @click="closeDialog">{{ copy.putAway }}</TsButton>
+            <TsButton variant="primary" v-if="phase === 'sealed'" type="button" class="drift-primary" :disabled="busy" @click="showDialog('read')">
               {{ copy.openBottle }}<TsIcon name="arrowRight" :size="17" />
-            </button>
-            <button data-ui="primary" v-else-if="canReply" type="button" class="drift-primary" :disabled="busy" @click="showDialog('reply')">
+            </TsButton>
+            <TsButton variant="primary" v-else-if="canReply" type="button" class="drift-primary" :disabled="busy" @click="showDialog('reply')">
               <TsIcon name="send" :size="16" />{{ copy.respond }}
-            </button>
+            </TsButton>
           </div>
         </footer>
         <form v-else-if="writing" class="drift-letter-form" @submit.prevent="run(sendReply)">
@@ -606,8 +597,8 @@ watch(() => route.query.daily, value => {
             <small>{{ [...reply].length }} / 2000</small>
           </div>
           <footer class="drift-letter-actions">
-            <button data-ui="secondary" type="button" :disabled="busy" @click="showDialog('read')">{{ copy.cancel }}</button>
-            <button data-ui="primary" class="drift-primary" :disabled="busy || !reply.trim()">{{ busy ? lake.sending : copy.sendLetter }}<TsIcon name="send" :size="16" /></button>
+            <TsButton variant="secondary" type="button" :disabled="busy" @click="showDialog('read')">{{ copy.cancel }}</TsButton>
+            <TsButton type="submit" variant="primary" class="drift-primary" :disabled="busy || !reply.trim()">{{ busy ? lake.sending : copy.sendLetter }}<TsIcon name="send" :size="16" /></TsButton>
           </footer>
         </form>
         <small v-if="phase !== 'sealed'" class="drift-privacy">{{ copy.privacy }}</small>

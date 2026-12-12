@@ -1,4 +1,6 @@
 <script setup>
+import TsButtonLink from '../components/TsButtonLink.vue';
+import TsButton from '../components/TsButton.vue';
 import { defineAsyncComponent, nextTick, ref, watch } from 'vue';
 import { apiFetch, parseResponse } from '../api/client';
 import { loadRoomPage } from '../router';
@@ -58,15 +60,15 @@ watch([() => props.shareId, () => props.continueInRoom, retry], async ([id, cont
         <p dir="auto">{{ share.assistantMessage }}</p>
       </section>
       <div class="ui-actions">
-        <RouterLink data-ui="primary" :to="{ name: 'roomShared', params: { shareId }, query: { continue: '1' } }">{{ $ui('在房间继续对话') }}</RouterLink>
-        <RouterLink data-ui="secondary" to="/hub">{{ $ui('返回大厅') }}</RouterLink>
+        <TsButtonLink variant="primary" :to="{ name: 'roomShared', params: { shareId }, query: { continue: '1' } }">{{ $ui('在房间继续对话') }}</TsButtonLink>
+        <TsButtonLink variant="secondary" to="/hub">{{ $ui('返回大厅') }}</TsButtonLink>
       </div>
     </article>
     <section v-else-if="failed" class="ui-panel ui-stack" role="alert">
       <p>{{ $ui('暂时无法查看这段分享') }}</p>
       <div class="ui-actions">
-        <button data-ui="primary" type="button" @click="retry++">{{ $ui('重试') }}</button>
-        <RouterLink data-ui="secondary" to="/room">{{ $ui('进入八千代房间') }}</RouterLink>
+        <TsButton variant="primary" type="button" @click="retry++">{{ $ui('重试') }}</TsButton>
+        <TsButtonLink variant="secondary" to="/room">{{ $ui('进入八千代房间') }}</TsButtonLink>
       </div>
     </section>
     <LoadingSkeleton v-else variant="list" :count="2" label="正在读取分享" />

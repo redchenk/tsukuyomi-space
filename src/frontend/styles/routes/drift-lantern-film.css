@@ -1,6 +1,13 @@
 .drift-film {
     position: fixed;
-    z-index: 1000;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
     inset: 0;
     isolation: isolate;
     overflow: hidden;
@@ -8,6 +15,8 @@
     touch-action: none;
     color: #fae9cd;
 }
+
+.drift-film::backdrop { background: transparent; }
 
 .drift-film-backdrop,
 .drift-film-light,

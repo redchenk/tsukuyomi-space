@@ -2,6 +2,65 @@
 
 月白纸面、深墨正文、樱粉支付入口构成默认配色。图库和 Hub 用现有八千代与四季插画承载叙事，文章、广场、支付和设置页用衬线标题、留白和细分隔线组织内容。桌面和手机共用颜色、控件状态和组件。
 
+## 为新页面选择组件
+
+网站使用 Vue 3 和 Vue Router。先查下表，再看同用途页面的用法。已有依赖能正确表达的控件、动画、手势和状态直接复用。业务组件只组合控件、绑定数据和执行领域操作。所有页面共享四季与明暗主题。
+
+| 需求 | 统一选型 | 可直接参考的源码 |
+| --- | --- | --- |
+| 按钮、字段、操作链接 | 采用 [shadcn-vue Nova 的 Button 源码](https://www.shadcn-vue.com/r/styles/reka-nova/button.json)中的 Reka Primitive 组合方式。保留本站的 CSS 变量、变体接口和 Vue 源码 | `components/TsButton.vue`、`components/TsButtonLink.vue`、`components/TsField.vue` |
+| 选择、切换、工具栏 | [Reka UI](https://www.reka-ui.com/) 的 Toggle、ToggleGroup、Tabs、Toolbar、Switch、Collapsible 与 RovingFocusGroup。当前路由和选中值各有一个来源 | `pages/LoginPage.vue`、`pages/RoomPage.vue`、`pages/EditorPage.vue`、`pages/ArenaPage.vue` |
+| 搜索和浮层 | Listbox、Popover、DropdownMenu、Dialog。原生模态框配合 FocusScope、useModalDialog 与 MobileSheet | `components/SiteSearch.vue`、`components/room/RoomStage.vue`、`components/VisitNotice.vue` |
+| 图标 | [Lucide](https://lucide.dev/) 的 `@lucide/vue` 按名导入。使用 TsIcon 或 TsIconButton，图标名统一在一个位置登记 | `components/uiIcons.mjs`。登录服务商标识与场景插画沿用项目素材 |
+| 像素画选色 | Reka ColorArea 处理二维拖动和键盘操作，Slider 调整色相。用 Reka 的颜色转换函数对接现有六位 HEX 存档，保留系统取色器 | `components/PixelColorPicker.vue`、`utils/pixelColor.mjs` |
+| 布局和可调面板 | 普通排版用 CSS Grid、Flex 和公共布局类。分栏用 [Reka Splitter](https://www.reka-ui.com/docs/components/splitter)，同时支持指针、键盘与窄屏重排 | `pages/EditorPage.vue` |
+| 拖放与手势 | [VueUse](https://vueuse.org/core/useDropZone/) 的 useDropZone、useFileDialog、usePointerSwipe。上传前继续走各业务的类型和尺寸校验 | `pages/GalleryPage.vue`、`components/room/RoomChatPanel.vue`、`components/MobileSheet.vue` |
+| 动效 | 叙事时间线和数值缓动用 [Anime.js](https://animejs.com/documentation/)。简单交互用 CSS，现有菜单和揭幕复用 Web Animations API | `utils/moonlightEntryMotion.js`、`runtime/menuMotion.js`、`styles/jingyue/motion.css` |
+| 状态 | 组件用 ref、computed 和 v-model。共享业务数据放进已有 composable，通过 provide/inject 传给子树。页码、分类和可分享的选择保存在 Vue Router 中 | `App.vue`、`layouts/AppShell.vue`、`pages/StagePage.vue` |
+
+以上路径均相对 `src/frontend/`。网站以本地组件源码维护 Nova 风格，使用现有 CSS 构建链。新增依赖前先列出现有方案缺失的能力，核对传递依赖和首屏成本。一个职责只保留一套实现。导入检查和锁文件去重检查位于 `tests/frontend-ui-contract.test.cjs`。上游许可保存在 [docs/licenses/](docs/licenses/)。
+
+### 控件组合
+
+- 折叠面板中嵌有滑块、色板时，用 Collapsible 控制开合，RovingFocusGroup 只注册标题按钮。这样按方向键可以在标题间移动，内部控件独立响应键盘操作。参见 `components/PixelToolPanel.vue`。
+- 单个开关用 `TsToggle v-model:pressed`。服务端确认后才生效的收藏，由父组件传 `:pressed` 并在 `@update:pressed` 中提交。按下状态、焦点与键盘事件由 Reka 管理。
+- 多个互斥选项用 `ToggleGroupRoot type="single"` 包含 `TsFilterChip`。如果当前选项必须保留，忽略取消选择的空值。切换内容面板用 `TabsRoot`。需要保留草稿的面板设 `:unmount-on-hide="false"`。
+- 编辑器工具栏用 `ToolbarButton as-child` 包住 `TsButton`。传递禁用状态，确保方向键跳过禁用项。带删除操作的列表把选择和删除分成两个同级控件，避免嵌套按钮。
+- 原生 `dialog` 由浏览器管理顶层显示，`FocusScope` 处理 Tab 循环。现成的 `DialogRoot`、`DropdownMenuRoot` 或 `PopoverRoot` 已包含焦点管理时，直接使用其接口。
+- 页内跳转使用原生锚点和 `data-native-navigation`，目标加 `tabindex="-1"` 接收焦点。弹层按钮只在目标挂载时设置 `aria-controls`。将辅助名称放在语义元素或有合适角色的元素上。
+- 按钮打开单文件选择器时复用 `composables/useUploadPicker.js`。它把现有输入框交给 VueUse 的 `useFileDialog`，取出文件后立即释放文件列表，校验失败后也能再次选择同一文件。直接显示的文件输入框保留原生操作。
+- 拖入图片用 `useDropZone`。分栏尺寸交给 `SplitterGroup`。桌面面板偏好用 `useStorage` 读取已有键名，手机临时布局不覆写偏好。
+- 聊天输入框用 `useTextareaAutosize` 随内容和宽度调整，CSS 限制最大高度。`rows="1"` 的空输入框只展示单行提示。用户输入后保留换行，达到高度上限后可以滚动。
+
+### 可复用的筛选示例
+
+下面的示例可以放进 `src/frontend/pages/` 下的 Vue 页面。分类值交给 Reka 的单选组。再次按下已选项时保留原值，方向键和焦点移动由组件处理。需要保存到地址栏时，按 `StagePage.vue` 的写法从路由读取，并在选择变化时调用 `router.replace`。
+
+```vue
+<script setup>
+import { ref } from 'vue'
+import { ToggleGroupRoot } from 'reka-ui'
+import TsFilterChip from '../components/TsFilterChip.vue'
+
+const category = ref('all')
+</script>
+
+<template>
+  <ToggleGroupRoot type="single" class="ui-actions" aria-label="阅读状态"
+    :model-value="category"
+    @update:model-value="value => { if (value !== undefined) category = value }">
+    <TsFilterChip value="all">全部</TsFilterChip>
+    <TsFilterChip value="unread">未读</TsFilterChip>
+  </ToggleGroupRoot>
+</template>
+```
+
+新增文案时同步维护 `src/frontend/i18n/` 中的简体中文、英文和日文。运行 `npm run preview:design` 后，在预览地址打开 `/design-system#controls`、`/design-system#state-title` 和 `/design-system#palette` 可以核对实际控件。
+
+### 首次加载
+
+构建器按 `main.js` 的静态依赖分组，Vue 和 Vue Router 单独缓存。新增页面继续用动态导入。开场时间线与 WebGL 场景只在需要时加载，网络异常时保留静态入口。公告内容为空时不加载 Markdown。文章目录和分享面板通过 `components/lazyOverlays.js` 按需加载，避免预取文章时请求隐藏的分享图片。手机布局使用 `useCompactLayout`，软键盘状态使用 `useMobileKeyboard`，同一页面的导航和正文共享一次视口测量。检查入口资源时分别记录 HTML 直接引用的脚本、样式，以及实际导航后由浏览器请求的媒体和路由资源。
+
 ## 预览与维护
 
 运行 `npm run preview:design`，英文发行版加 `-- --overseas`。打开终端地址下的 `/design-system` 可切换季节、夜间模式、示例语言、窄栏与加载状态，也可输入自定义长标签。图库和广场的预览入口使用真实路由。开发预览使用本地测试数据。海外预览为演示用文章、图片和留言提供预写的英文版本，切换原文可以对照。线上翻译服务独立运行。
@@ -13,7 +72,7 @@
 | `src/frontend/styles/jingyue/reading.css` | 正文行宽、页首留白、目录和窄屏工具栏 |
 | `src/frontend/components/` | TsPageHeader、TsButton、TsButtonLink、TsIconButton、TsToggle、TsFilterChip、TsField |
 | `src/frontend/pages/DesignSystemPage.vue` | 引用相同组件的交互样例 |
-| `npm run check:ui` | Vue 模板和普通操作控件样式检查，两种发行构建及预览构建均运行 |
+| `npm run check:ui` | 组件、依赖、图标和样式检查，国内与海外构建均运行 |
 
 ## 配色与版式
 
@@ -26,22 +85,21 @@
 | 当季强调 `--accent` | #AC4D6D | #E5A4BC |
 | 实底上的文字 `--on-accent` | #FFFFFF | #151923 |
 
-春夏秋冬共用同一套材质。主要按钮以 `--control-ink` 混合当季色与正文墨色，支付中心以 `--accent-ink` 实底突出。次要操作使用月白表面与细边，选中项使用浅染表面、季节色文字和下沿。危险操作使用 `--danger`。常规文字的对比度目标为 4.5:1。
+春夏秋冬共用同一套材质。主要按钮以 `--control-ink` 混合当季色与正文墨色，支付中心以 `--accent-ink` 实底突出。次要操作使用月白表面与细边，选中项使用浅染表面、季节色文字和边框。危险操作使用 `--danger`。常规文字的对比度目标为 4.5:1。
 
 ## 按钮的轮廓与动效
 
-常规操作按钮都使用 `--r-button`，即两端全圆的胶囊。文字按钮按内容伸展，等宽高的图标按钮呈圆形；按钮换行增高时，两端仍为半圆。主操作、支付、次操作、筛选与图标按钮通过填色、边界与选中状态区分用途。多行设置项、统计卡和素材卡使用 `data-ui-shape="card"` 与 `--r-media`，避免圆弧切到卡片角落的文字。棋盘格、画布和原生开关保留其交互几何。
+标准按钮和输入框使用 8px 圆角。素材卡和多行入口使用 16px，面板使用 20px。表单和对话框沿用同一套按钮层级。插画上的操作组可以设置 `data-ui-tone="inverse"`。仅在滑轨、头像、色样等形状本身具有含义的地方保留特殊几何。
 
-| 状态 | 控件的表现 |
+| 操作 | 反馈 |
 | --- | --- |
-| 静止 | 主操作的圆角边缘反光，标签位于清楚平稳的中央。次要按钮有较浅的釉面。 |
-| 悬停 | 高光跟随指针左右移动。轮廓在键盘聚焦时保持稳定，并显示可见的焦点环。 |
-| 激活 | 65ms 内轻压，松开时三圈水纹从真实点击位置扩散。键盘从中心激活。 |
-| 选中 | 筛选与收藏以实际状态着色。日夜开关的小圆珠随当前主题移动。 |
-| 加载、禁用 | 加载保留文本和尺寸，底部点列提示忙碌。禁用按钮静止。 |
-| 减少动态效果 | 去除跟随、位移和水纹，保留静态形状、状态颜色和焦点环。 |
+| 悬停、聚焦 | 颜色过渡 150ms，键盘显示独立焦点环。粗指针不依赖悬停反馈 |
+| 按下 | 普通按钮使用原生激活状态，按下时下移 1px。覆盖整张图片的热区保持固定 |
+| 选中 | 由 aria-pressed、aria-selected 或 aria-current 驱动。切换主题时保持选中状态 |
+| 加载、禁用 | 保留动作名称，加载时显示点列。loading 与 busy 均阻止重复提交 |
+| 减少动态效果 | 保留颜色、形状和焦点，关闭按压位移、点列动画和房间开场时间线 |
 
-在 `styles/jingyue/tokens.css` 维护轮廓，`styles/jingyue/motion.css` 维护表面与时序。`runtime/controlMotion.js` 监听原生输入，只在指针移动时更新高光，滚动或切换页面时回收水纹。日夜切换的外观使用 `ThemeLens.vue`，沿用现有主题操作。季节展示页保留点阵转场。搜索用插画入口和文字索引分组，账号菜单从头像处展开。两处的排版与搜索字段由 `styles/jingyue/shelf.css` 维护，参考 [Desk Shelf 的分区与点阵](https://uberdesigner.ai/t/desk-shelf/dots)。动效参考 [Ferrofluid Button 的边缘反光与液面波纹](https://uberdesigner.ai/t/ferrofluid-button) 和 [Dots 的逐列切换](https://uberdesigner.ai/t/voice-to-text/dots)。
+搜索索引和账号入口由 `styles/jingyue/shelf.css` 维护，主题切换使用 `ThemeLens.vue`。房间开场按需加载 Anime.js。网络延迟、跳过开场和用户偏好变化都应能取消等待。卡片、封面和正文插画继续复用四季素材。
 
 ## 操作与表单
 
@@ -52,7 +110,7 @@
 | 展开、更多、上下文操作 | `variant="ghost"`，已有 `quiet` 使用同一渲染规则 |
 | 删除有价值的内容 | `variant="danger"`，文案列明对象 |
 | 打开页面、下载文件 | `TsButtonLink`，站内用 `to`，文件和外站用 `href` |
-| 点赞或收藏、筛选、纯图标 | `TsToggle :pressed`、`TsFilterChip :selected`、`TsIconButton :label :icon` |
+| 点赞或收藏、筛选、纯图标 | `TsToggle v-model:pressed`、`ToggleGroupRoot` 下的 `TsFilterChip :value`、`TsIconButton :label :icon` |
 | 单行输入、提示与错误 | `TsField v-model :label :hint :error`，支持原生表单属性 |
 
 桌面密集工具栏用 `size="sm"`（36px），日常操作用 `md`（44px），大入口用 `lg`（48px）。触屏上的标准控件至少 44 × 44 CSS px。尺寸是下限。操作组先换行，标签可换行，按钮随内容增高。加载时保持动作文字，底部点列和 `aria-busy` 反馈状态，禁用重复提交。
@@ -68,18 +126,16 @@
 </form>
 ```
 
-在 `<script setup>` 中从 `components` 导入组件。新页面根元素声明 `data-ui-layout="content"`、`workspace` 或 `scene`。页宽和间距用 `ui-page`、`ui-stack`。操作组、工具栏、内容卡片、弹窗底部、空状态和行内反馈分别使用 `ui-actions`、`ui-toolbar`、`ui-panel`、`ui-modal-footer`、`ui-empty` 和 `ui-inline-message`。需要焦点约束、关闭及焦点归还的弹窗复用 `useModalDialog` 或 `MobileSheet`。棋盘、画布、媒体轨道等专用控件通过 `data-ui-part` 保留原有几何和触控行为。
+在 `<script setup>` 中从 `components` 导入组件。新页面根元素声明 `data-ui-layout="content"`、`workspace` 或 `scene`。页宽和间距用 `ui-page`、`ui-stack`。操作组、工具栏、内容卡片、弹窗底部、空状态和行内反馈分别使用 `ui-actions`、`ui-toolbar`、`ui-panel`、`ui-modal-footer`、`ui-empty` 和 `ui-inline-message`。新弹窗优先用 Reka Dialog 系列。需要浏览器顶层或原生分享的场景沿用带有 FocusScope 的 `useModalDialog` 或 `MobileSheet`。棋盘、画布、媒体轨道等专用控件通过 `data-ui-part` 保留原有几何和触控行为。
 
 ## 迁移与验收
 
 新业务页面选择组件的用途、尺寸和状态。视觉需求进入公共样式，页面样式负责网格、位置和换行。历史样式登记在 `tests/fixtures/ui-style-exceptions.txt`，记录文件、选择器、属性和值。普通页面中已有的字面颜色、圆角和字号另记在同目录的 `ui-legacy-scales.json`，新值应加入公共语义变量。清理旧覆盖时删除相应登记。新写的普通按钮颜色、字号、圆角、内边距等覆盖会被构建检查指出。已有 CSS 类、数据属性和链接仍可接入同一套样式。
 
-运行 Playwright 的 `tests/e2e/design-system.spec.js`。分别验证 320px 重排与固定视口 200% 文字放大，再检查长中文、日文、英文、连续字符串、八套主题的对比度、鼠标和键盘、触屏尺寸，以及加载前后文字和尺寸。发布前同时走一次登录、图库操作和支付中心的真实页面路径。
-
-按钮的尺寸与加载处理参考 [Radix Themes](https://www.radix-ui.com/themes/docs/components/button)，操作层级和标签换行参考 [Carbon](https://carbondesignsystem.com/components/button/usage/)，语义色组织参考 [GitHub Primer](https://primer.style/product/getting-started/foundations/color-usage/)。
+运行 `npm run test:frontend` 和 Playwright 的 `tests/e2e/design-system.spec.js`、`tests/e2e/ui-primitives.spec.js`。分别验证 320px 重排与固定视口 200% 文字放大，再检查长中文、日文、英文、连续字符串、八套主题的对比度、鼠标和键盘、触屏尺寸，以及加载前后文字和尺寸。发布前同时走一次登录、图库操作和支付中心的真实页面路径。
 
 ## 弹出菜单
 
-菜单从触发控件的实际位置展开。按参考录屏，表面先扩展、背景柔化，内容从约 250ms 起分组显现，在约 700ms 内稳定。关闭按相反顺序用约 450ms 折回原入口。控件文字以原大小绘制。
+站点搜索与导航抽屉从触发控件的位置展开。表面先扩展、背景柔化，内容从约 250ms 起分组显现，在约 700ms 内稳定。关闭按相反顺序用约 450ms 折回原入口。控件文字以原大小绘制。
 
-由 `MobileSheet` 承载原生模态菜单；条件挂载的上下文菜单使用 `MenuTransition`；原生折叠菜单使用 `v-menu-details`。菜单若有多层容器，在主要内容组标注 `data-menu-item`。选定目标后立即导航。减少动态效果时直接显示最终状态。
+由 `MobileSheet` 承载原生模态菜单。条件挂载的上下文菜单使用 `MenuTransition`。原生折叠菜单使用 `v-menu-details`。菜单若有多层容器，在主要内容组标注 `data-menu-item`。选定目标后立即导航。减少动态效果时直接显示最终状态。

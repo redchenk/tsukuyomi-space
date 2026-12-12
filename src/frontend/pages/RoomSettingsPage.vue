@@ -1,6 +1,10 @@
 <script setup>
+import { useUploadPicker } from '../composables/useUploadPicker';
+import TsButtonLink from '../components/TsButtonLink.vue';
+import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import TsIconButton from '../components/TsIconButton.vue';
 import TsButton from '../components/TsButton.vue';
+import TsToggle from '../components/TsToggle.vue';
 import { withRequestTimeout } from '../utils/requestTimeout.mjs';
 import { deepseek, deepseekRequest } from '../services/room/roomDeepseek.mjs';
 import DeepseekTariff from '../components/DeepseekTariff.vue';
@@ -145,8 +149,6 @@ const MINIMAX_TOKEN_PLAN_TOOLS = 'web_search,understand_image';
 const toast = reactive({ text: '', type: 'success', visible: false });
 const modelSaveNotice = reactive({ visible: false, text: '', detail: '' });
 const testDialog = reactive({ visible: false, target: '', status: 'idle', title: '', message: '', detail: '' });
-const testDialogCard = ref(null);
-let testDialogTrigger = null;
 let ttsTestPlayback = null;
 const memoryCount = ref(0);
 const memoryList = ref([]);
@@ -347,7 +349,7 @@ const diary = reactive({
   lastDiaryAt: '',
   persona: { name: '', description: '', personality: '', scenario: '', creatorNotes: '', tags: '' }
 });
-const diaryFileInput = ref(null);
+const pickDiaryFile = useUploadPicker('diaryFileInput', 'application/json,.json', onDiaryImportFile);
 const diarySyncStatus = ref('');
 const savedSections = reactive({});
 const settingsSections = ['model', 'llm', 'tts', 'memory', 'knowledge', 'mcp', 'diary'];
@@ -421,30 +423,18 @@ function warnBeforeUnload(event) {
   event.returnValue = '';
 }
 const leaveDialog = ref(false);
-const leaveCard = ref(null);
 let resolveLeave = null;
-let leaveTrigger = null;
 async function finishLeave(action) {
   if (action === 'save' && !(await saveAllSettings())) { finishLeave('stay'); return; }
   leaveDialog.value = false;
   resolveLeave?.(action !== 'stay');
   resolveLeave = null;
-  leaveTrigger?.focus?.();
-}
-function handleLeaveKey(event) {
-  if (event.key === 'Escape') { event.preventDefault(); void finishLeave('stay'); }
-  if (event.key !== 'Tab') return;
-  const buttons = [...leaveCard.value.querySelectorAll('button:not(:disabled)')];
-  if (event.shiftKey && document.activeElement === buttons[0]) { event.preventDefault(); buttons.at(-1)?.focus(); }
-  else if (!event.shiftKey && document.activeElement === buttons.at(-1)) { event.preventDefault(); buttons[0]?.focus(); }
 }
 onBeforeRouteLeave(() => {
   if (memoryChoice.pending || savingSettings.value || memorySavePending.value) return false;
   if (!hasUnsavedSettings.value) return true;
   if (resolveLeave) return false;
-  leaveTrigger = document.activeElement;
   leaveDialog.value = true;
-  nextTick(() => leaveCard.value?.querySelector('button')?.focus());
   return new Promise(resolve => { resolveLeave = resolve; });
 });
 
@@ -686,28 +676,12 @@ function showModelSaveNotice() {
 }
 
 function openTestDialog(target, status, title, message, detail = '') {
-  if (!testDialog.visible && typeof document !== 'undefined') testDialogTrigger = document.activeElement;
   testDialog.visible = true;
   testDialog.target = target;
   testDialog.status = status;
   testDialog.title = title;
   testDialog.message = message;
   testDialog.detail = detail;
-  nextTick(() => testDialogCard.value?.querySelector('button')?.focus());
-}
-
-function closeTestDialog() {
-  testDialog.visible = false;
-  testDialogTrigger?.focus?.({ preventScroll: true });
-}
-
-function handleTestDialogKey(event) {
-  if (event.key === 'Escape') { event.preventDefault(); closeTestDialog(); return; }
-  if (event.key !== 'Tab') return;
-  const buttons = [...(testDialogCard.value?.querySelectorAll('button:not(:disabled)') || [])];
-  const first = buttons[0], last = buttons[buttons.length - 1];
-  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
-  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
 }
 
 function testDialogTargetLabel(target = testDialog.target) {
@@ -1549,14 +1523,7 @@ function exportDiaryArchiveFile() {
   }
 }
 
-function pickDiaryFile() {
-  diaryFileInput.value?.click();
-}
-
-async function onDiaryImportFile(event) {
-  const file = event.target.files?.[0];
-  event.target.value = '';
-  if (!file) return;
+async function onDiaryImportFile(file) {
   const owner = diaryArchiveKey();
   try {
     const text = await file.text();
@@ -1659,6 +1626,13 @@ function chooseSetupLlmMode(mode) {
 function applySetupCloudProvider(provider) {
   setupCloudProvider.value = provider;
   applyPreset(provider);
+}
+
+// Selecting the current preset again restores its endpoint after manual edits.
+function selectProviderPreset(key) {
+  const selected = key || llmProviderKey.value;
+  if (selected === 'aliyun') applyAliyunPreset('cn');
+  else if (selected === 'deepseek' || selected === 'openai') applySetupCloudProvider(selected === 'openai' ? 'openaiChat' : selected);
 }
 
 function applyAdvancedLlmPreset(value) {
@@ -2522,9 +2496,9 @@ onBeforeUnmount(() => {
         <p>让房间更合你的心意。</p>
       </div>
       <div class="settings-heading-actions ui-actions"><TsIconButton :label="$ui('打开音乐')" icon="audioLines" @click="openSettingsMusic" />
-      <a class="ghost-btn" href="/room" @click.prevent="emit('go', '/room')"
-        ><TsIcon name="arrowLeft" :size="17" />返回房间</a
-      >
+      <TsButtonLink variant="secondary" class="ghost-btn" href="/room" @click.prevent="emit('go', '/room')">
+        <TsIcon name="arrowLeft" :size="17" />返回房间
+      </TsButtonLink>
       </div>
     </header>
     <section v-if="roomUser?.id && activeSection === 'memory'" class="memory-source-status settings-note" role="status">
@@ -2533,7 +2507,7 @@ onBeforeUnmount(() => {
         <strong>当前记忆来源：{{ memorySourceMode === 'local' ? '本地数据' : '云端数据' }}</strong>
         <p>{{ memoryLocationText }}</p>
       </div>
-      <button class="ghost-btn" type="button" :disabled="memoryChoice.pending || memoryChoice.loading" @click="refreshMemoryChoice(true)">重新选择</button>
+      <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="memoryChoice.pending || memoryChoice.loading" @click="refreshMemoryChoice(true)">重新选择</TsButton>
     </section>
     <section v-if="roomUser?.id && memoryChoice.visible" class="memory-source-choice room-settings-card" aria-labelledby="memory-source-heading" :aria-busy="memoryChoice.pending || memoryChoice.loading">
       <div class="room-card-head">
@@ -2543,25 +2517,25 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="memory-source-options">
-        <button class="ghost-btn" type="button" aria-label="使用本地数据" :disabled="memoryChoice.pending || memoryChoice.loading" @click="chooseMemorySource('local')">
+        <TsButton variant="secondary" class="ghost-btn" type="button" aria-label="使用本地数据" :disabled="memoryChoice.pending || memoryChoice.loading" @click="chooseMemorySource('local')">
           <strong>使用本地数据</strong><span>在当前浏览器使用本地记忆。云端原有记忆保留，新记忆不上传。</span>
-        </button>
-        <button class="ghost-btn" type="button" aria-label="合并本地与云端数据" :disabled="memoryChoice.pending || memoryChoice.loading" @click="chooseMemorySource('merge')">
+        </TsButton>
+        <TsButton variant="secondary" class="ghost-btn" type="button" aria-label="合并本地与云端数据" :disabled="memoryChoice.pending || memoryChoice.loading" @click="chooseMemorySource('merge')">
           <strong>合并本地与云端数据</strong><span>将本地记忆导入当前账号，保留云端记忆并去重，其他设备也能使用。</span>
-        </button>
-        <button class="ghost-btn" type="button" aria-label="使用云端数据" :disabled="memoryChoice.pending || memoryChoice.loading" @click="chooseMemorySource('cloud')">
+        </TsButton>
+        <TsButton variant="secondary" class="ghost-btn" type="button" aria-label="使用云端数据" :disabled="memoryChoice.pending || memoryChoice.loading" @click="chooseMemorySource('cloud')">
           <strong>使用云端数据</strong><span>继续使用账号已有记忆，本地原件保留，不导入。</span>
-        </button>
+        </TsButton>
       </div>
       <p class="field-hint">选择仅针对当前账号和浏览器；清理浏览器数据会丢失本地记忆。稍后可通过“重新选择”调整。</p>
       <p v-if="memoryChoice.progress" class="field-hint" role="status">{{ memoryChoice.progress }}</p>
-      <div v-if="memoryChoice.error" class="field-hint error" role="alert">{{ memoryChoice.error }} <button class="ghost-btn" type="button" :disabled="memoryChoice.pending" @click="refreshMemoryChoice(true)">重新读取</button></div>
+      <div v-if="memoryChoice.error" class="field-hint error" role="alert">{{ memoryChoice.error }} <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="memoryChoice.pending" @click="refreshMemoryChoice(true)">重新读取</TsButton></div>
     </section>
     <section v-if="guidedSetup" class="settings-welcome settings-first-use" aria-label="首次聊天配置">
       <div><strong>第一次聊天，跟着这三步就好</strong><p>语音、记忆和外观可以稍后设置。当前填写的内容会保留到你离开页面。</p>
         <ol class="settings-flow"><li v-for="(label, index) in ['选择服务', '填写连接信息', '测试并保存']" :key="label" :aria-current="setupStep === index + 1 ? 'step' : undefined"><b>{{ index + 1 }}</b>{{ label }}</li></ol>
       </div>
-      <button type="button" class="ghost-btn" @click="selectSettingsSection('overview')">查看全部设置</button>
+      <TsButton variant="secondary" type="button" class="ghost-btn" @click="selectSettingsSection('overview')">查看全部设置</TsButton>
     </section>
     <section v-else-if="setupGuideVisible" class="settings-welcome">
       <span class="settings-welcome-icon"
@@ -2576,18 +2550,18 @@ onBeforeUnmount(() => {
         <li><b>2</b>{{ setupLlmMode === 'site' ? '选择站内模型' : setupLlmMode === 'ollama' ? '填写本机模型' : '填写密钥' }}</li>
         <li><b>3</b>测试连接</li>
       </ol>
-      <button
+      <TsButton variant="secondary"
         class="ghost-btn"
         type="button"
         aria-label="收起配置提示"
         @click="setupGuideVisible = false"
       >
         <TsIcon name="x" :size="16" />
-      </button>
+      </TsButton>
     </section>
     <div class="settings-workspace" :class="{ 'settings-guided': guidedSetup }">
       <div v-if="!guidedSetup" class="settings-detail-toolbar">
-        <button type="button" class="ghost-btn" :aria-current="activeSection === 'overview' ? 'page' : undefined" @click="selectSettingsSection('overview')"><TsIcon name="arrowLeft" :size="16" />全部设置</button>
+        <TsButton variant="secondary" type="button" class="ghost-btn" :aria-current="activeSection === 'overview' ? 'page' : undefined" @click="selectSettingsSection('overview')"><TsIcon name="arrowLeft" :size="16" />全部设置</TsButton>
         <form class="settings-search" role="search" @submit.prevent><TsIcon name="search" :size="17" /><input v-model="settingsSearch" type="search" @keydown.esc="!$event.isComposing && (settingsSearch = '')" autocomplete="off" aria-label="搜索设置" placeholder="搜索设置" /></form>
       </div>
       <aside
@@ -2604,6 +2578,7 @@ onBeforeUnmount(() => {
               :key="item.id"
               type="button"
               class="settings-nav-button"
+              :aria-description="sectionDirty(item.id) ? $ui('有未保存修改') : undefined"
               :class="{ active: activeSection === item.id }"
               :aria-current="activeSection === item.id ? 'page' : undefined"
               @click="selectSettingsSection(item.id)"
@@ -2615,7 +2590,7 @@ onBeforeUnmount(() => {
               ><span
                 v-if="sectionDirty(item.id)"
                 class="settings-unsaved-mark"
-                aria-label="有未保存修改"
+                aria-hidden="true"
               ></span>
             </button>
           </section>
@@ -2627,7 +2602,7 @@ onBeforeUnmount(() => {
           <TsIcon name="helpCircle" :size="18" />
           <div>
             <small>第一次配置？</small
-            ><button
+            ><TsButton variant="secondary"
               class="ghost-btn settings-text-btn"
               type="button"
               @click="
@@ -2635,15 +2610,16 @@ onBeforeUnmount(() => {
               "
             >
               查看配置指引<TsIcon name="arrowRight" :size="14" />
-            </button>
+            </TsButton>
           </div>
         </div>
       </aside>
       <div
         ref="settingsPanel"
         class="settings-main"
+        role="region"
         tabindex="-1"
-        :aria-label="currentSection.label"
+        :aria-label="$ui(currentSection.label)"
       >
         <section v-if="settingsSearch.trim()" class="settings-results room-settings-card" aria-label="搜索结果">
           <p v-if="!searchResults.length" role="status">没有匹配的设置，试试“语音”或“密钥”。</p>
@@ -2652,13 +2628,15 @@ onBeforeUnmount(() => {
         <section v-show="activeSection === 'overview' && !settingsSearch.trim()" class="settings-home" aria-label="设置总览">
           <div class="settings-home-intro"><span class="settings-eyebrow">YOUR ROOM</span><h2>从这里开始</h2><p>八类设置，随时找到你想调整的地方。</p></div>
           <div class="settings-category-grid">
-            <button data-ui-part="row" data-ui-shape="card" v-for="item in settingsNavigation" :key="item.id" class="settings-category-card" type="button" :aria-label="$ui(item.label)" @click="selectSettingsSection(item.id)">
+            <button data-ui-part="row" data-ui-shape="card" v-for="item in settingsNavigation" :key="item.id" class="settings-category-card"
+              type="button" :aria-label="$ui(item.label)" :aria-description="sectionDirty(item.id) ? $ui('有未保存修改') : undefined"
+              @click="selectSettingsSection(item.id)">
               <span class="settings-category-icon"><TsIcon :name="item.icon" :size="22" /></span>
               <span><strong>{{ $ui(item.label) }}</strong><small>{{ $ui(item.summary) }}</small></span>
-              <span v-if="sectionDirty(item.id)" class="settings-unsaved-mark" aria-label="有未保存修改"></span><TsIcon v-else name="chevronRight" :size="16" />
+              <span v-if="sectionDirty(item.id)" class="settings-unsaved-mark" aria-hidden="true"></span><TsIcon v-else name="chevronRight" :size="16" />
             </button>
           </div>
-          <div class="settings-home-help"><TsIcon name="sparkles" :size="19" /><span>第一次配置？</span><button type="button" class="ghost-btn" @click="startGuidedSetup">查看配置指引</button></div>
+          <div class="settings-home-help"><TsIcon name="sparkles" :size="19" /><span>第一次配置？</span><TsButton variant="secondary" type="button" class="ghost-btn" @click="startGuidedSetup">查看配置指引</TsButton></div>
           <p class="field-hint">密钥和接口保存在当前设备；记忆与日记按所选账号和来源管理。</p>
         </section>
         <article
@@ -2720,8 +2698,8 @@ onBeforeUnmount(() => {
               <p v-if="officialSelectedModel">单次输出上限 {{ officialSelectedModel.max_output_tokens }} Token；{{ officialSelectedModel.capabilities?.vision ? '支持文字、图片与工具调用。图片会自动压缩，按实际 Token 用量计费。' : '支持文字聊天和工具调用；图片请配合 MCP 识图。' }}</p>
               <DeepseekTariff v-if="officialSelectedModel" :model="officialSelectedModel" />
               <div class="settings-official-links">
-                <a class="ghost-btn compact" href="/payments" @click.prevent="emit('go', '/payments')">支付中心</a>
-                <a v-if="!officialSupply.dashboard && !modelCatalog.loading" class="ghost-btn compact" href="/login?redirect=%2Froom%2Fsettings">登录账号</a>
+                <TsButtonLink variant="secondary" class="ghost-btn compact" href="/payments" @click.prevent="emit('go', '/payments')">支付中心</TsButtonLink>
+                <TsButtonLink variant="secondary" v-if="!officialSupply.dashboard && !modelCatalog.loading" class="ghost-btn compact" href="/login?redirect=%2Froom%2Fsettings">登录账号</TsButtonLink>
               </div>
             </div>
           </div>
@@ -2729,46 +2707,13 @@ onBeforeUnmount(() => {
             <div class="settings-field-title">
               <span>服务商</span><small>选择后自动填写接口地址</small>
             </div>
-            <div class="settings-providers">
-              <button
-                class="ghost-btn"
-                type="button"
-                :class="{ selected: llmProviderKey === 'deepseek' }"
-                :aria-pressed="llmProviderKey === 'deepseek'"
-                @click="applySetupCloudProvider('deepseek')"
-              >
-                DeepSeek<TsIcon
-                  v-if="llmProviderKey === 'deepseek'"
-                  name="check"
-                  :size="16"
-                />
-              </button>
-              <button
-                class="ghost-btn"
-                type="button"
-                :class="{ selected: llmProviderKey === 'openai' }"
-                :aria-pressed="llmProviderKey === 'openai'"
-                @click="applySetupCloudProvider('openaiChat')"
-              >
-                OpenAI<TsIcon
-                  v-if="llmProviderKey === 'openai'"
-                  name="check"
-                  :size="16"
-                />
-              </button>
-              <button
-                class="ghost-btn"
-                type="button"
-                :class="{ selected: llmProviderKey === 'aliyun' }"
-                :aria-pressed="llmProviderKey === 'aliyun'"
-                @click="applyAliyunPreset('cn')"
-              >
-                阿里云百炼<TsIcon
-                  v-if="llmProviderKey === 'aliyun'"
-                  name="check"
-                  :size="16"
-                />
-              </button>
+            <ToggleGroupRoot class="settings-providers" type="single" aria-label="服务商"
+              :model-value="llmProviderKey" @update:model-value="selectProviderPreset">
+              <ToggleGroupItem v-for="provider in ['deepseek', 'openai', 'aliyun']" :key="provider" :value="provider"
+                class="ghost-btn" data-ui="secondary" :class="{ selected: llmProviderKey === provider }">
+                {{ provider === 'deepseek' ? 'DeepSeek' : provider === 'openai' ? 'OpenAI' : '阿里云百炼' }}
+                <TsIcon v-if="llmProviderKey === provider" name="check" :size="16" />
+              </ToggleGroupItem>
               <select class="ui-field"
                 aria-label="更多服务商"
                 :value="''"
@@ -2803,7 +2748,7 @@ onBeforeUnmount(() => {
                   </option>
                 </optgroup>
               </select>
-            </div>
+            </ToggleGroupRoot>
           </div>
           <div v-if="setupLlmMode === 'cloud'" class="settings-field ui-field-group">
             <label for="settings-llm-key"
@@ -2818,15 +2763,14 @@ onBeforeUnmount(() => {
                 autocomplete="off"
                 spellcheck="false"
                 placeholder="粘贴服务商提供的密钥"
-              /><button
+              /><TsToggle variant="secondary"
                 type="button"
                 class="ghost-btn"
                 :aria-label="showLlmKey ? '隐藏 API 密钥' : '显示 API 密钥'"
-                :aria-pressed="showLlmKey"
-                @click="showLlmKey = !showLlmKey"
+                v-model:pressed="showLlmKey"
               >
                 <TsIcon :name="showLlmKey ? 'eyeOff' : 'eye'" :size="18" />
-              </button>
+              </TsToggle>
             </div>
             <p class="field-hint">
               <TsIcon
@@ -2838,7 +2782,7 @@ onBeforeUnmount(() => {
           <div class="settings-field ui-field-group">
             <div class="settings-field-title">
               <label for="settings-llm-model">模型 <small>Model</small></label
-              ><button
+              ><TsButton variant="secondary"
                 class="ghost-btn settings-text-btn"
                 type="button"
                 :disabled="modelCatalog.loading"
@@ -2847,7 +2791,7 @@ onBeforeUnmount(() => {
                 <TsIcon name="refresh" :size="15" />{{
                   modelCatalog.loading ? '刷新中…' : '刷新模型'
                 }}
-              </button>
+              </TsButton>
             </div>
             <select class="ui-field" v-if="setupLlmMode === 'site'" id="settings-llm-model" v-model="llm.model" :disabled="modelCatalog.loading || !modelCatalog.models.length">
               <option value="">{{ modelCatalog.loading ? '正在加载站内模型…' : '请选择站内模型' }}</option>
@@ -2889,13 +2833,13 @@ onBeforeUnmount(() => {
                 手机上的 localhost
                 指手机本身。连接电脑模型时，请在高级设置填写可访问的地址，并允许本站跨域访问。
               </p>
-              <button
+              <TsButton variant="secondary"
                 class="ghost-btn compact"
                 type="button"
                 @click="copyOllamaRepairCommand"
               >
                 复制 Windows 配置命令
-              </button>
+              </TsButton>
             </div>
           </div>
           <details class="settings-disclosure">
@@ -2976,14 +2920,14 @@ onBeforeUnmount(() => {
               </p>
               <div class="model-recommend-card">
                 <span>推荐模型</span><strong>{{ recommendedModelText }}</strong
-                ><button
+                ><TsButton variant="secondary"
                   class="ghost-btn"
                   type="button"
                   :disabled="!recommendedModelOption"
                   @click="applyRecommendedModel"
                 >
                   应用推荐
-                </button>
+                </TsButton>
               </div>
             </div>
           </details>
@@ -3001,7 +2945,7 @@ onBeforeUnmount(() => {
                 />{{ $ui(connectionStatusText) }}</span
               ><small>使用当前表单测试，修改后记得保存。</small>
             </div>
-            <button
+            <TsButton variant="secondary"
               class="ghost-btn"
               type="button"
               :disabled="connectionCheck.status === 'loading'"
@@ -3010,7 +2954,7 @@ onBeforeUnmount(() => {
               <TsIcon name="play" :size="16" />{{
                 testedConnectionStatus === 'loading' ? '测试中…' : '测试连接'
               }}
-            </button>
+            </TsButton>
           </div>
         </article>
         <article
@@ -3039,9 +2983,10 @@ onBeforeUnmount(() => {
               :disabled="tts.provider === 'official' && !tts.enabled && (!selectedOfficialTts.online || !user?.id)"
           /></label>
           <p v-if="tts.enabled && isOneclickApiUrl(tts.apiUrl)" class="field-hint">八千代一键包已自动连接，可以直接朗读。请保持启动器运行。</p>
-          <div class="tts-source-tabs" role="group" aria-label="语音来源">
-            <button data-ui="choice" v-for="source in [{ id: 'official', label: '站内直供' }, { id: 'personal', label: '个人 API' }, { id: 'local', label: '本机语音' }]" :key="source.id" type="button" :aria-pressed="ttsSourceGroup === source.id" @click="ttsSourceGroup = source.id">{{ $ui(source.label) }}</button>
-          </div>
+          <ToggleGroupRoot class="tts-source-tabs" aria-label="语音来源" type="single" :model-value="ttsSourceGroup"
+            @update:model-value="value => { if (value !== undefined) ttsSourceGroup = value }">
+            <ToggleGroupItem data-ui="choice" :value="source.id" v-for="source in [{ id: 'official', label: '站内直供' }, { id: 'personal', label: '个人 API' }, { id: 'local', label: '本机语音' }]" :key="source.id">{{ $ui(source.label) }}</ToggleGroupItem>
+          </ToggleGroupRoot>
           <OfficialTtsStatus v-if="activeSection === 'tts'" :compact="true" :engine="tts.officialEngine" @status="officialTtsStatus = $event" />
           <div class="settings-section-fields">
             <label>语音服务<select name="room-setting-tts-provider" aria-label="语音服务" :value="presetGroup(TTS_PRESETS[ttsPresetKey]) === ttsSourceGroup ? ttsPresetKey : ''" @change="applySetupTtsProvider($event.target.value)">
@@ -3178,10 +3123,10 @@ onBeforeUnmount(() => {
             </details>
             </template>
             <div class="button-row">
-              <button class="ghost-btn" type="button" @click="testTTS" :disabled="!tts.enabled || officialTtsTesting || (tts.provider === 'official' && (!selectedOfficialTts.online || !user?.id))">
+              <TsButton variant="secondary" class="ghost-btn" type="button" @click="testTTS" :disabled="!tts.enabled || officialTtsTesting || (tts.provider === 'official' && (!selectedOfficialTts.online || !user?.id))">
                 <TsIcon name="play" :size="16" />{{ officialTtsTesting ? '正在合成…' : tts.provider === 'official' ? '保存并试听 · ¥0.05' : '保存并试听' }}
-              </button>
-              <button v-if="tts.provider === 'official'" class="ghost-btn" type="button" @click="saveTTS()">仅保存设置</button>
+              </TsButton>
+              <TsButton variant="secondary" v-if="tts.provider === 'official'" class="ghost-btn" type="button" @click="saveTTS()">仅保存设置</TsButton>
             </div>
           </div>
         </article>
@@ -3243,10 +3188,10 @@ onBeforeUnmount(() => {
                 <p v-for="(record,index) in memoryVector.local.relationship.records" :key="record.turnId || index">{{ record.reason }} · +{{ record.delta }}<span v-if="record.scoreBefore != null"> · {{ record.scoreBefore }} → {{ record.scoreAfter }}</span> · {{ new Date(record.createdAt.endsWith('Z') ? record.createdAt : `${record.createdAt}Z`).toLocaleString('zh-CN', {timeZone:'Asia/Shanghai'}) }}</p>
                 <small>分数变化按当前完整账本累加；修改对话后，相关记录会随之更新。历史记录保留原有计分结果。</small>
                 <p v-if="relationshipError" role="status">{{ relationshipError }}</p>
-                <button v-if="memoryVector.local.relationship.nextCursor" type="button" class="ghost-btn" :disabled="relationshipLoading" @click="loadOlderRelationship">{{ relationshipLoading ? '正在读取...' : '查看更早记录' }}</button>
+                <TsButton variant="secondary" v-if="memoryVector.local.relationship.nextCursor" type="button" class="ghost-btn" :disabled="relationshipLoading" @click="loadOlderRelationship">{{ relationshipLoading ? '正在读取...' : '查看更早记录' }}</TsButton>
               </details>
-              <button type="button" class="ghost-btn" @click="loadMemoryCount">刷新处理状态</button>
-              <button v-if="memoryVector.failed || memoryVector.local.analysisFailed" type="button" class="ghost-btn" @click="retryLocalMemory">重新处理失败任务</button>
+              <TsButton variant="secondary" type="button" class="ghost-btn" @click="loadMemoryCount">刷新处理状态</TsButton>
+              <TsButton variant="secondary" v-if="memoryVector.failed || memoryVector.local.analysisFailed" type="button" class="ghost-btn" @click="retryLocalMemory">重新处理失败任务</TsButton>
             </div>
           </div>
           <div class="memory-manager-body" :aria-busy="memoryLoading">
@@ -3266,7 +3211,7 @@ onBeforeUnmount(() => {
                   {{ item.label }}
                 </option>
               </select>
-              <button
+              <TsButton variant="secondary"
                 class="ghost-btn"
                 type="button"
                 :disabled="memoryLoading"
@@ -3274,7 +3219,7 @@ onBeforeUnmount(() => {
                 @click="loadVisibleMemories"
               >
                 {{ memoryLoading ? '读取中...' : '搜索' }}
-              </button>
+              </TsButton>
             </div>
             <form
               v-if="memory.editing"
@@ -3365,21 +3310,21 @@ onBeforeUnmount(() => {
                 保存失败：{{ memorySaveError }}
               </div>
               <div class="button-row">
-                <button
+                <TsButton variant="primary"
                   class="primary-btn"
                   type="submit"
                   :disabled="memorySavePending"
                 >
                   {{ memorySavePending ? '保存中...' : '保存记忆' }}
-                </button>
-                <button
+                </TsButton>
+                <TsButton variant="secondary"
                   class="ghost-btn"
                   type="button"
                   :disabled="memorySavePending"
                   @click="cancelMemoryEdit"
                 >
                   取消
-                </button>
+                </TsButton>
               </div>
             </form>
             <LoadingSkeleton
@@ -3417,13 +3362,13 @@ onBeforeUnmount(() => {
                   <summary>评分依据</summary>
                   <p v-for="(fact,index) in item.metadata.analysis.evidence" :key="index">{{ ({identity:'身份信息', safety:'健康与安全', preference:'长期偏好', commitment:'计划与约定', temporary:'临时情况', casual:'日常交流'}[fact.reason] || '对话证据') }}：{{ fact.quote }}（{{ ({explicit:'直接陈述', correction:'明确更正', tentative:'尚不确定', hypothetical:'假设或引述', quoted:'第三方引述'}[fact.modality] || '证据') }}）</p>
                 </details>
-                <button data-ui="quiet"
+                <TsButton variant="quiet"
                   class="memory-expand-btn"
                   type="button"
                   @click="toggleMemoryContent(item)"
                 >
                   {{ memory.expanded[item.id] ? '收起原文' : '展开原文' }}
-                </button>
+                </TsButton>
                 <p v-if="memory.expanded[item.id]">
                   {{ item.content || '正在读取原文...' }}
                 </p>
@@ -3433,20 +3378,20 @@ onBeforeUnmount(() => {
                   }}</span>
                 </div>
                 <div class="button-row">
-                  <button
+                  <TsButton variant="secondary"
                     class="ghost-btn"
                     type="button"
                     @click="editMemory(item)"
                   >
                     编辑
-                  </button>
-                  <button
+                  </TsButton>
+                  <TsButton variant="danger"
                     class="danger-btn"
                     type="button"
                     @click="deleteMemoryItem(item)"
                   >
                     删除
-                  </button>
+                  </TsButton>
                 </div>
               </article>
             </div>
@@ -3463,7 +3408,7 @@ onBeforeUnmount(() => {
                   memory.query || memory.type ? '匹配记忆' : '记忆'
                 }}</span
               >
-              <button
+              <TsButton variant="secondary"
                 v-if="memoryHasMore"
                 class="ghost-btn"
                 type="button"
@@ -3471,7 +3416,7 @@ onBeforeUnmount(() => {
                 @click="loadMoreMemories"
               >
                 {{ memoryLoading ? '加载中...' : '加载更多' }}
-              </button>
+              </TsButton>
             </div>
           </div>
           <details class="settings-disclosure">
@@ -3489,20 +3434,21 @@ onBeforeUnmount(() => {
                 >
               </p>
               <div class="button-row">
-                <button
+                <TsButton variant="secondary"
                   class="ghost-btn"
                   type="button"
                   @click="loadVisibleMemories"
                 >
-                  刷新记忆</button
-                ><button
+                  刷新记忆
+                </TsButton>
+                <TsButton variant="secondary"
                   v-if="canUseServerMemory"
                   class="ghost-btn"
                   type="button"
                   @click="syncMemoryVectors"
                 >
                   同步向量库
-                </button>
+                </TsButton>
               </div>
             </div>
           </details>
@@ -3511,9 +3457,9 @@ onBeforeUnmount(() => {
               <strong>清空当前身份的记忆</strong>
               <p>不会清除其他用户的记忆，操作前需确认。</p>
             </div>
-            <button class="danger-btn" type="button" @click="clearMemory">
+            <TsButton variant="danger" class="danger-btn" type="button" @click="clearMemory">
               清空记忆
-            </button>
+            </TsButton>
           </div>
         </article>
         <article
@@ -3552,13 +3498,13 @@ onBeforeUnmount(() => {
             <h3>
               知识条目 <small>{{ knowledge.entries.length }} 条</small>
             </h3>
-            <button
+            <TsButton variant="secondary"
               class="ghost-btn"
               type="button"
               @click="knowledgeDraftOpen = true"
             >
               <TsIcon name="plus" :size="16" />添加条目
-            </button>
+            </TsButton>
           </div>
           <form
             ref="knowledgeEditor"
@@ -3600,10 +3546,10 @@ onBeforeUnmount(() => {
               启用这条知识</label
             >
             <div class="button-row">
-              <button class="primary-btn" type="submit">
+              <TsButton variant="primary" class="primary-btn" type="submit">
                 {{ knowledge.editingId ? '保存条目' : '添加条目' }}
-              </button>
-              <button
+              </TsButton>
+              <TsButton variant="secondary"
                 class="ghost-btn"
                 type="button"
                 @click="
@@ -3612,7 +3558,7 @@ onBeforeUnmount(() => {
                 "
               >
                 {{ knowledge.editingId ? '取消编辑' : '清空表单' }}
-              </button>
+              </TsButton>
             </div>
           </form>
           <div class="knowledge-list">
@@ -3639,7 +3585,7 @@ onBeforeUnmount(() => {
                     : ''
                 }}
               </p>
-              <button data-ui="quiet"
+              <TsButton variant="quiet"
                 v-if="item.content.length > 160"
                 class="memory-expand-btn"
                 type="button"
@@ -3648,22 +3594,22 @@ onBeforeUnmount(() => {
                 "
               >
                 {{ knowledgeExpanded[item.id] ? '收起内容' : '查看完整内容' }}
-              </button>
+              </TsButton>
               <div class="button-row">
-                <button
+                <TsButton variant="secondary"
                   class="ghost-btn"
                   type="button"
                   @click="editKnowledgeEntry(item)"
                 >
                   编辑
-                </button>
-                <button
+                </TsButton>
+                <TsButton variant="danger"
                   class="danger-btn"
                   type="button"
                   @click="deleteKnowledgeEntry(item)"
                 >
                   删除
-                </button>
+                </TsButton>
               </div>
             </article>
           </div>
@@ -3672,13 +3618,13 @@ onBeforeUnmount(() => {
               <strong>恢复默认知识库</strong>
               <p>将替换自定义条目，操作前需确认。</p>
             </div>
-            <button
+            <TsButton variant="danger"
               class="danger-btn"
               type="button"
               @click="resetKnowledgeDefaults"
             >
               恢复默认
-            </button>
+            </TsButton>
           </div>
         </article>
         <article
@@ -3728,12 +3674,12 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div class="button-row">
-              <button class="ghost-btn" type="button" @click="resetModel">
+              <TsButton variant="secondary" class="ghost-btn" type="button" @click="resetModel">
                 重置模型
-              </button>
-              <button class="ghost-btn" type="button" @click="resetPanels">
+              </TsButton>
+              <TsButton variant="secondary" class="ghost-btn" type="button" @click="resetPanels">
                 重置浮窗位置
-              </button>
+              </TsButton>
             </div>
           </div>
         </article>
@@ -3768,9 +3714,9 @@ onBeforeUnmount(() => {
             <span v-if="diarySyncStatus" class="field-hint" role="status">{{
               diarySyncStatus
             }}</span>
-            <button class="ghost-btn" type="button" @click="syncDiarySettings">
+            <TsButton variant="secondary" class="ghost-btn" type="button" @click="syncDiarySettings">
               同步账号日记
-            </button>
+            </TsButton>
           </div>
           <details
             class="diary-persona-editor settings-disclosure"
@@ -3821,42 +3767,36 @@ onBeforeUnmount(() => {
                   placeholder="用顿号或逗号分隔"
               /></label>
               <div class="button-row">
-                <button
+                <TsButton variant="primary"
                   class="primary-btn"
                   type="button"
                   @click="saveDiaryPersona"
                 >
                   保存人设
-                </button>
+                </TsButton>
               </div>
             </div>
           </details>
           <div class="form-grid">
-            <input
-              ref="diaryFileInput"
-              type="file"
-              accept="application/json,.json"
-              hidden
-              @change="onDiaryImportFile"
-            />
+            <input ref="diaryFileInput" type="file" hidden />
             <div class="button-row">
-              <button
+              <TsButton variant="secondary"
                 class="ghost-btn"
                 type="button"
                 @click="exportDiaryArchiveFile"
               >
                 导出存档 JSON
-              </button>
-              <button class="ghost-btn" type="button" @click="pickDiaryFile">
+              </TsButton>
+              <TsButton variant="secondary" class="ghost-btn" type="button" @click="pickDiaryFile()">
                 导入存档 JSON
-              </button>
-              <button
+              </TsButton>
+              <TsButton variant="secondary"
                 class="ghost-btn"
                 type="button"
                 @click="copyDiaryArchivePreview"
               >
                 复制存档 JSON
-              </button>
+              </TsButton>
             </div>
             <p class="field-hint">
               登录后日记与日记人设同步到当前账号，访客存档保留在本机。导出的
@@ -3870,13 +3810,13 @@ onBeforeUnmount(() => {
               <strong>清空日记存档</strong>
               <p>清空前，请先导出备份。</p>
             </div>
-            <button
+            <TsButton variant="danger"
               class="danger-btn"
               type="button"
               @click="resetDiaryArchiveData"
             >
               清空存档
-            </button>
+            </TsButton>
           </div>
         </article>
         <article
@@ -3988,13 +3928,13 @@ onBeforeUnmount(() => {
               }}</span>
             </div>
             <div class="button-row">
-              <button
+              <TsButton variant="secondary"
                 class="ghost-btn"
                 type="button"
                 @click="testMCPWithDialog"
               >
                 测试并发现工具
-              </button>
+              </TsButton>
             </div>
           </div>
         </article>
@@ -4068,34 +4008,34 @@ onBeforeUnmount(() => {
                 step="100"
             /></label>
             <div class="button-row">
-              <button
+              <TsButton variant="primary"
                 class="primary-btn"
                 type="button"
                 @click="queueCustomLive2DTest"
               >
                 测试当前组合
-              </button>
-              <button
+              </TsButton>
+              <TsButton variant="secondary"
                 class="ghost-btn"
                 type="button"
                 @click="queuePresetLive2DSequence('greeting')"
               >
                 问候队列
-              </button>
-              <button
+              </TsButton>
+              <TsButton variant="secondary"
                 class="ghost-btn"
                 type="button"
                 @click="queuePresetLive2DSequence('shy')"
               >
                 害羞队列
-              </button>
-              <button
+              </TsButton>
+              <TsButton variant="secondary"
                 class="ghost-btn"
                 type="button"
                 @click="queuePresetLive2DSequence('tears')"
               >
                 落泪队列
-              </button>
+              </TsButton>
             </div>
             <p class="field-hint">
               调试指令会写入待执行队列。返回房间后自动播放；如果房间在另一个标签页打开，也会通过
@@ -4126,13 +4066,13 @@ onBeforeUnmount(() => {
               <strong>清空待执行队列</strong>
               <p>停止尚未执行的调试指令。</p>
             </div>
-            <button
+            <TsButton variant="danger"
               class="danger-btn"
               type="button"
               @click="clearLive2DDebugQueue"
             >
               清空队列
-            </button>
+            </TsButton>
           </div>
         </article>
         <p class="settings-caption">TSUKUYOMI SPACE · ROOM SETTINGS</p>
@@ -4208,68 +4148,57 @@ onBeforeUnmount(() => {
     </div>
     <footer v-if="guidedSetup" class="settings-savebar"><div class="settings-savebar-inner">
       <p role="status">{{ $ui('第 {0} 步，共 {1} 步', [setupStep, 3]) }} · {{ setupStep === 3 ? $ui(connectionStatusText) : setupStep === 2 ? (llmSetupReady ? '信息已填写，可以继续' : '请填写当前服务所需的信息') : '选择适合你的连接方式' }}</p>
-      <div class="button-row"><button v-if="setupStep > 1" type="button" class="ghost-btn" :disabled="connectionCheck.status === 'loading'" @click="moveSetupStep(setupStep - 1)">上一步</button>
-        <button v-if="setupStep < 3" type="button" class="primary-btn" :disabled="setupStep === 2 && !llmSetupReady" @click="moveSetupStep(setupStep + 1)">下一步</button>
-        <button v-else type="button" class="primary-btn" :disabled="!llmSetupReady || connectionCheck.status === 'loading'" @click="finishGuidedSetup">{{ testedConnectionStatus === 'success' ? '保存，去说第一句话' : '跳过测试并保存' }}</button>
+      <div class="button-row"><TsButton variant="secondary" v-if="setupStep > 1" type="button" class="ghost-btn" :disabled="connectionCheck.status === 'loading'" @click="moveSetupStep(setupStep - 1)">上一步</TsButton>
+        <TsButton variant="primary" v-if="setupStep < 3" type="button" class="primary-btn" :disabled="setupStep === 2 && !llmSetupReady" @click="moveSetupStep(setupStep + 1)">下一步</TsButton>
+        <TsButton variant="primary" v-else type="button" class="primary-btn" :disabled="!llmSetupReady || connectionCheck.status === 'loading'" @click="finishGuidedSetup">{{ testedConnectionStatus === 'success' ? '保存，去说第一句话' : '跳过测试并保存' }}</TsButton>
       </div>
     </div></footer>
     <footer v-else-if="activeSection !== 'overview' || hasUnsavedSettings" class="settings-savebar settings-compact-savebar">
       <div class="settings-savebar-inner">
         <span class="settings-save-state" role="status"><TsIcon :name="hasUnsavedSettings ? 'penLine' : 'check'" :size="16" />{{ hasUnsavedSettings ? '未保存' : '已保存' }}</span>
-        <div class="button-row"><button class="ghost-btn settings-discard" type="button" :disabled="!hasUnsavedSettings || savingSettings || memorySavePending" @click="discardSettings">撤销</button><TsButton variant="primary" type="button" :loading="savingSettings" :disabled="!hasUnsavedSettings || memorySavePending || memoryChoice.pending" @click="saveAllSettings">保存修改</TsButton></div>
+        <div class="button-row"><TsButton variant="secondary" class="ghost-btn settings-discard" type="button" :disabled="!hasUnsavedSettings || savingSettings || memorySavePending" @click="discardSettings">撤销</TsButton><TsButton variant="primary" type="button" :loading="savingSettings" :disabled="!hasUnsavedSettings || memorySavePending || memoryChoice.pending" @click="saveAllSettings">保存修改</TsButton></div>
       </div>
     </footer>
-    <Teleport to="body">
-      <div v-if="leaveDialog" class="room-test-modal" role="dialog" aria-modal="true" aria-label="保存修改后离开？" @keydown="handleLeaveKey" @click.self="finishLeave('stay')"><section ref="leaveCard" class="room-test-modal-card"><h2>保存修改后离开？</h2><p>所有分类的未保存修改会一起处理。</p><div class="button-row ui-modal-footer"><button class="ghost-btn" type="button" :disabled="savingSettings" @click="finishLeave('stay')">继续编辑</button><button class="ghost-btn" type="button" :disabled="savingSettings" @click="finishLeave('discard')">放弃并离开</button><button class="primary-btn" type="button" :disabled="savingSettings" @click="finishLeave('save')">保存并离开</button></div></section></div>
-      <div
-        v-if="testDialog.visible"
-        class="room-test-modal"
-        role="dialog"
-        aria-modal="true"
-        :aria-label="testDialog.title || testDialogTargetLabel()"
-        @click.self="closeTestDialog"
-        @keydown="handleTestDialogKey"
-      >
-        <section
-          ref="testDialogCard"
-          class="room-test-modal-card"
-          data-material="popover"
-          :aria-busy="testDialog.status === 'loading'"
-        >
-          <div class="room-test-dialog-head">
-            <span class="room-test-status" :class="testDialog.status">{{
-              testStatusLabel(testDialog.status)
-            }}</span>
-            <button
-              class="ghost-btn compact"
-              type="button"
-              @click="closeTestDialog"
-            >
-              关闭
-            </button>
-          </div>
-          <small class="room-test-target">{{ testDialogTargetLabel() }}</small>
-          <h3>{{ testDialog.title }}</h3>
-          <StatusLoader
-            v-if="testDialog.status === 'loading'"
-            :label="testDialog.message"
-            :detail="testDialog.detail"
-          />
-          <template v-else>
-            <p>{{ testDialog.message }}</p>
-            <pre v-if="testDialog.detail">{{ testDialog.detail }}</pre>
-            <button
-              v-if="showOllamaRepairAction"
-              class="ghost-btn room-test-repair"
-              type="button"
-              @click="copyOllamaRepairCommand"
-            >
+    <DialogRoot :open="leaveDialog" @update:open="open => { if (!open && !savingSettings) finishLeave('stay') }">
+      <DialogPortal>
+        <DialogOverlay class="room-test-modal">
+          <DialogContent class="room-test-modal-card">
+            <DialogTitle>保存修改后离开？</DialogTitle>
+            <DialogDescription>所有分类的未保存修改会一起处理。</DialogDescription>
+            <div class="button-row ui-modal-footer">
+              <DialogClose as-child><TsButton class="ghost-btn" :disabled="savingSettings">继续编辑</TsButton></DialogClose>
+              <TsButton class="ghost-btn" :disabled="savingSettings" @click="finishLeave('discard')">放弃并离开</TsButton>
+              <TsButton variant="primary" class="primary-btn" :loading="savingSettings" @click="finishLeave('save')">保存并离开</TsButton>
+            </div>
+          </DialogContent>
+        </DialogOverlay>
+      </DialogPortal>
+    </DialogRoot>
+    <DialogRoot v-model:open="testDialog.visible">
+      <DialogPortal>
+        <DialogOverlay class="room-test-modal">
+          <DialogContent class="room-test-modal-card" data-material="popover" :aria-busy="testDialog.status === 'loading'">
+            <div class="room-test-dialog-head">
+              <span class="room-test-status" :class="testDialog.status">{{ testStatusLabel(testDialog.status) }}</span>
+              <DialogClose as-child><TsButton class="ghost-btn compact">关闭</TsButton></DialogClose>
+            </div>
+            <small class="room-test-target">{{ testDialogTargetLabel() }}</small>
+            <DialogTitle as="h3">{{ testDialog.title || testDialogTargetLabel() }}</DialogTitle>
+            <DialogDescription as="div">
+              <StatusLoader v-if="testDialog.status === 'loading'" :label="testDialog.message" :detail="testDialog.detail" />
+              <template v-else>
+                <p>{{ testDialog.message }}</p>
+                <pre v-if="testDialog.detail">{{ testDialog.detail }}</pre>
+              </template>
+            </DialogDescription>
+            <TsButton v-if="testDialog.status !== 'loading' && showOllamaRepairAction"
+              class="ghost-btn room-test-repair" @click="copyOllamaRepairCommand">
               <TsIcon name="copy" :size="16" />复制 Windows 修复命令
-            </button>
-          </template>
-        </section>
-      </div>
-    </Teleport>
+            </TsButton>
+          </DialogContent>
+        </DialogOverlay>
+      </DialogPortal>
+    </DialogRoot>
 
     <div
       v-if="toast.visible"

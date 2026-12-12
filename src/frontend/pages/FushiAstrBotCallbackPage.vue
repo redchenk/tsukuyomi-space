@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from '../components/TsButton.vue';
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 
@@ -29,7 +30,7 @@ async function copy() {
     <template v-if="command">
       <p>复制下方指令，在发起登录的机器人私聊中发送。请在 90 秒内完成，超时后重新发送 /Fushi登录。</p>
       <textarea aria-label="一次性授权确认指令" readonly :value="command" rows="5"></textarea>
-      <button class="primary-btn" type="button" @click="copy">{{ copied ? '已复制' : '复制确认指令' }}</button>
+      <TsButton variant="primary" class="primary-btn" type="button" @click="copy">{{ copied ? '已复制' : '复制确认指令' }}</TsButton>
       <p class="hint">指令只包含一次性授权码；网站密码和访问令牌不会显示在这里。请使用自己的机器人私聊完成连接。</p>
     </template>
     <p v-else>返回机器人私聊，发送 /Fushi登录 后重新打开授权页面。</p>
@@ -41,6 +42,6 @@ async function copy() {
 .eyebrow { font-size: .75rem; letter-spacing: .15em; }
 p { line-height: 1.8; }
 textarea { box-sizing: border-box; width: 100%; resize: vertical; padding: 16px; border: 1px solid var(--ts-border); border-radius: var(--ts-radius-control); background: var(--ts-editorial-low); color: inherit; overflow-wrap: anywhere; font: inherit; }
-button { margin-top: 16px; padding: 12px 24px; border-radius: var(--ts-radius-button); }
+button { margin-top: 16px; }
 .hint { font-size: .85rem; }
 </style>

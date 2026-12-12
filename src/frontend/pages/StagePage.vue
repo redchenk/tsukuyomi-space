@@ -1,8 +1,11 @@
 <script setup>
+import { useDebounceFn } from '@vueuse/core';
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import TsPageHeader from '../components/TsPageHeader.vue';
 import TsButton from '../components/TsButton.vue';
 import TsButtonLink from '../components/TsButtonLink.vue';
-import MobileSheet from '../components/MobileSheet.vue';
+import { MobileSheet } from '../components/lazyOverlays';
+import { useCompactLayout } from '../composables/useCompactLayout';
 import { RouterLink } from 'vue-router';
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -18,8 +21,10 @@ import { nameInitial } from '../utils/userName.mjs';
 import TsIcon from '../components/TsIcon.vue';
 const props = defineProps({ lang: { type: String, default: 'zh' }, t: Object });
 const route = useRoute(), router = useRouter();
+const compactLayout = useCompactLayout();
 const sortOpen = ref(false), sortTrigger = ref(null);
-const sortOptions = computed(() => [{ value: 'latest', label: tr('最新发布', 'Latest') }, { value: 'featured', label: tr('编辑精选', 'Featured') }, { value: 'daily', label: tr('每日推荐', 'Daily picks') }]);
+watch(compactLayout, () => { sortOpen.value = false; });
+const sortOptions = computed(() => [{ value: 'latest', label: tr('最新发布', 'Latest', '新着順') }, { value: 'featured', label: tr('编辑精选', 'Featured', '編集部のおすすめ') }, { value: 'daily', label: tr('每日推荐', 'Daily picks', '今日のおすすめ') }]);
 const { hydrateUserLevels, userLevel } = useUserLevels();
 const tr = (zh, en, ja = zh) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
 const { categories } = useArticleCategories({ enabled: computed(() => route.name === 'stage') });
@@ -29,7 +34,7 @@ const category = computed(() => String(route.query.category || ''));
 const order = computed(() => ['daily', 'featured'].includes(route.query.sort) ? route.query.sort : 'latest');
 const querySearch = computed(() => String(route.query.q || ''));
 const hasFilters = computed(() => Boolean(category.value || querySearch.value.trim()));
-let revision = 0, timer = 0, snapshot = '', loadedAt = 0, active = true, loadedQuery = '';
+let revision = 0, snapshot = '', loadedAt = 0, active = true, loadedQuery = '';
 const queryKey = () => JSON.stringify([category.value, order.value, querySearch.value, route.query.page || 1, props.lang]);
 const stageGrid = ref(null);
 const discoveryTracker = createArticleDiscoveryTracker();
@@ -48,7 +53,7 @@ function setFilter(key, value) {
   router.replace({ path: '/stage', query });
 }
 function resetFilters() {
-  clearTimeout(timer);
+  searchLater.cancel();
   router.replace({ path: '/stage', query: { ...route.query, category: undefined, q: undefined, page: undefined } });
 }
 async function jumpToPage(event) {
@@ -90,7 +95,11 @@ async function load(more = false, background = false) {
     if (!more) { articles.value = []; total.value = 0; loadedQuery = ''; }
   } finally { if (run === revision) { loading.value = false; loadingMore.value = false; trackVisibleArticles(); } }
 }
-watch(search, value => { clearTimeout(timer); if (value !== querySearch.value) timer = setTimeout(() => setFilter('q', value.trim()), 250); });
+const searchLater = useDebounceFn(value => setFilter('q', value.trim()), 250);
+watch(search, value => {
+  if (value === querySearch.value) searchLater.cancel();
+  else searchLater(value);
+});
 watch(() => [category.value, order.value, querySearch.value, route.query.page, props.lang], () => {
   if (route.name !== 'stage') return;
   search.value = querySearch.value;
@@ -98,8 +107,8 @@ watch(() => [category.value, order.value, querySearch.value, route.query.page, p
 });
 onMounted(() => { search.value = querySearch.value; load(); });
 onActivated(() => { active = true; if (loadedAt && Date.now() - loadedAt > 30000) load(false, true); else if (loadedAt) trackVisibleArticles(); });
-onDeactivated(() => { active = false; sortOpen.value = false; discoveryTracker.stop(); clearTimeout(timer); });
-onBeforeUnmount(() => { active = false; discoveryTracker.destroy(); revision++; clearTimeout(timer); });
+onDeactivated(() => { active = false; sortOpen.value = false; discoveryTracker.stop(); searchLater.cancel(); });
+onBeforeUnmount(() => { active = false; discoveryTracker.destroy(); revision++; searchLater.cancel(); });
 useContentTranslationRefresh(() => load());
 </script>
 
@@ -109,7 +118,26 @@ useContentTranslationRefresh(() => load());
       :description="tr('故事、创作与生活的切片。每一种表达，都有自己的光。', 'Stories, creations, and everyday discoveries. Every voice has its own light.')">
       <template #actions><TsButtonLink to="/editor" variant="primary"><TsIcon name="penLine" :size="17" />{{ tr('写点什么', 'Write a story', '書いてみる') }}</TsButtonLink></template>
     </TsPageHeader>
-    <div class="journal-toolbar"><div class="journal-tabs" :aria-label="tr('文章分类', 'Categories')"><button data-ui-part="navigation" :aria-pressed="!category" @click="setFilter('category', '')">{{ tr('全部', 'All') }}</button><button data-ui-part="navigation" v-for="item in categories" :key="item.id" :aria-pressed="category === item.name" @click="setFilter('category', item.name)">{{ item.name }}</button></div><div class="journal-tools ui-actions"><label class="journal-search shelf-field"><TsIcon name="search" :size="17" /><input v-model="search" type="search" :aria-label="t.searchPlaceholder" :placeholder="tr('搜索文章…', 'Search stories…')"></label><button data-ui="secondary" ref="sortTrigger" class="journal-sort-button" type="button" :aria-label="tr('文章排序', 'Sort stories')" :aria-expanded="sortOpen" @click="sortOpen = true"><TsIcon name="list" :size="18" />{{ sortOptions.find(item => item.value === order)?.label }}<TsIcon name="chevronDown" :size="16" /></button><select :value="order" :aria-label="tr('文章排序', 'Sort stories')" @change="setFilter('sort', $event.target.value)"><option value="latest">{{ tr('最新发布', 'Latest') }}</option><option value="featured">{{ tr('编辑精选', 'Featured') }}</option><option value="daily">{{ tr('每日推荐', 'Daily picks') }}</option></select></div></div>
+    <div class="journal-toolbar">
+      <ToggleGroupRoot class="journal-tabs" type="single" :aria-label="tr('文章分类', 'Categories')"
+        :model-value="category" @update:model-value="value => { if (value !== undefined) setFilter('category', value) }">
+        <ToggleGroupItem data-ui-part="navigation" value="">{{ tr('全部', 'All') }}</ToggleGroupItem>
+        <ToggleGroupItem data-ui-part="navigation" v-for="item in categories" :key="item.id" :value="item.name">{{ item.name }}</ToggleGroupItem>
+      </ToggleGroupRoot>
+      <div class="journal-tools ui-actions">
+        <label class="journal-search shelf-field">
+          <TsIcon name="search" :size="17" />
+          <input v-model="search" type="search" :aria-label="t.searchPlaceholder" :placeholder="tr('搜索文章…', 'Search stories…', '記事を検索…')">
+        </label>
+        <TsButton v-if="compactLayout" ref="sortTrigger" class="journal-sort-button"
+          :aria-label="tr('文章排序', 'Sort stories', '記事の並べ替え')" :aria-expanded="sortOpen" @click="sortOpen = true">
+          <TsIcon name="list" :size="18" />{{ sortOptions.find(item => item.value === order)?.label }}<TsIcon name="chevronDown" :size="16" />
+        </TsButton>
+        <select v-else :value="order" :aria-label="tr('文章排序', 'Sort stories', '記事の並べ替え')" @change="setFilter('sort', $event.target.value)">
+          <option v-for="item in sortOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
+        </select>
+      </div>
+    </div>
     <div class="journal-result-line">
       <span>{{ category || tr('所有故事', 'All stories', 'すべての記事') }}</span>
       <span role="status" v-if="!loading && articles.length">{{ total }} {{ tr('篇文字', 'stories', '件') }}</span>
@@ -146,12 +174,19 @@ useContentTranslationRefresh(() => load());
         <form class="journal-page-jump" @submit.prevent="jumpToPage">
           <label for="stage-page-number">{{ tr('跳到', 'Go to', '移動先') }}</label>
           <input id="stage-page-number" name="page" type="number" min="1" :max="totalPages" step="1" required inputmode="numeric" enterkeyhint="go" autocomplete="off" :placeholder="String(page)" :aria-label="tr('跳转页码', 'Page number', 'ページ番号')" :disabled="loadingMore">
-          <button class="ghost-btn" type="submit" :disabled="loadingMore">{{ tr('跳转', 'Go', '移動') }}</button>
+          <TsButton variant="secondary" class="ghost-btn" type="submit" :disabled="loadingMore">{{ tr('跳转', 'Go', '移動') }}</TsButton>
         </form>
       </nav>
       <TsButton v-if="page < totalPages && !error" class="ghost-btn" :loading="loadingMore" @click="load(true)">{{ tr('再读一些', 'More stories', 'もっと読む') }}<TsIcon name="arrowDown" :size="17" /></TsButton>
       <p v-else-if="!error">{{ tr('暂时读到这里，新的故事还在路上。', 'That’s all for now. More stories are on their way.') }}</p>
     </footer>
-    <MobileSheet :open="sortOpen" :return-focus="sortTrigger" :title="tr('文章排序', 'Sort stories')" @close="sortOpen = false"><div class="sheet-options"><button data-ui-part="disclosure" v-for="item in sortOptions" :key="item.value" type="button" :aria-pressed="order === item.value" @click="setFilter('sort', item.value); sortOpen = false">{{ item.label }}<TsIcon v-if="order === item.value" name="check" :size="20" /></button></div></MobileSheet>
+    <MobileSheet v-if="compactLayout" :open="sortOpen" :return-focus="sortTrigger" :title="tr('文章排序', 'Sort stories', '記事の並べ替え')" @close="sortOpen = false">
+      <ToggleGroupRoot type="single" class="sheet-options ui-action-list" orientation="vertical" :aria-label="tr('文章排序', 'Sort stories', '記事の並べ替え')"
+        :model-value="order" @update:model-value="value => { if (value) setFilter('sort', value); sortOpen = false }">
+        <ToggleGroupItem v-for="item in sortOptions" :key="item.value" :value="item.value" data-ui="ghost">
+          {{ item.label }}<TsIcon v-if="order === item.value" name="check" :size="20" />
+        </ToggleGroupItem>
+      </ToggleGroupRoot>
+    </MobileSheet>
   </main>
 </template>

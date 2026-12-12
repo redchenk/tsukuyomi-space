@@ -1,5 +1,5 @@
 const { test, expect } = require('../e2e-fixtures.cjs');
-const { configureRoomFixture } = require('../e2e-room-helpers.cjs');
+const { configureRoomFixture, waitForRoom } = require('../e2e-room-helpers.cjs');
 
 async function pauseReveal(page) {
   await page.addInitScript(() => {
@@ -153,6 +153,39 @@ test('failed renderer offers recovery or an explicit room fallback', async ({ pa
   await expect(page.locator('#sendChatBtn')).toBeEnabled();
 });
 
+test('translated room prompts remain usable after renderer failure on a short phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => localStorage.setItem('lang', 'en'));
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  await page.goto('/room');
+  await completeRenderer(page, true);
+  await waitForRoom(page);
+  const failure = page.locator('.room-stage-error');
+  await expect(failure).toBeVisible();
+  await expect(page.locator('.chat-message.system').filter({ hasText: /Live2D/ })).toHaveCount(0);
+  const suggestion = page.locator('.room-chat-suggestions button').first();
+  await expect(suggestion).toHaveText('How was your day?');
+  await page.evaluate(() => document.fonts.ready);
+  const links = await page.locator('.room-site-links').boundingBox();
+  const alert = await failure.boundingBox();
+  const chat = await page.locator('.room-conversation-surface').boundingBox();
+  expect(alert.y).toBeGreaterThanOrEqual(links.y + links.height);
+  expect(chat.y).toBeGreaterThanOrEqual(alert.y + alert.height);
+  const input = page.locator('#chatInput');
+  const height = () => input.evaluate(node => node.clientHeight);
+  const empty = await height();
+  expect(empty).toBe(44);
+  expect(await input.evaluate(node => node.scrollHeight)).toBe(empty);
+  await suggestion.click();
+  await expect(input).toHaveValue('How was your day?');
+  await input.fill('This message should wrap across several lines on a narrow screen. '.repeat(4));
+  await expect.poll(height).toBeGreaterThan(empty);
+  expect(await input.evaluate(node => node.scrollHeight > node.clientHeight && node.scrollWidth <= node.clientWidth)).toBe(true);
+  await input.clear();
+  await expect.poll(height).toBe(empty);
+});
+
 test('a stalled load remains retryable and returning to Hub clears the cover', async ({ page }) => {
   await controlledRenderer(page);
   await openHub(page);
@@ -279,4 +312,43 @@ test('direct shared room reader releases boot, survives a retry and wraps long t
   await expect(reader).toContainText(longReply);
   await expect(reader.locator('h1')).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('an unavailable intro timeline cannot block entry or leave focus behind', async ({ page }) => {
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  const timeline = /\/moonlightEntryMotion(?:-[\w-]+)?\.js(?:\?.*)?$/;
+  let requests = 0;
+  await page.route(timeline, async route => { requests++; await route.abort('failed'); });
+  await openHub(page);
+  expect(requests).toBe(0);
+  await enterRoom(page);
+  await expect.poll(() => requests).toBeGreaterThan(0);
+  await completeRenderer(page);
+  await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('inert', '');
+  await expect(page.locator('.room-page')).toBeFocused();
+});
+
+test('skipping a stalled intro does not wait on its network request', async ({ page }) => {
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  let release;
+  let requested = false;
+  const blocked = new Promise(resolve => { release = resolve; });
+  await page.route('**/*moonlightEntryMotion*.js', async route => {
+    requested = true;
+    await blocked;
+    await route.continue();
+  });
+  try {
+    await page.goto('/room', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => requested).toBe(true);
+    await page.getByRole('button', { name: '跳过开场' }).press('Escape');
+    await completeRenderer(page);
+    await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+    await expect(page.locator('#chatInput')).toBeEditable();
+  } finally {
+    release();
+  }
 });

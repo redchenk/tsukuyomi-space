@@ -1,6 +1,6 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { animateCircleReveal } from '../utils/circleReveal';
-import { playMoonlightEntry } from '../utils/moonlightEntryMotion';
+import { until, useEventListener } from '@vueuse/core';
 import { lockPageScroll } from '../utils/pageScrollLock';
 import { routeViewKey } from '../utils/routeNavigation';
 
@@ -74,12 +74,19 @@ export function useRoomEntryTransition({ route, router }) {
       if (!cinematic.value) return;
       const element = splash.value?.$el;
       try {
-        film = playMoonlightEntry(element);
+        // The optional timeline is never on the critical path of a public page.
+        // Skipping, navigating away or a slow chunk must not block a ready room.
+        const motionModule = await Promise.race([
+          import('../utils/moonlightEntryMotion'),
+          until(cinematic).toBe(false, { timeout: 1200 }).then(() => null)
+        ]);
+        if (run !== revision || !cinematic.value) return;
+        if (!motionModule) { stopFilm(); return; }
+        film = motionModule.playMoonlightEntry(element);
       } catch (_) {
-        stopFilm();
+        if (run === revision) stopFilm();
         return;
       }
-      element.querySelector('.moon-entry-skip')?.focus({ preventScroll: true });
       await film.finished;
       if (run === revision && cinematic.value && !loaded.value) waiting.value = true;
     });
@@ -154,19 +161,14 @@ export function useRoomEntryTransition({ route, router }) {
   }
   function retry() { window.location.assign(pendingKey || '/room'); }
   function leave() { reset(); router.push('/hub'); }
-  window.addEventListener('resize', resize);
-  window.addEventListener('pageshow', restore);
-  document.addEventListener('visibilitychange', visibility);
-  motion.addEventListener('change', preference);
-  connection?.addEventListener?.('change', preference);
+  useEventListener(window, 'resize', resize);
+  useEventListener(window, 'pageshow', restore);
+  useEventListener(document, 'visibilitychange', visibility);
+  useEventListener(motion, 'change', preference);
+  if (connection) useEventListener(connection, 'change', preference);
   onUnmounted(() => {
     reset();
     removeGuard(); removeAfter(); removeError();
-    window.removeEventListener('resize', resize);
-    window.removeEventListener('pageshow', restore);
-    document.removeEventListener('visibilitychange', visibility);
-    motion.removeEventListener('change', preference);
-    connection?.removeEventListener?.('change', preference);
   });
   return { splash, phase, active, cinematic, loaded, waiting, roomReady, reveal, retry, leave, skip };
 }

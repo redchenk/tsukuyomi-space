@@ -99,6 +99,10 @@ test('Character and term secondary pages support direct production access', asyn
   const kaguyaResponse = await page.goto('/wiki/characters/kaguya');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   expect(kaguyaResponse?.status()).toBe(200);
+  const profile = page.locator('#source-profile');
+  await expect(profile.getByRole('heading', { name: '基本资料', exact: true, level: 3 })).toBeVisible();
+  await expect(profile.locator('dt').first()).toHaveText('地区译名');
+  await expect(profile.locator('dl > div:not(:has(dt + dd))')).toHaveCount(0);
   const realityImage = page.getByAltText('辉夜现实形象透明立绘');
   await expect(realityImage).toBeVisible();
   await expect(realityImage).toHaveAttribute('src', '/assets/images/wiki/entries/characters/kaguya-reality.webp');
@@ -136,6 +140,10 @@ test('Character and term secondary pages support direct production access', asyn
     return quote.left < profile.right && quote.right > profile.left && quote.top < profile.bottom && quote.bottom > profile.top;
   });
   expect(leadProfileOverlap).toBe(false);
+  const spoiler = profile.locator('.wiki-source-blackout').first();
+  await spoiler.focus();
+  await expect(spoiler).toBeFocused();
+  await expect(spoiler).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
   await expect(page.locator('.wiki-source-media-float-right').first()).toHaveCSS('float', 'right');
   await expect(page.locator('.wiki-entry-infobox')).toHaveCount(0);
   await expect(page.getByText(/好，决定了！要自己创造Happy End/)).toBeVisible();

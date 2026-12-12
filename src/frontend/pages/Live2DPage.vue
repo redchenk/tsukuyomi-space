@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from '../components/TsButton.vue';
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import TsIcon from '../components/TsIcon.vue';
 import { useLive2D } from '../composables/room/useLive2D';
@@ -570,7 +571,7 @@ onUnmounted(() => {
       <section class="live2d-start-help" aria-label="舞台使用指引">
         <strong>第一次玩舞台？</strong><p>① 等待角色就绪 → ② 点一次“试试点头” → ③ 再尝试 AI 演出。</p>
         <p role="status">{{ live2d.error.value ? '角色加载失败，请重新进入舞台重试。文字输出不代表动作已执行。' : live2d.ready.value ? '角色已就绪，可以试表情和动作。' : '正在加载角色，动作按钮将在就绪后开放。' }}</p>
-        <button data-ui="secondary" class="live2d-action-btn" type="button" :disabled="!live2d.ready.value" @click="checkStageAction">试试点头</button>
+        <TsButton variant="secondary" class="live2d-action-btn" type="button" :disabled="!live2d.ready.value" @click="checkStageAction">试试点头</TsButton>
         <p v-if="actionNotice" role="status">{{ actionNotice }}</p>
         <details><summary>有文字，却没动作或声音？</summary><p>文字、动作与语音分别运行。先用点头按钮检查角色；AI 演出需要配置聊天模型，声音还需要语音服务。没有声音时也可以先试动作。</p><a href="/room/settings?setup=1">配置聊天模型</a> · <a href="/room/settings">语音与其他设置</a></details>
       </section>
@@ -580,7 +581,7 @@ onUnmounted(() => {
       <section class="live2d-live-director" :aria-busy="llmState.loading" aria-label="Live director">
         <input v-model="liveTopic" :aria-label="stageCopy('直播主题','Stream topic','配信テーマ')" type="text" spellcheck="false" :placeholder="stageCopy('直播主题','Stream topic','配信テーマ')">
         <div class="live2d-live-actions">
-          <button data-ui="secondary"
+          <TsButton variant="secondary"
             class="live2d-action-btn live2d-run-btn"
             type="button"
             :disabled="!live2d.ready.value || (!liveDirector.running && llmState.loading)"
@@ -589,7 +590,7 @@ onUnmounted(() => {
           >
             <TsIcon :name="liveDirector.running ? 'pause' : 'play'" :size="16" />
             <span>{{ liveDirector.running ? stageCopy('停止','Stop','停止') : stageCopy('开始演出','Start','開始') }}</span>
-          </button>
+          </TsButton>
           <label class="live2d-toggle">
             <input v-model="liveDirector.autoVoice" type="checkbox">
             <span>{{ stageCopy('语音','Voice','音声') }}</span>
@@ -597,9 +598,9 @@ onUnmounted(() => {
         </div>
         <div class="live2d-audience-row">
           <input v-model="audienceInput" :aria-label="stageCopy('观众发言','Audience line','観客のメッセージ')" type="text" spellcheck="false" :placeholder="stageCopy('观众发言','Audience line','観客のメッセージ')" @keydown.enter="sendAudienceLine">
-          <button data-ui="icon" class="live2d-icon-btn" type="button" title="Send audience line" aria-label="Send audience line" @click="sendAudienceLine">
+          <TsButton variant="icon" class="live2d-icon-btn" type="button" title="Send audience line" aria-label="Send audience line" @click="sendAudienceLine">
             <TsIcon name="send" :size="17" />
-          </button>
+          </TsButton>
         </div>
         <p v-if="liveDirector.error || speechState.error" class="live2d-inline-error">
           {{ liveDirector.error || speechState.error }}
@@ -607,7 +608,7 @@ onUnmounted(() => {
       </section>
 
       <div class="live2d-actions">
-        <button data-ui="secondary"
+        <TsButton variant="secondary"
           v-for="action in testActions"
           :key="action.expression"
           class="live2d-action-btn"
@@ -616,10 +617,10 @@ onUnmounted(() => {
           @click="runExpression(action.expression)"
         >
           {{ actionLabel(action.label) }}
-        </button>
+        </TsButton>
       </div>
       <div class="live2d-actions live2d-body-actions">
-        <button data-ui="secondary"
+        <TsButton variant="secondary"
           v-for="action in bodyActions"
           :key="action.bodyPose"
           class="live2d-action-btn"
@@ -628,25 +629,25 @@ onUnmounted(() => {
           @click="runBodyPose(action.bodyPose)"
         >
           {{ actionLabel(action.label) }}
-        </button>
+        </TsButton>
       </div>
       <div class="live2d-icon-actions">
-        <button data-ui="icon" class="live2d-icon-btn" type="button" :disabled="!live2d.ready.value" title="Greeting" aria-label="Greeting" @click="runGreeting">
+        <TsButton variant="icon" class="live2d-icon-btn" type="button" :disabled="!live2d.ready.value" title="Greeting" aria-label="Greeting" @click="runGreeting">
           <TsIcon name="star" :size="20" />
-        </button>
-        <button data-ui="icon" class="live2d-icon-btn" type="button" :disabled="!live2d.ready.value" title="Speak caption" aria-label="Speak caption" @click="speak">
+        </TsButton>
+        <TsButton variant="icon" class="live2d-icon-btn" type="button" :disabled="!live2d.ready.value" title="Speak caption" aria-label="Speak caption" @click="speak">
           <TsIcon name="audioLines" :size="20" />
-        </button>
+        </TsButton>
       </div>
       <form class="live2d-llm-form" :aria-busy="llmState.loading" @submit.prevent="runLLMControl">
         <textarea v-model="prompt" rows="3" spellcheck="false" placeholder="Ask LLM to control Live2D"></textarea>
         <div class="live2d-llm-actions">
-          <button data-ui="secondary" class="live2d-action-btn live2d-run-btn" type="submit" :disabled="!live2d.ready.value || llmState.loading" :aria-busy="llmState.loading">
+          <TsButton variant="secondary" class="live2d-action-btn live2d-run-btn" type="submit" :disabled="!live2d.ready.value || llmState.loading" :aria-busy="llmState.loading">
             {{ llmState.loading ? stageCopy('思考中','Thinking','思考中') : stageCopy('AI 演出','LLM Act','AI 演出') }}
-          </button>
-          <button data-ui="icon" class="live2d-icon-btn" type="button" title="Clear history" aria-label="Clear history" @click="resetLLMHistory">
+          </TsButton>
+          <TsButton variant="icon" class="live2d-icon-btn" type="button" title="Clear history" aria-label="Clear history" @click="resetLLMHistory">
             <TsIcon name="trash" :size="18" />
-          </button>
+          </TsButton>
         </div>
       </form>
       <StatusLoader v-if="llmState.loading" label="Waiting for LLM result" compact />

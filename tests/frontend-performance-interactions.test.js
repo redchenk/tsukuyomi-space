@@ -210,48 +210,62 @@ test('intent and idle warmups share the same in-flight module promise', async ()
 });
 
 function counterFixture(reduced) {
-  const frames=new Map();
-  let id=0;
-  const context={
-    defineProps:()=>({value:12345,duration:900}),ref:value=>({value}),
-    watch:(read,callback)=>callback(read()),onBeforeUnmount(){},
-    isReducedPerformance:()=>reduced,
-    window:{matchMedia:()=>({matches:false})},document:{visibilityState:'visible'},
-    performance:{now:()=>0},requestAnimationFrame:callback=>{frames.set(++id,callback);return id;},
-    cancelAnimationFrame:frame=>frames.delete(frame)
+  const { animate } = require('animejs');
+  let update, cleanup, tween;
+  const context = {
+    defineProps: () => ({ value: 12345, duration: 900 }),
+    ref: value => ({ value }),
+    watch(read, callback) {
+      update = value => {
+        cleanup?.();
+        callback(value, null, dispose => { cleanup = dispose; });
+      };
+      update(read());
+    },
+    // Seek the actual Anime.js tween deterministically, without a wall clock.
+    animate: (target, options) => tween = animate(target, { ...options, autoplay: false }),
+    isReducedPerformance: () => reduced,
+    window: { matchMedia: () => ({ matches: false }) },
+    document: { hidden: false }
   };
-  const source=fs.readFileSync(path.join(__dirname,'../src/frontend/components/CountUpValue.vue'),'utf8').split('<script setup>')[1].split('</script>')[0].replace(/^import .*;\n/gm,'');
-  vm.runInNewContext(source+'\nthis.display=display;',context);
-  return {context,frames,setReduced:value=>reduced=value};
+  const source = fs.readFileSync(path.join(__dirname,'../src/frontend/components/CountUpValue.vue'),'utf8')
+    .split('<script setup>')[1].split('</script>')[0].replace(/^import .*;\n/gm,'');
+  vm.runInNewContext(source + '\nthis.display=display;', context);
+  return { context, tween, update, setReduced: value => reduced = value };
 }
 
 test('numeric decorations render immediately on constrained devices', () => {
-  const f=counterFixture(true);
-  assert.equal(f.context.display.value,'12,345');
-  assert.equal(f.frames.size,0);
+  const f = counterFixture(true);
+  assert.equal(f.context.display.value, '12,345');
+  assert.equal(f.tween, undefined);
 });
 
 test('healthy devices keep the complete numeric animation and its duration', () => {
-  const f=counterFixture(false);
-  const advance=now=>{
-    const callbacks=[...f.frames.values()];f.frames.clear();
-    callbacks.forEach(callback=>callback(now));
-  };
-  advance(450);
-  assert.equal(f.context.display.value,'10,802');
-  assert.equal(f.frames.size,1,'animation continues through the midpoint');
-  advance(899);
-  assert.equal(f.frames.size,1,'animation does not end before its configured duration');
-  advance(900);
-  assert.equal(f.context.display.value,'12,345');
-  assert.equal(f.frames.size,0);
+  const f = counterFixture(false);
+  f.tween.seek(450);
+  assert.equal(f.context.display.value, '10,802');
+  f.tween.seek(899);
+  assert.equal(f.tween.completed, false);
+  f.tween.seek(900);
+  assert.equal(f.context.display.value, '12,345');
+  assert.equal(f.tween.completed, true);
 });
 
 test('numeric animation stops immediately when pressure changes or tab hides', () => {
-  const f=counterFixture(false);
-  assert.equal(f.frames.size,1);
-  f.setReduced(true);
-  const callbacks=[...f.frames.values()];f.frames.clear();callbacks.forEach(callback=>callback(100));
-  assert.equal(f.context.display.value,'12,345');
-  assert.equal(f.frames.size,0);
+  for (const hidden of [true, false]) {
+    const f = counterFixture(false);
+    f.setReduced(!hidden);
+    f.context.document.hidden = hidden;
+    f.tween.seek(100);
+    assert.equal(f.context.display.value, '12,345');
+    assert.equal(f.tween.cancelled, true);
+  }
+});
+
+test('replacing a counter value disposes its previous tween', () => {
+  const f = counterFixture(false);
+  f.tween.seek(450);
+  f.update('未统计');
+  assert.equal(f.tween.cancelled, true);
+  assert.equal(f.context.display.value, '未统计');
 });

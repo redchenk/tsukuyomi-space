@@ -1,4 +1,6 @@
 <script setup>
+import TsButtonLink from '../components/TsButtonLink.vue';
+import TsButton from '../components/TsButton.vue';
 import { reportSignal } from '../services/growthSignals';
 import { nameInitial } from '../utils/userName.mjs';
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
@@ -247,7 +249,7 @@ watch(currentUserId, (nextUserId, previousUserId) => {
     <section class="game-shell" :aria-label="copy.title">
       <header class="game-toolbar">
         <div class="game-heading">
-          <a data-ui="icon" class="game-icon-button" href="/game" :aria-label="props.t.game" @click.prevent="emit('go', '/game')"><TsIcon name="arrowLeft" :size="18" /></a>
+          <TsButtonLink variant="icon" class="game-icon-button" href="/game" :aria-label="props.t.game" @click.prevent="emit('go', '/game')"><TsIcon name="arrowLeft" :size="18" /></TsButtonLink>
           <TsIcon name="gamepad" :size="22" />
           <h1>{{ copy.title }}</h1>
         </div>
@@ -263,9 +265,9 @@ watch(currentUserId, (nextUserId, previousUserId) => {
             <TsIcon name="external" :size="16" />
             <span>{{ copy.originalAuthor }}</span>
           </a>
-          <button data-ui="icon" class="game-icon-button" type="button" :title="copy.fullscreen" :aria-label="copy.fullscreen" @click="enterFullscreen">
+          <TsButton variant="icon" class="game-icon-button" type="button" :title="copy.fullscreen" :aria-label="copy.fullscreen" @click="enterFullscreen">
             <TsIcon name="maximize" :size="19" />
-          </button>
+          </TsButton>
         </div>
       </header>
 
@@ -289,7 +291,7 @@ watch(currentUserId, (nextUserId, previousUserId) => {
         ></iframe>
         <div v-if="loadError" class="game-error" role="alert">
           <span>{{ copy.unavailable }}</span>
-          <button data-ui="secondary" type="button" @click="retry">{{ copy.retry }}</button>
+          <TsButton variant="secondary" type="button" @click="retry">{{ copy.retry }}</TsButton>
         </div>
       </div>
 
@@ -303,9 +305,9 @@ watch(currentUserId, (nextUserId, previousUserId) => {
             <span>{{ copy.currentScore }} <strong>{{ formatScore(currentScore) }}</strong></span>
             <span>{{ copy.bestScore }} <strong>{{ formatScore(bestScore) }}</strong></span>
             <span v-if="currentRank">#{{ currentRank }}</span>
-            <button data-ui="secondary" class="game-rank-refresh" type="button" :title="copy.retry" :aria-label="copy.retry" :disabled="leaderboardLoading" @click="refreshLeaderboard()">
+            <TsButton variant="secondary" class="game-rank-refresh" type="button" :title="copy.retry" :aria-label="copy.retry" :disabled="leaderboardLoading" @click="refreshLeaderboard()">
               <TsIcon name="refresh" :size="16" />
-            </button>
+            </TsButton>
           </div>
         </header>
 
@@ -320,7 +322,7 @@ watch(currentUserId, (nextUserId, previousUserId) => {
             :key="player.userId"
             :class="{ 'is-current': player.userId === currentUserId }"
           >
-            <span class="game-rank-position" :aria-label="`${copy.rank} ${player.rank}`">{{ player.rank }}</span>
+            <span class="game-rank-position"><span class="sr-only">{{ copy.rank }} </span>{{ player.rank }}</span>
             <span class="game-rank-avatar">
               <img v-if="player.avatar" :src="player.avatar" :alt="player.nickname || player.username" loading="lazy">
               <span v-else aria-hidden="true">{{ playerInitial(player) }}</span>
@@ -330,9 +332,9 @@ watch(currentUserId, (nextUserId, previousUserId) => {
           </li>
         </ol>
         <div v-if="leaderboard.length" class="game-rank-pagination ui-actions">
-          <button data-ui="secondary" type="button" :disabled="leaderboardLoading || leaderboardPage <= 1" @click="refreshLeaderboard(leaderboardPage - 1)">{{ copy.previous }}</button>
+          <TsButton variant="secondary" type="button" :disabled="leaderboardLoading || leaderboardPage <= 1" @click="refreshLeaderboard(leaderboardPage - 1)">{{ copy.previous }}</TsButton>
           <span>{{ leaderboardPage }} / {{ leaderboardTotalPages }}</span>
-          <button data-ui="secondary" type="button" :disabled="leaderboardLoading || leaderboardPage >= leaderboardTotalPages" @click="refreshLeaderboard(leaderboardPage + 1)">{{ copy.next }}</button>
+          <TsButton variant="secondary" type="button" :disabled="leaderboardLoading || leaderboardPage >= leaderboardTotalPages" @click="refreshLeaderboard(leaderboardPage + 1)">{{ copy.next }}</TsButton>
         </div>
         <p v-if="leaderboardError && leaderboard.length" class="game-rank-state" role="alert">{{ copy.leaderboardUnavailable }}</p>
         <a

@@ -1,6 +1,7 @@
 <script setup>
+import { ToggleGroupRoot } from 'reka-ui';
 import { computed, ref } from 'vue';
-import TsButton from './TsButton.vue';
+import TsToggle from './TsToggle.vue';
 import TsButtonLink from './TsButtonLink.vue';
 import TsFilterChip from './TsFilterChip.vue';
 import TsIcon from './TsIcon.vue';
@@ -21,7 +22,8 @@ const itemLinks = [
   { icon: 'image', name: '月光像素工坊', hint: '画像素画并分享到公开画廊', href: '/pixel/' }
 ];
 const rules = [['userCheck','站点可正常访问'], ['shield','内容合法且无恶意跳转'], ['external','建议添加本站友链']];
-const sample = ref(examples[0]);
+const selectedExample = ref(examples[0].key);
+const sample = computed(() => examples.find(item => item.key === selectedExample.value));
 const narrow = ref(false);
 const snapshot = computed(() => {
   if (sample.value.key === 'plaza') return props.theme === 'dark' ? plazaDark : plazaLight;
@@ -34,9 +36,10 @@ const width = computed(() => narrow.value ? 220 : sample.value.width);
   <section class="read-spec" id="reading-spec" tabindex="-1" aria-labelledby="reading-title">
     <div class="read-spec-header">
       <div><h2 id="reading-title">辅助栏排版</h2><p>先读名称，再读说明。图标、计数和箭头让出同一条文字起始线。</p></div>
-      <div class="ui-actions" role="group" aria-label="辅助栏示例">
-        <TsFilterChip v-for="example in examples" :key="example.key" :selected="sample.key === example.key" @click="sample = example">{{ example.name }}</TsFilterChip>
-      </div>
+      <ToggleGroupRoot class="ui-actions" type="single" aria-label="辅助栏示例" :model-value="selectedExample"
+        @update:model-value="key => { if (key !== undefined) selectedExample = key }">
+        <TsFilterChip v-for="example in examples" :key="example.key" :value="example.key">{{ example.name }}</TsFilterChip>
+      </ToggleGroupRoot>
     </div>
     <div class="read-comparison">
       <figure class="read-board">
@@ -44,7 +47,7 @@ const width = computed(() => narrow.value ? 220 : sample.value.width);
         <div class="read-mount"><img :src="snapshot" :alt="sample.name + '现行界面截图'" :width="sample.width" /></div>
       </figure>
       <figure class="read-board is-proposed">
-        <figcaption><strong>二版规范</strong><TsButton size="sm" variant="ghost" :aria-pressed="narrow" @click="narrow = !narrow">{{ narrow ? '恢复原宽' : '试读窄栏' }}<TsIcon name="sliders" :size="14" /></TsButton></figcaption>
+        <figcaption><strong>二版规范</strong><TsToggle size="sm" variant="ghost" v-model:pressed="narrow">{{ narrow ? '恢复原宽' : '试读窄栏' }}<TsIcon name="sliders" :size="14" /></TsToggle></figcaption>
         <div class="read-mount">
           <div class="reading-demo" :style="{inlineSize: width + 'px'}">
             <details v-if="sample.key === 'plaza'" open class="read-example-disclosure">

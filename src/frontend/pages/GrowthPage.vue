@@ -1,4 +1,6 @@
 <script setup>
+import TsButton from '../components/TsButton.vue';
+import TsButtonLink from '../components/TsButtonLink.vue';
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import TsIcon from '../components/TsIcon.vue';
 import { driftCopy } from '../data/driftCopy';
@@ -20,6 +22,7 @@ const state = ref(null);
 const page = reactive({ loading: true, working: false, message: '', type: 'success' });
 
 const copy = computed(() => props.lang === 'ja' ? {
+  room: 'ルーム', openRoom: 'ルームに入る',
   kicker: 'Moon Bond', title: '月契成長', subtitle: '毎日の小さな交流が、八千代との記録になります。',
   today: '今日', checkin: 'サインイン', checked: '受取済み', streak: '連続日数', best: '最長', days: '日',
   tasks: '今日の約束', path: '成長の軌跡', invite: '友達を招待', inviteHint: '友達が初めて八千代と会話すると、二人に経験値が入ります。',
@@ -27,6 +30,7 @@ const copy = computed(() => props.lang === 'ja' ? {
   recent: '最近の記録', noEvents: '最初の記録は今日から始まります。', loading: '成長記録を読み込み中',
   retry: '再読込', done: '完了', go: '進む', max: '最高レベル', xp: 'EXP', rotating: '毎日更新', streakReward: '7日連続ごとに +20 EXP'
 } : props.lang === 'en' ? {
+  room: 'Room', openRoom: 'Enter Room',
   kicker: 'Moon Bond', title: 'Moon Bond', subtitle: 'Small daily moments become part of your history with Yachiyo.',
   today: 'Today', checkin: 'Check in', checked: 'Claimed', streak: 'Streak', best: 'Best', days: 'days',
   tasks: 'Today\'s bond', path: 'Growth path', invite: 'Invite a friend', inviteHint: 'You both earn XP after your friend completes their first chat with Yachiyo.',
@@ -34,6 +38,7 @@ const copy = computed(() => props.lang === 'ja' ? {
   recent: 'Recent activity', noEvents: 'Your first entry starts today.', loading: 'Loading growth',
   retry: 'Retry', done: 'Done', go: 'Open', max: 'Max level', xp: 'XP', rotating: 'Rotates daily', streakReward: '+20 XP every 7-day streak'
 } : {
+  room: '房间', openRoom: '进入房间',
   kicker: 'Moon Bond', title: '月契成长', subtitle: '每天一点自然互动，都会成为你与八千代的共同记录。',
   today: '今日', checkin: '签到', checked: '已领取', streak: '连续相伴', best: '最长记录', days: '天',
   tasks: '今日约定', path: '成长路径', invite: '邀请同行者', inviteHint: '好友首次和八千代完成一轮聊天后，双方获得成长经验。',
@@ -204,16 +209,17 @@ onUnmounted(() => window.removeEventListener(GROWTH_UPDATED_EVENT, handleGrowthU
           <h1 class="ui-page-title">{{ copy.title }}</h1>
           <p>{{ copy.subtitle }}</p>
         </div>
-        <button data-ui="primary" class="growth-room-button" type="button" @click="emit('go', '/room')">
+        <TsButtonLink variant="primary" class="growth-room-button" to="/room"
+          :aria-label="copy.openRoom">
           <TsIcon name="moon" :size="18" />
-          <span>Room</span>
-        </button>
+          <span>{{ copy.room }}</span>
+        </TsButtonLink>
       </header>
 
       <StatusLoader v-if="page.loading" :label="copy.loading" />
       <section v-else-if="!state" class="growth-error" role="alert">
         <p>{{ page.message }}</p>
-        <button class="primary-btn" type="button" @click="load">{{ copy.retry }}</button>
+        <TsButton variant="primary" class="primary-btn" type="button" @click="load">{{ copy.retry }}</TsButton>
       </section>
 
       <template v-else>
@@ -233,10 +239,10 @@ onUnmounted(() => window.removeEventListener(GROWTH_UPDATED_EVENT, handleGrowthU
             <div><strong>{{ state.streak.longest }}</strong><span>{{ copy.best }} / {{ copy.days }}</span></div>
             <p class="growth-streak-reward"><TsIcon name="sparkles" :size="14" /> {{ copy.streakReward }}</p>
           </div>
-          <button data-ui="primary" class="growth-checkin" type="button" :disabled="state.today.tasks[0]?.completed || page.working" :aria-busy="page.working" @click="checkIn">
+          <TsButton variant="primary" class="growth-checkin" type="button" :disabled="state.today.tasks[0]?.completed || page.working" :aria-busy="page.working" @click="checkIn">
             <TsIcon :name="state.today.tasks[0]?.completed ? 'check' : 'calendar'" :size="18" />
             <span>{{ state.today.tasks[0]?.completed ? copy.checked : copy.checkin }}</span>
-          </button>
+          </TsButton>
         </section>
 
         <p v-if="page.message" class="growth-message" :class="page.type" :role="page.type === 'error' ? 'alert' : 'status'">{{ page.message }}</p>
@@ -272,8 +278,8 @@ onUnmounted(() => window.removeEventListener(GROWTH_UPDATED_EVENT, handleGrowthU
             <p>{{ copy.inviteHint }}</p>
             <div class="growth-invite-code"><span>{{ state.referral.inviteCode }}</span><strong>+60 / +30 {{ copy.xp }}</strong></div>
             <div class="growth-invite-actions">
-              <button class="primary-btn" type="button" @click="shareInvite"><TsIcon name="send" :size="17" /> {{ copy.share }}</button>
-              <button class="ghost-btn" type="button" @click="copyInvite"><TsIcon name="copy" :size="17" /> {{ copy.copyLink }}</button>
+              <TsButton variant="primary" class="primary-btn" type="button" @click="shareInvite"><TsIcon name="send" :size="17" /> {{ copy.share }}</TsButton>
+              <TsButton variant="secondary" class="ghost-btn" type="button" @click="copyInvite"><TsIcon name="copy" :size="17" /> {{ copy.copyLink }}</TsButton>
             </div>
             <div class="growth-referral-stats">
               <span>{{ copy.pending }} <strong>{{ state.referral.pendingCount }}</strong></span>
@@ -297,7 +303,7 @@ onUnmounted(() => window.removeEventListener(GROWTH_UPDATED_EVENT, handleGrowthU
 
         <section class="growth-section growth-path">
           <div class="growth-section-head"><div><span>Journey</span><h2>{{ copy.path }}</h2></div></div>
-          <div class="growth-levels">
+          <div class="growth-levels" tabindex="0" role="region" :aria-label="copy.path">
             <div v-for="item in state.levels" :key="item.level" class="growth-level-step" :class="{ reached: item.reached, current: item.level === state.level.level }">
               <span>{{ item.level }}</span>
               <strong>{{ localizedLevelTitles[lang]?.[item.level - 1] || item.title }}</strong>

@@ -88,10 +88,14 @@ test('likes burst only at the successful initiating button and can be removed ac
   const articleEndpoint = '/api/user/article-likes/1';
   await page.request.delete(articleEndpoint, { headers });
   await page.goto('/article?id=1');
-  const articleButton = page.locator('.article-like-btn');
+  // The mobile reader bar replaces the inline action below the tablet breakpoint.
+  const articleButtons = page.locator('.article-like-btn, .article-reading-tools .like-control');
+  const articleButton = articleButtons.filter({ visible: true });
+  await expect(articleButton).toHaveCount(1);
   await toggle(articleButton, articleEndpoint, true);
-  const dock = page.locator('nav .like-control:visible');
-  await toggle(await dock.count() ? dock.first() : articleButton, articleEndpoint, false);
+  await expect(articleButtons.and(page.locator('[aria-pressed="true"]'))).toHaveCount(2);
+  await toggle(articleButton, articleEndpoint, false);
+  await expect(articleButtons.and(page.locator('[aria-pressed="false"]'))).toHaveCount(2);
   const commentLike = page.locator('#comment-' + comment.id + ' .like-btn').first();
   await toggle(commentLike, '/api/messages/' + comment.id + '/like', true);
   await toggle(commentLike, '/api/messages/' + comment.id + '/like', false);

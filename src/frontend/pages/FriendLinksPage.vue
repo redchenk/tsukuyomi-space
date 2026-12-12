@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from '../components/TsButton.vue';
 import { useContentTranslationRefresh } from '../composables/useContentTranslationRefresh';
 import { computed, onMounted, reactive } from 'vue';
 import { apiFetch, noStoreUrl, parseResponse } from '../api/client';
@@ -166,10 +167,10 @@ useContentTranslationRefresh(loadLinks);
 <template>
   <main data-ui-layout="content" class="page friend-link-page friend-links-page" :aria-busy="state.loading">
     <header class="friend-link-hero" data-material="content">
-      <button data-ui="quiet" class="friend-link-back" type="button" @click="go('/plaza')">
+      <TsButton variant="quiet" class="friend-link-back" type="button" @click="go('/plaza')">
         <TsIcon name="arrowLeft" :size="18" />
         <span>{{ copy.back }}</span>
-      </button>
+      </TsButton>
       <div class="friend-link-hero-copy">
         <span class="friend-link-eyebrow">{{ copy.eyebrow }}</span>
         <h1 class="ui-page-title">{{ copy.title }}</h1>
@@ -179,10 +180,10 @@ useContentTranslationRefresh(loadLinks);
         <div class="friend-link-hero-icon" aria-hidden="true">
           <TsIcon name="external" :size="30" :stroke-width="1.7" />
         </div>
-        <button class="primary-btn" type="button" @click="go('/friend-links/apply')">
+        <TsButton variant="primary" class="primary-btn" type="button" @click="go('/friend-links/apply')">
           <TsIcon name="send" :size="17" />
           <span>{{ copy.apply }}</span>
-        </button>
+        </TsButton>
       </div>
     </header>
 
@@ -202,13 +203,13 @@ useContentTranslationRefresh(loadLinks);
       <div v-else-if="state.error" class="friend-links-feedback" role="alert">
         <TsIcon name="x" :size="22" />
         <strong>{{ copy.loadFailed }}</strong>
-        <button class="ghost-btn" type="button" @click="loadLinks">{{ copy.retry }}</button>
+        <TsButton variant="secondary" class="ghost-btn" type="button" @click="loadLinks">{{ copy.retry }}</TsButton>
       </div>
 
       <div v-else-if="!state.links.length" class="friend-links-feedback">
         <TsIcon name="external" :size="24" />
         <strong>{{ copy.empty }}</strong>
-        <button class="primary-btn" type="button" @click="go('/friend-links/apply')">{{ copy.emptyAction }}</button>
+        <TsButton variant="primary" class="primary-btn" type="button" @click="go('/friend-links/apply')">{{ copy.emptyAction }}</TsButton>
       </div>
 
       <div v-else class="friend-links-grid">

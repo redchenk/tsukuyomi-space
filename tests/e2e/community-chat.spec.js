@@ -72,8 +72,14 @@ test('two sessions exchange channel messages, quotes and withdrawals in real tim
     const longMessage = Array.from({length: 60}, (_, i) => info.project.name+' 第 '+(i+1)+' 行').join('\n');
     // The server permits one message per member per second.
     await expect.poll(() => Date.now() - firstPostedAt).toBeGreaterThan(1000);
-    await page.locator('.mc-compose textarea').fill(longMessage);
+    const composerInput = page.locator('.mc-compose textarea');
+    const composerHeight = () => composerInput.evaluate(node => node.clientHeight);
+    const oneLine = await composerHeight();
+    await composerInput.fill(longMessage);
+    await expect.poll(composerHeight).toBeGreaterThan(oneLine);
+    expect(await composerInput.evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
     await page.locator('.mc-send').click();
+    await expect.poll(composerHeight).toBe(oneLine);
     await expect(page.locator('.mc-message-body p').filter({hasText:info.project.name+' 第 60 行'})).toHaveCount(1);
     const feed = page.locator('.mc-feed');
     await expect.poll(() => feed.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);

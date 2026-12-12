@@ -31,6 +31,7 @@ const ariaLabel = computed(() => props.lang === 'en'
 <template>
   <span
     class="user-level-badge"
+    role="img"
     :class="[`user-level-tier-${tier}`, { 'user-level-compact': compact }]"
     :data-level="value"
     :aria-label="ariaLabel"

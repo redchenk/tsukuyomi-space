@@ -1,5 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { ToolbarButton, ToolbarRoot } from 'reka-ui';
+import TsButton from './TsButton.vue';
 import TsIcon from './TsIcon.vue';
 
 const props = defineProps({ interaction: { type: Object, required: true }, expanded: Boolean });
@@ -42,10 +44,10 @@ onMounted(() => { if (props.expanded) focusInput(); });
   <section id="site-pet-game-bubble" ref="bubble" tabindex="-1" class="site-pet-game-bubble" :class="{ 'is-expanded': expanded }"
     :role="expanded ? 'dialog' : 'region'" :aria-label="copy.conversation" :aria-modal="expanded ? 'false' : undefined"
     @keydown.esc.stop.prevent="emit('close')">
-    <header><div><strong>{{ copy.yachiyo }}</strong><span>{{ status }}</span></div><button data-ui-part="tool" class="bubble-close" type="button" :aria-label="copy.closeChat" @click="emit('close')"><TsIcon name="x" :size="16" /></button></header>
+    <header><div><strong>{{ copy.yachiyo }}</strong><span>{{ status }}</span></div><TsButton variant="icon" size="sm" class="bubble-close" type="button" :aria-label="copy.closeChat" @click="emit('close')"><TsIcon name="x" :size="16" /></TsButton></header>
     <template v-if="!expanded">
       <p class="site-pet-speech" aria-live="polite" :aria-busy="chatting">{{ preview }}</p>
-      <button data-ui-part="tool" class="bubble-expand" type="button" @click="emit('expand')">{{ copy.chatLabel }} <TsIcon name="message" :size="14" /></button>
+      <TsButton variant="ghost" size="sm" class="bubble-expand" type="button" @click="emit('expand')">{{ copy.chatLabel }} <TsIcon name="message" :size="14" /></TsButton>
     </template>
     <div v-else class="site-pet-chat-body">
       <div ref="log" class="gomoku-chat-log" role="log" :aria-label="copy.conversation" aria-live="polite" :aria-busy="chatting">
@@ -56,12 +58,17 @@ onMounted(() => { if (props.expanded) focusInput(); });
         </article>
       </div>
       <p v-if="chat.error" class="gomoku-chat-error" role="alert">{{ copy.errors[chat.error] }}</p>
-      <div class="gomoku-chat-actions"><button data-ui-part="tool" v-if="chatting" type="button" @click="interaction.stop()">{{ copy.stop }}</button><button data-ui-part="tool" v-else-if="chat.canRetry" type="button" :disabled="interaction.busy" @click="interaction.retry()">{{ copy.retry }}</button></div>
-      <div class="gomoku-banter"><button data-ui-part="tool" v-for="event in ['tease', 'ponder', 'cheer']" :key="event" type="button" :disabled="!chat.configured || chatting || interaction.busy" @click="send(copy[event])">{{ copy[event] }}</button></div>
+      <div class="gomoku-chat-actions"><TsButton variant="ghost" size="sm" v-if="chatting" type="button" @click="interaction.stop()">{{ copy.stop }}</TsButton><TsButton variant="ghost" size="sm" v-else-if="chat.canRetry" type="button" :disabled="interaction.busy" @click="interaction.retry()">{{ copy.retry }}</TsButton></div>
+      <ToolbarRoot class="gomoku-banter" aria-label="聊天开场建议">
+        <ToolbarButton v-for="event in ['tease', 'ponder', 'cheer']" :key="event" as-child
+          :disabled="!chat.configured || chatting || interaction.busy">
+          <TsButton size="sm" @click="send(copy[event])">{{ copy[event] }}</TsButton>
+        </ToolbarButton>
+      </ToolbarRoot>
       <form class="gomoku-chat-form" @submit.prevent="send()">
         <label for="pet-game-chat-input">{{ copy.chatLabel }}</label>
         <textarea id="pet-game-chat-input" ref="input" v-model="draft" :placeholder="copy.chatPlaceholder" maxlength="500" rows="2" :disabled="!chat.configured" @keydown="keydown"></textarea>
-        <div><small>{{ draft.length }}/500</small><button data-ui-part="tool" type="submit" :disabled="!chat.configured || chatting || interaction.busy || !draft.trim()">{{ copy.send }}</button></div>
+        <div><small>{{ draft.length }}/500</small><TsButton variant="primary" size="sm" type="submit" :disabled="!chat.configured || chatting || interaction.busy || !draft.trim()">{{ copy.send }}</TsButton></div>
       </form>
       <div class="gomoku-chat-options"><label><input type="checkbox" :checked="interaction.autoTalk" :disabled="!chat.configured" @change="interaction.setAutoTalk($event.target.checked)">{{ copy.autoTalk }}</label><a href="/room/settings" @click.prevent="emit('go', '/room/settings')">{{ copy.modelSettings }}</a></div>
       <small class="gomoku-model" v-if="chat.configured">{{ copy.selectedModel }} {{ chat.model }} · {{ copy.modelUsage }}</small>
@@ -77,11 +84,8 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 header > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
 header strong { font: 600 15px var(--ts-font-serif); }
 header span { font-size: 10px; color: var(--ts-accent); }
-button { cursor: pointer; color: inherit; font: inherit; }
-.bubble-close { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ts-text-muted); }
-.bubble-close:hover { background: var(--ts-editorial-soft); }
 .site-pet-speech { margin: 0; padding: 0 16px; font-size: 13px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.bubble-expand { display: inline-flex; justify-content: end; align-items: center; gap: 6px; margin: 6px 10px 8px; padding: 5px; min-height: 30px; border: 0; background: transparent; color: var(--ts-accent); font-size: 11px; }
+.bubble-expand { align-self: end; margin: 6px 10px 8px; }
 .site-pet-chat-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px; scrollbar-width: thin; }
 .gomoku-chat-log { max-height: 220px; min-height: 60px; overflow-y: auto; overscroll-behavior: contain; padding: 0; scrollbar-width: thin; overflow-wrap: anywhere; }
 .gomoku-chat-empty { color: var(--ts-text-secondary); font-size: 13px; line-height: 1.85; margin: 8px 0 16px; }
@@ -91,22 +95,19 @@ button { cursor: pointer; color: inherit; font: inherit; }
 .gomoku-chat-assistant em { display: block; color: var(--ts-text-muted); font: normal 10px/1.6 var(--ts-font-sans); margin-top: 4px; }
 .gomoku-chat-error { margin: 8px 0; font-size: 12px; line-height: 1.8; color: var(--ts-accent); }
 .gomoku-chat-actions { display: flex; justify-content: end; }
-.gomoku-chat-actions button { background: transparent; border: 0; color: var(--ts-accent); font-size: 12px; padding: 6px; }
 .gomoku-banter { display: flex; flex-wrap: wrap; gap: 6px; }
-.gomoku-banter button { min-height: 32px; padding: 5px 10px; border: 1px solid var(--ts-editorial-line); border-radius: 18px; background: transparent; color: var(--ts-text-secondary); font-size: 11px; }
 .gomoku-chat-form { padding: 12px 0 8px; }
 .gomoku-chat-form label { display: block; font-size: 11px; color: var(--ts-text-secondary); margin-bottom: 8px; }
 .gomoku-chat-form textarea { display: block; width: 100%; max-width: 100%; min-height: 64px; resize: vertical; border: 1px solid var(--ts-editorial-line); border-radius: 12px; padding: 8px 10px; background: var(--ts-editorial-bg); color: inherit; font: inherit; font-size: 13px; line-height: 1.6; }
 .gomoku-chat-form > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; }
 .gomoku-chat-form small { color: var(--ts-text-muted); font-size: 10px; }
-.gomoku-chat-form button { min-height: 36px; padding: 6px 20px; border-radius: 24px; border: 0; color: var(--ts-accent-contrast, #fff); background: var(--ts-accent); font-size: 12px; }
 .gomoku-chat-options { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 8px 0 0; font-size: 11px; }
 .gomoku-chat-options label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .gomoku-chat-options input { accent-color: var(--ts-accent); width: 14px; height: 14px; margin: 0; }
 .gomoku-chat-options a { color: var(--ts-accent); text-underline-offset: 3px; }
 .gomoku-model { display: block; padding-top: 10px; color: var(--ts-text-muted); font-size: 10px; line-height: 1.7; overflow-wrap: anywhere; }
-:is(button, textarea):disabled { opacity: .5; cursor: default; }
-:is(a, button, input, textarea):focus-visible { outline: 2px solid var(--ts-accent); outline-offset: 3px; }
+textarea:disabled { opacity: .5; cursor: default; }
+:is(a, input, textarea):focus-visible { outline: 2px solid var(--ts-accent); outline-offset: 3px; }
 @media (max-width: 700px) {
   .site-pet-game-bubble { right: 4px; width: min(285px, calc(100vw - 32px)); }
   .site-pet-game-bubble.is-expanded { width: min(350px, calc(100vw - 32px)); }

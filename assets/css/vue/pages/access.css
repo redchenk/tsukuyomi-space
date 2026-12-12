@@ -50,9 +50,9 @@ body.vue-access-route { overflow-y: auto; }
 .access-shrine:is([data-shot="hold"], [data-shot="entering"], [data-shot="arrived"]) { opacity: 1; }
 .access-shrine[data-shot="hold"] { transition: none; }
 .access-overlay {
-    background: linear-gradient(90deg, #171120a6, #17112033 38%, transparent 65%),
+    background: linear-gradient(90deg, #171120bf, #17112094 31%, transparent 65%),
         linear-gradient(0deg, #151222d9, transparent 46%),
-        linear-gradient(180deg, #15122263, transparent 24%);
+        linear-gradient(180deg, #15122280, transparent max(132px, 24%));
     transition: opacity 280ms ease;
 }
 .access-content {
@@ -205,9 +205,14 @@ body.vue-access-route { overflow-y: auto; }
     .access-page .access-hero { bottom: max(115px, 16%); width: calc(100% - var(--edge) * 2); }
     .access-title { font-size: clamp(44px, 11vw, 64px); }
     .access-subtitle { margin: 10px 0 21px; }
-    .access-overlay { background: linear-gradient(0deg, #161221ee 2%, #1d172a91 35%, transparent 65%), linear-gradient(180deg, #17142163, transparent 20%); }
     .access-page .access-beian { flex-direction: column; }
     .access-copyright, .access-page .access-beian .beian-link { font-size: 10px; }
+}
+@media (orientation: portrait) and (max-width: 760px) {
+    .access-overlay {
+        background: linear-gradient(0deg, #161221ee 2%, #1d172aac 41%, transparent 65%),
+            linear-gradient(180deg, #171421ad, transparent max(152px, 24%));
+    }
 }
 @media (orientation: portrait) and (max-width: 760px) and (max-height: 700px) {
     .access-page .access-hero { bottom: max(72px, calc(env(safe-area-inset-bottom) + 56px)); }
@@ -229,6 +234,11 @@ body.vue-access-route { overflow-y: auto; }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
     .page.access-page { min-height: 300px; }
+    .access-overlay {
+        background: linear-gradient(90deg, #171120cc, #171120a8 40%, transparent 80%),
+            linear-gradient(0deg, #151222d9, transparent 55%),
+            linear-gradient(180deg, #15122280, transparent 30%);
+    }
     .access-page .access-brand { top: 10px; }
     .access-brand img { width: 29px; height: 29px; }
     .access-page .access-hero { bottom: 52px; width: 66%; }

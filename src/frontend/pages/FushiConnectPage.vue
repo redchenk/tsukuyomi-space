@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from '../components/TsButton.vue';
 import { computed, onMounted, ref } from 'vue';
 import { apiFetch, loadCurrentSession, parseResponse } from '../api/client';
 
@@ -46,11 +47,11 @@ async function authorize(approve) {
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <p v-if="!ready">正在确认登录状态…</p>
     <div v-else-if="!session" class="actions">
-      <button type="button" class="primary-btn" @click="emit('go', loginPath)">登录 Fushi 账号</button>
+      <TsButton variant="primary" type="button" class="primary-btn" @click="emit('go', loginPath)">登录 Fushi 账号</TsButton>
     </div>
     <div v-else class="actions">
-      <button type="button" class="ghost-btn" :disabled="busy" @click="authorize(false)">取消授权</button>
-      <button type="button" class="primary-btn" :disabled="busy" @click="authorize(true)">{{ busy ? '正在处理…' : '确认连接' }}</button>
+      <TsButton variant="secondary" type="button" class="ghost-btn" :disabled="busy" @click="authorize(false)">取消授权</TsButton>
+      <TsButton variant="primary" type="button" class="primary-btn" :disabled="busy" @click="authorize(true)">{{ busy ? '正在处理…' : '确认连接' }}</TsButton>
     </div>
   </main>
 </template>
@@ -60,6 +61,5 @@ async function authorize(approve) {
 .fushi-connect p, .fushi-connect li { line-height: 1.8; }
 .eyebrow { font-size: .75rem; letter-spacing: .12em; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
-.actions button { border-radius: var(--ts-radius-button); padding: 12px 22px; }
 .error { color: var(--ts-color-pink-600); }
 </style>

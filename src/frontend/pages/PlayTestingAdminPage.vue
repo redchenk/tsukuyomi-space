@@ -1,5 +1,7 @@
 <script setup>
+import { FocusScope } from 'reka-ui';
 import TsButton from '../components/TsButton.vue';
+import TsButtonLink from '../components/TsButtonLink.vue';
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { authFetch, parseResponse } from '../api/client';
 import { useModalDialog } from '../composables/useModalDialog';
@@ -113,8 +115,16 @@ onMounted(() => load()); onUnmounted(() => { disposed = true; });
 </script>
 <template>
   <main data-ui-layout="content" class="page apply-page"><div class="apply-container">
-    <header><p class="apply-eyebrow">TSUKUYOMI · TEST APPLICATIONS</p><h1 class="ui-page-title">Google Play 测试申请</h1><p class="apply-lead">只有超级管理员可以查看邮箱。发送邀请邮件后自动登记；Google 实际测试资格以 Play Console 为准。</p><RouterLink to="/terminal">返回数据终端</RouterLink> · <RouterLink to="/apply">打开公开报名页</RouterLink></header>
-    <p v-if="loading" role="status">正在读取申请…</p><p v-if="error" class="apply-error" role="alert">{{ error }}</p><button v-if="!loading && error && !authorized" class="ghost-btn" @click="load()">重试</button><p v-if="message" class="apply-note" role="status">{{ message }}</p>
+    <header>
+      <p class="apply-eyebrow">TSUKUYOMI · TEST APPLICATIONS</p>
+      <h1 class="ui-page-title">Google Play 测试申请</h1>
+      <p class="apply-lead">只有超级管理员可以查看邮箱。发送邀请邮件后自动登记；Google 实际测试资格以 Play Console 为准。</p>
+      <div class="ui-actions">
+        <TsButtonLink variant="secondary" to="/terminal">返回数据终端</TsButtonLink>
+        <TsButtonLink variant="secondary" to="/apply">打开公开报名页</TsButtonLink>
+      </div>
+    </header>
+    <p v-if="loading" role="status">正在读取申请…</p><p v-if="error" class="apply-error" role="alert">{{ error }}</p><TsButton variant="secondary" v-if="!loading && error && !authorized" class="ghost-btn" @click="load()">重试</TsButton><p v-if="message" class="apply-note" role="status">{{ message }}</p>
     <p v-if="!loading && accessStatus" class="ui-inline-message" role="alert"><span v-if="accessStatus === 403">当前账号没有管理权限。</span>请先在<RouterLink to="/terminal">数据终端</RouterLink>登录超级管理员账号，再返回本页。<TsButton class="apply-button" :disabled="busy" @click="load()">重试</TsButton></p>
     <template v-if="authorized">
       <form class="play-invitation-settings" @submit.prevent="saveInvitationLink()">
@@ -136,26 +146,30 @@ onMounted(() => load()); onUnmounted(() => { disposed = true; });
       <nav class="play-admin-actions" aria-label="申请分页"><TsButton class="apply-button" :disabled="busy || state.page <= 1" @click="load(state.page - 1)">上一页</TsButton><span>{{ state.page }} / {{ state.totalPages }}</span><TsButton class="apply-button" :disabled="busy || state.page >= state.totalPages" @click="load(state.page + 1)">下一页</TsButton></nav>
     </template>
   </div></main>
-  <Teleport to="body"><dialog v-if="invitation" ref="dialog" class="play-invitation-dialog apply-page" aria-labelledby="invite-title" @cancel.prevent="closePreview">
-    <div class="play-invitation-heading"><h2 id="invite-title">确认测试邀请邮件</h2><TsButton data-modal-close class="apply-button" :disabled="sending || savingLink" @click="closePreview">关闭</TsButton></div>
-    <p>收件邮箱：<strong>{{ invitation.email }}</strong></p><p>主题：{{ invitation.subject }}</p>
-    <form class="play-invitation-settings" @submit.prevent="saveInvitationLink(true)">
-      <label for="preview-invitation-url">邀请链接</label>
-      <input id="preview-invitation-url" v-model="previewUrl" type="url" maxlength="300" required :disabled="sending || savingLink" @input="confirmed = false; inviteError = ''">
-      <p class="apply-hint">保存后会更新当前预览，并用于后续邀请邮件。已发送的邮件保持原链接。</p>
-      <TsButton variant="primary" class="apply-button" type="submit" :disabled="sending || savingLink || !previewChanged">保存链接并更新预览</TsButton>
-    </form>
-    <p v-if="previewChanged" class="apply-note" role="status">链接尚未保存，请先保存并检查更新后的邮件预览。</p>
-    <p class="apply-note">{{ invitation.track === 'internal' ? '内部测试邀请 · 不计入封闭测试的连续 14 天' : '封闭测试邀请 · 曾加入内部测试的用户需先退出内部测试' }}</p>
-    <p><a :href="invitation.actionUrl" target="_blank" rel="noopener noreferrer">{{ invitation.actionUrl }}</a></p>
-    <iframe title="测试邀请邮件预览" :srcdoc="invitation.html" sandbox="" referrerpolicy="no-referrer"></iframe>
-    <p v-if="inviteError" role="alert" class="apply-error">{{ inviteError }}</p>
-    <p v-if="invitation.delivery && ['sent','sending','unknown'].includes(invitation.delivery.status)" role="status" class="apply-note">{{ uiText(deliveryLabels[invitation.delivery.status]) }} · {{ invitation.delivery.result }}。不会重复发送。</p>
-    <template v-else>
-      <p v-if="!invitation.configured" role="alert" class="apply-error">邮件通道未配置，暂时无法发送。</p>
-      <label class="apply-check"><input v-model="confirmed" type="checkbox" :disabled="sending || savingLink || previewChanged || !invitation.configured"><span>我已将此邮箱加入该链接对应的 Google Play 测试名单，确认向该邮箱发送以上邀请。</span></label>
-      <TsButton variant="primary" class="apply-button" :disabled="sending || savingLink || previewChanged || !confirmed || !invitation.configured" @click="sendInvitation">{{ sending ? '正在发送邀请…' : '确认发送邀请邮件' }}</TsButton>
-      <p class="apply-fine">邮件服务接收后自动登记为已发邀请，不代表用户已读或已加入测试。</p>
-    </template>
-  </dialog></Teleport>
+  <Teleport to="body">
+    <FocusScope as-child loop v-if="invitation" @mount-auto-focus.prevent @unmount-auto-focus.prevent>
+      <dialog ref="dialog" class="play-invitation-dialog apply-page" aria-labelledby="invite-title" @cancel.prevent="closePreview">
+        <div class="play-invitation-heading"><h2 id="invite-title">确认测试邀请邮件</h2><TsButton data-modal-close class="apply-button" :disabled="sending || savingLink" @click="closePreview">关闭</TsButton></div>
+        <p>收件邮箱：<strong>{{ invitation.email }}</strong></p><p>主题：{{ invitation.subject }}</p>
+        <form class="play-invitation-settings" @submit.prevent="saveInvitationLink(true)">
+          <label for="preview-invitation-url">邀请链接</label>
+          <input id="preview-invitation-url" v-model="previewUrl" type="url" maxlength="300" required :disabled="sending || savingLink" @input="confirmed = false; inviteError = ''">
+          <p class="apply-hint">保存后会更新当前预览，并用于后续邀请邮件。已发送的邮件保持原链接。</p>
+          <TsButton variant="primary" class="apply-button" type="submit" :disabled="sending || savingLink || !previewChanged">保存链接并更新预览</TsButton>
+        </form>
+        <p v-if="previewChanged" class="apply-note" role="status">链接尚未保存，请先保存并检查更新后的邮件预览。</p>
+        <p class="apply-note">{{ invitation.track === 'internal' ? '内部测试邀请 · 不计入封闭测试的连续 14 天' : '封闭测试邀请 · 曾加入内部测试的用户需先退出内部测试' }}</p>
+        <p><a :href="invitation.actionUrl" target="_blank" rel="noopener noreferrer">{{ invitation.actionUrl }}</a></p>
+        <iframe title="测试邀请邮件预览" :srcdoc="invitation.html" sandbox="" referrerpolicy="no-referrer"></iframe>
+        <p v-if="inviteError" role="alert" class="apply-error">{{ inviteError }}</p>
+        <p v-if="invitation.delivery && ['sent','sending','unknown'].includes(invitation.delivery.status)" role="status" class="apply-note">{{ uiText(deliveryLabels[invitation.delivery.status]) }} · {{ invitation.delivery.result }}。不会重复发送。</p>
+        <template v-else>
+          <p v-if="!invitation.configured" role="alert" class="apply-error">邮件通道未配置，暂时无法发送。</p>
+          <label class="apply-check"><input v-model="confirmed" type="checkbox" :disabled="sending || savingLink || previewChanged || !invitation.configured"><span>我已将此邮箱加入该链接对应的 Google Play 测试名单，确认向该邮箱发送以上邀请。</span></label>
+          <TsButton variant="primary" class="apply-button" :disabled="sending || savingLink || previewChanged || !confirmed || !invitation.configured" @click="sendInvitation">{{ sending ? '正在发送邀请…' : '确认发送邀请邮件' }}</TsButton>
+          <p class="apply-fine">邮件服务接收后自动登记为已发邀请，不代表用户已读或已加入测试。</p>
+        </template>
+      </dialog>
+    </FocusScope>
+  </Teleport>
 </template>

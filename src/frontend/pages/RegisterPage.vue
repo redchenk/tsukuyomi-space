@@ -1,4 +1,6 @@
 <script setup>
+import { Toggle } from 'reka-ui';
+import TsButton from '../components/TsButton.vue';
 import "../styles/jingyue/auth.css";
 import { computed, reactive, ref } from 'vue';
 import qqIconUrl from '../../../assets/icons/qq-login.png';
@@ -172,10 +174,10 @@ async function startQQLogin() {
                   <TsIcon class="auth-field-icon" name="mail" :size="18" />
                   <input name="registerEmail" id="registerEmail" v-model="register.email" required type="email" :placeholder="t.emailInputPh" autocomplete="email">
                 </div>
-                <button data-ui="secondary" class="code-btn" type="button" :disabled="register.sending.loading" :aria-busy="register.sending.loading" @click="sendCode">
+                <TsButton variant="secondary" class="code-btn" type="button" :disabled="register.sending.loading" :aria-busy="register.sending.loading" @click="sendCode">
                   <TsIcon v-if="register.sending.loading" class="ts-status-loader-icon" name="loader" :size="15" aria-hidden="true" />
                   <span :role="register.sending.loading ? 'status' : undefined">{{ register.sending.label || t.sendCode }}</span>
-                </button>
+                </TsButton>
               </div>
             </div>
             <div class="form-group ui-field-group">
@@ -190,9 +192,9 @@ async function startQQLogin() {
               <div class="auth-input-shell has-action">
                 <TsIcon class="auth-field-icon" name="lock" :size="18" />
                 <input name="registerPassword" id="registerPassword" v-model="register.password" required minlength="8" :type="showPassword ? 'text' : 'password'" :placeholder="t.passwordPh" autocomplete="new-password">
-                <button data-ui-part="tool" class="auth-password-toggle" type="button" :aria-pressed="showPassword" :aria-label="showPassword ? t.hidePassword : t.showPassword" @click="showPassword = !showPassword">
+                <Toggle data-ui="icon" v-model="showPassword" class="auth-password-toggle" type="button" :aria-label="showPassword ? t.hidePassword : t.showPassword">
                   <TsIcon :name="showPassword ? 'eyeOff' : 'eye'" :size="18" />
-                </button>
+                </Toggle>
               </div>
             </div>
             <div class="form-group ui-field-group">
@@ -200,29 +202,29 @@ async function startQQLogin() {
               <div class="auth-input-shell has-action">
                 <TsIcon class="auth-field-icon" name="lock" :size="18" />
                 <input name="registerConfirm" id="registerConfirm" v-model="register.confirmPassword" required minlength="6" :type="showConfirmPassword ? 'text' : 'password'" :placeholder="t.confirmPh" autocomplete="new-password">
-                <button data-ui-part="tool" class="auth-password-toggle" type="button" :aria-pressed="showConfirmPassword" :aria-label="showConfirmPassword ? t.hidePassword : t.showPassword" @click="showConfirmPassword = !showConfirmPassword">
+                <Toggle data-ui="icon" v-model="showConfirmPassword" class="auth-password-toggle" type="button" :aria-label="showConfirmPassword ? t.hidePassword : t.showPassword">
                   <TsIcon :name="showConfirmPassword ? 'eyeOff' : 'eye'" :size="18" />
-                </button>
+                </Toggle>
               </div>
             </div>
-            <button class="primary-btn" type="submit" :disabled="register.submitting" :aria-busy="register.submitting">{{ t.register }}</button>
+            <TsButton variant="primary" class="primary-btn" type="submit" :disabled="register.submitting" :aria-busy="register.submitting">{{ t.register }}</TsButton>
             <StatusLoader v-if="register.submitting" :label="isEnglish ? 'Creating account' : '正在创建账号'" compact />
           </form>
           <div class="oauth-login-section">
             <div class="auth-divider"><span>{{ isEnglish ? 'Other sign-up options' : '其他方式登录' }}</span></div>
             <div class="oauth-provider-row">
-              <button data-ui-part="tool" class="oauth-icon-btn qq" type="button" :aria-label="isEnglish ? 'Continue with QQ' : 'QQ 登录'" :title="isEnglish ? 'Continue with QQ' : 'QQ 登录'" @click="startQQLogin">
+              <TsButton variant="icon" size="lg" class="oauth-icon-btn qq" type="button" :aria-label="isEnglish ? 'Continue with QQ' : 'QQ 登录'" :title="isEnglish ? 'Continue with QQ' : 'QQ 登录'" @click="startQQLogin">
                 <img :src="qqIconUrl" alt="">
                 <span>{{ isEnglish ? 'Continue with QQ' : 'QQ 登录' }}</span>
-              </button>
-              <button data-ui-part="tool" class="oauth-icon-btn github" type="button" :aria-label="isEnglish ? 'Sign in with GitHub' : isJapanese ? 'GitHub でログイン' : 'GitHub 登录'" @click="startGitHubLogin">
+              </TsButton>
+              <TsButton variant="icon" size="lg" class="oauth-icon-btn github" type="button" :aria-label="isEnglish ? 'Sign in with GitHub' : isJapanese ? 'GitHub でログイン' : 'GitHub 登录'" @click="startGitHubLogin">
                 <TsIcon name="github" :size="22" />
                 <span>{{ isEnglish ? 'Sign in with GitHub' : isJapanese ? 'GitHub でログイン' : 'GitHub 登录' }}</span>
-              </button>
-              <button data-ui-part="tool" v-if="googleOAuthEnabled" class="oauth-icon-btn google" type="button" :aria-label="isEnglish ? 'Sign in with Google' : isJapanese ? 'Google でログイン' : 'Google 登录'" @click="startGoogleLogin">
+              </TsButton>
+              <TsButton variant="icon" size="lg" v-if="googleOAuthEnabled" class="oauth-icon-btn google" type="button" :aria-label="isEnglish ? 'Sign in with Google' : isJapanese ? 'Google でログイン' : 'Google 登录'" @click="startGoogleLogin">
                 <img :src="googleIconUrl" alt="" width="20" height="20">
                 <span>{{ isEnglish ? 'Sign in with Google' : isJapanese ? 'Google でログイン' : 'Google 登录' }}</span>
-              </button>
+              </TsButton>
             </div>
           </div>
           <div class="auth-card-footer"><RouterLink to="/privacy">Privacy · 隐私政策</RouterLink>

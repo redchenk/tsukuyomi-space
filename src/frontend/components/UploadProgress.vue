@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from './TsButton.vue';
 import { computed } from 'vue';
 const props = defineProps({ state: { type: Object, required: true }, cancelable: Boolean });
 defineEmits(['cancel', 'dismiss']);
@@ -18,8 +19,8 @@ function bytes(value) {
         <strong :title="state.fileName">{{ state.fileName || $ui('文件上传') }}</strong>
         <span v-if="state.fileSize > 0">{{ $ui('原文件') }} · {{ bytes(state.fileSize) }}</span>
       </div>
-      <button v-if="cancelable && state.active" type="button" class="ghost-btn upload-progress-action" @click="$emit('cancel')">{{ $ui('暂停上传') }}</button>
-      <button v-else-if="!state.active" type="button" class="ghost-btn upload-progress-action" @click="$emit('dismiss')">{{ $ui('收起') }}</button>
+      <TsButton variant="secondary" v-if="cancelable && state.active" type="button" class="ghost-btn upload-progress-action" @click="$emit('cancel')">{{ $ui('暂停上传') }}</TsButton>
+      <TsButton variant="secondary" v-else-if="!state.active" type="button" class="ghost-btn upload-progress-action" @click="$emit('dismiss')">{{ $ui('收起') }}</TsButton>
     </div>
     <div class="upload-progress-summary" role="status" aria-live="polite" aria-atomic="true">
       <span>{{ $ui(state.label) }}</span>
@@ -38,7 +39,7 @@ function bytes(value) {
 .upload-progress-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:.75rem;min-width:0}
 .upload-progress-file{min-width:0;display:grid;gap:.2rem;overflow-wrap:anywhere;white-space:normal}
 .upload-progress-file strong{font-size:.92rem;line-height:1.6}.upload-progress-file>span,.upload-progress-bytes{color:var(--muted);font-size:.8rem}
-.upload-progress-action{white-space:nowrap;flex-shrink:0;min-height:40px;align-self:start}
+.upload-progress-action{flex-shrink:0;align-self:start}
 .upload-progress-summary{display:flex;align-items:start;justify-content:space-between;gap:1rem;min-width:0;font-size:.86rem}
 .upload-progress-summary>span{min-width:0;overflow-wrap:anywhere}.upload-progress-summary>strong{flex:none;font-variant-numeric:tabular-nums;color:var(--primary,var(--text))}
 progress{appearance:none;display:block;width:100%;height:9px;overflow:hidden;border:0;border-radius:999px;background:color-mix(in srgb,var(--text) 10%,transparent)}

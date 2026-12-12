@@ -1,4 +1,5 @@
 <script setup>
+import TsButton from './TsButton.vue';
 import { withRequestTimeout } from '../utils/requestTimeout.mjs';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { moneyAtoms, rateAtoms, usageStatus } from '../services/official-service.mjs';
@@ -62,7 +63,7 @@ async function reconcile(item, action) {
   <section class="terminal-settings-block llm-settings" aria-labelledby="llm-heading">
     <div class="terminal-settings-title"><h2 id="llm-heading">语言模型</h2><span>LLM</span></div>
     <p v-if="error && !draft" class="form-message error" role="alert">{{ error }}</p>
-    <div class="payment-actions ui-actions"><button type="button" class="ghost-btn" :disabled="busy" @click="load">重新读取配置</button></div>
+    <div class="payment-actions ui-actions"><TsButton variant="secondary" type="button" class="ghost-btn" :disabled="busy" @click="load">重新读取配置</TsButton></div>
     <form v-if="draft" class="payment-settings-form" @submit.prevent="save">
       <fieldset :disabled="busy"><legend>供应商与模型</legend><div class="payment-form-grid"><label>供应商<select v-model="draft.provider" @change="changeProvider"><option v-for="item in settings.providers" :key="item.id" :value="item.id">{{ item.name }}</option></select></label><label>模型 ID<input v-model="draft.model" required maxlength="128" pattern="[A-Za-z0-9][A-Za-z0-9._:\/\-]{0,127}" /></label></div>
         <p class="payment-fine">{{ provider?.host }} · {{ provider?.hasKey ? '已加密保存密钥' : '尚未配置密钥' }}</p>
@@ -88,10 +89,10 @@ async function reconcile(item, action) {
       <fieldset :disabled="busy"><legend>服务状态</legend><label class="payment-check"><input v-model="draft.published" type="checkbox" />公布售价</label><label class="payment-check"><input v-model="draft.usageVerified" type="checkbox" />已核验供应商最终用量协议</label><label class="payment-check"><input v-model="draft.boundVerified" type="checkbox" />已核验请求费用上限</label><label class="payment-check"><input v-model="draft.enabled" type="checkbox" />启用站内直供</label></fieldset>
       <p class="payment-fine">保存后仅影响新请求。充值金额、商品和支付开关沿用网站支付管理。</p>
       <p v-if="error" class="form-message error" role="alert">{{ error }}</p><p v-if="notice" class="form-message success" role="status">{{ notice }}</p>
-      <button class="primary-btn" type="submit" :disabled="busy">{{ busy ? '处理中…' : '保存服务配置' }}</button>
+      <TsButton variant="primary" class="primary-btn" type="submit" :disabled="busy">{{ busy ? '处理中…' : '保存服务配置' }}</TsButton>
     </form>
     <section v-if="settings" class="payment-reconciliation"><h3>待核对请求</h3><p v-if="!reviews.length" class="payment-muted">目前没有待核对的请求。</p>
-      <article v-for="item in reviews" :key="item.request_id" class="payment-review-row"><h4>{{ item.model }} · {{ usageStatus(item.state) }}</h4><code>{{ item.request_id }}</code><p>冻结 ¥{{ moneyAtoms(item.hold_atoms) }} · {{ item.error_code }}</p><p v-if="item.final_usage || item.observed_usage" class="payment-fine">{{ JSON.stringify(item.final_usage || item.observed_usage) }}</p><label>供应商核对凭据编号<input v-model="proofs[item.request_id]" required minlength="8" maxlength="200" /></label><button class="ghost-btn" type="button" :disabled="busy" @click="reconcile(item, item.final_usage || item.observed_usage ? 'settle' : 'release')">{{ item.final_usage || item.observed_usage ? '按凭据结算' : '凭未消费证明释放' }}</button></article>
+      <article v-for="item in reviews" :key="item.request_id" class="payment-review-row"><h4>{{ item.model }} · {{ usageStatus(item.state) }}</h4><code>{{ item.request_id }}</code><p>冻结 ¥{{ moneyAtoms(item.hold_atoms) }} · {{ item.error_code }}</p><p v-if="item.final_usage || item.observed_usage" class="payment-fine">{{ JSON.stringify(item.final_usage || item.observed_usage) }}</p><label>供应商核对凭据编号<input v-model="proofs[item.request_id]" required minlength="8" maxlength="200" /></label><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="busy" @click="reconcile(item, item.final_usage || item.observed_usage ? 'settle' : 'release')">{{ item.final_usage || item.observed_usage ? '按凭据结算' : '凭未消费证明释放' }}</TsButton></article>
     </section>
   </section>
 </template>

@@ -1,4 +1,5 @@
 <script setup>
+import { Toggle } from 'reka-ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import BeianLink from '../components/BeianLink.vue';
 import TsButton from '../components/TsButton.vue';
@@ -73,8 +74,8 @@ function markVideoReady() {
   videoState.failed = false;
 }
 
-function toggleMotion() {
-  userPaused.value = !userPaused.value;
+function setMotionPaused(paused) {
+  userPaused.value = paused;
   if (userPaused.value) { playVersion++; videoEl.value?.pause(); }
   else tryPlayAccessVideo();
 }
@@ -247,7 +248,7 @@ onBeforeUnmount(() => {
         preload="auto" aria-hidden="true" @loadeddata="!bootDismissed && !videoState.failed && markVideoReady()"
         @playing="markVideoReady" @canplay="tryPlayAccessVideo" @ended="standbyEnded = true"
         @error="markVideoFailed" @webkitbeginfullscreen="preventVideoFullscreen"></video>
-      <AccessShrine v-if="showMotion && (videoState.ready || videoState.failed || standbyEnded)"
+      <AccessShrine v-if="bootDismissed && showMotion && (videoState.ready || videoState.failed || standbyEnded)"
         ref="shrine" :holding="(standbyEnded || videoState.failed) && !nightfall"
         :paused="userPaused" @available="liveAvailable = $event" @hold-painted="holdPainted = true" />
       <video v-if="showMotion" ref="nightfallEl" class="access-nightfall" :src="accessNightfallSrc"
@@ -257,11 +258,11 @@ onBeforeUnmount(() => {
     </div>
     <div class="access-controls">
       <div v-if="!entering" class="access-playback-controls">
-        <button data-ui-part="media" v-if="motionAllowed && (liveAvailable || (!standbyEnded && !videoState.failed))" class="access-motion-control" type="button"
+        <Toggle v-if="motionAllowed && (liveAvailable || (!standbyEnded && !videoState.failed))" class="access-motion-control" type="button"
           :aria-label="userPaused ? t.accessPlay : t.accessPause" :title="userPaused ? t.accessPlay : t.accessPause"
-          :aria-pressed="userPaused" @click="toggleMotion">
+          :model-value="userPaused" @update:model-value="setMotionPaused">
           <TsIcon :name="userPaused ? 'play' : 'pause'" :size="18" />
-        </button>
+        </Toggle>
       </div>
       <TsButton v-if="!entryFailed" class="access-skip" :busy="skipping" @click="emit('skip')">
         <span>{{ t.accessSkip }}</span>
@@ -277,13 +278,13 @@ onBeforeUnmount(() => {
         <p class="access-kicker">TSUKUYOMI SPACE</p>
         <h1 id="access-title" class="access-title">{{ t.title }}</h1>
         <p class="access-subtitle">{{ t.subtitle }}</p>
-        <button class="primary-btn access-enter" type="button" :disabled="entering"
+        <TsButton variant="primary" class="primary-btn access-enter" type="button" :disabled="entering"
           :aria-busy="entering" @pointerenter="emit('warm')" @focus="emit('warm')" @click="startAccess">
           <span v-if="entering" class="access-enter-spinner" aria-hidden="true"></span>
           <TsIcon v-else class="access-enter-moon" name="moon" :size="25" />
           <span>{{ entering ? t.accessOpening : entryFailed ? t.accessReload : t.accessEnter }}</span>
           <TsIcon name="arrowRight" :size="24" :stroke-width="1.65" />
-        </button>
+        </TsButton>
         <p v-if="entryFailed" class="access-entry-error" role="alert">{{ t.accessRetry }}</p>
       </section>
       <footer class="access-beian">

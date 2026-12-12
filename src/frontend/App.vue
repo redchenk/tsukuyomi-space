@@ -28,7 +28,7 @@ import {
 
 const AccessPage = defineAsyncComponent(loadAccessPage);
 const SitePet = defineAsyncComponent(() => import('./components/SitePet.vue'));
-const NoticeMarkdown = defineAsyncComponent(() => import('./components/NoticeMarkdown.vue'));
+const VisitNotice = defineAsyncComponent(() => import('./components/VisitNotice.vue'));
 
 const route = useRoute();
 const router = useRouter();
@@ -475,7 +475,7 @@ onUnmounted(() => {
     @open-guide="guideRequested = true"
     @toggle-theme="toggleTheme"
   >
-    <div class="route-stage" :class="{ 'route-stage-immersive': isImmersiveRoute }">
+    <div id="site-content" class="route-stage" tabindex="-1" :class="{ 'route-stage-immersive': isImmersiveRoute }">
       <RouterView v-slot="{ Component, route: viewRoute }">
         <Transition
 
@@ -521,12 +521,5 @@ onUnmounted(() => {
     :floating="route.name === 'gomoku'" :open-on-mount="guideRequested" @close="guideRequested = false"
     :lang="lang" :route-name="route.name" :reduced="petReduced" :entry-active="entryActive" @go="go" />
 
-  <div v-if="visitPopup.visible && route.name === 'hub'" class="visit-popup-backdrop" role="presentation">
-    <section class="visit-popup-card" data-material="popover" role="dialog" aria-modal="true" :aria-label="visitPopup.title">
-      <span class="visit-popup-kicker">Tsukuyomi Notice</span>
-      <h2>{{ visitPopup.title }}</h2>
-      <NoticeMarkdown class="visit-popup-content" :content="visitPopup.content" @navigate="closeVisitPopup" />
-      <button class="primary-btn" type="button" @click="closeVisitPopup">{{ visitPopup.button }}</button>
-    </section>
-  </div>
+  <VisitNotice v-if="visitPopup.visible && route.name === 'hub'" :notice="visitPopup" @close="closeVisitPopup" />
 </template>

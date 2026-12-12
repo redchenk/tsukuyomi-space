@@ -1,4 +1,6 @@
 <script setup>
+import TsButtonLink from '../components/TsButtonLink.vue';
+import TsButton from '../components/TsButton.vue';
 import { computed, ref, watch, onUnmounted } from 'vue';
 import policy from '../../../shared/privacy-policy.json';
 import { deletionRequest } from '../services/account-deletion';
@@ -42,9 +44,9 @@ onUnmounted(() => { revision++; });
           <div v-if="request" class="privacy-receipt" role="status"><strong>{{ status }}</strong><p>{{ tr('申请编号', 'Reference') }}：<code>{{ request.id }}</code></p><p>{{ tr('预计处理日期', 'Expected handling date') }}：{{ request.due_at.slice(0, 10) }}</p><p v-if="request.resolution">{{ request.resolution }}</p><p>{{ tr('完成后会通过核验后的邮箱通知。请保存申请编号。', 'Completion will be sent to your verified email. Please keep your reference number.') }}</p></div>
           <form v-if="authed && !active && !error" @submit.prevent="submit">
             <label class="privacy-confirm"><input v-model="confirmed" type="checkbox" :disabled="busy"><span>{{ tr('我已阅读下方的数据范围与余额处理说明，申请注销当前登录的月读空间账号及其关联数据。', 'I have read the data and balance information below and request deletion of my signed-in Tsukuyomi Space account and associated data.') }}</span></label>
-            <button class="primary-btn" :disabled="!confirmed || busy" type="submit">{{ busy ? tr('正在提交…', 'Submitting…') : tr('提交注销申请', 'Submit deletion request') }}</button>
+            <TsButton variant="primary" class="primary-btn" :disabled="!confirmed || busy" type="submit">{{ busy ? tr('正在提交…', 'Submitting…') : tr('提交注销申请', 'Submit deletion request') }}</TsButton>
           </form>
-          <div class="privacy-actions"><button v-if="request?.status === 'pending'" class="ghost-btn" :disabled="busy" @click="cancel">{{ tr('撤回申请', 'Cancel request') }}</button><button class="ghost-btn" :disabled="busy" @click="load">{{ tr('刷新状态', 'Refresh status') }}</button><RouterLink v-if="!authed" class="primary-btn" to="/login?redirect=/delete-account">{{ tr('登录后在线提交', 'Sign in to submit') }}</RouterLink></div>
+          <div class="privacy-actions"><TsButton variant="secondary" v-if="request?.status === 'pending'" class="ghost-btn" :disabled="busy" @click="cancel">{{ tr('撤回申请', 'Cancel request') }}</TsButton><TsButton variant="secondary" class="ghost-btn" :disabled="busy" @click="load">{{ tr('刷新状态', 'Refresh status') }}</TsButton><TsButtonLink variant="primary" v-if="!authed" class="primary-btn" to="/login?redirect=/delete-account">{{ tr('登录后在线提交', 'Sign in to submit') }}</TsButtonLink></div>
         </template>
       </div>
       <aside class="privacy-request-help" aria-labelledby="request-help-heading">
@@ -52,6 +54,6 @@ onUnmounted(() => { revision++; });
       </aside>
     </section>
     <section v-for="section in sections" :key="section.title" class="panel privacy-section ui-panel"><h2>{{ section.title }}</h2><p v-for="p in section.paragraphs" :key="p">{{ p }}</p></section>
-    <RouterLink class="ghost-btn" to="/privacy">{{ tr('阅读完整隐私政策', 'Read the full privacy policy') }}</RouterLink>
+    <TsButtonLink variant="secondary" class="ghost-btn" to="/privacy">{{ tr('阅读完整隐私政策', 'Read the full privacy policy') }}</TsButtonLink>
   </main>
 </template>

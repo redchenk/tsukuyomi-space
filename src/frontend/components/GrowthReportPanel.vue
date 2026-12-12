@@ -1,4 +1,6 @@
 <script setup>
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import TsButton from './TsButton.vue';
 import { uiText } from '../i18n/runtime';
 import TsIcon from './TsIcon.vue';
 import { computed, ref, watch } from 'vue';
@@ -141,15 +143,16 @@ const peak = computed(() => Math.max(1, ...plotDays.value.map((d) => Math.max(d.
           <TsIcon name="calendar" :size="14" />{{ uiText('更新于 {0}（北京时间）', [date(report.asOf)]) }}
         </p>
       </div>
-      <div class="gr-ranges" role="group" aria-label="观察窗口">
-        <button data-ui="choice" v-for="n in [7, 14, 30, 'all']" :key="n" type="button" :aria-pressed="n === days" @click="days = n">
+      <ToggleGroupRoot class="gr-ranges" aria-label="观察窗口" type="single" :model-value="days"
+        @update:model-value="value => { if (value !== undefined) days = value }">
+        <ToggleGroupItem data-ui="choice" :value="n" v-for="n in [7, 14, 30, 'all']" :key="n">
           {{ n === 'all' ? uiText('建站以来') : uiText('{0} 天', [n]) }}
-        </button>
-      </div>
+        </ToggleGroupItem>
+      </ToggleGroupRoot>
     </header>
     <p v-if="loading && report?.days !== days" class="gr-state" role="status">正在读取增长数据…</p>
     <p v-else-if="error" class="gr-state" role="alert">
-      {{ error }} <button data-ui="secondary" type="button" @click="retry++">重新读取</button>
+      {{ error }} <TsButton variant="secondary" type="button" @click="retry++">重新读取</TsButton>
     </p>
     <template v-else-if="report">
       <div v-if="report.history" class="gr-metrics">
@@ -173,17 +176,12 @@ const peak = computed(() => Math.max(1, ...plotDays.value.map((d) => Math.max(d.
           </div>
         </article>
       </div>
-      <nav class="gr-nav" aria-label="增长报表">
-        <button data-ui="secondary"
-          v-for="entry in sections"
-          :key="entry.id"
-          type="button"
-          :aria-pressed="section === entry.id"
-          @click="section = entry.id"
-        >
+      <ToggleGroupRoot class="gr-nav" aria-label="增长报表" type="single" :model-value="section"
+        @update:model-value="value => { if (value !== undefined) section = value }">
+        <ToggleGroupItem data-ui="choice" :value="entry.id" v-for="entry in sections" :key="entry.id">
           {{ uiText(entry.title) }}
-        </button>
-      </nav>
+        </ToggleGroupItem>
+      </ToggleGroupRoot>
 
       <p v-if="report.history && section === 'acquisition'" class="gr-coverage gr-note">
         {{ uiText('新口径自 {0}（北京时间）起采集。', [date(report.began)]) }}
@@ -416,9 +414,9 @@ const peak = computed(() => Math.max(1, ...plotDays.value.map((d) => Math.max(d.
               </table>
             </div>
             <div v-if="articlePageCount > 1" class="gr-pager">
-              <button data-ui="secondary" type="button" :disabled="currentArticlePage === 1" @click="articlePage = currentArticlePage - 1">上一页</button>
+              <TsButton variant="secondary" type="button" :disabled="currentArticlePage === 1" @click="articlePage = currentArticlePage - 1">上一页</TsButton>
               <span>{{ currentArticlePage }} / {{ articlePageCount }}</span>
-              <button data-ui="secondary" type="button" :disabled="currentArticlePage === articlePageCount" @click="articlePage = currentArticlePage + 1">下一页</button>
+              <TsButton variant="secondary" type="button" :disabled="currentArticlePage === articlePageCount" @click="articlePage = currentArticlePage + 1">下一页</TsButton>
             </div>
           </details>
         </section>
@@ -580,26 +578,7 @@ const peak = computed(() => Math.max(1, ...plotDays.value.map((d) => Math.max(d.
   border-radius: 12px;
 }
 .growth-report button {
-  font: inherit;
   cursor: pointer;
-}
-.gr-ranges button,
-.gr-nav button {
-  border: 0;
-  background: transparent;
-  color: var(--gr-muted);
-  font-size: 14px;
-  font-weight: 600;
-  min-height: 36px;
-  padding: 4px 15px;
-}
-.gr-ranges button {
-  border-radius: 9px;
-}
-.gr-ranges button[aria-pressed='true'] {
-  background: var(--gr-surface);
-  color: var(--gr-ink);
-  box-shadow: 0 1px 5px #162c4426;
 }
 .gr-metrics {
   display: grid;
@@ -653,14 +632,7 @@ const peak = computed(() => Math.max(1, ...plotDays.value.map((d) => Math.max(d.
   margin-bottom: 16px;
 }
 .gr-nav button {
-  min-height: 44px;
-  border-radius: 0;
   border-bottom: 3px solid transparent;
-  padding-inline: 14px;
-}
-.gr-nav button[aria-pressed='true'] {
-  color: var(--gr-brand);
-  border-color: var(--gr-brand);
 }
 .growth-report :is(button, summary, a, select):focus-visible {
   outline: 2px solid var(--gr-teal);
@@ -877,13 +849,6 @@ const peak = computed(() => Math.max(1, ...plotDays.value.map((d) => Math.max(d.
   gap: 10px;
   margin-top: 8px;
 }
-.gr-pager button {
-  border: 1px solid var(--gr-line);
-  border-radius: 6px;
-  padding: 4px 8px;
-  color: var(--gr-ink);
-  background: var(--gr-surface);
-}
 .gr-pager button:disabled {
   opacity: .5;
 }
@@ -944,17 +909,9 @@ const peak = computed(() => Math.max(1, ...plotDays.value.map((d) => Math.max(d.
   .gr-metric-foot {
     font-size: 11px;
   }
-  .gr-ranges button {
-    padding-inline: 9px;
-    min-height: 36px;
-  }
   .gr-nav {
     gap: 0;
     justify-content: space-between;
-  }
-  .gr-nav button {
-    padding-inline: 6px;
-    font-size: 13px;
   }
   .gr-split {
     grid-template-columns: 1fr;

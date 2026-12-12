@@ -1,4 +1,5 @@
 <script setup>
+import { useIntersectionObserver } from '@vueuse/core';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const props = defineProps({
@@ -24,7 +25,6 @@ const renderReady = ref(!props.deferOffscreen);
 let activePointer = null;
 let renderFrame = 0;
 let lastPenAt = 0;
-let visibilityObserver = null;
 
 const PALM_REJECTION_MS = 850;
 const STABILIZER_BLEND = 0.62;
@@ -158,32 +158,16 @@ defineExpose({
   renderPixelChanges
 });
 
-function enableRendering() {
-  if (renderReady.value) return;
-  renderReady.value = true;
-  visibilityObserver?.disconnect();
-  visibilityObserver = null;
-  scheduleRender();
-}
-
-function observeCanvasVisibility() {
-  if (!props.deferOffscreen) {
-    enableRendering();
-    return;
-  }
-  const canvas = canvasRef.value;
-  if (!canvas || typeof IntersectionObserver !== 'function') {
-    enableRendering();
-    return;
-  }
-  visibilityObserver = new IntersectionObserver((entries) => {
-    if (entries.some((entry) => entry.isIntersecting)) enableRendering();
-  }, {
-    rootMargin: '700px 0px',
-    threshold: 0.01
-  });
-  visibilityObserver.observe(canvas);
-}
+// Artwork previews are rendered once they approach the viewport. An active
+// drawing surface renders immediately and never allocates this observer.
+const visibility = props.deferOffscreen
+  ? useIntersectionObserver(canvasRef, entries => {
+      if (renderReady.value || !entries.some(entry => entry.isIntersecting)) return;
+      visibility.stop();
+      renderReady.value = true;
+      scheduleRender();
+    }, { rootMargin: '700px 0px', threshold: 0.01 })
+  : null;
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -365,14 +349,14 @@ watch(
 );
 
 onMounted(() => {
-  if (renderReady.value) renderCanvas();
-  else observeCanvasVisibility();
+  if (!visibility?.isSupported.value) {
+    renderReady.value = true;
+    renderCanvas();
+  }
 });
 
 onBeforeUnmount(() => {
   if (renderFrame) window.cancelAnimationFrame(renderFrame);
-  visibilityObserver?.disconnect();
-  visibilityObserver = null;
 });
 </script>
 

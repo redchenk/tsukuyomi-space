@@ -1,4 +1,6 @@
 <script setup>
+import TsButton from '../TsButton.vue';
+import { FocusScope } from 'reka-ui';
 import { useModalDialog } from '../../composables/useModalDialog';
 import { computed, ref, watch } from 'vue';
 import { apiUrl, authFetch, authHeaders, parseResponse } from '../../api/client';
@@ -25,7 +27,6 @@ const publishing = ref(false);
 const error = ref('');
 const share = ref(null);
 const shareUpload = useUploadProgress();
-const closeButton = ref(null);
 const modal = useModalDialog(() => props.open);
 let renderedTitle = '';
 
@@ -142,54 +143,56 @@ watch(() => props.open, async (open) => {
 
 <template>
   <Teleport to="body">
-    <dialog v-if="open" ref="modal" class="room-share-overlay ts-modal-overlay" aria-labelledby="room-share-title" @cancel.prevent="emit('close')" @click.self="emit('close')">
-      <section class="room-share-dialog" data-material="popover" aria-labelledby="room-share-title" :aria-busy="generatingPreview || publishing">
-        <header>
-          <div>
-            <span>ROOM MEMORY</span>
-            <h2 id="room-share-title">对话分享卡</h2>
+    <FocusScope as-child loop v-if="open" @mount-auto-focus.prevent @unmount-auto-focus.prevent>
+      <dialog ref="modal" class="room-share-overlay ts-modal-overlay" aria-labelledby="room-share-title" @cancel.prevent="emit('close')" @click.self="emit('close')">
+        <section class="room-share-dialog" data-material="popover" aria-labelledby="room-share-title" :aria-busy="generatingPreview || publishing">
+          <header>
+            <div>
+              <span>ROOM MEMORY</span>
+              <h2 id="room-share-title">对话分享卡</h2>
+            </div>
+            <TsButton variant="icon" data-modal-close class="room-share-close" type="button" aria-label="关闭" @click="emit('close')">
+              <TsIcon name="x" :size="18" />
+            </TsButton>
+          </header>
+
+          <label class="room-share-title-field">
+            <span>标题</span>
+            <input v-model.trim="title" maxlength="80" type="text" :disabled="publishing">
+          </label>
+
+          <div class="room-share-preview" :aria-busy="generatingPreview">
+            <StatusLoader v-if="generatingPreview" compact label="正在生成分享卡" />
+            <img v-else-if="previewUrl" :src="previewUrl" :alt="title">
           </div>
-          <button data-ui="icon" ref="closeButton" data-modal-close class="room-share-close" type="button" aria-label="关闭" @click="emit('close')">
-            <TsIcon name="x" :size="18" />
-          </button>
-        </header>
 
-        <label class="room-share-title-field">
-          <span>标题</span>
-          <input v-model.trim="title" maxlength="80" type="text" :disabled="publishing">
-        </label>
+          <UploadProgress :state="shareUpload.state" @dismiss="shareUpload.clear" />
+          <div v-if="error" class="room-share-error" role="alert">{{ error }}</div>
 
-        <div class="room-share-preview" :aria-busy="generatingPreview">
-          <StatusLoader v-if="generatingPreview" compact label="正在生成分享卡" />
-          <img v-else-if="previewUrl" :src="previewUrl" :alt="title">
-        </div>
-
-        <UploadProgress :state="shareUpload.state" @dismiss="shareUpload.clear" />
-        <div v-if="error" class="room-share-error" role="alert">{{ error }}</div>
-
-        <SocialShareActions
-          v-if="share"
-          :title="share.title"
-          :text="share.assistantMessage"
-          :url="shareUrl"
-          :image-url="shareImageUrl"
-          :download-url="previewUrl"
-          :download-name="downloadName"
-          :lang="lang"
-        />
-        <div v-else class="room-share-publish-row">
-          <button class="primary-btn" type="button" :disabled="publishing || generatingPreview || !title" @click="publishShare">
-            <TsIcon :class="{ 'ts-status-loader-icon': publishing }" :name="publishing ? 'loader' : 'external'" :size="17" />
-            <span>{{ publishing ? '正在创建' : '创建公开链接' }}</span>
-          </button>
-          <button class="ghost-btn" type="button" :disabled="publishing || generatingPreview" @click="refreshPreview">
-            <TsIcon name="refresh" :size="17" />
-            <span>更新预览</span>
-          </button>
-        </div>
-        <button data-ui="danger" v-if="share" class="room-share-revoke" type="button" :disabled="publishing" @click="revokeShare">撤销公开链接</button>
-      </section>
-    </dialog>
+          <SocialShareActions
+            v-if="share"
+            :title="share.title"
+            :text="share.assistantMessage"
+            :url="shareUrl"
+            :image-url="shareImageUrl"
+            :download-url="previewUrl"
+            :download-name="downloadName"
+            :lang="lang"
+          />
+          <div v-else class="room-share-publish-row">
+            <TsButton variant="primary" class="primary-btn" type="button" :disabled="publishing || generatingPreview || !title" @click="publishShare">
+              <TsIcon :class="{ 'ts-status-loader-icon': publishing }" :name="publishing ? 'loader' : 'external'" :size="17" />
+              <span>{{ publishing ? '正在创建' : '创建公开链接' }}</span>
+            </TsButton>
+            <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="publishing || generatingPreview" @click="refreshPreview">
+              <TsIcon name="refresh" :size="17" />
+              <span>更新预览</span>
+            </TsButton>
+          </div>
+          <TsButton variant="danger" v-if="share" class="room-share-revoke" type="button" :disabled="publishing" @click="revokeShare">撤销公开链接</TsButton>
+        </section>
+      </dialog>
+    </FocusScope>
   </Teleport>
 </template>
 
@@ -199,7 +202,7 @@ watch(() => props.open, async (open) => {
 .room-share-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .room-share-dialog header span { color: var(--ts-accent); font-size: 0.7rem; font-weight: 900; }
 .room-share-dialog h2 { margin: 0.12rem 0 0; font-size: 1.18rem; }
-.room-share-close { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--ts-editorial-line); border-radius: var(--ts-radius-button, 999px); color: inherit; background: var(--ts-editorial-soft); cursor: pointer; }
+.room-share-close { width: 40px; display: grid; place-items: center; cursor: pointer; }
 .room-share-title-field { display: grid; gap: 0.35rem; color: var(--ts-editorial-muted); font-size: 0.78rem; font-weight: 800; }
 .room-share-title-field input { width: 100%; min-height: 42px; box-sizing: border-box; border: 1px solid var(--ts-editorial-line); border-radius: 12px; padding: 0.68rem 0.78rem; color: var(--ts-editorial-ink); background: var(--ts-editorial-soft); font: inherit; }
 .room-share-preview { min-height: 180px; display: grid; place-items: center; overflow: hidden; border-radius: 12px; background: var(--ts-editorial-soft); }
@@ -207,6 +210,6 @@ watch(() => props.open, async (open) => {
 .room-share-error { padding: 0.7rem; border-radius: 10px; color: var(--ts-editorial-ink); background: rgba(165, 54, 76, 0.18); font-size: 0.84rem; }
 .room-share-publish-row { display: flex; flex-wrap: wrap; gap: 0.55rem; }
 .room-share-publish-row button { flex: 1 1 180px; }
-.room-share-revoke { justify-self: center; min-height: 40px; padding-inline: 1rem; border: 0; border-radius: var(--ts-radius-button, 999px); color: var(--ts-accent); background: transparent; cursor: pointer; font: inherit; font-size: 0.78rem; }
+.room-share-revoke { justify-self: center; cursor: pointer; }
 @media (max-width: 480px) { .room-share-overlay { align-items: end; padding: 0; } .room-share-dialog { max-height: 90dvh; border-radius: 18px 18px 0 0; padding: 0.9rem; } }
 </style>
