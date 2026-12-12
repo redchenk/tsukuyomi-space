@@ -333,6 +333,11 @@ test('an unavailable intro timeline cannot block entry or leave focus behind', a
 test('skipping a stalled intro does not wait on its network request', async ({ page }) => {
   await configureRoomFixture(page);
   await controlledRenderer(page);
+  // Freeze the optional timeline's fallback deadline so only Escape can
+  // dismiss the intro, even if recording a trace takes longer than the intro.
+  const now = Date.now();
+  await page.clock.install({ time: new Date(now - 60_000) });
+  await page.clock.pauseAt(new Date(now));
   let release;
   let requested = false;
   const blocked = new Promise(resolve => { release = resolve; });
@@ -344,7 +349,11 @@ test('skipping a stalled intro does not wait on its network request', async ({ p
   try {
     await page.goto('/room', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => requested).toBe(true);
-    await page.getByRole('button', { name: '跳过开场' }).press('Escape');
+    const skip = page.getByRole('button', { name: '跳过开场' });
+    await expect(skip).toBeVisible();
+    await skip.press('Escape');
+    await expect(skip).toHaveCount(0);
+    await page.clock.resume();
     await completeRenderer(page);
     await expect(page.locator('.room-entry-splash')).toHaveCount(0);
     await expect(page.locator('#chatInput')).toBeEditable();

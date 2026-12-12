@@ -14,6 +14,7 @@
     --uc-muted: var(--pages-muted);
     --uc-line: var(--pages-line);
     --uc-accent: var(--ts-accent);
+    --uc-nav-width: max(210px, 13.5rem);
     width: min(100%, 1320px);
     max-width: 1320px;
     margin: 0 auto;
@@ -51,9 +52,8 @@
   }
   .uc-page :is(button, input, select, textarea):disabled { opacity: .55; cursor: not-allowed; }
   .uc-page .uc-icon-action { width: auto; aspect-ratio: auto; flex-shrink: 0; }
-  .uc-page .uc-icon-action > span { white-space: nowrap; flex-shrink: 0; }
   .uc-page .uc-refresh-action { width: 42px; }
-  .uc-page .uc-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr) 250px; gap: 22px; align-items: start; }
+  .uc-page .uc-layout { display: grid; grid-template-columns: var(--uc-nav-width) minmax(0, 1fr) 250px; gap: 22px; align-items: start; }
   .uc-page .uc-tabs-panel { padding: 16px 12px; position: sticky; top: 104px; width: auto; margin: 0; }
   .uc-navigation-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--pages-soft); border: 1px solid var(--uc-line); border-radius: var(--ts-radius-button, 999px); color: var(--uc-muted); }
   .uc-navigation-search input { min-width: 0; width: 100%; min-height: 40px; background: transparent; border: 0; color: var(--uc-text); font: inherit; font-size: 12px; }
@@ -147,8 +147,8 @@
   .uc-login-notice h1 { font-size: 28px; }
   .uc-login-notice p { color: var(--uc-muted); line-height: 1.8; font-size: 14px; margin: 18px 0 26px; }
   @media (max-width: 1150px) {
-    .uc-page .uc-layout { grid-template-columns: 190px minmax(0, 1fr); gap: 18px; }
-    .uc-support { grid-column: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .uc-page .uc-layout { grid-template-columns: var(--uc-nav-width) minmax(0, 1fr); gap: 18px; }
+    .uc-support { grid-column: 2; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
     .uc-room-link { grid-column: 1 / -1; }
     .uc-page .uc-hero { grid-template-columns: 68px minmax(0, 1fr); }
     .uc-page .uc-avatar-upload { width: 68px; }

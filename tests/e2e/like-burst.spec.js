@@ -26,9 +26,17 @@ test('likes burst only at the successful initiating button and can be removed ac
 
   await page.addInitScript(() => {
     window.likeCelebrations = 0;
+    window.paintedLikeCelebrations = 0;
     new MutationObserver(changes => {
       for (const change of changes) for (const node of change.addedNodes) {
-        if (node.matches?.('canvas.like-burst-layer')) window.likeCelebrations++;
+        if (!node.matches?.('canvas.like-burst-layer')) continue;
+        window.likeCelebrations++;
+        // The first draw is synchronous. Read its pixels in the same browser
+        // task, before a Playwright trace round trip can outlast the burst.
+        const pixels = node.getContext('2d').getImageData(0, 0, node.width, node.height).data;
+        if (node.isConnected && pixels.some((value, index) => index % 4 === 3 && value > 0)) {
+          window.paintedLikeCelebrations++;
+        }
       }
     }).observe(document, { subtree: true, childList: true });
   });
@@ -45,10 +53,7 @@ test('likes burst only at the successful initiating button and can be removed ac
     await expect(button).toBeEnabled();
     if (add && motion) {
       await expect.poll(() => page.evaluate(() => window.likeCelebrations)).toBe(before + 1);
-      await expect.poll(() => layers.evaluateAll(nodes => nodes.some(canvas => {
-        const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-        return pixels.some((value, index) => index % 4 === 3 && value > 0);
-      }))).toBe(true);
+      await expect.poll(() => page.evaluate(() => window.paintedLikeCelebrations)).toBe(before + 1);
     }
     await expect(layers).toHaveCount(0);
     expect(await page.evaluate(() => window.likeCelebrations)).toBe(before + Number(add && motion));

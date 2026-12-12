@@ -163,7 +163,9 @@ test('signed-in wallet and profile actions fit in the dark theme', async ({ page
     await page.goto(route);
     await expect(page.locator(selector).first()).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
-    for (const width of [320, 390, 860, 1440]) {
+    await page.evaluate(() => document.fonts.ready);
+    const widths = route === '/user-center' ? [320, 390, 720, 721, 768, 860, 1150, 1151, 1440] : [320, 390, 860, 1440];
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       expect(await layout(page), route + ' at ' + width).toEqual([]);
     }
