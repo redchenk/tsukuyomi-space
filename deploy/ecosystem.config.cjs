@@ -14,11 +14,14 @@ function loadEnv(file) {
     );
 }
 
+const runtime = require('node:path').resolve(__dirname, '../node_modules/.tsukuyomi-runtime/bin/node');
+
 module.exports = {
     apps: [
         {
             name: 'tsukuyomi-api',
             script: 'backend/server.js',
+            interpreter: fs.existsSync(runtime) ? runtime : process.execPath,
             cwd: '/var/www/tsukuyomi-space',
             uid: 'tsukuyomi',
             gid: 'www-data',

@@ -271,6 +271,14 @@ curl http://your-domain.example/hub
 
 两站预检通过 `prepare-lightweight-release.sh` 在独立 systemd scope 内运行：内存高水位 384 MiB、硬上限 512 MiB、交换上限 128 MiB、最多一个 CPU 核、64 个任务，并设 5 分钟超时。需要 systemd 与可用的内存/CPU cgroup 控制器；无法建立限制会直接失败，不回退为无约束执行。发布的 Git 命令禁用自动 GC/maintenance，pack/index 使用单线程和较小缓存；既有全局 Git 配置不变。限制只覆盖发布预检，不改变正在运行的 API。服务器重启或资源不足时，先确认服务恢复再重试发布。
 
+### 随版本发布 Node 和原生依赖
+
+本次环境发布在合并提交中显式更新 `deploy/runtime-release.sha256`，锁定 Node 版本、根清单、根锁文件和后端命令清单。日常代码发布不改此文件。今后需要一并更换运行环境时，审核依赖后在仓库根目录运行 `sha256sum .node-version package.json package-lock.json backend/package.json > deploy/runtime-release.sha256`，将清单随变更一同评审。也可在同一清单对应的版本上通过 Actions 手动选择 `environment_release` 重发。它与 `frontend_only` 互斥。
+
+CI 从通过冒烟测试的 Linux x64 镜像提取生产依赖和同版本 Node、npm，在独立目录演练解包，校验锁文件并实际加载 PostgreSQL、SQLite、sharp、mem0ai。国内预检要求现有系统支持该 Node、libpq 和 Python 的 tarfile data 过滤器。预检在相同文件系统的私有目录中按 CI 摘要验包并复测，不改全局 Node，不在线安装。海外只收前端。数据库迁移、未保存的业务修改和受保护资源仍执行原有拦截规则。
+
+激活时将原根依赖和可能存在的后端依赖移到 `.release-dependencies/` 的独立目录，PM2 和友链任务使用应用专用的 `node_modules/.tsukuyomi-runtime/bin/node`。发布校验比对 PM2 进程实际使用的解释器。回退时恢复原依赖、原解释器及业务文件。备份目录与发布状态一一对应，保留回退窗口时须同时保留二者。
+
 ### 两站发布顺序
 
 1. CI 完成应用测试、部署安全测试、Docker 构建和容器冒烟测试，以及 Playwright E2E；分别构建国内和海外前端。

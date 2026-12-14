@@ -36,6 +36,11 @@ set -a
 . "$ENV_FILE"
 set +a
 
+runtime_bin="$APP_DIR/node_modules/.tsukuyomi-runtime/bin"
+if [ -x "$runtime_bin/node" ]; then
+    export PATH="$runtime_bin:$PATH"
+fi
+
 if [ "${1:-}" = "--code-only" ]; then
     BUILD_ON_SERVER=false
     INSTALL_NGINX_CONFIG=false
@@ -119,7 +124,7 @@ harden_app_permissions() {
         -o -path "$APP_DIR/models-v3" -o -path "$APP_DIR/models-v4" \
         -o -path "$APP_DIR/lib" -o -path "$APP_DIR/live2d-core.js" \
         -o -path "$APP_DIR/game-assets" -o -path "$APP_DIR/game-runtime" \
-        -o -path "$APP_DIR/dist/live2d-studio" )
+        -o -path "$APP_DIR/.release-dependencies" -o -path "$APP_DIR/dist/live2d-studio" )
     find "$APP_DIR" -xdev \( "${protected_paths[@]}" \) -prune -o \
         \( -type f -o -type d \) -exec chown root:root {} +
     find "$APP_DIR" -xdev \( "${protected_paths[@]}" \) -prune -o \

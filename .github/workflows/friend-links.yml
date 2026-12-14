@@ -124,7 +124,8 @@ jobs:
             . /etc/tsukuyomi-space/tsukuyomi-space.env
             set +a
             db_file="${DB_PATH:-/var/lib/tsukuyomi-space/tsukuyomi.db}"
-            node_bin="$(command -v node)"
+            node_bin="$app/node_modules/.tsukuyomi-runtime/bin/node"
+            if [ ! -x "$node_bin" ]; then node_bin="$(command -v node)"; fi
             runuser -u tsukuyomi -- env -i \
               PATH="$(dirname "$node_bin"):/usr/local/bin:/usr/bin:/bin" \
               HOME=/var/lib/tsukuyomi-space \

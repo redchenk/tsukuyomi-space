@@ -1,6 +1,7 @@
 .git
 .github
 .codex_tmp
+.release-dependencies
 .DS_Store
 ._*
 __pycache__
