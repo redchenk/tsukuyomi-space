@@ -138,7 +138,8 @@ jobs:
   check-webkit:
     # Native WebKit provides the closest-to-Safari rendering and media behavior.
     # Keep both existing WebKit projects mandatory alongside Chromium coverage.
-    runs-on: macos-15-intel
+    # Use Apple silicon for the real Live2D canvas and video workloads.
+    runs-on: macos-26
     strategy:
       fail-fast: false
       matrix:

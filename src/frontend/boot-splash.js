@@ -128,9 +128,14 @@ function completeBootSplash(event) {
     // A BFCache restore may have removed the splash while waiting for paint.
     if (!splash?.isConnected) return;
     timer = window.setTimeout(() => {
-      document.getElementById('app')?.removeAttribute('inert');
-      splash?.classList.add('is-ready');
-      window.setTimeout(removeBootCover, reduced ? 0 : 320);
+      // If a long task spanned the deadline, the previous painted frame can
+      // still be much earlier. Paint one opaque frame before starting the fade.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!splash?.isConnected) return;
+        document.getElementById('app')?.removeAttribute('inert');
+        splash.classList.add('is-ready');
+        window.setTimeout(removeBootCover, reduced ? 0 : 320);
+      }));
     }, Math.max(0, 900 - (performance.now() - startedAt)));
   });
 }
