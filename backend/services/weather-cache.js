@@ -2,7 +2,9 @@ const crypto = require('crypto');
 const config = require('../config');
 const store = require('./redis-store');
 
-const WORLD_CACHE_SCHEMA = 3;
+// v3 stored whole HTTP responses including the first caller's location.
+const WORLD_CACHE_SCHEMA = 4;
+const pending = new Map();
 
 function keyForLocation({ lat, lon, timezone, city, locationSource }) {
     const hasBrowserCoords = locationSource === 'browser-geolocation' || locationSource === 'cached-geolocation';
@@ -26,12 +28,24 @@ function keyForIp(ip) {
     return `weather:ip-location:${hash}`;
 }
 
-async function getWorld(location) {
-    return store.getJson(keyForLocation(location));
-}
-
-async function setWorld(location, data) {
-    return store.setJson(keyForLocation(location), data, config.weatherCacheSeconds);
+// Share the provider work on a miss, including the cache read itself. Callers
+// supply only weather/place data here and attach per-request metadata later.
+async function readWorld(location, load) {
+    const key = keyForLocation(location);
+    if (pending.has(key)) return pending.get(key);
+    const reading = (async () => {
+        const cached = await store.getJson(key);
+        if (cached) return { data: cached, hit: true };
+        const { data, cacheable } = await load();
+        if (cacheable) await store.setJson(key, data, config.weatherCacheSeconds);
+        return { data, hit: false };
+    })();
+    pending.set(key, reading);
+    try {
+        return await reading;
+    } finally {
+        pending.delete(key);
+    }
 }
 
 async function getIpLocation(ip) {
@@ -43,8 +57,7 @@ async function setIpLocation(ip, data) {
 }
 
 module.exports = {
-    getWorld,
-    setWorld,
+    readWorld,
     getIpLocation,
     setIpLocation
 };

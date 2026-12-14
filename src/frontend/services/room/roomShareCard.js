@@ -1,13 +1,18 @@
+import background from '../../../../assets/images/yachiyo-hub-stand.png?share-cover';
+import environment from '../../../../shared/room-environment.cjs';
+import { uiText } from '../../i18n/runtime';
+
 const CARD_WIDTH = 1200;
 const CARD_HEIGHT = 630;
-const BACKGROUND_URL = '/assets/images/yachiyo-hub-stand.png';
 
 function loadImage(url) {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.decoding = 'async';
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('分享卡背景加载失败'));
+    const unavailable = () => reject(new Error(uiText('分享卡背景加载失败')));
+    const timer = window.setTimeout(unavailable, 5000);
+    image.onload = () => { clearTimeout(timer); resolve(image); };
+    image.onerror = () => { clearTimeout(timer); unavailable(); };
     image.src = url;
   });
 }
@@ -62,7 +67,7 @@ export async function renderRoomShareCard({ title, userMessage, assistantMessage
   ctx.fillStyle = '#10182c';
   ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
   try {
-    drawCover(ctx, await loadImage(BACKGROUND_URL));
+    drawCover(ctx, await loadImage(background));
   } catch (_) {
     // The text card remains usable if the decorative image is temporarily unavailable.
   }
@@ -82,14 +87,14 @@ export async function renderRoomShareCard({ title, userMessage, assistantMessage
   const titleLines = splitLines(ctx, title || '与八千代的一次对话', 760, 1);
   ctx.fillText(titleLines[0] || '与八千代的一次对话', 72, 112);
 
-  let y = drawConversation(ctx, '你', userMessage, 172, '#9ee2cf', 2);
-  y = drawConversation(ctx, '八千代', assistantMessage, y + 26, '#ffb7d4', 3);
+  let y = drawConversation(ctx, uiText('你'), userMessage, 172, '#9ee2cf', 2);
+  y = drawConversation(ctx, uiText('八千代'), assistantMessage, y + 26, '#ffb7d4', 3);
 
-  const weather = String(scene.weather || 'clear');
-  const location = [scene.city, scene.temperature == null ? '' : `${scene.temperature}°C`, weather].filter(Boolean).join(' · ');
+  const weather = uiText(environment.weatherLabel(scene.weather || 'clear'));
+  const location = [scene.address || scene.city, scene.temperature == null ? '' : `${scene.temperature}°C`, weather].filter(Boolean).join(' · ');
   ctx.fillStyle = 'rgba(235, 247, 255, 0.78)';
   ctx.font = '700 20px "Microsoft YaHei", "PingFang SC", sans-serif';
-  ctx.fillText(location || '月读空间', 72, 582);
+  ctx.fillText(splitLines(ctx, location || uiText('月读空间'), 820, 1)[0] || '', 72, 582);
   ctx.textAlign = 'right';
   ctx.fillStyle = 'rgba(235, 247, 255, 0.68)';
   ctx.fillText('yachiyo.hk', 1128, 582);

@@ -249,3 +249,27 @@ test('Wiki mobile layout retains navigation and spoiler protection', async ({ pa
   await expect(page.locator('.wiki-source-media-slot')).toHaveCount(26);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
+
+test('Wiki looks up entries above the mobile contents and loads portraits on approach', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const portraits = [];
+  page.on('request', request => {
+    if (request.url().includes('/wiki/entries/characters/')) portraits.push(request.url());
+  });
+  await page.goto('/wiki');
+  const field = page.getByRole('searchbox', { name: '词条速查' });
+  await expect(field).toBeInViewport();
+  await field.fill('八千代');
+  await expect(page.locator('.wiki-matches').getByRole('link').first()).toBeVisible();
+  await field.clear();
+  await expect(page.locator('.wiki-matches')).toHaveCount(0);
+  expect(portraits).toEqual([]);
+  await page.getByText('页面目录', { exact: true }).click();
+  await page.locator('.wiki-mobile-toc a[href="#characters"]').click();
+  await expect(page.locator('.wiki-character-card img').first()).toBeInViewport({ timeout: 5000 });
+  await expect.poll(() => portraits.length).toBeGreaterThan(0);
+  const link = page.getByRole('link', { name: '查看辉夜角色词条' });
+  await expect(link).toHaveAttribute('href', /\/wiki\/characters\/kaguya/);
+  await link.press('Enter');
+  await expect(page).toHaveURL(/\/wiki\/characters\/kaguya/);
+});

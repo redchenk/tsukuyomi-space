@@ -3,6 +3,10 @@ const os = require('node:os');
 const path = require('node:path');
 const bcrypt = require('bcryptjs');
 
+require('./fixtures/isolated-env.cjs')([
+    'PORT', 'UI_PREVIEW_FIXTURES', 'E2E_FRONTEND_ARTIFACT',
+    'JINGYUE_PREVIEW', 'JINGYUE_DESIGN_PREVIEW', 'JINGYUE_PREVIEW_ENGLISH'
+]);
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsukuyomi-e2e-'));
 
 process.env.NODE_ENV = 'test';
@@ -17,6 +21,8 @@ process.env.ADMIN_USERNAME = 'admin';
 process.env.ADMIN_EMAIL = 'admin@example.test';
 process.env.ADMIN_PASSWORD = 'admin-test-password';
 process.env.ROOM_WEATHER_OFFLINE = 'true';
+process.env.ROOM_WEATHER_IP_LOOKUP = 'false';
+process.env.ROOM_WEATHER_REVERSE_OFFLINE = 'true';
 process.env.APP_RELEASES_OFFLINE = 'true';
 process.env.PARTNER_OAUTH_ISSUER = `http://127.0.0.1:${process.env.PORT}`;
 
@@ -95,7 +101,7 @@ for (const project of ['chromium', 'chromium-mobile', 'webkit-mobile']) {
         db.prepare('INSERT INTO users(id,username,email,password_hash) VALUES(?,?,?,?)')
             .run(username, username, username+'@example.test', bcrypt.hashSync('e2e-password',4));
     }
-    for (const scenario of ['keyboard', 'themes']) {
+    for (const scenario of ['keyboard', 'themes', 'film']) {
         for (const role of ['owner', 'reader']) {
             const username = `drift-${scenario}-${role}-${project}`;
             db.prepare('INSERT INTO users(id,username,email,password_hash,role) VALUES(?,?,?,?,?)')
@@ -183,16 +189,21 @@ for (const username of ['notify-staff', 'notify-site-admin']) {
     db.prepare('INSERT INTO users (id, username, email, password_hash, role) VALUES (?, ?, ?, ?, ?)')
         .run(username, username, username + '@example.test', bcrypt.hashSync('notify-staff-password', 4), 'admin');
 }
+const designStories = process.env.JINGYUE_DESIGN_PREVIEW === '1'
+    && process.env.JINGYUE_PREVIEW === 'true' && process.env.JINGYUE_PREVIEW_ENGLISH !== '1';
 if (process.env.UI_PREVIEW_FIXTURES === 'true') {
     const article = require('./fixtures/editorial-article.cjs');
     db.prepare('UPDATE articles SET title = ?, content = ?, content_format = ?, cover_image = ?, read_time = ? WHERE id = ?')
         .run(article.title, article.content, article.content_format, article.cover_image, article.read_time, article.id);
+}
+if (process.env.UI_PREVIEW_FIXTURES === 'true' && !designStories) {
     const insertMessage = db.prepare('INSERT INTO messages (author, content, user_id, status) VALUES (?, ?, ?, ?)');
     for (const content of ['今天也给日常留一点月光。', '一起分享喜欢的作品，期待下一次相遇。', '浅色与深色主题都应该清楚易读。']) {
         insertMessage.run('月下旅人', content, 'e2e-user-001', 'approved');
     }
 }
 if (process.env.JINGYUE_PREVIEW === 'true') require('./fixtures/jingyue-preview.cjs')({ db, sourceRoot, fixtureRoot });
+if (designStories) require('./fixtures/design-stories.cjs')(db);
 // A separate origin exercises the real 303 redirect, without external DNS or
 // Playwright route interception (which only sees the first URL in a redirect).
 const partnerKey = path.join(dataDir, 'partner-key.pem');
@@ -206,7 +217,9 @@ const partnerServer = require('node:https').createServer({ key: fs.readFileSync(
 const uploadConfirmations = new Map();
 const serveRequest = process.env.JINGYUE_DESIGN_PREVIEW === '1' && process.env.JINGYUE_PREVIEW_ENGLISH === '1'
     ? require('./fixtures/design-preview-english.cjs')(app) : app;
-const server = require('node:http').createServer((req, res) => {
+// Playwright reuses API sockets between fixtures. The default 5s idle
+// timeout can expire during a multi-page assertion just as a worker posts.
+const server = require('node:http').createServer({ keepAliveTimeout: 65_000 }, (req, res) => {
     const fixtureUrl = new URL(req.url, 'http://127.0.0.1');
     // Each analytics run needs a fresh article, even on retries in a shared
     // test database. Backdate it so it never replaces the newest article.

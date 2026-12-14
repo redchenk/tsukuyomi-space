@@ -35,7 +35,7 @@
 
 ## 快速开始
 
-使用 **Node.js 22.12+**；当前 Vite 也支持 Node.js 20.19+。在仓库根目录安装依赖即可，无需在 `backend/` 重复安装。
+开发和构建推荐使用 [`.node-version`](.node-version) 指定的 Node.js 24.24.0 LTS。项目依赖要求 Node.js 22.12 或更高版本。前后端共用根目录的 `package-lock.json`。只在仓库根目录执行 `npm ci`。`backend/package.json` 保留后端启动与检查命令。
 
 ```bash
 git clone https://github.com/redchenk/tsukuyomi-space.git
@@ -108,6 +108,7 @@ Fushi 社区助手的 MCP 2.0 工具与审核后 webhook 事件接口沿用现�
 
 | 文档 | 内容 |
 | --- | --- |
+| [2026 年 12 月重构实测](docs/qa/2026-12-refactor/README.md) | 本地预览、体验对照、性能原始数据、回归测试和复现步骤 |
 | [部署与运维](docs/DEPLOY.md) | Docker、PM2、反向代理、资源挂载、备份与恢复 |
 | [月下漂流瓶](docs/drift-bottles.md) | 投瓶、捡瓶、私密回信、人工审核与跨服翻译 |
 | [权限模型](docs/PERMISSIONS.md) | 用户、管理员与超级管理员的权限边界 |

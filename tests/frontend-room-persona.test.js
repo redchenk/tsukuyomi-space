@@ -1,27 +1,26 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const vm = require('node:vm');
 const { test } = require('node:test');
 const chat = fs.readFileSync('src/frontend/composables/room/useRoomChat.js', 'utf8');
-const start = chat.indexOf('export const BUILT_IN_CHARACTER_NAME');
-const end = chat.indexOf('function pickReply(data)');
-const context = { roomChatRuntime: require('../shared/room-chat-runtime.cjs') };
-vm.runInNewContext(chat.slice(start, end).replace(/^export /gm, '') + '\nglobalThis.helpers = {resolveRoomSystemPrompt, roomCharacterName, roomStageCharacterName};', context);
-const p = context.helpers;
+let roomPersona;
+test.before(async () => {
+  roomPersona = await import('../src/frontend/services/room/roomPersona.mjs');
+});
+const promptFor = options => roomPersona.compileRoomPrompt(options).systemPrompt;
 const archive = JSON.parse(fs.readFileSync('tests/fixtures/persona-sample.json', 'utf8'));
 
 test('imported diary persona cannot replace live chat identity or labels', () => {
   const persona = archive.data.prompts['sample-persona'];
-  const prompt = p.resolveRoomSystemPrompt({ persona });
+  const prompt = promptFor({ persona });
   assert.match(prompt, /你是月见八千代/);
   assert.doesNotMatch(prompt, /Aoi|旧书店店员/);
-  assert.equal(p.roomCharacterName(persona), '八千代');
-  assert.equal(p.roomStageCharacterName(archive), '八千代辉夜姬');
-  assert.equal(prompt, p.resolveRoomSystemPrompt());
+  assert.equal(roomPersona.roomCharacterName(persona), '八千代');
+  assert.equal(roomPersona.roomStageCharacterName(archive), '八千代辉夜姬');
+  assert.equal(prompt, promptFor());
 });
 
 test('chat keeps explicit user instructions, context and plain-text protocol', () => {
-  const prompt = p.resolveRoomSystemPrompt({ userPrompt: '请用更短的句子回答。', context: '知识库：偏爱红茶' });
+  const prompt = promptFor({ userPrompt: '请用更短的句子回答。', context: '知识库：偏爱红茶' });
   assert.match(prompt, /请用更短的句子回答。/);
   assert.match(prompt, /知识库：偏爱红茶/);
   assert.match(prompt, /【输出格式 · 必须严格遵守】/);
@@ -40,7 +39,7 @@ test('chat builds prompts independently while diary generation keeps its own per
 });
 
 test('private chat defaults to short exchanges while allowing requested detail and canon complexity', () => {
-  const prompt = p.resolveRoomSystemPrompt();
+  const prompt = promptFor();
   assert.match(prompt, /1–3 条短消息/);
   assert.match(prompt, /空行分隔/);
   assert.match(prompt, /明确要求详细解释/);

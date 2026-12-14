@@ -6,15 +6,26 @@ import App from './App.vue';
 import LoadingSkeleton from './components/LoadingSkeleton.vue';
 import StatusLoader from './components/StatusLoader.vue';
 import { router } from './router';
-import { configureAssetCssVars } from './utils/assetUrl';
+import './utils/assetUrl';
 import { initializePerformanceProfile } from './utils/performance';
 import { uiText, prepareInterfaceLanguage } from './i18n/runtime';
-import { initializeSeasonTheme } from './composables/useSeasonTheme';
+import { activeSeason, initializeSeasonTheme } from './composables/useSeasonTheme';
+import { seasonBackgrounds } from './data/seasonBackgrounds';
 import './styles/global.css';
 
 initializePerformanceProfile();
-configureAssetCssVars();
 initializeSeasonTheme();
+
+// Start the selected artwork alongside the route chunk, after resolving the
+// visitor's season. Other direct links must not fetch a speculative hero.
+if (/^\/hub\/?$/i.test(window.location.pathname)) {
+  const hero = document.createElement('link');
+  hero.rel = 'preload';
+  hero.as = 'image';
+  hero.fetchPriority = 'high';
+  hero.href = seasonBackgrounds[activeSeason.value].hero;
+  document.head.append(hero);
+}
 
 function syncWindowAppearance() {
   const isActive = document.visibilityState === 'visible' && document.hasFocus();

@@ -9,7 +9,8 @@ body .page.payments-page { width: min(1120px, 100%); margin: 0 auto; padding: 11
 .payments-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .payments-heading p { color: var(--ts-muted); margin: 0; }
 .payments-page .eyebrow { font-size: 11px; letter-spacing: .1em; color: var(--ts-accent); }
-.payment-heading-mark { display: grid; place-items: center; flex: 0 0 90px; height: 90px; color: var(--ts-accent); border: 1px solid var(--ts-border); border-radius: 50%; background: var(--ts-accent-soft); }
+.payment-access { min-block-size: 15rem; display: grid; align-content: center; justify-items: start; gap: var(--ui-stack); }
+.payments-page .payment-access :is(h2, p) { margin: 0; }
 body .page.payments-page .panel { min-width: 0; width: 100%; margin: 0; border: 1px solid var(--ts-border); border-radius: var(--r-media); padding: clamp(20px, 3.5vw, 32px); background: var(--ts-readable-panel-bg, var(--ts-surface-strong)); box-shadow: var(--pages-shadow); }
 .payments-page section, .payments-page details { scroll-margin-top: 110px; }
 .payment-section-nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 9px; border: 1px solid var(--ts-border); border-radius: 18px; background: var(--ts-surface); }
@@ -79,8 +80,6 @@ body .page.payments-page .payment-wallet { display: grid; grid-template-columns:
 .payment-review-row label { margin-block: 14px; }
 @media (max-width: 640px) {
   body .page.payments-page { gap: 22px; padding-top: 104px; }
-  .payment-heading-mark { flex-basis: 60px; height: 60px; }
-  .payment-heading-mark svg { width: 30px; height: 30px; }
   body .page.payments-page .payment-wallet { grid-template-columns: 1fr; gap: 22px; }
   .payment-wallet-detail { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--ts-border); }
   .payment-wallet-detail dd { font-size: 18px; }

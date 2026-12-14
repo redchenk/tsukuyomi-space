@@ -1,6 +1,8 @@
 @import '../markdown.css' layer(pages);
 @layer pages {
 .article-page { max-width: 1120px; }
+/* Keep the footer below the fold while the reader is waiting for the body. */
+.article-page[aria-busy="true"] { min-block-size: 100svh; }
 #article-comments, .comment-item { scroll-margin-top: calc(var(--header-height) + 28px); }
 .article-shell { width: 100%; }
 .article-back { padding-left: 0; margin-bottom: 30px; }

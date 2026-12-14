@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { fingerprintedBrandAssets } from '../vite.frontend.config.js';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { artworkSizes } from '../scripts/artwork-sizes.mjs';
+import { fingerprintedBrandAssets } from '../scripts/brand-assets.mjs';
 
 function render(englishSite = false) {
   const assets = new Map();
@@ -54,4 +57,26 @@ test('overseas manifest is English while emitted icon bytes stay identical', () 
   assert.equal(manifest.lang, 'en');
   assert.equal(manifest.name, 'Tsukuyomi Space');
   assert.deepEqual(overseas.assets.filter(asset => asset.name !== 'site.webmanifest'), domestic.assets.filter(asset => asset.name !== 'site.webmanifest'));
+});
+
+test('the optional provider icon stays local, sharp at 3x, and falls back to the PNG without the resizer', async () => {
+  const file = fileURLToPath(new URL('../src/frontend/assets/icons/google-login.png', import.meta.url));
+  const plugin = artworkSizes();
+  const hooks = { addWatchFile(input) { assert.equal(input, file); } };
+  assert.equal(await plugin.load.call(hooks, file), null);
+  const result = await plugin.load.call(hooks, file + '?provider-icon');
+  let sharp;
+  try { sharp = createRequire(import.meta.url)('sharp'); } catch { /* Optional dependency. */ }
+  if (!sharp) {
+    assert.equal(result, null);
+    return;
+  }
+  const icon = result.match(/^export default "data:image\/webp;base64,([a-z0-9+/=]+)";$/i);
+  assert.ok(icon);
+  const bytes = Buffer.from(icon[1], 'base64');
+  assert.ok(bytes.length < readFileSync(file).length);
+  const info = await sharp(bytes).metadata();
+  assert.equal(info.width, 60);
+  assert.ok(info.height >= 60);
+  assert.equal(info.hasAlpha, true);
 });

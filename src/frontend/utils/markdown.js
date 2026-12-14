@@ -1,9 +1,37 @@
-import renderer from '../../../shared/markdown.cjs';
+import renderer from '../../../shared/markdown-core.cjs';
 import media from '../../../shared/markdown-media.cjs';
 import '../styles/markdown.css';
 
 export const { renderMarkdown } = renderer;
 export const { renderBilibiliEmbed, renderMediaCard, renderIframeEmbed } = media;
+
+// v-html starts with escaped, selectable text. Only replace the requested
+// leaf nodes with output from the same bounded engines used by the server.
+// Late chunks must leave focus, media playback and open spoilers intact.
+function enhance(root, { value, oldValue }) {
+  if (!value || value === oldValue) return;
+  const formulas = root.querySelectorAll('code[data-md-formula]');
+  if (formulas.length) {
+    import('../../../shared/markdown-math.cjs').then(({ default: { mathHtml } }) => {
+      for (const node of formulas) {
+        if (root.contains(node)) node.outerHTML = mathHtml(node.textContent, node.dataset.mdFormula === 'block');
+      }
+    }).catch(() => { /* Keep readable source on a failed chunk. */ });
+  }
+  const blocks = root.querySelectorAll('code[data-md-code]');
+  if (blocks.length) {
+    import('../../../shared/markdown-highlight.cjs').then(({ default: { highlightCode } }) => {
+      for (const node of blocks) {
+        if (!root.contains(node)) continue;
+        const code = highlightCode(node.textContent, node.dataset.mdCode);
+        if (code != null) node.innerHTML = code;
+        node.removeAttribute('data-md-code');
+      }
+    }).catch(() => { /* The copy control works without highlighting. */ });
+  }
+}
+
+export const vMarkdownExtras = { mounted: enhance, updated: enhance };
 
 export function sanitizeRenderedHtml(html) {
   return String(html || '')

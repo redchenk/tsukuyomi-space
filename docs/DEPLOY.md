@@ -263,7 +263,7 @@ curl http://your-domain.example/hub
 
 ## 6. 更新
 
-当前双站使用 `.github/workflows/deploy.yml`。推送 `main` 会在测试成功后发布；PR 只运行检查，不部署。检查环境固定为 Node 20.20.2，并使用 `npm ci` 安装锁定依赖。
+当前双站使用 `.github/workflows/deploy.yml`。推送 `main` 会在测试成功后发布；PR 只运行检查，不部署。检查环境从 [`.node-version`](../.node-version) 读取 Node.js 24.24.0，并使用 `npm ci` 安装锁定依赖。升级时同步修改 [Dockerfile](../Dockerfile) 的基础镜像。
 
 正常更新只发布业务代码和中英文 web 产物。不要直接在生产目录执行 `git pull`、`git reset --hard`、`git clean`，也不要对站点根目录执行 `rsync --delete`。`deploy/deploy.sh` 禁止服务器构建 Live2D；既有资源的内容、权限和软链接必须保持原样。
 

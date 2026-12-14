@@ -2,8 +2,8 @@
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle, ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import TsButton from '../components/TsButton.vue';
 import TsButtonLink from '../components/TsButtonLink.vue';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { useVisibleOnce } from '../composables/useVisibleOnce';
 import { useElementVisibility, useEventListener, useResizeObserver } from '@vueuse/core';
 import TsIcon from '../components/TsIcon.vue';
 import { wikiEntryPath } from '../data/cosmicKaguyaWikiEntries';
@@ -16,7 +16,9 @@ const { verifiedAt } = sourceWiki;
 const findTerm = id => localizeWikiData(sourceWiki.findTerm(id));
 
 const activeSection = ref('overview');
-const router = useRouter();
+const characterGrid = ref(null);
+const showPortraits = useVisibleOnce(characterGrid, 480);
+const currentSection = computed(() => localizedWiki.value.tocEntries.find(entry => entry.id === activeSection.value));
 const searchQuery = ref('');
 const activeCharacterGroup = ref('all');
 const activeMusicGroup = ref('all');
@@ -60,25 +62,9 @@ function openTerm(id) {
   activeTerm.value = findTerm(id) || null;
 }
 
-function goToEntry(targetId, event) {
-  event?.preventDefault();
-  const target = document.getElementById(targetId);
-  if (!target) return;
-  if (mobileToc.value) mobileToc.value.open = false;
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  window.history.replaceState(null, '', `#${encodeURIComponent(targetId)}`);
-  target.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
-  nextTick(() => target.focus({ preventScroll: true }));
-}
-
 function scrollToTop() {
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
-}
-
-function openCharacterEntry(character, event) {
-  if (event?.target?.closest?.('a, button')) return;
-  router.push(wikiEntryPath('character', character.id.replace(/^entry-/, '')));
 }
 
 function scrollToInitialHash() {
@@ -198,8 +184,28 @@ onBeforeUnmount(() => {
 
       <div class="wiki-layout">
         <aside class="wiki-left-column">
+          <div class="wiki-quick-search wiki-mobile-search">
+            <label for="wiki-search"><TsIcon name="search" :size="16" /> 词条速查</label>
+            <input id="wiki-search" v-model="searchQuery" name="wiki-page-searchquery-query" type="search"
+              placeholder="角色、歌曲、术语…" autocomplete="off" autocapitalize="off" autocorrect="off"
+              spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true">
+            <div v-if="normalizedSearch" class="wiki-matches">
+              <span class="wiki-search-status" aria-live="polite">{{ `找到 ${searchResults.length} 个词条` }}</span>
+              <div class="wiki-search-results">
+                <RouterLink v-for="entry in searchResults" :key="entry.id" :to="entry.route">
+                  <strong>{{ entry.label }}</strong>
+                  <small>{{ entry.meta }}</small>
+                </RouterLink>
+                <p v-if="!searchResults.length" role="status">未找到匹配词条</p>
+              </div>
+            </div>
+          </div>
           <details v-menu-details ref="mobileToc" class="wiki-mobile-toc" data-material="content">
-            <summary><TsIcon name="list" :size="18" /> 页面目录</summary>
+            <summary>
+              <TsIcon name="list" :size="18" /><span>页面目录</span>
+              <span v-if="currentSection" class="wiki-current-section">{{ currentSection.index }} · {{ $ui(currentSection.label) }}</span>
+              <TsIcon name="chevronDown" :size="16" />
+            </summary>
             <nav aria-label="超辉夜姬 Wiki 移动目录">
               <a
                 v-for="entry in localizedWiki.tocEntries"
@@ -209,18 +215,6 @@ onBeforeUnmount(() => {
                 @click="setActiveSection(entry.id); mobileToc.open = false"
               >{{ entry.index }} {{ $ui(entry.label) }}</a>
             </nav>
-            <div class="wiki-mobile-search">
-              <label for="wiki-mobile-search"><TsIcon name="search" :size="15" /> 词条速查</label>
-              <input autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="wiki-page-searchquery-query" id="wiki-mobile-search" v-model="searchQuery" type="search" placeholder="角色、歌曲、术语…" autocomplete="off">
-              <span class="wiki-search-status" aria-live="polite">{{ normalizedSearch ? `找到 ${searchResults.length} 个词条` : '输入关键词开始查找' }}</span>
-              <div v-if="normalizedSearch" class="wiki-search-results">
-                <RouterLink v-for="entry in searchResults.slice(0, 6)" :key="`mobile-search-${entry.id}`" :to="entry.route" @click="mobileToc.open = false">
-                  <strong>{{ entry.label }}</strong>
-                  <small>{{ entry.meta }}</small>
-                </RouterLink>
-                <p v-if="!searchResults.length">未找到匹配词条</p>
-              </div>
-            </div>
           </details>
 
           <div class="wiki-toc-panel" data-material="sidebar">
@@ -239,10 +233,8 @@ onBeforeUnmount(() => {
               ><span>{{ entry.index }}</span>{{ $ui(entry.label) }}</a>
             </nav>
 
-            <div class="wiki-quick-search">
-              <label for="wiki-search"><TsIcon name="search" :size="15" /> 词条速查</label>
-              <input autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="wiki-page-searchquery-query" id="wiki-search" v-model="searchQuery" type="search" placeholder="角色、歌曲、术语…" autocomplete="off">
-              <span class="wiki-search-status" aria-live="polite">{{ normalizedSearch ? `找到 ${searchResults.length} 个词条` : '显示推荐词条' }}</span>
+            <div v-if="!normalizedSearch" class="wiki-suggestions">
+              <span class="wiki-search-status">显示推荐词条</span>
               <div class="wiki-search-results">
                 <RouterLink v-for="entry in searchResults" :key="entry.id" :to="entry.route">
                   <strong>{{ entry.label }}</strong>
@@ -300,22 +292,25 @@ onBeforeUnmount(() => {
                 data-ui="choice">{{ $ui(group.label) }}</ToggleGroupItem>
             </ToggleGroupRoot>
             <p class="wiki-result-count" aria-live="polite">显示 {{ filteredCharacters.length }} 位角色</p>
-            <div class="wiki-character-grid">
+            <div ref="characterGrid" class="wiki-character-grid">
               <article
                 v-for="character in filteredCharacters"
                 :id="character.id"
                 :key="character.id"
                 class="wiki-character-card"
-                role="link"
-                tabindex="0"
-                :aria-label="`查看${character.name}角色词条`"
-                @click="openCharacterEntry(character, $event)"
-                @keydown.enter.prevent="openCharacterEntry(character, $event)"
+                tabindex="-1"
               >
-                <img v-if="trustedWikiAssetPath(character.image)" :src="trustedWikiAssetPath(character.image)" width="160" height="160" :alt="character.imageAlt" loading="lazy" decoding="async" data-image-bloom>
+                <img v-if="showPortraits && trustedWikiAssetPath(character.image)" :src="trustedWikiAssetPath(character.image)" width="160" height="160" :alt="character.imageAlt" loading="lazy" decoding="async" data-image-bloom>
                 <div v-else class="wiki-character-placeholder" aria-hidden="true">{{ character.name.slice(0, 1) }}</div>
                 <div class="wiki-character-copy">
-                  <div class="wiki-character-title"><div><h3>{{ character.name }}</h3><span>{{ character.original }}</span></div><small>CV {{ character.cv }}</small></div>
+                  <div class="wiki-character-title">
+                    <div>
+                      <h3><RouterLink class="wiki-character-link" :to="wikiEntryPath('character', character.id.replace(/^entry-/, ''))"
+                        :aria-label="`查看${character.name}角色词条`">{{ character.name }}</RouterLink></h3>
+                      <span>{{ character.original }}</span>
+                    </div>
+                    <small>CV {{ character.cv }}</small>
+                  </div>
                   <div class="wiki-tag-row"><span v-for="tag in character.tags" :key="tag">{{ tag }}</span></div>
                   <p>{{ character.description }}</p>
                   <div v-if="character.relatedTerms.length" class="wiki-related-links">

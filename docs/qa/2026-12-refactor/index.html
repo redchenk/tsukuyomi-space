@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f9f8f5">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>月读空间 · 重构实测与体验报告</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="report.css">
+  <script src="data/metrics.js" defer></script>
+  <script src="report.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#content">跳至主要内容</a>
+  <header class="mast">
+    <div class="wrap region">
+      <a href="#content" class="wordmark"><span aria-hidden="true"></span>月读空间</a>
+      <nav aria-label="报告章节">
+        <a href="#compare">体验对比</a><a href="#pages">加载</a><a href="#actions">交互</a>
+        <a href="#server">服务端</a><a href="#proof">验证</a>
+      </nav>
+      <a class="open" href="http://127.0.0.1:4191/" target="_blank" rel="noopener">打开预览 <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="content" tabindex="-1">
+    <noscript><p class="wrap">交互图表需要 JavaScript。也可直接阅读<a href="README.md">文字版报告</a>。</p></noscript>
+    <div class="intro wrap">
+      <div class="lead">
+        <p class="eyebrow">本地评估　/　2026 年 12 月</p>
+        <h1>月读空间<br>重构实测</h1>
+        <p class="dek">把阅读、创作和聊天放回第一屏。保留进站动画，直接打开内容页时，读者可以更早开始操作。</p>
+        <a class="under" href="#pages">查看 15 条路径的实测结果 <span aria-hidden="true">↓</span></a>
+      </div>
+      <a class="cover" href="http://127.0.0.1:4191/hub" target="_blank" rel="noopener" aria-label="在新标签页打开本地大厅">
+        <img src="images/hub-after.jpg" width="1440" height="900" alt="新版桌面大厅，左侧对话框与插画旁的阅读入口" fetchpriority="high">
+        <img src="images/hub-phone-after.jpg" width="390" height="844" alt="手机版大厅，公告和常用导航可见">
+      </a>
+    </div>
+    <div class="wrap highlights" role="group" aria-label="重构结果摘要">
+      <div><p>手机大厅 · 页面目标就绪</p><strong id="highlight-time">—</strong><small id="highlight-time-note"></small></div>
+      <div><p>手机阅读列表 · 资源传输</p><strong id="highlight-bytes">—</strong><small id="highlight-bytes-note"></small></div>
+      <div><p>大厅完整接口 · 中位耗时</p><strong id="highlight-api">—</strong><small id="highlight-api-note"></small></div>
+    </div>
+    <p class="wrap note lead-note">以上为本机不限速手机冷访问与独立 SQLite 请求测试的中位数。浏览器统计包括首个 HTML 和观察窗内已完成的同源响应正文，排除响应头。线上 CDN、用户设备及外部服务会改变结果。</p>
+
+    <section class="wrap section" id="compare" aria-labelledby="compare-title">
+      <p class="eyebrow">01　界面与路径</p>
+      <div class="section-title">
+        <h2 id="compare-title">同一屏，前后对照</h2>
+        <div class="choices" role="group" aria-label="截图尺寸" id="capture-device">
+          <button type="button" data-value="desktop" aria-pressed="true">桌面</button>
+          <button type="button" data-value="mobile" aria-pressed="false">手机</button>
+        </div>
+      </div>
+      <div id="scene" class="chapters" role="group" aria-label="对照页面">
+        <button type="button" data-value="hub" aria-pressed="true">大厅</button>
+        <button type="button" data-value="entry" aria-pressed="false">进站</button>
+        <button type="button" data-value="stage" aria-pressed="false">文章列表</button>
+        <button type="button" data-value="article" aria-pressed="false">正文</button>
+        <button type="button" data-value="gallery" aria-pressed="false">图库</button>
+        <button type="button" data-value="plaza" aria-pressed="false">广场</button>
+        <button type="button" data-value="wiki" aria-pressed="false">百科</button>
+        <button type="button" data-value="login" aria-pressed="false">登录</button>
+        <button type="button" data-value="settings" aria-pressed="false">房间设置</button>
+      </div>
+      <div id="pair" class="pair">
+        <figure>
+          <figcaption>重构前 <span id="old-caption"></span></figcaption>
+          <a id="old-shot" href="images/hub-before.jpg" target="_blank" rel="noopener">
+            <img src="images/hub-before.jpg" loading="lazy" width="1440" height="900" alt="原版大厅，打开原图">
+          </a>
+        </figure>
+        <figure>
+          <figcaption>重构后 <span id="new-caption"></span></figcaption>
+          <a id="new-shot" href="images/hub-after.jpg" target="_blank" rel="noopener">
+            <img src="images/hub-after.jpg" loading="lazy" width="1440" height="900" alt="新版大厅，打开原图">
+          </a>
+        </figure>
+      </div>
+      <div class="caption">
+        <p id="observation" aria-live="polite"></p>
+        <a class="under" id="scene-link" href="http://127.0.0.1:4191/hub" target="_blank" rel="noopener">体验此页面 ↗</a>
+      </div>
+      <p class="note">点图可在新标签页看原尺寸。两版均为本地截图，演示文章、图片和视频帧可能不同。新版预览使用虚构内容。性能采样单独使用相同的固定数据。</p>
+      <div class="detail-links">
+        <span>更多实拍</span><a href="images/reader.jpg" target="_blank" rel="noopener">文章桌面版 ↗</a>
+        <a href="images/reader-phone.jpg" target="_blank" rel="noopener">手机阅读 ↗</a>
+        <a href="images/appearance-phone.jpg" target="_blank" rel="noopener">外观设置 ↗</a>
+      </div>
+    </section>
+
+    <section class="section wrap" id="pages" aria-labelledby="pages-title">
+      <p class="eyebrow">02　页面性能</p>
+      <h2 id="pages-title">每条路径分别看</h2>
+      <p class="intro-text">桌面和手机各测试 15 个页面，每页 5 次独立冷访问。另取 8 个主要页面，模拟网络延迟和较慢的移动设备，每页 3 次。所有数据均可切换查看。</p>
+      <div class="toolbar">
+        <div class="choices" id="profile" role="group" aria-label="测试环境">
+          <button type="button" data-value="mobile" aria-pressed="true">手机</button>
+          <button type="button" data-value="desktop" aria-pressed="false">桌面</button>
+          <button type="button" data-value="mobile4g" aria-pressed="false">手机 · 限速</button>
+        </div>
+        <label>指标
+          <select id="metric">
+            <option value="ready">页面目标就绪</option>
+            <option value="encoded">响应正文合计</option>
+            <option value="js">JavaScript</option><option value="css">CSS</option>
+            <option value="requests">请求数</option><option value="ttfb">首字节 TTFB</option>
+            <option value="fcp">首次内容绘制 FCP</option><option value="lcp">最大内容绘制 LCP</option>
+            <option value="clsMax">最大布局偏移 CLS</option><option value="blocking">长任务阻塞</option>
+          </select>
+        </label>
+      </div>
+      <div id="encoding-control" hidden>
+        <label><input type="checkbox" id="equal-encoding" aria-describedby="encoding-note">两版均使用 Brotli 压缩</label>
+        <p class="note" id="encoding-note" role="status"></p>
+      </div>
+      <div class="key"><span class="old">重构前</span><span class="new">重构后</span><span id="profile-note"></span></div>
+      <p class="note" id="metric-note" role="status"></p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="各页面指标对照，窄屏可横向滚动">
+        <table class="comparison">
+          <caption class="sr">冷访问时各页面指标对照</caption>
+          <thead><tr><th scope="col">页面</th><th scope="col" class="graphic">同一刻度</th><th scope="col">重构前</th><th scope="col">重构后</th><th scope="col">变化</th></tr></thead>
+          <tbody id="page-rows"></tbody>
+        </table>
+      </div>
+      <p class="note" id="cold-notes"></p>
+      <div class="paint-study">
+        <div>
+          <h3>阅读列表的封面何时下载完成？</h3>
+          <p id="paint-note"></p>
+          <p class="note">这组结果随上方的设备选项变化。响应结束按浏览器资源计时计算，解码与绘制还需时间。首图为同一篇文章在相应版式下使用的图片。</p>
+        </div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="阅读列表的绘制和资源耗时">
+          <table class="paint-table">
+            <caption class="sr">阅读列表首屏，时间从导航开始计</caption>
+            <thead><tr><th scope="col">首次加载</th><th scope="col">重构前</th><th scope="col">重构后</th></tr></thead>
+            <tbody id="paint-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <details id="revisit" hidden>
+        <summary>保留浏览器缓存，再来一次还要下载多少？</summary>
+        <p id="repeat-note"></p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="手机首次及再次打开各页面时的传输量，窄屏可横向滚动">
+          <table class="tasks">
+            <caption class="sr">不限速手机传输量，单位为 kB</caption>
+            <thead>
+              <tr><th scope="col" rowspan="2">手机</th><th scope="colgroup" colspan="2">首次 kB</th><th scope="colgroup" colspan="2">再次 kB</th></tr>
+              <tr><th scope="col">旧版</th><th scope="col">新版</th><th scope="col">旧版</th><th scope="col">新版</th></tr>
+            </thead>
+            <tbody id="repeat-rows"></tbody>
+          </table>
+        </div>
+        <p class="note">每次重新打开时保留 HTTP 缓存和站内偏好，关闭原标签页，使用同一浏览器上下文的新标签页。按 <a href="https://developer.mozilla.org/en-US/docs/Web/API/PerformanceResourceTiming/transferSize">transferSize</a> 合计已完成的同源资源和导航，含浏览器估计的响应头开销，和上方仅计响应体的口径不同。</p>
+      </details>
+      <details>
+        <summary>哪些数值容易误读？</summary>
+        <p>品牌开场可能先成为最大绘制元素。某些页面改版后更早展示正文，浏览器会改选更晚出现的封面作为 LCP。两项耗时均保留，无法取得的 LCP 按缺测处理。</p>
+        <p>目标就绪时间取指定元素有布局、启动遮罩移除且应用解除 inert 的第一帧。大厅还要求主图有有效尺寸，图库要求列表结束忙碌状态。房间显示的是外壳就绪，真正能输入的时间单独测量。该指标无法表示每一张图已下载或所有操作已可用。</p>
+        <p>观察窗从导航开始计时。慢于窗口的目标会继续观察至目标出现后至少 150 毫秒。采用 Resource Timing 的 encodedBodySize 计量，未结束的媒体请求和第三方传输不在其中。</p>
+      </details>
+    </section>
+    <section class="section wrap" id="actions" aria-labelledby="actions-title">
+      <p class="eyebrow">03　交互与动效</p>
+      <div class="section-title">
+        <h2 id="actions-title">点下去，还要等多久</h2>
+        <div id="interaction-device" class="choices" role="group" aria-label="交互环境">
+          <button type="button" data-value="mobile" aria-pressed="true">手机</button>
+          <button type="button" data-value="desktop" aria-pressed="false">桌面</button>
+        </div>
+      </div>
+      <p class="intro-text">测试脚本在控件可见后立即点击，一组另等 1.5 秒再点。记录从真实点击事件到目标控件出现布局的首个动画帧。每项测 5 次，取中位数。</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="交互时间对比，窄屏可横向滚动">
+        <table class="tasks">
+          <caption class="sr">交互实验，单位为毫秒</caption>
+          <thead>
+            <tr><th rowspan="2" scope="col">任务</th><th colspan="2" scope="colgroup">立即点</th><th colspan="2" scope="colgroup">稍后点</th><th colspan="2" scope="colgroup">打开至完成</th></tr>
+            <tr><th scope="col">前</th><th scope="col">后</th><th scope="col">前</th><th scope="col">后</th><th scope="col">前</th><th scope="col">后</th></tr>
+          </thead>
+          <tbody id="action-rows"></tbody>
+        </table>
+      </div>
+      <p id="action-note" class="note" role="status"></p>
+      <p class="note">单位为毫秒。「打开至完成」取立即点击组，从页面导航开始计时，包括自动操作等待。交互脚本不等待实际合成上屏，也未统计整次会话的全部交互，无法代替真实访客的 <a href="https://web.dev/articles/inp">INP</a>。</p>
+      <article class="room-highlight">
+        <div><h3>房间保留开场，允许直接进入</h3>
+          <p>已有配置的本地测试用户，等 Live2D 渲染就绪、开场和设置遮罩消失，实际填写输入框并检查发送按钮。没有向外部模型发消息。</p>
+          <p class="note" id="renderer-note"></p>
+        </div>
+        <dl>
+          <div><dt>原版可输入</dt><dd id="room-old"></dd></div>
+          <div><dt>新版默认</dt><dd id="room-new"></dd></div>
+          <div><dt>选择跳过开场</dt><dd id="room-direct"></dd></div>
+        </dl>
+      </article>
+    </section>
+
+    <section class="section wrap" id="server" aria-labelledby="server-title">
+      <p class="eyebrow">04　服务端与资源</p>
+      <h2 id="server-title">接口与页面响应</h2>
+      <p class="intro-text">临时库增加 600 篇文章、30,000 条浏览记录及 500 条留言。每轮每条路径预热 3 次，再顺序读取 30 次。新旧各 4 轮，合并 120 次耗时计算中位数和第 95 百分位数。</p>
+      <div class="toolbar">
+        <div id="cache-mode" class="choices" role="group" aria-label="应用响应缓存" hidden>
+          <button type="button" data-value="api" aria-pressed="true">正常缓存</button>
+          <button type="button" data-value="cleared" aria-pressed="false">逐次清空</button>
+        </div>
+        <div id="latency" class="choices" role="group" aria-label="查看接口耗时">
+          <button type="button" data-value="p50" aria-pressed="true">中位数 P50</button>
+          <button type="button" data-value="p95" aria-pressed="false">第 95 百分位</button>
+        </div>
+      </div>
+      <p class="note" id="cache-note" role="status"></p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="服务端耗时对比，单位为毫秒">
+        <table class="api" id="api-table" data-latency="p50" aria-describedby="cache-note">
+          <caption class="sr">本地 HTTP 接口和 HTML 响应耗时，单位为毫秒</caption>
+          <thead><tr><th scope="col">请求</th><th scope="col">原 P50</th><th scope="col">新 P50</th><th scope="col">原 P95</th><th scope="col">新 P95</th><th scope="col">P50 变化</th><th scope="col">P95 变化</th></tr></thead>
+          <tbody id="api-rows"></tbody>
+        </table>
+      </div>
+      <p class="note">单位为毫秒。Node.js 客户端读取完整响应正文，使用 identity 编码。没有外网、TLS 或并发压测。旧版忽略 view=home，新版按需省略统计字段，默认完整接口仍保持原有响应。低于 1 毫秒的差异对本机调度较敏感。</p>
+      <details id="query-study" hidden>
+        <summary>文章增加到 6,000 篇，翻到末段还要多久？</summary>
+        <p>这组测量直接调用 SQLite 仓库层。每套数据包含 5,400 篇普通文章与 600 篇任务帖。旧版和新版交替读取，逐次核对完整结果。每种查询先预热两次，再计时 11 次，表内为中位数。</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="文章查询时间对照，单位为毫秒">
+          <table class="queries">
+            <caption class="sr">6,000 篇文章的本地仓库层耗时</caption>
+            <thead><tr><th scope="col">操作</th><th scope="col">原版 ms</th><th scope="col">新版 ms</th><th scope="col">变化</th></tr></thead>
+            <tbody id="query-rows"></tbody>
+          </table>
+        </div>
+        <p class="note">使用固定推荐快照。已包含 SQL、正文分类和返回对象的整理，不含生成快照、HTTP、页面绘制或其它用户的并发压力。越接近列表中间、越难找到相应分类的文章，需核对的内容可能越多。</p>
+      </details>
+      <div class="columns">
+        <article>
+          <h3>构建产物与网络传输</h3>
+          <p id="bundles"></p>
+          <p id="variants"></p>
+          <p id="encoding-summary" hidden></p>
+          <p>公共资源按请求协商 Brotli、gzip 或原文件。图片缩略图只在满足访问条件、类型与大小限制时生成，原图仍可取用。</p>
+        </article>
+        <article>
+          <h3>四段进站视频</h3>
+          <p id="films"></p>
+          <p id="quality"></p>
+          <p>保留横竖两种比例、分辨率、时长与原有的动画控制。压缩有损，结构相似度用来排查明显失真，不能替代对真实屏幕、色带或观感的判断。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section wrap" id="proof" aria-labelledby="proof-title">
+      <p class="eyebrow">05　验证与限制</p>
+      <h2 id="proof-title">做过的检查与仍需验证的部分</h2>
+      <dl class="checks">
+        <div><dt>自动化扫描</dt><dd id="axe-result"></dd></div>
+        <div><dt>插画上的文字</dt><dd id="contrast-result"></dd></div>
+        <div><dt>回归验证</dt><dd id="regression-result">Chromium 和 WebKit 共 1,089 项通过，30 项跳过。另用本机 Chrome 验证进站视频和翻页。根目录测试通过 1,456 项 Node 与 26 项 Python 检查。详见<a href="README.md">测试明细</a>。</dd></div>
+        <div><dt>运行环境</dt><dd>Apple M5 Pro，24 GiB，Chromium 147.0.7727.15，Node.js 24.22.3，SQLite 3.53.2。另在锁定的 Node.js 24.24.0 上做全新安装和构建检查。</dd></div>
+        <div><dt>尚未验证</dt><dd>线上用户的分位数、真实移动网络和设备续航、生产数据库并发、Docker 容器运行、支付扣款、第三方授权、模型及云服务的真实往返。本次没有部署或推送。</dd></div>
+      </dl>
+      <details>
+        <summary>架构调整和兼容边界</summary>
+        <p><strong>页面与交互。</strong>文章、公告和图库各自请求与重试。正文先可读，再按需加载公式和高亮。原有 4,217 行的设置页拆成 621 行的页面协调逻辑、八个独立面板和相应的业务模块。聊天分离模型协议、角色设定、文本和语音。中止试听时，尚未返回的响应不再触发播放。</p>
+        <p><strong>数据一致性。</strong>文章、附件关联和推荐版本一起提交，成功后清除关联缓存。统计按日聚合，遇到旧记录缺少访客标识时保留兼容计算。列表只缓存公开字段，个人状态单独处理。多进程仍存在短暂的缓存过期窗口。</p>
+        <p><strong>公开分享。</strong>对话场景默认最多显示城市，可以隐藏或主动选择详细地点。手写标题和对话原文仍会公开。分享页不向访客索取定位，撤销后重新访问页面和接口返回 404，私有图片返回 401。无法撤回访客已保存的副本。</p>
+        <p><strong>资源与清理。</strong>仅对明确公开且适合处理的图片生成预览。角色模型与纹理保留原有精度。清除了失效组件、重复样式和旧的渲染分支。仍有 134 个样式例外，保留仍有调用关系的兼容代码、迁移记录和模型源文件。</p>
+      </details>
+      <details>
+        <summary>方法和外部参考</summary>
+        <p>界面研究以<a href="https://yachiyo.hk/">线上站点</a>为起点，参考 <a href="https://www.pixivision.net/zh/">pixivision</a> 和 <a href="https://note.com/">note</a> 的图文层次与连续阅读方式。测试完全在本机进行。截图使用演示文章，计时使用两版相同的固定样例。</p>
+        <p>绘制与稳定性参照 <a href="https://web.dev/articles/vitals">Web Vitals</a>、<a href="https://web.dev/articles/optimize-lcp">LCP 指南</a> 和 <a href="https://web.dev/articles/optimize-cls">CLS 指南</a>。网络计量见 <a href="https://developer.mozilla.org/en-US/docs/Web/API/PerformanceResourceTiming/encodedBodySize">MDN Resource Timing</a>。</p>
+        <p>可读性、键盘及触控参照 W3C 的<a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html">文字对比度</a>、<a href="https://www.w3.org/WAI/WCAG22/Understanding/reflow.html">内容重排</a>、<a href="https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html">目标尺寸</a>和<a href="https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/">模态对话框</a>。</p>
+        <p>构建及资源策略参照 <a href="https://vuejs.org/guide/best-practices/performance.html">Vue 性能指南</a>、<a href="https://expressjs.com/en/advanced/best-practice-performance.html">Express 性能实践</a>、<a href="https://www.sqlite.org/queryplanner.html">SQLite 查询规划</a>与 <a href="https://ffmpeg.org/ffmpeg-filters.html#ssim">FFmpeg SSIM</a>。</p>
+      </details>
+      <div class="detail-links">
+        <a class="under" href="README.md">工程明细与复现方法</a>
+        <a class="under" href="data/measurements.json" download>下载测量数据 ↓</a>
+        <a class="under" href="#content">回到开头 ↑</a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap region"><span>月读空间　·　本地重构报告</span><span>基线　53d73f5</span></footer>
+</body>
+</html>

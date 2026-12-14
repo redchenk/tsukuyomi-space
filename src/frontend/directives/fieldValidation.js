@@ -5,7 +5,18 @@ const forms = new WeakMap();
 export const fieldValidation = {
   mounted(form) {
     const fields = new Map();
+    function detach(input, field) {
+      field.error.remove();
+      if (field.description !== null) input.setAttribute('aria-describedby', field.description);
+      else input.removeAttribute('aria-describedby');
+      input.removeAttribute('aria-invalid');
+      fields.delete(input);
+    }
     function scan() {
+      // Login methods and conditional fields may change without unmounting the form.
+      for (const [input, field] of fields) {
+        if (!form.contains(input) || !form.contains(field.error)) detach(input, field);
+      }
       for (const input of form.querySelectorAll('input:not([type="hidden"]):not([type="file"]), textarea, select')) {
         if (fields.has(input) || !input.willValidate) continue;
         const group = input.closest('.form-group');
@@ -39,12 +50,7 @@ export const fieldValidation = {
       form.removeEventListener('focusout', validate);
       form.removeEventListener('input', validate);
       form.removeEventListener('invalid', validate, true);
-      for (const [input, field] of fields) {
-        field.error.remove();
-        if (field.description) input.setAttribute('aria-describedby', field.description);
-        else input.removeAttribute('aria-describedby');
-        input.removeAttribute('aria-invalid');
-      }
+      for (const [input, field] of fields) detach(input, field);
     });
   },
   beforeUnmount(form) { forms.get(form)?.(); forms.delete(form); }

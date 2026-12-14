@@ -4,7 +4,7 @@ import { reportSignal } from './services/growthSignals';
 import { RouterView, useRoute, useRouter } from 'vue-router';
 import { authFetch, getSession, loadCurrentSession, loadPublicSettings, logoutSession, parseResponse, setPublicStatsCache } from './api/client';
 import { documentLanguage, i18n, normalizeLanguage } from './i18n';
-import { setInterfaceLanguage, uiText } from './i18n/runtime';
+import { setInterfaceLanguage } from './i18n/runtime';
 import { syncThemeColor } from './utils/browserAppearance';
 import AppShell from './layouts/AppShell.vue';
 import RouteViewFrame from './components/RouteViewFrame.vue';
@@ -16,10 +16,11 @@ import { isAuthPath, withAuthRedirect } from './utils/authRedirect';
 import { animateRouteEnter, cancelRouteMotion } from './utils/motion';
 import { focusRouteHeading, installRouteLinks, routeViewKey } from './utils/routeNavigation';
 import { loadAccessPage, warmRoutePath } from './router';
+import { readPreference, writePreference } from './services/preferences.mjs';
+import { useVisitNotice } from './composables/useVisitNotice';
 import { useAccessTransition } from './composables/useAccessTransition';
 import { isRoom, useRoomEntryTransition } from './composables/useRoomEntryTransition';
 import RoomEntrySplash from './components/RoomEntrySplash.vue';
-import './styles/access-transition.css';
 import { forcedSiteLanguage } from './utils/siteVariant';
 import {
   getPerformanceProfile,
@@ -36,7 +37,6 @@ const routeHistory = createRouteHistory(router);
 const CachedRouteFrame = { ...RouteViewFrame, name: 'CachedRouteFrame' };
 const frameForRoute = viewRoute => shouldCacheRoute(viewRoute) ? CachedRouteFrame : RouteViewFrame;
 const forcedLanguage = forcedSiteLanguage();
-const readPreference = key => { try { return localStorage.getItem(key); } catch (_) { return null; } };
 const lang = ref(forcedLanguage || normalizeLanguage(readPreference('lang')));
 const theme = ref(readPreference('tsukuyomi_theme') === 'dark' ? 'dark' : 'light');
 let stopSeasonTracking;
@@ -60,19 +60,19 @@ const routeLoadingLabel = computed(() => lang.value === 'ja'
 const isAccessRoute = computed(() => route.name === 'access' || route.name === 'accessAlias');
 const { gate: accessGate, phase: entryPhase, failed: entryFailed, skipping: skippingEntry, enter: enterSpace, skip: skipEntry } = useAccessTransition({
   route, router, onEntered: () => {
-    try { sessionStorage.setItem(VISIT_POPUP_PENDING_KEY, '1'); } catch (_) { /* Optional notice. */ }
+    queueNotice();
     // WebKit needs a layout frame after the overlaid entrance releases inert.
     requestAnimationFrame(() => {
       if (route.name === 'hub' && document.activeElement === document.body) {
         focusRouteHeading(document.querySelector('[data-route-name="hub"]'));
       }
     });
-    loadVisitPopup();
+    showNotice();
   }
 });
 const {
   splash: roomSplash, phase: roomEntryPhase, active: roomEntryActive, cinematic: roomEntryCinematic,
-  loaded: roomEntryLoaded, waiting: roomEntryWaiting, roomReady,
+  intro: roomIntro, waiting: roomEntryWaiting, roomReady,
   reveal: revealRoom, retry: retryRoom, leave: leaveRoom, skip: skipRoomEntry
 } = useRoomEntryTransition({ route, router });
 const entryActive = computed(() => entryPhase.value !== 'idle');
@@ -92,15 +92,7 @@ const ROUTE_PROGRESS_DELAY_MS = 96;
 const ROUTE_PROGRESS_SETTLE_MS = 140;
 const VIEW_RECORDED_KEY = 'tsukuyomi_site_view_recorded';
 const STATS_UPDATED_EVENT = 'tsukuyomi:stats-updated';
-const VISIT_POPUP_SEEN_KEY = 'tsukuyomi_visit_popup_seen';
-const VISIT_POPUP_PENDING_KEY = 'tsukuyomi_visit_popup_after_access';
-const visitPopup = ref({
-  visible: false,
-  title: '',
-  content: '',
-  button: '我知道了',
-  signature: ''
-});
+const { notice, queueNotice, showNotice, closeNotice } = useVisitNotice(route, entryActive);
 
 let lastTrustedAuthAt = 0;
 let routeProgressTimer = 0;
@@ -143,7 +135,7 @@ function recordDailyView() {
   if (typeof window === 'undefined') return Promise.resolve(null);
   if (route.path === '/fushi/astrbot/callback') return Promise.resolve(null);
   const marker = dailyViewMarker();
-  if (localStorage.getItem(VIEW_RECORDED_KEY) === marker) return Promise.resolve(null);
+  if (readPreference(VIEW_RECORDED_KEY) === marker) return Promise.resolve(null);
   if (viewRecordRequests.has(marker)) return viewRecordRequests.get(marker);
 
   const request = authFetch('/api/stats/view', {
@@ -155,7 +147,7 @@ function recordDailyView() {
     .then(async (response) => {
       const result = await parseResponse(response);
       if (!response.ok || !result.success) throw new Error(result.message || `HTTP ${response.status}`);
-      localStorage.setItem(VIEW_RECORDED_KEY, marker);
+      writePreference(VIEW_RECORDED_KEY, marker);
       if (result.data && typeof result.data === 'object') {
         setPublicStatsCache(result.data);
         window.dispatchEvent(new CustomEvent(STATS_UPDATED_EVENT, { detail: result.data }));
@@ -194,13 +186,13 @@ async function refreshUser(trustedUser = null) {
 async function setLang(nextLang) {
   const next = forcedLanguage || normalizeLanguage(nextLang);
   try { lang.value = await setInterfaceLanguage(next); } catch (_) { return; }
-  try { if (!forcedLanguage) localStorage.setItem('lang', lang.value); } catch (_) { /* Preferences are optional. */ }
+  if (!forcedLanguage) writePreference('lang', lang.value);
   document.documentElement.lang = documentLanguage(lang.value);
 }
 
 function setTheme(nextTheme) {
   theme.value = nextTheme === 'dark' ? 'dark' : 'light';
-  try { localStorage.setItem('tsukuyomi_theme', theme.value); } catch (_) { /* Keep the in-memory choice. */ }
+  writePreference('tsukuyomi_theme', theme.value);
   document.documentElement.dataset.theme = theme.value;
   syncThemeColor();
 }
@@ -242,7 +234,7 @@ function resolveNavigationPath(path) {
 function go(path) {
   const target = resolveNavigationPath(path);
   if (isAccessRoute.value && path === '/hub') {
-    sessionStorage.setItem(VISIT_POPUP_PENDING_KEY, '1');
+    queueNotice();
   }
   if (target === '/hub' && !isAccessRoute.value) routeHistory.returnTo(target);
   else router.push(target);
@@ -305,36 +297,6 @@ async function logout() {
   router.push('/');
 }
 
-function makePopupSignature(settings) {
-  return encodeURIComponent([
-    settings.visitPopupTitle || '',
-    settings.visitPopupContent || '',
-    settings.visitPopupButton || ''
-  ].join('\n'));
-}
-
-async function loadVisitPopup() {
-  if (entryActive.value || route.name !== 'hub' || sessionStorage.getItem(VISIT_POPUP_PENDING_KEY) !== '1') return;
-  sessionStorage.removeItem(VISIT_POPUP_PENDING_KEY);
-  try {
-    const settings = await loadPublicSettings();
-    const content = String(settings.visitPopupContent || '').trim();
-    const title = String(settings.visitPopupTitle || '').trim();
-    if (settings.visitPopupEnabled !== true || (!title && !content)) return;
-    const signature = makePopupSignature(settings);
-    if (localStorage.getItem(VISIT_POPUP_SEEN_KEY) === signature) return;
-    visitPopup.value = {
-      visible: true,
-      title: title || uiText('月读空间'),
-      content,
-      button: String(settings.visitPopupButton || '').trim() || uiText('我知道了'),
-      signature
-    };
-  } catch (error) {
-    console.warn('Visit popup settings failed:', error);
-  }
-}
-
 async function applyPublicSettings() {
   try {
     const settings = await loadPublicSettings();
@@ -342,11 +304,6 @@ async function applyPublicSettings() {
   } catch (error) {
     console.warn('Public settings failed:', error);
   }
-}
-
-function closeVisitPopup() {
-  localStorage.setItem(VISIT_POPUP_SEEN_KEY, visitPopup.value.signature);
-  visitPopup.value.visible = false;
 }
 
 function handlePageShow(event) {
@@ -395,7 +352,6 @@ router.isReady().then(() => {
   routeHistory.remember(route);
   refreshUser();
 });
-watch(() => route.name, () => loadVisitPopup());
 watch(() => [route.path, user.value?.id], () => { if (route.name) reportSignal(['room','chatroom','login','register'].includes(route.name) ? route.name : ''); }, { flush: 'post', immediate: true });
 const resumeJourney = () => { if (route.name) reportSignal(); };
 let lastInputReport = Date.now();
@@ -451,11 +407,11 @@ onUnmounted(() => {
 <template>
   <div v-if="isAccessRoute || entryActive" ref="accessGate" class="access-gate"
     :data-phase="entryPhase" :inert="entryPhase === 'revealing'">
-    <AccessPage :t="t" :entering="entryActive" :entry-failed="entryFailed"
+    <AccessPage :t="t" :lang="lang" :entering="entryActive" :entry-failed="entryFailed"
       :skipping="skippingEntry" @enter="enterSpace" @skip="skipEntry" @warm="warmRoutePath('/hub')" />
   </div>
-  <RoomEntrySplash v-if="roomEntryActive" ref="roomSplash" :phase="roomEntryPhase" :lang="lang" :t="t"
-    :cinematic="roomEntryCinematic" :loaded="roomEntryLoaded" :waiting="roomEntryWaiting" :can-enter="isRoomRoute"
+  <RoomEntrySplash v-if="roomEntryActive" ref="roomSplash" :phase="roomEntryPhase" :lang="lang"
+    :cinematic="roomEntryCinematic" :intro="roomIntro" :waiting="roomEntryWaiting" :can-enter="isRoomRoute"
     @skip="skipRoomEntry" @retry="retryRoom" @leave="leaveRoom" @continue="revealRoom" />
   <AppShell
     :class="{ 'entry-destination-preparing': entryActive }"
@@ -463,7 +419,7 @@ onUnmounted(() => {
     :aria-hidden="isAccessRoute || entryActive || roomEntryActive ? 'true' : undefined"
     :lang="lang"
     :route-name="route.name"
-    :show-chrome="!isImmersiveRoute"
+    :show-chrome="Boolean(route.name) && !isImmersiveRoute"
     :t="t"
     :theme="theme"
     :user="user"
@@ -521,5 +477,5 @@ onUnmounted(() => {
     :floating="route.name === 'gomoku'" :open-on-mount="guideRequested" @close="guideRequested = false"
     :lang="lang" :route-name="route.name" :reduced="petReduced" :entry-active="entryActive" @go="go" />
 
-  <VisitNotice v-if="visitPopup.visible && route.name === 'hub'" :notice="visitPopup" @close="closeVisitPopup" />
+  <VisitNotice v-if="notice && route.name === 'hub'" :notice="notice" @close="closeNotice" />
 </template>

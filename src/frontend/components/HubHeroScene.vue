@@ -18,7 +18,7 @@ defineProps({ art: String, alt: String, season: String });
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 44%;
+  object-position: 50% 28%;
   pointer-events: none;
 }
 @media (max-width: 860px) {

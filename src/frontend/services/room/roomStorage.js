@@ -12,7 +12,8 @@ export function writeJson(key, value) {
 }
 
 export function readText(key, fallback = '') {
-  return localStorage.getItem(key) ?? fallback;
+  try { return localStorage.getItem(key) ?? fallback; }
+  catch { return fallback; }
 }
 
 export function writeText(key, value) {

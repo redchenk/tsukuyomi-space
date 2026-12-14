@@ -1,6 +1,7 @@
-const storedAssetBase = typeof localStorage !== 'undefined'
-  ? localStorage.getItem('tsukuyomi_public_asset_base_url') || ''
-  : '';
+import { readPreference, writePreference } from '../services/preferences.mjs';
+
+const ASSET_BASE_KEY = 'tsukuyomi_public_asset_base_url';
+const storedAssetBase = readPreference(ASSET_BASE_KEY);
 const rawAssetBase = (import.meta.env.VITE_PUBLIC_ASSET_BASE_URL || storedAssetBase || '').trim();
 let assetBase = rawAssetBase.replace(/\/+$/, '');
 
@@ -19,15 +20,5 @@ export function setPublicAssetBaseUrl(value) {
   if (typeof window !== 'undefined') {
     window.TSUKUYOMI_ASSET_BASE_URL = assetBase;
   }
-  if (typeof localStorage !== 'undefined') {
-    if (assetBase) localStorage.setItem('tsukuyomi_public_asset_base_url', assetBase);
-    else localStorage.removeItem('tsukuyomi_public_asset_base_url');
-  }
-  configureAssetCssVars();
-}
-
-export function configureAssetCssVars() {
-  if (typeof document === 'undefined') return;
-  const root = document.documentElement;
-  root.style.setProperty('--ts-bg-image', `url("${assetUrl('/assets/images/tsukuyomi-bg.webp')}")`);
+  writePreference(ASSET_BASE_KEY, assetBase || undefined);
 }

@@ -1,11 +1,11 @@
 <script setup>
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
-import { useEventListener, useIntervalFn, useMediaQuery, useWindowScroll } from '@vueuse/core';
+import { useEventListener, useIntervalFn, useMediaQuery, useWindowScroll, watchDebounced } from '@vueuse/core';
 import { computed, defineAsyncComponent, nextTick, onUnmounted, ref, watch } from 'vue';
 import { authFetch, authHeaders, noStoreUrl, parseResponse } from '../api/client';
 import { NOTIFICATION_BADGE_EVENT, inboxVisitKey, lastInboxVisit, normalizeNotificationCount, publishNotificationBadge } from '../services/notificationBadge';
-import { navigationCopy } from '../services/siteNavigation';
+import { editorialLinks, navigationCopy } from '../services/siteNavigation';
 import { warmRoutePath } from '../router';
 import { useMobileKeyboard } from '../composables/useMobileKeyboard';
 import PaymentCenterLink from '../components/PaymentCenterLink.vue';
@@ -13,7 +13,7 @@ import TsIcon from '../components/TsIcon.vue';
 import NotificationIcon from '../components/NotificationIcon.vue';
 import ThemeLens from '../components/ThemeLens.vue';
 import BeianLink from '../components/BeianLink.vue';
-import yachiyoAvatar from '../assets/entry/yachiyo-welcome.webp';
+import yachiyoAvatar from '../assets/entry/yachiyo-welcome.webp?dock-avatar';
 import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
 const SiteNavigationSheet = defineAsyncComponent(() => import('../components/SiteNavigationSheet.vue'));
 const SiteSearch = defineAsyncComponent(() => import('../components/SiteSearch.vue'));
@@ -33,6 +33,7 @@ const overlay = ref(null);
 const searchOpen = computed(() => overlay.value === 'search');
 const navOpen = computed(() => overlay.value === 'account' || overlay.value === 'explore');
 const menuMode = computed(() => overlay.value === 'account' ? 'account' : 'explore');
+const dockLayout = useMediaQuery('(max-width: 1080px)');
 const compactFooter = useMediaQuery('(max-width: 600px)');
 const { y: scrollY } = useWindowScroll();
 const scrolled = computed(() => scrollY.value > 24);
@@ -53,12 +54,9 @@ const readingPage = computed(() => ['article', 'articleDetail'].includes(props.r
 const navItems = computed(() => [
   { path: '/hub', key: 'hub', label: tr('首页', 'Home', 'ホーム'), icon: 'home', active: props.routeName === 'hub', spa: true },
   { path: '/room', key: 'room', label: props.t.room, dockLabel: tr('八千代', 'Yachiyo'), icon: 'moon', active: isRoom.value || props.routeName === 'roomSettings', spa: true },
-  { path: '/plaza', key: 'plaza', label: tr('广场', 'Plaza', '広場'), icon: 'plaza', active: props.routeName === 'plaza', spa: true },
-  { path: '/stage', key: 'stage', label: tr('阅读', 'Read', '読む'), icon: 'book', active: props.routeName === 'stage' || ['article', 'articleDetail', 'editor'].includes(props.routeName), spa: true },
+  ...editorialLinks(props.lang, props.t, props.routeName),
   { path: '/chatroom', key: 'chatroom', label: tr('月读聊天室', 'Moon Chat', '月読チャット'), dockLabel: tr('聊天室', 'Chat', 'チャット'), icon: 'message', active: props.routeName === 'chatroom', spa: true },
   { path: '/drift', key: 'drift', label: props.lang === 'en' ? 'Starlit Letters' : props.lang === 'ja' ? '星の海からの手紙' : '星海来信', icon: 'moonStar', active: props.routeName === 'drift', spa: true },
-  { path: '/wiki', key: 'wiki', label: props.t.wiki, icon: 'crown', active: ['wiki', 'wikiCharacter', 'wikiTerm'].includes(props.routeName), spa: true },
-  { path: '/gallery', key: 'gallery', label: props.t.gallery, icon: 'image', active: props.routeName === 'gallery' || props.routeName === 'galleryManage', spa: true },
   { path: '/pixel', key: 'pixel', label: props.t.arena, icon: 'palette', active: props.routeName === 'pixel', spa: true },
   { path: '/game', key: 'game', label: tr('游戏', 'Play', 'ゲーム'), icon: 'gamepad', active: ['game', 'gomoku', 'kaguyaRun'].includes(props.routeName), spa: true },
   ...(props.isAuthed ? [{ path: '/growth', key: 'growth', label: growthLabel.value, icon: 'sparkles', active: props.routeName === 'growth', spa: true }] : []),
@@ -72,6 +70,7 @@ const navItems = computed(() => [
 ]);
 
 
+const onHero = computed(() => props.routeName === 'hub' && !scrolled.value);
 const desktopItems = computed(() => ['chatroom', 'stage', 'gallery', 'plaza', 'wiki', 'game', 'download'].map(key => navItems.value.find(item => item.key === key)));
 const dockItems = computed(() => ['hub', 'stage', 'chatroom', 'room', 'plaza'].map(key => navItems.value.find(item => item.key === key)));
 const dockIndex = computed(() => {
@@ -128,6 +127,9 @@ watch(scrollY, y => {
     lastScrollY = y;
   }
 });
+// An anchor or keyboard focus can scroll down without a reverse gesture.
+// Always return the dock once reading settles, including after programmatic scroll.
+watchDebounced(scrollY, () => { dockHidden.value = false; }, { debounce: 650 });
 watch(() => props.routeName, () => {
   dockHidden.value = false;
   lastScrollY = 0;
@@ -202,7 +204,7 @@ onUnmounted(() => unreadRequest?.abort());
 <template>
   <div class="app-shell" :class="{ 'content-shell': showChrome, 'site-background-shell': showChrome || ['login', 'register'].includes(routeName), 'room-shell': isRoom, 'chatroom-shell': routeName === 'chatroom', 'pixel-shell': routeName === 'pixel', 'drift-scene-shell': routeName === 'drift', 'hub-shell': routeName === 'hub', 'is-keyboard-open': keyboardOpen, 'has-mini-player': miniPlayer, 'reading-shell': readingPage }" :style="viewportStyle">
     <TsButtonLink v-if="showChrome" class="ts-skip-link" data-native-navigation href="#site-content">{{ tr('跳至主要内容', 'Skip to main content', 'メインコンテンツへ移動') }}</TsButtonLink>
-    <header v-if="showChrome" class="site-header" :class="{ 'on-hero': routeName === 'hub' && !scrolled }">
+    <header v-if="showChrome" class="site-header" :class="{ 'on-hero': onHero }">
       <a href="/hub" class="site-brand" @click="navigate($event, { path: '/hub' })"><img :src="brandLogo" alt="" width="32" height="32"><span>{{ lang === 'en' ? 'Tsukuyomi' : t.brand }}</span></a>
       <nav class="desktop-nav" :aria-label="t.navigation">
         <a v-for="item in desktopItems" :key="item.key" :href="item.path" :aria-current="item.active ? 'page' : undefined" @pointerenter="warmRoutePath(item.path)" @click="navigate($event, item)">
@@ -213,7 +215,9 @@ onUnmounted(() => unreadRequest?.abort());
           :aria-controls="navOpen && menuMode === 'explore' ? 'site-navigation' : undefined" @click="openNavigation('explore', $event)">{{ tr('更多', 'More', 'もっと') }}<TsIcon name="chevronDown" :size="13" /></button>
       </nav>
       <div class="header-actions">
-        <PaymentCenterLink :lang="lang" />
+        <div :data-ui-tone="onHero ? 'inverse' : undefined">
+          <PaymentCenterLink :lang="lang" :variant="onHero ? 'secondary' : 'ghost'" />
+        </div>
         <a class="site-tool-button header-download" href="/download" :aria-label="copy.download" :title="copy.download" :aria-current="routeName === 'download' ? 'page' : undefined" @pointerenter="warmRoutePath('/download')" @click="navigate($event, { path: '/download' })"><TsIcon name="download" :size="19" /></a>
         <button data-ui-part="navigation" class="header-search" aria-haspopup="dialog" :aria-controls="searchOpen ? 'site-search' : undefined" :aria-expanded="searchOpen" :aria-label="copy.search" @click="openSearch"><TsIcon name="search" :size="19" /><span>{{ tr('搜索', 'Search', '検索') }}</span><kbd>⌘ K</kbd></button>
         <TsButton variant="icon" v-if="music" class="site-tool-button header-music" :class="{ active: music.playing.value }" :aria-label="tr('站内音乐', 'Music')" :aria-expanded="music.drawer.open" @click="music.toggleShell"><TsIcon name="audioLines" :size="19" /></TsButton>
@@ -286,7 +290,7 @@ onUnmounted(() => unreadRequest?.abort());
     </div>
     <nav v-if="showChrome && !keyboardOpen && !readingPage" class="mobile-dock" :class="{ 'is-hidden': dockHidden }" :style="{ '--dock-index': dockIndex, '--dock-count': dockItems.length + 1 }" :aria-label="t.mobilePrimaryNavigation">
       <span class="dock-indicator" aria-hidden="true"></span>
-      <a v-for="item in dockItems" :key="item.key" :href="item.path" :class="{ 'dock-room': item.key === 'room' }" :aria-current="item.active ? 'page' : undefined" @click="navigate($event, item)"><span class="dock-icon"><img v-if="item.key === 'room'" class="dock-avatar" :src="yachiyoAvatar" alt="" width="28" height="28"><TsIcon v-else :name="item.icon" :size="22" /></span><span class="dock-label">{{ item.dockLabel || item.label }}</span></a>
+      <a v-for="item in dockItems" :key="item.key" :href="item.path" :class="{ 'dock-room': item.key === 'room' }" :aria-current="item.active ? 'page' : undefined" @click="navigate($event, item)"><span class="dock-icon"><img v-if="dockLayout && item.key === 'room'" class="dock-avatar" :src="yachiyoAvatar" alt="" width="28" height="28"><TsIcon v-else :name="item.icon" :size="22" /></span><span class="dock-label">{{ item.dockLabel || item.label }}</span></a>
       <button data-ui-part="navigation" :aria-expanded="navOpen && menuMode === 'explore'" aria-haspopup="dialog"
           :aria-controls="navOpen && menuMode === 'explore' ? 'site-navigation' : undefined" @click="openNavigation('explore', $event)"><span class="dock-icon"><TsIcon name="compass" :size="22" /></span><span class="dock-label">{{ copy.explore }}</span></button>
     </nav>

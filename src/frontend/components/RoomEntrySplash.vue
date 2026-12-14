@@ -1,28 +1,33 @@
 <script setup>
 import TsButton from './TsButton.vue';
 import { computed } from 'vue';
-import MoonlightEntry from './MoonlightEntry.vue';
+import { FocusScope } from 'reka-ui';
 
 const props = defineProps({
-  phase: String, lang: String, t: Object, cinematic: Boolean, loaded: Boolean, waiting: Boolean, canEnter: Boolean
+  phase: String, lang: String, intro: Object, cinematic: Boolean, waiting: Boolean, canEnter: Boolean
 });
 defineEmits(['skip', 'retry', 'leave', 'continue']);
 
-const copy = computed(() => ({
-  en: ['Private Room', 'Preparing your room…', 'This is taking a little longer…', 'The room could not finish loading.', 'Reload', 'Back to Hub', 'Enter room'],
-  ja: ['プライベートルーム', 'お部屋を準備しています…', '読み込みに時間がかかっています…', '読み込みを完了できませんでした。', '再読み込み', 'ハブへ戻る', '部屋に入る'],
-  zh: ['私人居所', '正在为你准备房间…', '加载需要一点时间，请稍候…', '房间暂未完成加载，可重新尝试。', '重新加载', '返回大厅', '先进入房间']
-}[props.lang] || ['私人居所', '正在为你准备房间…', '加载需要一点时间，请稍候…', '房间暂未完成加载，可重新尝试。', '重新加载', '返回大厅', '先进入房间']));
-const introCopy = computed(() => ({ ...props.t, title: copy.value[0], subtitle: copy.value[1] }));
+const labels = {
+  en: ['Private Room', 'Preparing your room…', 'This is taking a little longer…', 'The room could not finish loading.', 'Reload', 'Back to Hub', 'Enter room', 'The Moonlight Door', 'Skip intro'],
+  ja: ['プライベートルーム', 'お部屋を準備しています…', '読み込みに時間がかかっています…', '読み込みを完了できませんでした。', '再読み込み', 'ハブへ戻る', '部屋に入る', '月明かりの扉', 'スキップ'],
+  zh: ['私人居所', '正在为你准备房间…', '加载需要一点时间，请稍候…', '房间暂未完成加载，可重新尝试。', '重新加载', '返回大厅', '先进入房间', '月光之门', '跳过开场']
+};
+const copy = computed(() => labels[props.lang] || labels.zh);
 </script>
 
 <template>
   <div id="loadingOverlay" class="boot-splash room-entry-splash" role="region" :data-phase="phase"
     :inert="phase === 'revealing'" :aria-busy="phase === 'loading'" :aria-label="copy[0]">
-    <MoonlightEntry v-if="cinematic" :t="introCopy" :lang="lang" :progress="loaded ? 100 : 0"
-      @skip="$emit('skip')" @keydown.esc.stop.prevent="$emit('skip')" />
-    <p v-if="waiting" class="moon-entry-loading" role="status">{{ copy[1] }}</p>
-    <div v-if="!cinematic" class="boot-splash-content">
+    <FocusScope v-if="cinematic" as-child loop @unmount-auto-focus.prevent>
+      <div class="moonlight-entry" role="dialog" aria-modal="true" :aria-label="copy[7]" data-ui-tone="inverse"
+        @keydown.esc.stop.prevent="$emit('skip')">
+        <component v-if="intro" :is="intro" :lang="lang" :title="copy[0]" :subtitle="copy[1]" />
+        <p v-if="!intro || waiting" :class="intro ? 'moon-entry-loading' : 'room-entry-detail'" role="status">{{ copy[1] }}</p>
+        <TsButton variant="secondary" class="moon-entry-skip" @click="$emit('skip')">{{ copy[8] }}</TsButton>
+      </div>
+    </FocusScope>
+    <div v-else class="boot-splash-content">
       <div class="boot-splash-seal" aria-hidden="true"><img src="/assets/sakura/sakura-moon-logo.webp" width="96" height="96" alt="" data-image-bloom="off"></div>
       <p class="boot-splash-name">{{ copy[0] }}</p>
       <p class="boot-splash-caption">TSUKUYOMI SPACE</p>

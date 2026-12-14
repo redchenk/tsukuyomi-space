@@ -5,7 +5,8 @@ import {
   normalizeLive2DIntent
 } from './live2dControl';
 import { compileBehaviorIntent } from './live2dBehaviorController';
-import { isOllamaApi, normalizeOllamaUrl, isOllamaNativeApi, fetchWithLocalOllamaGuidance, normalizeLocalOllamaBaseUrl } from './localOllamaTransport';
+import { isOllamaApi, isOllamaNativeApi, fetchWithLocalOllamaGuidance } from './localOllamaTransport.js';
+import { normalizeOpenAIUrl, isOpenAIResponsesApi, isKimiChatTarget, bearerHeaders, pickReply } from './modelEndpoints.mjs';
 import llmRuntime from '../../../../shared/model-runtime.cjs';
 import { readJson, writeJson } from './roomStorage';
 import { apiFetch } from '../../api/client';
@@ -63,26 +64,6 @@ const SENTENCE_ACTIONS_BY_EMOTION = {
   fire: [{ type: 'lean_in', duration: 1.15 }, { type: 'emphasis', duration: 0.95, delay: 0.12 }, { type: 'bounce', duration: 0.95, delay: 0.28 }],
   neutral: [{ type: 'look_at_chat', duration: 0.95 }, { type: 'breathe', duration: 1.35, delay: 0.1 }]
 };
-
-function pickReply(data) {
-  if (data?.output_text) return String(data.output_text || '').trim();
-  if (Array.isArray(data?.output)) {
-    return data.output
-      .flatMap((item) => (Array.isArray(item?.content) ? item.content : []))
-      .filter((block) => block?.type === 'output_text' || block?.type === 'text')
-      .map((block) => block.text || '')
-      .join('\n')
-      .trim();
-  }
-  if (Array.isArray(data?.content)) {
-    return data.content
-      .filter((block) => block?.type === 'text')
-      .map((block) => block.text || '')
-      .join('\n')
-      .trim();
-  }
-  return data?.choices?.[0]?.message?.content || data?.choices?.[0]?.text || data?.message?.content || data?.response || data?.reply || '';
-}
 
 function extractJsonObject(text) {
   const value = String(text || '').trim();
@@ -540,44 +521,6 @@ function parsePayload(rawText) {
   }
 }
 
-function normalizeOpenAIUrl(apiUrl = '') {
-  const url = normalizeLocalOllamaBaseUrl(apiUrl);
-  if (isOllamaApi(url)) return normalizeOllamaUrl(url);
-  if (/(api\.openai\.com|api\.x\.ai)\/v1\/?$/i.test(url)) return `${url.replace(/\/$/, '')}/responses`;
-  if (/(xiaomimimo\.com|token-plan-cn\.xiaomimimo\.com)\/v1\/?$/i.test(url)) return `${url.replace(/\/$/, '')}/chat/completions`;
-  return url;
-}
-
-function isOpenAIResponsesApi(apiUrl = '') {
-  return /(api\.openai\.com|api\.x\.ai)\/v1\/responses\/?$/i.test(String(apiUrl || '').replace(/\/$/, ''));
-}
-
-function isOpenRouterApi(apiUrl = '') {
-  return /openrouter\.ai\/api\/v1\/chat\/completions\/?$/i.test(String(apiUrl || '').replace(/\/$/, ''));
-}
-
-function isKimiChatTarget(apiUrl = '', modelName = '') {
-  return /api\.moonshot\.cn|moonshot|kimi/i.test(`${apiUrl || ''} ${modelName || ''}`);
-}
-
-function openRouterHeaders(apiUrl = '') {
-  if (!isOpenRouterApi(apiUrl)) return {};
-  return {
-    'HTTP-Referer': window.location.origin,
-    'X-OpenRouter-Title': 'Tsukuyomi Space'
-  };
-}
-
-function chatRequestHeaders(apiUrl = '', apiKey = '') {
-  const normalized = normalizeOpenAIUrl(apiUrl);
-  if (isOllamaApi(normalized)) return { 'Content-Type': 'application/json' };
-  return {
-    'Content-Type': 'application/json',
-    ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-    ...openRouterHeaders(normalized)
-  };
-}
-
 function buildBaseDirectRequestBody(settings, systemPrompt, history, message) {
   const apiUrl = normalizeOpenAIUrl(settings.apiUrl || '');
   const model = isOllamaApi(apiUrl) ? (settings.model || 'qwen2.5:7b') : (settings.model || 'gpt-4o-mini');
@@ -791,7 +734,7 @@ export async function requestLive2DControl(message) {
   } else {
     const response = await fetchWithLocalOllamaGuidance(apiUrl, {
       method: 'POST',
-      headers: chatRequestHeaders(apiUrl, settings.apiKey),
+      headers: bearerHeaders(apiUrl, settings.apiKey),
       body: JSON.stringify(buildDirectRequestBody({ ...settings, apiUrl }, systemPrompt, history, message))
     });
     if (!response.ok) throw new Error(`LLM ${response.status}`);
@@ -863,7 +806,7 @@ export async function requestLive2DControlStream(message, handlers = {}) {
   } else {
     const response = await fetchWithLocalOllamaGuidance(apiUrl, {
       method: 'POST',
-      headers: chatRequestHeaders(apiUrl, settings.apiKey),
+      headers: bearerHeaders(apiUrl, settings.apiKey),
       body: JSON.stringify(buildStreamingDirectRequestBody({ ...settings, apiUrl }, systemPrompt, history, message))
     });
     if (!response.ok) throw new Error(`LLM ${response.status}`);

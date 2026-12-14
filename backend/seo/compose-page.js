@@ -1,15 +1,16 @@
 const { parseDocument, DomUtils } = require('htmlparser2');
 const { safeJsonForHtml } = require('../services/html-sanitizer');
 
-// Render the actual reading view while the application starts. Keep embedded
-// players inert until Vue takes over, including third-party frames on slow links.
+// Keep public text and links readable during boot. With scripting enabled
+// the HTML preload scanner must not fetch a second set of full-size images
+// or players before the application has chosen the appropriate rendition.
 function readingView(body) {
-    if (!/<(?:iframe|video|audio)\b/i.test(body)) return body;
+    if (!/<(?:img|picture|iframe|video|audio)\b/i.test(body)) return body;
     const tree = parseDocument(body, { withStartIndices: true, withEndIndices: true });
-    const players = DomUtils.findAll(node => ['iframe', 'video', 'audio'].includes(node.name), tree.children);
+    const media = DomUtils.findAll(node => ['img', 'picture', 'iframe', 'video', 'audio'].includes(node.name), tree.children);
     let offset = 0;
     const parts = [];
-    for (const player of players) {
+    for (const player of media) {
         if (player.startIndex < offset || player.endIndex == null) continue;
         parts.push(body.slice(offset, player.startIndex), '<noscript>', body.slice(player.startIndex, player.endIndex + 1), '</noscript>');
         offset = player.endIndex + 1;
@@ -30,7 +31,7 @@ function composePage(indexHtml, renderedHtml) {
         .replace(/<link\b[^>]*rel="(?:canonical|alternate)"[^>]*>/gi, '')
         .replace(/<script\b[^>]*type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/gi, '');
     // Fallback styles are scoped and cannot affect the interactive site.
-    const styles = '<style>[data-seo-fallback]{max-width:1100px;margin:32px auto;padding:24px;line-height:1.8;color:var(--text-main,#30334d);background:var(--card-bg,#fff);border:1px solid var(--border-color,#e3dff1);border-radius:24px;font-family:system-ui,sans-serif}[data-seo-fallback] img{max-width:100%;height:auto}[data-seo-fallback] .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}[data-seo-fallback] a{color:var(--primary,#7457ad)}[data-seo-fallback] .card{padding:16px;border:1px solid var(--border-color,#e3dff1);border-radius:20px}[data-seo-fallback] .actions{display:flex;gap:16px;flex-wrap:wrap}</style>';
+    const styles = '<style>[data-seo-fallback]{max-width:1100px;margin:0 auto;padding:clamp(16px,4vw,48px) 24px;line-height:1.8;color:var(--text-main,#30334d);background:var(--card-bg,#fff);border:1px solid var(--border-color,#e3dff1);border-radius:24px;font-family:system-ui,sans-serif}[data-seo-fallback] img{max-width:100%;height:auto}[data-seo-fallback] .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}[data-seo-fallback] a{color:var(--primary,#7457ad)}[data-seo-fallback] .card{padding:16px;border:1px solid var(--border-color,#e3dff1);border-radius:20px}[data-seo-fallback] .actions{display:flex;gap:16px;flex-wrap:wrap}</style>';
     return stripped.replace('</head>', () => `${metadata}\n${styles}</head>`)
         .replace(/<div\s+id=["']app["']\s*>\s*<\/div>/i, () => `<div id="app"><div data-seo-fallback>${readingView(body)}</div></div>`);
 }

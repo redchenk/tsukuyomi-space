@@ -8,7 +8,6 @@ components/terminal/PaymentManager.vue | .product-list button | color:inherit
 components/terminal/PaymentManager.vue | .product-list button | padding:.65rem .85rem
 components/terminal/PaymentManager.vue | .product-list button[aria-pressed="true"] | background:var(--ts-surface-soft)
 pages/AttachmentsPage.vue | .attachments-pending-row button | white-space:nowrap
-pages/RoomSettingsPage.vue | .settings-first-use>button | min-height:44px
 styles/room-chat.css | .room-shell .room-conversation-layout .room-chat-panel .chat-input-row .panel-btn | background:transparent
 styles/room-chat.css | .room-shell .room-conversation-layout .room-chat-panel .chat-input-row .panel-btn | border-radius:50%
 styles/room-chat.css | .room-shell .room-conversation-layout .room-chat-panel .chat-input-row .panel-btn | border:0
@@ -125,11 +124,6 @@ styles/routes/room.css | .room-desktop-tabs :is(button,a) | font-size:12px
 styles/routes/room.css | .room-desktop-tabs :is(button,a) | min-height:40px
 styles/routes/room.css | .room-desktop-tabs :is(button,a) | padding:8px
 styles/routes/room.css | .room-desktop-tabs :is(button,a) | white-space:nowrap
-styles/routes/stage.css | .journal-tabs button | color:var(--muted)
-styles/routes/stage.css | .journal-tabs button | font-size:14px
-styles/routes/stage.css | .journal-tabs button | min-height:56px
-styles/routes/stage.css | .journal-tabs button | padding:12px 0
-styles/routes/stage.css | .journal-tabs button | white-space:nowrap
 styles/routes/user-center.css | .uc-mobile-more :is(a, button) | background:transparent
 styles/routes/user-center.css | .uc-mobile-more :is(a, button) | border-radius:var(--ts-radius-button, 999px)
 styles/routes/user-center.css | .uc-mobile-more :is(a, button) | border:0

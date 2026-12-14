@@ -89,9 +89,15 @@ onUnmounted(() => { disposed = true; window.clearTimeout(timer); });
   <main data-ui-layout="content" class="page payments-page">
     <TsPageHeader class="payments-heading" :title="$ui('支付中心')" :description="$ui('充值、订单与聊天用量，在这里一起查看。')" />
     <p v-if="error" class="form-message error" role="alert">{{ error }}</p>
-    <p v-if="loading" role="status">正在读取支付中心…</p>
+    <div v-if="loading" class="panel payment-access ui-panel" role="status">
+      <p>正在读取支付中心…</p>
+    </div>
     <template v-else>
-      <section v-if="!authed" class="panel payments-notice ui-panel"><h2>登录后查看支付中心</h2><p>充值、余额和用量均关联到你的月读空间账号。</p><TsButtonLink variant="primary" class="primary-btn" to="/login?redirect=/payments">登录</TsButtonLink></section>
+      <section v-if="!authed" class="panel payment-access payments-notice ui-panel">
+        <h2>登录后查看支付中心</h2>
+        <p>充值、余额和用量均关联到你的月读空间账号。</p>
+        <TsButtonLink variant="primary" class="primary-btn" to="/login?redirect=/payments">登录</TsButtonLink>
+      </section>
       <template v-else>
         <nav class="payment-section-nav" aria-label="支付中心导航"><TsButtonLink variant="choice" href="#topup">充值</TsButtonLink><TsButtonLink variant="choice" href="#orders">我的订单</TsButtonLink><TsButtonLink variant="choice" href="#models">直供模型</TsButtonLink><TsButtonLink variant="choice" href="#usage">用量账单</TsButtonLink></nav>
         <section v-if="wallet" class="panel payment-wallet ui-panel" aria-label="网站统一余额">

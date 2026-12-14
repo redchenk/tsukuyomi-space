@@ -65,6 +65,7 @@
 
 // A small independent entry point paints before the Vue/router bundle is ready.
 const splash = document.getElementById('boot-splash');
+const brandEntry = /^\/(?:access\/?)?$/.test(window.location.pathname);
 const chatroomBoot = /^\/chatroom\/?$/.test(window.location.pathname);
 if (chatroomBoot) {
   // Fetch the first snapshot while Vue and the route are downloading. Only the
@@ -91,7 +92,7 @@ if (chatroomBoot) {
 }
 // Count the readable brand moment from a painted frame, not script execution.
 // Cached assets or a busy startup must not consume it before the user sees it.
-const paintedAt = new Promise(resolve => {
+const paintedAt = brandEntry && new Promise(resolve => {
   requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now())));
 });
 let dismissed = false;
@@ -115,8 +116,9 @@ function completeBootSplash(event) {
   if (dismissed) return;
   dismissed = true;
   window.clearTimeout(watchdog);
-  if (chatroomBoot || event?.detail?.handoff) {
-    // The matching chat or Room surface is already painted underneath.
+  if (!brandEntry || event?.detail?.handoff) {
+    // Direct links already have a rendered route (or Room's own splash).
+    // Reserve the timed brand moment for the immersive front door.
     removeBootCover();
     document.getElementById('app')?.removeAttribute('inert');
     return;

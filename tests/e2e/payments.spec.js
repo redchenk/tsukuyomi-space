@@ -32,6 +32,30 @@ test('visitors can find payments in the header and return after sign-in', async 
   await expect(page).toHaveURL(/\/login\?redirect=\/payments$/);
 });
 
+test('a delayed payment catalogue reserves the visitor notice before identity settles', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/payments/catalog*', async route => {
+    await pending;
+    await route.fulfill(json({ enabled: false, products: [] }));
+  });
+  const footer = page.locator('.site-footer');
+  let initial;
+  try {
+    await page.goto('/payments', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.payment-access[role=status]')).toBeVisible();
+    await expect(page.locator('.payments-notice a')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    initial = (await footer.boundingBox()).y;
+  } finally {
+    release();
+  }
+  await expect(page.locator('.payments-notice a[href="/login?redirect=/payments"]')).toBeVisible();
+  expect(Math.abs((await footer.boundingBox()).y - initial)).toBeLessThan(1);
+});
+
 for (const width of [1280, 390]) {
   test(`payment return remains pending until verified and checkout uses server order at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

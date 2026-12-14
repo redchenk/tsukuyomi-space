@@ -2,10 +2,10 @@ const SOURCE_PREFIX = 'roomMemorySource:';
 
 // Choices belong to one account in this browser. Guest records are never
 // silently shared with another account, and choosing cloud never deletes them.
-export function readMemorySource(accountId, storage = localStorage) {
+export function readMemorySource(accountId, storage) {
   if (!accountId) return { mode: 'local', fingerprint: '' };
   try {
-    const value = JSON.parse(storage.getItem(`${SOURCE_PREFIX}${accountId}`) || 'null');
+    const value = JSON.parse((storage ?? localStorage).getItem(`${SOURCE_PREFIX}${accountId}`) || 'null');
     return { mode: value?.mode === 'local' ? 'local' : 'cloud', fingerprint: String(value?.fingerprint || '') };
   } catch (_) { return { mode: 'cloud', fingerprint: '' }; }
 }

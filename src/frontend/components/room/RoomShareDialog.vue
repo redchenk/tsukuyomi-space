@@ -2,7 +2,10 @@
 import TsButton from '../TsButton.vue';
 import { FocusScope } from 'reka-ui';
 import { useModalDialog } from '../../composables/useModalDialog';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
+import TsField from '../TsField.vue';
+import { uiText } from '../../i18n/runtime';
+import { publicScene } from '../../services/room/shareScene.mjs';
 import { apiUrl, authFetch, authHeaders, parseResponse } from '../../api/client';
 import { uploadJson } from '../../api/upload-json.mjs';
 import { useUploadProgress } from '../../composables/useUploadProgress';
@@ -28,51 +31,66 @@ const error = ref('');
 const share = ref(null);
 const shareUpload = useUploadProgress();
 const modal = useModalDialog(() => props.open);
-let renderedTitle = '';
+const available = shallowRef({});
+const locationScope = ref('hidden');
+const scene = computed(() => publicScene(available.value, locationScope.value));
+const place = computed(() => scene.value.address || scene.value.city);
+const draft = computed(() => ({
+  title: title.value.trim(), scene: scene.value,
+  userMessage: props.turn?.userMessage, assistantMessage: props.turn?.assistantMessage
+}));
+let rendered, revision = 0;
 
 const shareUrl = computed(() => share.value?.path ? new URL(share.value.path, location.origin).href : '');
 const shareImageUrl = computed(() => share.value?.ogImageUrl ? new URL(share.value.ogImageUrl, location.origin).href : previewUrl.value);
 const downloadName = computed(() => `tsukuyomi-room-${props.turn?.turnId || 'memory'}.jpg`);
 
 function defaultTitle() {
-  const city = String(props.scene?.city || '').trim();
-  return city ? `${city} · 与八千代的一次对话` : '与八千代的一次对话';
+  const city = scene.value.city;
+  return city ? uiText('{0} · 与八千代的一次对话', [city]) : uiText('与八千代的一次对话');
+}
+
+function selectLocation(event) {
+  const automatic = title.value.trim() === defaultTitle();
+  locationScope.value = event.currentTarget.value;
+  if (automatic) title.value = defaultTitle();
+  refreshPreview();
 }
 
 async function refreshPreview() {
   if (!props.turn) return;
+  const version = ++revision;
+  const input = draft.value;
   generatingPreview.value = true;
+  previewUrl.value = '';
   error.value = '';
   try {
-    previewUrl.value = await renderRoomShareCard({
-      title: title.value,
-      userMessage: props.turn.userMessage,
-      assistantMessage: props.turn.assistantMessage,
-      scene: props.scene
-    });
-    renderedTitle = title.value;
+    const image = await renderRoomShareCard(input);
+    if (version !== revision) return;
+    rendered = input;
+    previewUrl.value = image;
   } catch (err) {
-    error.value = err.message || '无法生成分享卡';
+    if (version === revision) error.value = err.message || '无法生成分享卡';
   } finally {
-    generatingPreview.value = false;
+    if (version === revision) generatingPreview.value = false;
   }
 }
 
 async function publishShare() {
-  if (!props.turn?.turnId || publishing.value) return;
+  if (!props.turn?.turnId || publishing.value || !draft.value.title || generatingPreview.value) return;
   publishing.value = true;
   error.value = '';
   let uploadedAssetId = '';
   try {
-    if (!previewUrl.value || renderedTitle !== title.value) await refreshPreview();
-    if (!previewUrl.value) throw new Error('分享卡尚未生成');
+    if (!previewUrl.value || rendered !== draft.value) await refreshPreview();
+    if (!previewUrl.value || rendered !== draft.value) throw new Error('分享卡尚未生成');
 
     shareUpload.start({ name: downloadName.value });
     const assetResponse = await uploadJson(apiUrl, '/api/assets', {
         dataUrl: previewUrl.value,
         fileName: `${downloadName.value}`,
         mimeType: 'image/jpeg',
-        alt: title.value,
+        alt: rendered.title,
         storage: 'auto',
         collection: 'share-card'
       }, { headers: authHeaders(), onProgress: shareUpload.update });
@@ -86,9 +104,9 @@ async function publishShare() {
       headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         turnId: props.turn.turnId,
-        title: title.value,
+        title: rendered.title,
         ogImageAssetId: uploadedAssetId,
-        scene: props.scene
+        scene: rendered.scene
       })
     });
     const result = await parseResponse(response);
@@ -127,24 +145,22 @@ async function revokeShare() {
   }
 }
 
-watch(() => props.open, async (open) => {
-  if (!open || !props.turn) return;
-  const sameTurn = share.value?.turnId === props.turn.turnId;
-  if (!sameTurn) {
-    shareUpload.clear();
-    share.value = null;
-    previewUrl.value = '';
-    title.value = defaultTitle();
-    await refreshPreview();
-  }
-
-});
+watch(() => props.open, open => {
+  if (!open || !props.turn || publishing.value || share.value) return;
+  shareUpload.clear();
+  // Freeze the preview's scene. A weather refresh during upload must not
+  // silently add a city or address the author did not see.
+  available.value = publicScene(props.scene, 'address');
+  locationScope.value = available.value.city ? 'city' : 'hidden';
+  title.value = defaultTitle();
+  refreshPreview();
+}, { immediate: true });
 </script>
 
 <template>
   <Teleport to="body">
     <FocusScope as-child loop v-if="open" @mount-auto-focus.prevent @unmount-auto-focus.prevent>
-      <dialog ref="modal" class="room-share-overlay ts-modal-overlay" aria-labelledby="room-share-title" @cancel.prevent="emit('close')" @click.self="emit('close')">
+      <dialog ref="modal" data-menu-surface class="room-share-overlay ts-modal-overlay" aria-labelledby="room-share-title" @cancel.prevent="emit('close')" @click.self="emit('close')">
         <section class="room-share-dialog" data-material="popover" aria-labelledby="room-share-title" :aria-busy="generatingPreview || publishing">
           <header>
             <div>
@@ -156,10 +172,22 @@ watch(() => props.open, async (open) => {
             </TsButton>
           </header>
 
-          <label class="room-share-title-field">
-            <span>标题</span>
-            <input v-model.trim="title" maxlength="80" type="text" :disabled="publishing">
-          </label>
+          <TsField v-model="title" label="标题" maxlength="80" :disabled="publishing || Boolean(share)" />
+          <div v-if="!share && (available.city || available.address)" class="ui-field-group">
+            <label for="room-share-scope">分享地点</label>
+            <select id="room-share-scope" class="ui-field" :value="locationScope" :disabled="publishing"
+              aria-describedby="room-share-place room-share-audience" @change="selectLocation">
+              <option value="hidden">隐藏地点</option>
+              <option v-if="available.city" value="city">只显示城市</option>
+              <option v-if="available.address" value="address">显示详细地点</option>
+            </select>
+            <small id="room-share-place" class="form-hint" role="status">
+              {{ place ? $ui('将显示 {0}', [place]) : $ui('卡片和场景均隐藏地点。') }}
+            </small>
+          </div>
+          <p v-if="!share" id="room-share-audience" class="room-share-audience">
+            公开链接包含本轮问答和场景。分享前请检查标题与对话中的个人信息。
+          </p>
 
           <div class="room-share-preview" :aria-busy="generatingPreview">
             <StatusLoader v-if="generatingPreview" compact label="正在生成分享卡" />
@@ -179,12 +207,12 @@ watch(() => props.open, async (open) => {
             :download-name="downloadName"
             :lang="lang"
           />
-          <div v-else class="room-share-publish-row">
-            <TsButton variant="primary" class="primary-btn" type="button" :disabled="publishing || generatingPreview || !title" @click="publishShare">
+          <div v-else class="room-share-publish-row ui-actions">
+            <TsButton variant="primary" type="button" :disabled="publishing || generatingPreview || !draft.title" @click="publishShare">
               <TsIcon :class="{ 'ts-status-loader-icon': publishing }" :name="publishing ? 'loader' : 'external'" :size="17" />
               <span>{{ publishing ? '正在创建' : '创建公开链接' }}</span>
             </TsButton>
-            <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="publishing || generatingPreview" @click="refreshPreview">
+            <TsButton variant="secondary" type="button" :disabled="publishing || generatingPreview" @click="refreshPreview">
               <TsIcon name="refresh" :size="17" />
               <span>更新预览</span>
             </TsButton>
@@ -197,19 +225,45 @@ watch(() => props.open, async (open) => {
 </template>
 
 <style scoped>
-.room-share-overlay { position: fixed; inset: 0; z-index: 1700; display: grid; place-items: center; padding: 1rem; background: rgba(4, 10, 22, 0.66); }
-.room-share-dialog { width: min(620px, 100%); max-height: calc(100dvh - 2rem); overflow: auto; display: grid; gap: 0.85rem; padding: 1rem; border: 1px solid var(--ts-editorial-line); border-radius: 18px; color: var(--ts-editorial-ink); background: var(--ts-editorial-surface); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.38); backdrop-filter: blur(24px) saturate(1.15); }
-.room-share-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.room-share-dialog header span { color: var(--ts-accent); font-size: 0.7rem; font-weight: 900; }
-.room-share-dialog h2 { margin: 0.12rem 0 0; font-size: 1.18rem; }
-.room-share-close { width: 40px; display: grid; place-items: center; cursor: pointer; }
-.room-share-title-field { display: grid; gap: 0.35rem; color: var(--ts-editorial-muted); font-size: 0.78rem; font-weight: 800; }
-.room-share-title-field input { width: 100%; min-height: 42px; box-sizing: border-box; border: 1px solid var(--ts-editorial-line); border-radius: 12px; padding: 0.68rem 0.78rem; color: var(--ts-editorial-ink); background: var(--ts-editorial-soft); font: inherit; }
-.room-share-preview { min-height: 180px; display: grid; place-items: center; overflow: hidden; border-radius: 12px; background: var(--ts-editorial-soft); }
+.room-share-overlay {
+  margin: auto;
+  width: min(620px, calc(100vw - 32px));
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-panel);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.room-share-overlay::backdrop { background: color-mix(in srgb, var(--art-indigo) 58%, transparent); }
+.room-share-dialog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-stack);
+  padding: var(--ui-stack);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.room-share-dialog header { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-gap); }
+.room-share-dialog header span { color: var(--accent); font-size: var(--ts-font-size-xs); letter-spacing: .12em; }
+.room-share-dialog h2 { font: 600 var(--ui-subheading)/1.4 var(--display); }
+.room-share-audience { color: var(--muted); font-size: var(--ui-control-type); line-height: 1.6; }
+.room-share-preview {
+  aspect-ratio: 1200 / 630;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--r-media);
+  background: var(--soft);
+}
 .room-share-preview img { display: block; width: 100%; height: auto; }
-.room-share-error { padding: 0.7rem; border-radius: 10px; color: var(--ts-editorial-ink); background: rgba(165, 54, 76, 0.18); font-size: 0.84rem; }
-.room-share-publish-row { display: flex; flex-wrap: wrap; gap: 0.55rem; }
-.room-share-publish-row button { flex: 1 1 180px; }
-.room-share-revoke { justify-self: center; cursor: pointer; }
-@media (max-width: 480px) { .room-share-overlay { align-items: end; padding: 0; } .room-share-dialog { max-height: 90dvh; border-radius: 18px 18px 0 0; padding: 0.9rem; } }
+.room-share-error { color: var(--danger); font-size: var(--ui-control-type); }
+.room-share-publish-row button { flex: 1 1 9rem; }
+.room-share-revoke { justify-self: center; }
+@media (max-width: 480px) {
+  .room-share-overlay { width: 100%; max-height: 94dvh; margin-bottom: 0; border-radius: var(--r-panel) var(--r-panel) 0 0; }
+  .room-share-dialog { max-height: 94dvh; padding-bottom: calc(var(--ui-stack) + var(--safe-b)); }
+}
 </style>

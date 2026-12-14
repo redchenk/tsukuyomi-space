@@ -19,7 +19,7 @@ function service() {
         apiFetch: (path, options) => { calls.push({ path, options, private: false }); return state.handler(); },
         fetch: (path, options) => { calls.push({ path, options, private: true }); return state.handler(); },
         parseResponse: response => response };
-    vm.runInNewContext(`${strip(source('src/frontend/services/plazaMessages.js'))}\nglobalThis.api = { loadPlazaPage, loadPlazaReplies, prefetchPlazaMessages, clearPlazaMessageCache };`, context);
+    vm.runInNewContext(`${strip(source('src/frontend/services/pageCache.mjs'))}\n${strip(source('src/frontend/services/plazaMessages.js'))}\nglobalThis.api = { loadPlazaPage, loadPlazaReplies, prefetchPlazaMessages, clearPlazaMessageCache };`, context);
     return { ...context.api, calls, state, account: id => { session = id ? { user: { id } } : null; }, advance: time => { now += time; } };
 }
 

@@ -1,6 +1,5 @@
 <script setup>
 import TsButton from './TsButton.vue';
-import { dismissMenu } from '../runtime/menuMotion';
 import { computed } from 'vue';
 import MobileSheet from './MobileSheet.vue';
 import TsIcon from './TsIcon.vue';
@@ -8,9 +7,6 @@ import SiteMusicLibrary from './SiteMusicLibrary.vue';
 import '../styles/jingyue/music.css';
 const props = defineProps({ music: { type: Object, required: true }, lang: { type: String, default: 'zh' } });
 const tr = (zh, en, ja = zh) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
-function closeMusic(event) {
-  dismissMenu(event.currentTarget.closest('dialog'), () => props.music.toggleShell());
-}
 const active = computed(() => props.music.playing.value || props.music.playPending.value);
 </script>
 

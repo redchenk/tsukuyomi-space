@@ -94,6 +94,9 @@ for (const width of [1280, 390]) {
         await card.getByRole('combobox', { name: '语音服务' }).selectOption('gptSovitsLocal');
         await card.getByRole('button', { name: '保存并试听', exact: true }).click();
         await expect(page.getByText('已直接请求本机 GPT-SoVITS 并开始播放。', { exact: true })).toBeVisible();
+        await expect(page.getByRole('dialog')).not.toContainText(tokenA);
+        await expect(page.getByRole('dialog')).not.toContainText('oneclick_token');
+        await expect(card.locator('[name="room-setting-tts-apiurl"]')).toHaveAttribute('type', 'password');
         expect(localRequests.map(url => url.pathname)).toEqual(['/set_gpt_weights', '/set_sovits_weights', '/tts']);
         expect(localRequests[0].searchParams.get('weights_path')).toBe(defaults.gptWeightPath);
         expect(localRequests[1].searchParams.get('weights_path')).toBe(defaults.sovitsWeightPath);
@@ -115,6 +118,7 @@ for (const width of [1280, 390]) {
         await expect(card.getByRole('switch', { name: '开启语音合成' })).toBeChecked();
         await card.getByRole('button', { name: '保存并试听', exact: true }).click();
         await expect(page.getByText('已直接请求本机 GPT-SoVITS 并开始播放。', { exact: true })).toBeVisible();
+        await expect(page.getByRole('dialog')).not.toContainText(tokenB);
         expect(localRequests.slice(3).map(url => url.pathname)).toEqual(['/set_gpt_weights', '/set_sovits_weights', '/tts']);
         expect(localRequests.slice(3).every(url => url.searchParams.get('oneclick_token') === tokenB)).toBe(true);
         expect(websiteRequests.every(url => !url.includes(tokenA) && !url.includes(tokenB))).toBe(true);

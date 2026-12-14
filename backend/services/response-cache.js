@@ -11,18 +11,25 @@ function prune() {
     }
 }
 
-function get(key) {
+function entry(key) {
     const item = store.get(key);
     if (!item) return null;
     if (item.expiresAt <= Date.now()) {
         store.delete(key);
         return null;
     }
-    return item.value;
+    return item;
+}
+
+function get(key) {
+    const item = entry(key);
+    return item ? item.value : null;
 }
 
 function set(key, value, ttlMs = 5000) {
-    prune();
+    // Expiration is checked on reads. A full sweep is only useful when
+    // a new key needs a slot. Updating an existing key cannot evict another.
+    if (store.size >= MAX_CACHE_ENTRIES && !store.has(key)) prune();
     store.set(key, {
         value,
         expiresAt: Date.now() + Math.max(250, Number(ttlMs) || 5000)
@@ -31,9 +38,15 @@ function set(key, value, ttlMs = 5000) {
 }
 
 function remember(key, ttlMs, factory) {
-    const cached = get(key);
-    if (cached) return cached;
+    const cached = entry(key);
+    if (cached) return cached.value;
     return set(key, factory(), ttlMs);
+}
+
+function delPrefixes(prefixes) {
+    for (const key of store.keys()) {
+        if (prefixes.some(prefix => key.startsWith(prefix))) store.delete(key);
+    }
 }
 
 function delPrefix(prefix) {
@@ -52,5 +65,6 @@ module.exports = {
     set,
     remember,
     delPrefix,
+    delPrefixes,
     clear
 };

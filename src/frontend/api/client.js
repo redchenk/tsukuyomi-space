@@ -1,3 +1,4 @@
+import { readPreference, writePreference } from '../services/preferences.mjs';
 import { visitHeader } from '../services/visitHeader.mjs';
 import { isEnglishSite } from '../utils/siteVariant';
 import { contentTranslationEnabled } from '../services/contentTranslation';
@@ -29,7 +30,7 @@ export function apiUrl(url) {
   if (typeof window === 'undefined') return value;
 
   const isLocalDevelopment = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
-  const override = isLocalDevelopment ? localStorage.getItem('tsukuyomi_api_base_url') || '' : '';
+  const override = isLocalDevelopment ? readPreference('tsukuyomi_api_base_url') || '' : '';
   const base = override.trim().replace(/\/+$/, '');
   return base ? `${base}${value}` : value;
 }
@@ -81,9 +82,11 @@ let liveReadSequence = 0;
 
 const PUBLIC_STATS_CACHE_KEY = 'tsukuyomi_public_stats_cache';
 
+// Storage is a convenience for initial rendering. Only the server cookie
+// authenticates requests, even when private browsing denies all storage.
 function dropLegacyTokens() {
-  localStorage.removeItem('tsukuyomi_token');
-  localStorage.removeItem('admin_token');
+  writePreference('tsukuyomi_token');
+  writePreference('admin_token');
 }
 
 function isPrivatePlaceholderEmail(email) {
@@ -104,11 +107,11 @@ function sanitizeUser(user) {
 
 export function getSession() {
   dropLegacyTokens();
-  let userStr = localStorage.getItem('tsukuyomi_user');
+  let userStr = readPreference('tsukuyomi_user');
   let admin = false;
 
   if (!userStr) {
-    userStr = localStorage.getItem('admin_user');
+    userStr = readPreference('admin_user');
     admin = true;
   }
 
@@ -123,7 +126,7 @@ export function getSession() {
 
 function saveAdminSession(user) {
   dropLegacyTokens();
-  localStorage.setItem('admin_user', JSON.stringify(user));
+  writePreference('admin_user', JSON.stringify(user));
   trustedSessionUntil = Date.now() + 8000;
   sessionRevision += 1;
   sessionRequest = null;
@@ -131,15 +134,15 @@ function saveAdminSession(user) {
 
 export function saveUserSession(token, user, { preserveAdmin = false } = {}) {
   dropLegacyTokens();
-  if (!preserveAdmin) localStorage.removeItem('admin_user');
-  localStorage.setItem('tsukuyomi_user', JSON.stringify(sanitizeUser(user)));
+  if (!preserveAdmin) writePreference('admin_user');
+  writePreference('tsukuyomi_user', JSON.stringify(sanitizeUser(user)));
   trustedSessionUntil = Date.now() + 8000;
   sessionRevision += 1;
   sessionRequest = null;
 }
 
 export function updateStoredUser(user) {
-  localStorage.setItem('tsukuyomi_user', JSON.stringify(sanitizeUser(user)));
+  writePreference('tsukuyomi_user', JSON.stringify(sanitizeUser(user)));
   trustedSessionUntil = Date.now() + 8000;
   sessionRevision += 1;
   sessionRequest = null;
@@ -147,8 +150,8 @@ export function updateStoredUser(user) {
 
 export function clearSession() {
   dropLegacyTokens();
-  localStorage.removeItem('tsukuyomi_user');
-  localStorage.removeItem('admin_user');
+  writePreference('tsukuyomi_user');
+  writePreference('admin_user');
   trustedSessionUntil = 0;
   sessionRevision += 1;
   sessionRequest = null;
@@ -202,6 +205,24 @@ export function apiFetch(url, options = {}) {
   return fetch(apiUrl(englishContentUrl(url, options)), secureApiOptions(url, options));
 }
 
+// Bound the whole read, including a response whose headers arrive but whose
+// body stalls. The deadline belongs to the shared read, never to one caller.
+export async function readPublicJson(url, { timeout = 15000 } = {}) {
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), timeout);
+  try {
+    const response = await apiFetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+    const result = await parseResponse(response);
+    if (!result?.success) {
+      const status = response.status || result?.status || 0;
+      throw Object.assign(new Error(result?.message || uiText('请求失败 (HTTP {0})', [status])), { status });
+    }
+    return result;
+  } finally {
+    clearTimeout(deadline);
+  }
+}
+
 export function apiBeacon(url, data) {
   if (typeof navigator === 'undefined' || !navigator.sendBeacon) return false;
   return navigator.sendBeacon(apiUrl(url), data);
@@ -217,8 +238,6 @@ function isAuthFailure(response, result) {
 
 function readPublicStatsCache() {
   if (publicStatsCache) return publicStatsCache;
-  if (typeof sessionStorage === 'undefined') return null;
-
   try {
     const parsed = JSON.parse(sessionStorage.getItem(PUBLIC_STATS_CACHE_KEY) || 'null');
     if (!parsed || typeof parsed !== 'object' || !parsed.data) return null;
@@ -239,11 +258,7 @@ export function setPublicStatsCache(data) {
     cachedAt: Date.now()
   };
 
-  if (typeof sessionStorage !== 'undefined') {
-    try {
-      sessionStorage.setItem(PUBLIC_STATS_CACHE_KEY, JSON.stringify(publicStatsCache));
-    } catch (_) {}
-  }
+  try { sessionStorage.setItem(PUBLIC_STATS_CACHE_KEY, JSON.stringify(publicStatsCache)); } catch { /* Optional. */ }
 
   return publicStatsCache.data;
 }
@@ -313,7 +328,7 @@ async function resolveCurrentSession({ allowClear = true } = {}) {
   dropLegacyTokens();
   const startedRevision = sessionRevision;
   const cachedSession = getSession();
-  const hadAdminHint = Boolean(localStorage.getItem('admin_user'));
+  const hadAdminHint = Boolean(readPreference('admin_user'));
   const canClearSession = () => typeof allowClear === 'function' ? allowClear() : allowClear;
   let sawAuthFailure = false;
   let sawSoftFailure = false;
@@ -324,6 +339,7 @@ async function resolveCurrentSession({ allowClear = true } = {}) {
       cache: 'no-store'
     });
     const result = await parseResponse(response);
+    if (startedRevision !== sessionRevision) return getSession();
     if (result.success && result.data) {
       saveUserSession('', result.data, { preserveAdmin: hadAdminHint });
       return { user: result.data, admin: false };
@@ -334,6 +350,7 @@ async function resolveCurrentSession({ allowClear = true } = {}) {
     sawSoftFailure = true;
   }
 
+  if (startedRevision !== sessionRevision) return getSession();
   if (hadAdminHint) {
     try {
       const response = await authFetch(noStoreUrl('/api/admin/me'), {
@@ -341,6 +358,7 @@ async function resolveCurrentSession({ allowClear = true } = {}) {
         cache: 'no-store'
       });
       const result = await parseResponse(response);
+      if (startedRevision !== sessionRevision) return getSession();
       if (result.success && result.data) {
         saveAdminSession(result.data);
         return { user: result.data, admin: true };
@@ -352,6 +370,7 @@ async function resolveCurrentSession({ allowClear = true } = {}) {
     }
   }
 
+  if (startedRevision !== sessionRevision) return getSession();
   if (sawSoftFailure && cachedSession?.user) return cachedSession;
 
   const recentlyTrusted = Date.now() < trustedSessionUntil;
@@ -368,13 +387,15 @@ export async function loadCurrentSession(options = {}) {
   const allowClear = options.allowClear !== false;
   if (!sessionRequest) {
     sessionRequestCanClear = allowClear;
-    sessionRequest = resolveCurrentSession({
+    const request = resolveCurrentSession({
       ...options,
       allowClear: () => sessionRequestCanClear
     }).finally(() => {
+      if (sessionRequest !== request) return;
       sessionRequest = null;
       sessionRequestCanClear = true;
     });
+    sessionRequest = request;
   } else if (!allowClear) {
     sessionRequestCanClear = false;
   }

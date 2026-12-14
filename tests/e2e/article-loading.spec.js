@@ -18,6 +18,25 @@ async function reader(page, data = article) {
     await page.route(detail, route => route.fulfill({ json: { success: true, data } }));
 }
 
+test('the footer stays below a phone viewport when a slow article replaces its placeholder', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const pending = gate();
+    await page.route(detail, async route => {
+        await pending.promise;
+        await route.fulfill({ json: { success: true, data: article } });
+    });
+    const footer = page.locator('.site-footer');
+    try {
+        await page.goto('/articles/3', { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('.article-page[aria-busy=true] .ts-skeleton')).toBeAttached();
+        await expect(page.locator('#boot-splash')).toHaveCount(0);
+        await expect(footer).toBeAttached();
+        await expect(footer).not.toBeInViewport();
+    } finally { pending.release(); }
+    await expect(page.locator('.article-content h2')).toHaveCount(85);
+    await expect(footer).not.toBeInViewport();
+});
+
 test('long article is readable while comments, levels and private status requests are still pending', async ({ page, baseURL }) => {
     const headers = { Origin: baseURL, 'X-Requested-With': 'XMLHttpRequest', 'Sec-Fetch-Site': 'same-origin' };
     const login = await page.request.post('/api/auth/login', { headers, data: { username: 'e2e-user', password: 'e2e-password' } });
@@ -149,4 +168,61 @@ test('aborting an old detail request does not end the new article loading state 
     } finally { first.release(); second.release(); }
     await expect(page.locator('.article-reader h1')).toHaveText('新请求的文章');
     await expect(page.locator('.article-content')).toHaveText('当前正文');
+});
+
+test('plain articles do not request the code or formula engines', async ({ page }) => {
+    const requests = [];
+    page.on('request', request => {
+        if (/\/markdown-(?:math|highlight)-[\w-]+\.js/.test(request.url())) requests.push(request.url());
+    });
+    await reader(page, { ...article, content: '## 夜空\n\n一篇普通的日记，内联 `code` 和单价 $9。' });
+    await page.goto('/article?id=3');
+    await expect(page.locator('.article-content')).toContainText('一篇普通的日记');
+    await expect(page.locator('.article-content code')).toHaveText('code');
+    expect(requests).toEqual([]);
+});
+
+const richSource = ':spoiler[尾声]\n\n$x^2$\n\n$$y^2$$\n\n```js\nconst value = "<b>字面量</b>";\n```';
+test('late math and highlighting enhance only their own text and retain keyboard focus', async ({ page }) => {
+    await reader(page, { ...article, content: richSource });
+    const pending = gate();
+    await page.route(/\/markdown-(?:math|highlight)-[\w-]+\.js/, async route => {
+        await pending.promise;
+        await route.continue();
+    });
+    const body = page.locator('.article-content');
+    const spoiler = body.locator('.markdown-spoiler');
+    try {
+        await page.goto('/article?id=3', { waitUntil: 'domcontentloaded' });
+        await expect(body.locator('[data-md-formula]')).toHaveCount(2);
+        await expect(body.locator('[data-md-code]')).toContainText('<b>字面量</b>');
+        await spoiler.focus();
+        await spoiler.press('Enter');
+        await expect(spoiler).toHaveAttribute('aria-expanded', 'true');
+    } finally {
+        pending.release();
+    }
+    await expect(body.locator('math')).toHaveCount(2);
+    await expect(body.locator('code .hljs-keyword')).toHaveText('const');
+    await expect(body.locator('code b')).toHaveCount(0);
+    await expect(spoiler).toHaveAttribute('aria-expanded', 'true');
+    await expect(spoiler).toBeFocused();
+});
+
+test('a failed optional engine leaves safe readable text, copy and retry-free navigation', async ({ page }) => {
+    await reader(page, { ...article, content: richSource });
+    const seen = new Set();
+    await page.route(/\/markdown-(?:math|highlight)-[\w-]+\.js/, route => {
+        seen.add(route.request().url());
+        return route.abort('failed');
+    });
+    await page.goto('/article?id=3');
+    const body = page.locator('.article-content');
+    await expect.poll(() => seen.size).toBe(2);
+    await expect(body.locator('[data-md-formula]').first()).toHaveText('x^2');
+    await expect(body.locator('code b')).toHaveCount(0);
+    await expect(body.locator('[data-md-code]')).toContainText('<b>字面量</b>');
+    await expect(body.locator('[data-md-copy]')).toBeEnabled();
+    await body.locator('.markdown-spoiler').press('Enter');
+    await expect(body.locator('.markdown-spoiler')).toHaveAttribute('aria-expanded', 'true');
 });

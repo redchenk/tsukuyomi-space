@@ -219,6 +219,38 @@
 @media (prefers-reduced-motion: reduce) {
   :root { --ui-transition-time: 0s; }
 }
+/* Single-selection navigation, including long, admin-defined categories. */
+.ui-section-tabs {
+  display: flex;
+  gap: clamp(1rem, 2.3vw, 2.25rem);
+  align-items: stretch;
+  min-inline-size: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: var(--ui-gap);
+}
+.ui-section-tabs > [data-ui-part="navigation"] {
+  position: relative;
+  min-block-size: var(--ui-large);
+  min-inline-size: max-content;
+  font: 500 var(--ui-control-type)/1.4 var(--sans);
+  color: var(--control-muted);
+  padding: .5rem .125rem;
+  white-space: nowrap;
+}
+.ui-section-tabs > [aria-pressed="true"] { color: var(--accent-ink); }
+.ui-section-tabs > [aria-pressed="true"]::after {
+  content: ''; position: absolute; inset: auto 0 0; height: 2px; background: currentColor;
+}
+.ui-section-tabs > :focus-visible { outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) {
+  .ui-section-tabs > [data-ui-part="navigation"]:hover { color: var(--accent-ink); }
+}
+@media (max-width: 860px) {
+  .ui-section-tabs { gap: var(--ui-unit); }
+  .ui-section-tabs > [data-ui-part="navigation"] { flex: 0 0 auto; padding-inline: .5rem; min-inline-size: var(--ui-touch); }
+}
+
 /* Editorial page furniture shared by content, settings and the local catalogue. */
 .ui-page-header {
   position: relative; isolation: isolate; display: flex; flex-wrap: wrap;

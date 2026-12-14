@@ -2,7 +2,8 @@ import { apiFetch } from '../../api/client';
 import llmRuntime from '../../../../shared/model-runtime.cjs';
 import llmProtocol from '../../../../shared/llm-protocol.cjs';
 import { readJson } from './roomStorage';
-import { isOllamaApi, normalizeOllamaUrl, isOllamaNativeApi, fetchWithLocalOllamaGuidance, normalizeLocalOllamaBaseUrl } from './localOllamaTransport';
+import { isOllamaApi, isOllamaNativeApi, fetchWithLocalOllamaGuidance } from './localOllamaTransport.js';
+import { normalizeOpenAIUrl, isOpenAIResponsesApi, isAnthropicChatApi, isKimiChatTarget, bearerHeaders } from './modelEndpoints.mjs';
 import { activePersonaPrompt, diaryTimestampLabel } from './roomDiaryArchive';
 import { isOfficialRoomApi, fetchOfficialRoomDashboard, officialRoomSettings, officialRoomRequestBody } from './roomOfficialApi.mjs';
 
@@ -19,48 +20,25 @@ const DIARY_MAX_CONVERSATION_TURNS = 60;
 const DIARY_MAX_CHARS_PER_MESSAGE = 1500;
 const DIARY_MIN_CONTENT_LENGTH = 20;
 
-function isOpenAIResponsesApi(apiUrl = '') {
-  return /(api\.openai\.com|api\.x\.ai)\/v1\/responses\/?$/i.test(String(apiUrl || '').replace(/\/$/, ''));
-}
-
-function isAnthropicChatApi(apiUrl = '', modelName = '') {
-  return /api\.anthropic\.com|anthropic\.com\/v1\/messages|minimaxi\.com\/anthropic|\/anthropic\/v1\/messages|MiniMax-M2/i
-    .test(`${apiUrl || ''} ${modelName || ''}`);
-}
-
-function isKimiChatTarget(apiUrl = '', modelName = '') {
-  return /api\.moonshot\.cn|moonshot|kimi/i.test(`${apiUrl || ''} ${modelName || ''}`);
-}
-
-function isOpenRouterApi(apiUrl = '') {
-  return /openrouter\.ai\/api\/v1\/chat\/completions\/?$/i.test(String(apiUrl || '').replace(/\/$/, ''));
-}
-
-function normalizeOpenAIUrl(apiUrl = '') {
-  const url = normalizeLocalOllamaBaseUrl(apiUrl);
-  if (isOllamaApi(url)) return normalizeOllamaUrl(url);
-  if (/(api\.openai\.com|api\.x\.ai)\/v1\/?$/i.test(url)) return `${url.replace(/\/$/, '')}/responses`;
-  if (/(xiaomimimo\.com|token-plan-cn\.xiaomimimo\.com)\/v1\/?$/i.test(url)) return `${url.replace(/\/$/, '')}/chat/completions`;
-  return url;
+// Legacy diary configurations also selected Messages by MiniMax model
+// name. Live chat only selects it from the endpoint.
+function usesDiaryMessages(apiUrl, model) {
+  const target = `${apiUrl || ''} ${model || ''}`;
+  return isAnthropicChatApi(target) || /MiniMax-M2/i.test(target);
 }
 
 function chatRequestHeaders(apiUrl = '', apiKey = '', modelName = '', workspaceId = '') {
   const normalized = normalizeOpenAIUrl(apiUrl);
-  if (isOllamaApi(normalized)) return { 'Content-Type': 'application/json' };
-  if (/api\.anthropic\.com/i.test(normalized)) return llmProtocol.messagesHeaders(normalized, apiKey, modelName, { browser: true, workspaceId });
-  return {
-    'Content-Type': 'application/json',
-    ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-    ...(isOpenRouterApi(normalized) && typeof window !== 'undefined'
-      ? { 'HTTP-Referer': window.location.origin, 'X-OpenRouter-Title': 'Tsukuyomi Space' }
-      : {})
-  };
+  if (/api\.anthropic\.com/i.test(normalized)) {
+    return llmProtocol.messagesHeaders(normalized, apiKey, modelName, { browser: true, workspaceId });
+  }
+  return bearerHeaders(normalized, apiKey);
 }
 
 function diaryProvider(apiUrl, model) {
   if (isOllamaNativeApi(apiUrl)) return 'ollama';
   if (isOpenAIResponsesApi(apiUrl)) return 'responses';
-  if (isAnthropicChatApi(apiUrl, model)) return 'anthropic';
+  if (usesDiaryMessages(apiUrl, model)) return 'anthropic';
   return 'openai';
 }
 
@@ -155,7 +133,7 @@ function makeBaseDiaryRequestBody({ settings, apiUrl, model, systemPrompt, userP
       input: userPrompt
     };
   }
-  if (isAnthropicChatApi(apiUrl, model)) {
+  if (usesDiaryMessages(apiUrl, model)) {
     return {
       model,
       system: systemPrompt,

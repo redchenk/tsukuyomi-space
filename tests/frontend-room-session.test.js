@@ -2,7 +2,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const { test } = require('node:test');
-const code = fs.readFileSync('src/frontend/composables/room/useRoomChat.js', 'utf8')
+const code = ['src/frontend/services/room/roomChatTransport.mjs', 'src/frontend/composables/room/useRoomChat.js']
+  .map(path => fs.readFileSync(path, 'utf8')).join('\n')
   .replace(/^import [\s\S]*?from '[^']*';$/gm, '')
   .replace(/^export /gm, '');
 const deepseekInputCode = fs.readFileSync('src/frontend/composables/room/useRoomDeepseekInput.js', 'utf8').replace(/^import .*;$/gm, '').replace(/^export /gm, '');
@@ -27,10 +28,15 @@ async function setup(overrides = {}) {
   const saved = [];
   const requests = [];
   const context = {
+    roomEnvironment: require('../shared/room-environment.cjs'),
     roomDialogue: require('../shared/room-dialogue.cjs'),
     deepseek: require('../shared/deepseek-chat.cjs'),
-    roomChatRuntime: require('../shared/room-chat-runtime.cjs'), readRoomDialogueSettings: () => ({}),
+    readRoomDialogueSettings: () => ({}),
     agentProtocol: require('../shared/agent-protocol.cjs'), llmProtocol: require('../shared/llm-protocol.cjs'),
+    ...await import('../src/frontend/composables/room/useRoomSpeech.js'),
+    ...await import('../src/frontend/services/room/roomReplyText.mjs'),
+    ...await import('../src/frontend/services/room/roomPersona.mjs'),
+    ...await import('../src/frontend/services/room/modelEndpoints.mjs'),
     ...officialApi,
     ...localTransport,
     roomChatConfigured: settings => officialApi.roomChatConfigured(settings, 'https://example.test'),
@@ -88,7 +94,7 @@ async function setup(overrides = {}) {
   vm.runInNewContext(deepseekInputCode + '\n' + uploadProgressCode + '\n' + code + (realContext ? '' : '\nbuildRoomContext = async () => ({ text: "", trace: [], retrieval: {} });')
     + '\nglobalThis.chat = useRoomChat({}); globalThis.tts = cleanTtsText; globalThis.streamingVisible = streamingVisibleText;', context);
   await tick();
-  context.postJson = async () => ({ reply: '模拟模型回复', model: 'fixture-model' });
+  context.postRoomJson = async () => ({ reply: '模拟模型回复', model: 'fixture-model' });
   return { chat: context.chat, context, saved, requests, sync: () => onUpdate({}), clearCount: () => clearCount };
 }
 async function send(chat, text) { chat.input.value = text; await chat.send(); await tick(); }
@@ -256,7 +262,7 @@ test('a late opener cannot revive a cleared conversation', async () => {
     readJson: (key, fallback) => key === 'roomLLMSettings' ? { useProxy: true } : fallback,
     saveRoomConversationTurn: async (turn) => turns.push(turn)
   });
-  h.context.postJson = () => d.promise;
+  h.context.postRoomJson = () => d.promise;
   const pending = h.chat.startConversation();
   await tick();
   await h.chat.startNewSession();
@@ -554,7 +560,7 @@ function conversationSyncHarness(authFetch, overrides = {}) {
   const localSaves = [];
   const context = {
     deepseek: require('../shared/deepseek-chat.cjs'),
-    roomChatRuntime: require('../shared/room-chat-runtime.cjs'), readRoomDialogueSettings: () => ({}),
+    readRoomDialogueSettings: () => ({}),
     AbortController, console, localStorage, Map, Set, Date, URLSearchParams,
     getSession: () => ({ user: { id: account } }),
     usesLocalRoomMemory: () => !account || storage.get(`roomMemorySource:${account}`) === 'local',

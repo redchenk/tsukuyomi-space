@@ -8,7 +8,7 @@ import {
   PopoverClose, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger, SwitchRoot, SwitchThumb
 } from 'reka-ui';
 import TsIcon from '../TsIcon.vue';
-import { BUILT_IN_CHARACTER_NAME } from '../../composables/room/useRoomChat';
+import { BUILT_IN_CHARACTER_NAME } from '../../services/room/roomPersona.mjs';
 import { dispatchRoomLive2D } from '../../services/room/live2dControl';
 
 const props = defineProps({
@@ -26,7 +26,7 @@ const capturing = ref(false);
 const { start: clearFeedbackLater } = useTimeoutFn(() => { feedback.value = ''; }, 3200, { immediate: false });
 let cancelCapture;
 
-// Falls back to the built-in full name so the stage always greets someone.
+// The stage signature uses the short name for the built-in persona.
 const stageName = computed(() => String(props.characterName || '').trim() || BUILT_IN_CHARACTER_NAME);
 const displayName = computed(() => stageName.value === BUILT_IN_CHARACTER_NAME ? '八千代' : stageName.value);
 const expressions = [{ id: 'smile', label: '微笑' }, { id: 'shy', label: '害羞' }, { id: 'surprised', label: '惊讶' }, { id: 'neutral', label: '自然' }];
@@ -91,11 +91,6 @@ onBeforeUnmount(() => cancelCapture?.());
 
 <template>
   <section ref="stage" class="room-stage" aria-label="Live2D stage">
-    <div class="room-stage-copy">
-      <p>Live2D Room</p>
-      <h1><span class="room-stage-mobile-title">{{ stageName }}正在房间里等你</span><span class="room-stage-desktop-title">{{ displayName }}的房间</span></h1>
-      <span class="room-stage-subtitle">和{{ displayName }}一起，把时间慢下来。</span>
-    </div>
     <div id="live2d-container" class="room-live2d-container"></div>
     <div class="room-stage-desktop-ui">
       <div class="room-stage-scene">
@@ -116,11 +111,8 @@ onBeforeUnmount(() => cancelCapture?.());
             </PopoverContent>
           </PopoverPortal>
         </PopoverRoot>
-        <span class="room-mobile-presence">{{ live2d.ready.value ? '在这里，陪着你' : live2d.error.value ? '角色暂未连接' : '正在准备与你见面…' }}</span>
       </div>
-      <div class="room-stage-greeting" aria-hidden="true"><span><TsIcon name="sparkles" :size="16" /></span><p>你来啦。刚好，<br>给自己留一点放空的时间。</p></div>
       <div class="room-stage-signature"><span>YACHIYO</span><strong>{{ displayName }}</strong><p><i :class="{ ready: live2d.ready.value }"></i>{{ live2d.ready.value ? '正在听你说' : '等待与你见面' }}</p></div>
-      <span class="room-stage-caption" aria-hidden="true">此刻，在月读相遇。</span>
       <div v-if="feedback" class="room-stage-feedback" role="status">{{ feedback }}</div>
       <div class="room-stage-toolbar" role="group" aria-label="角色与音乐控制">
         <div class="room-stage-music">

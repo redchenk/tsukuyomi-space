@@ -91,6 +91,7 @@ function loadGeneration(llmSettings = {}) {
         .concat(stripExports(source('src/frontend/services/room/localOllamaTransport.js')))
         .concat(stripExports(source('src/frontend/services/room/roomDiaryArchive.js')))
         .concat(stripExports(source('src/frontend/services/room/roomOfficialApi.mjs')))
+        .concat(stripExports(source('src/frontend/services/room/modelEndpoints.mjs')))
         .concat(stripExports(source('src/frontend/services/room/roomDiaryGeneration.js')))
         .concat(`
 globalThis.__generation = {
@@ -275,6 +276,7 @@ describe('room diary archive', () => {
         // Every named import used by the diary consumers must exist in the module.
         for (const consumer of [
             'src/frontend/pages/RoomSettingsPage.vue',
+            'src/frontend/composables/room/settings/useDiarySettings.js',
             'src/frontend/composables/room/useRoomDiary.js',
             'src/frontend/composables/room/useRoomChat.js'
         ]) {
@@ -479,7 +481,7 @@ describe('room chat end-chat wiring', () => {
     });
 
     it('registers the diary panel with the room panel system', () => {
-        const panels = source('src/frontend/composables/useRoomPanels.js');
+        const panels = source('src/frontend/composables/room/useRoomPanels.js');
         const page = source('src/frontend/pages/RoomPage.vue');
         const state = source('src/frontend/composables/room/useRoomState.js');
 

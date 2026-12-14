@@ -4,7 +4,7 @@ import TsButton from '../components/TsButton.vue';
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { authFetch, parseResponse } from '../api/client';
 import TsIcon from '../components/TsIcon.vue';
-import appIcon from '../../../assets/icons/icon-512.png';
+import appIcon from '../../../assets/icons/icon-512.png?app-badge';
 import policy from '../../../shared/play-testing.json';
 const props = defineProps({ lang: { type: String, default: 'zh' } });
 const tr = (zh, en) => props.lang === 'zh' ? zh : en;

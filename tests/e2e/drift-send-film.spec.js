@@ -5,7 +5,7 @@ test('only a saved bottle starts the lantern film, which reveals My Bottles', as
     if (mobile) await page.setViewportSize({ width: 390, height: 730 });
     const headers = { Origin: new URL(baseURL).origin, 'X-Requested-With': 'XMLHttpRequest' };
     expect((await page.request.post('/api/auth/login', { headers, data: {
-        username: 'reply-owner', password: 'mem0-test-password'
+        username: `drift-film-owner-${info.project.name}`, password: 'mem0-test-password'
     } })).ok()).toBe(true);
     await page.goto('/drift');
     await expect(page.locator('#boot-splash')).toBeHidden();
@@ -27,6 +27,7 @@ test('only a saved bottle starts the lantern film, which reveals My Bottles', as
         pending = true;
         await receiptGate;
         const response = await route.fetch();
+        expect(response.status()).toBe(201);
         id = (await response.json()).data.id;
         await route.fulfill({ response });
     });

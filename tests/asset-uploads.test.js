@@ -318,3 +318,28 @@ test('public gallery fallback streams image bytes and excludes private assets', 
   assert.equal((await request('GET', hidden)).status, 404);
   assert.equal(get.mock.callCount(), 1);
 });
+
+test('owned image streams never redirect past revocation, including assets saved before visibility flags', async t => {
+  const repository = require('../backend/repositories/asset-repository');
+  const png = Buffer.from('89504e470d0a1a0a', 'hex');
+  const sign = t.mock.method(storage, 'aliyunV1SignatureUrl', () => 'https://example.test/unused');
+  const get = t.mock.method(storage, 'getObject', async () =>
+    ({ body: new Response(png).body, status: 200, contentLength: png.length }));
+  for (const visibility of ['private', undefined]) {
+    const item = repository.createAsset({
+      id: crypto.randomUUID(), ownerId: 'upload-user', assetType: 'image', mimeType: 'image/png',
+      url: '', storageKey: 'card-' + visibility + '.png', metadata: { storage: 'oss', visibility }
+    });
+    const path = base + '/api/assets/proxy/' + item.id;
+    const result = await fetch(path, { headers: { Authorization: 'Bearer ' + token }, redirect: 'manual' });
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get('cache-control'), 'private, no-store');
+    assert.deepEqual(Buffer.from(await result.arrayBuffer()), png);
+    const denied = await fetch(path, { redirect: 'manual' });
+    assert.equal(denied.status, 401);
+    assert.equal(denied.headers.get('cache-control'), 'private, no-store');
+    await denied.arrayBuffer();
+  }
+  assert.equal(get.mock.callCount(), 2);
+  assert.equal(sign.mock.callCount(), 0);
+});

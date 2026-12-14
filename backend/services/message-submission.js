@@ -3,7 +3,7 @@ const messages = require('../repositories/message-repository');
 const articles = require('../repositories/article-repository');
 const notifications = require('../repositories/notification-repository');
 const social = require('../repositories/social-repository');
-const cache = require('./response-cache');
+const { clearMessageCaches } = require('./content-cache');
 const { notifyApprovedMessage } = require('./approved-reply-notification');
 const { notifyPendingMessage } = require('./pending-message-notification');
 const { reviewMessageContent, messageModerationFeedback } = require('./message-moderation');
@@ -27,10 +27,6 @@ function notifyMentions(message, actor) {
             relatedArticleId: message.article_id || null,
             metadata: { actorName: actor.nickname || actor.username, messageId: message.id } });
     }
-}
-function clearMessageCaches(articleId) {
-    cache.delPrefix(articleId ? `public:article-messages:${articleId}` : 'public:plaza-messages');
-    for (const prefix of ['public:message-topics', 'public:stats', 'public:site-feed']) cache.delPrefix(prefix);
 }
 function commitMessage(args, user) {
     const message = db.transaction(() => {

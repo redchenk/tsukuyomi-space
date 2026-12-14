@@ -2,6 +2,8 @@ const { test, expect } = require('@playwright/test');
 const path = require('node:path');
 
 async function openMusic(page) {
+    // A direct load resolves its route before mounting either navigation layout.
+    await expect(page.locator('.site-header')).toBeVisible();
     if (await page.locator('.header-music').isVisible()) { await page.locator('.header-music').click(); return; }
     await page.locator('.mobile-dock > button').click();
     await page.locator('#site-navigation .menu-music').click();

@@ -1,4 +1,7 @@
 <script setup>
+import { RouterLink } from 'vue-router';
+import { useCompactLayout } from '../composables/useCompactLayout';
+import { imagePreview } from '../utils/imagePreview.mjs';
 import { useUploadPicker } from '../composables/useUploadPicker';
 import { FocusScope, ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { useDropZone } from '@vueuse/core';
@@ -28,15 +31,19 @@ const props = defineProps({
   routeName: { type: String, default: '' },
   lang: { type: String, default: 'zh' }
 });
+const compact = useCompactLayout();
 const englishSite = isEnglishSite();
 const siteLanguage = computed(() => englishSite ? 'en' : props.lang);
 const { hydrateUserLevels, userLevel } = useUserLevels();
 const selectImage = useUploadPicker('fileInput', 'image/*', uploadFile);
 const searchInput = ref(null);
 const tagMenu = ref(null);
+// A shared image opens directly in the viewer. Resolve it before requesting
+// the rest of the shelf, and keep the shelf mounted after the first close.
+const showThumbnails = ref(!new URLSearchParams(window.location.search).get('image'));
 const imageUpload = useUploadProgress();
 const session = ref(getSession());
-const t = (zh, en) => siteLanguage.value === 'en' ? en : zh;
+const t = (zh, en, ja = zh) => siteLanguage.value === 'en' ? en : siteLanguage.value === 'ja' ? ja : zh;
 let listRequestId = 0;
 let randomRequestId = 0;
 let linkedRequestId = 0;
@@ -59,7 +66,7 @@ const state = reactive({
   sort: 'latest',
   columns: 4,
   randomLoading: false,
-  dimensions: {},
+  imageSize: '',
   selected: null,
   liking: {},
   likedResults: {},
@@ -92,7 +99,7 @@ function imageName(asset) {
 }
 
 function imageUrl(asset) {
-  return asset?.preview_url || asset?.access_url || asset?.display_url || asset?.url;
+  return asset?.thumbnail_url || imagePreview(asset?.preview_url || asset?.access_url || asset?.display_url || asset?.url);
 }
 
 function reliableImageUrl(asset) {
@@ -129,7 +136,9 @@ function imageTags(asset) {
 
 function rememberDimensions(event, asset) {
   const image = event.currentTarget;
-  if (image.naturalWidth && image.naturalHeight) state.dimensions[asset.id] = `${image.naturalWidth} × ${image.naturalHeight}`;
+  if (state.selected?.id === asset.id && image.naturalWidth && image.naturalHeight) {
+    state.imageSize = `${image.naturalWidth} × ${image.naturalHeight}`;
+  }
 }
 
 function imageDate(asset) {
@@ -306,7 +315,12 @@ function viewerKeydown(event) {
 }
 function closeViewer() { state.selected = null; }
 const viewer = useModalDialog(() => Boolean(state.selected));
-watch(() => state.selected?.id, () => { state.likeError = ''; state.previewFailed = false; });
+watch(() => state.selected?.id, id => {
+  if (!id) showThumbnails.value = true;
+  state.likeError = '';
+  state.imageSize = '';
+  state.previewFailed = false;
+});
 
 watch(currentUserId, () => {
   state.likedResults = {};
@@ -470,7 +484,8 @@ onMounted(async () => {
   session.value = getSession();
   const requestId = linkedRequestId;
   await loadImages();
-  if (requestId === linkedRequestId) openLinkedImage();
+  if (requestId === linkedRequestId) await openLinkedImage();
+  if (!state.selected) showThumbnails.value = true;
 });
 onActivated(() => {
   galleryActive = true;
@@ -508,17 +523,15 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
     </section>
     <div v-else class="gallery-main">
       <div class="gallery-heading">
-        <nav class="gallery-breadcrumb" :aria-label="t('当前位置', 'Breadcrumb')">
-          <a href="/hub" @click.prevent="go('/hub')">{{ t('首页', 'Home') }}</a>
+        <nav v-if="isManageMode" class="gallery-breadcrumb" :aria-label="t('当前位置', 'Breadcrumb')">
+          <RouterLink to="/hub">{{ t('首页', 'Home') }}</RouterLink>
           <TsIcon name="chevronRight" :size="13" />
-          <span>{{ t('图库', 'Gallery') }}</span>
-          <template v-if="isManageMode">
-            <TsIcon name="chevronRight" :size="13" />
-            <span>{{ manageScopeLabel }}</span>
-          </template>
+          <RouterLink to="/gallery">{{ t('图库', 'Gallery') }}</RouterLink>
+          <TsIcon name="chevronRight" :size="13" />
+          <span aria-current="page">{{ manageScopeLabel }}</span>
         </nav>
         <TsPageHeader :title="isManageMode ? manageScopeLabel : t('图库', 'Gallery')"
-          :description="isManageMode ? t('上传喜欢的画面，管理图库里的每一张图片。', 'Upload favourite moments and manage your images.') : t('收藏插画、截图与壁纸，把喜欢的画面留在这里。', 'A home for illustrations, screenshots and wallpapers you love.')" :art="siteArt.hero">
+          :description="isManageMode ? t('上传喜欢的画面，管理图库里的每一张图片。', 'Upload favourite moments and manage your images.') : t('插画、截图和壁纸，来自月读的创作者。', 'Illustrations, screenshots and wallpapers from the community.', 'みんなのイラスト、スクリーンショット、壁紙。')" :art="compact ? undefined : siteArt.banner">
           <template #actions>
             <TsButtonLink :to="isManageMode ? '/gallery' : '/gallery/manage'">
               <TsIcon :name="isManageMode ? 'image' : 'grid'" :size="17" />
@@ -619,9 +632,10 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
         </TsButton>
       </div>
       <div v-else class="gallery-grid" :class="{ 'gallery-grid-spacious': state.columns === 3 }">
-        <article v-for="asset in shownImages" :key="asset.id" class="gallery-card">
+        <article v-for="(asset, index) in shownImages" :key="asset.id" class="gallery-card">
           <div class="gallery-thumb">
-            <img :key="imageUrl(asset)" :src="imageUrl(asset)" :alt="imageName(asset)" loading="lazy" decoding="async" data-image-bloom @error="handleImageError($event, asset)" @load="rememberDimensions($event, asset)">
+            <img :key="imageUrl(asset)" :src="showThumbnails ? imageUrl(asset) : undefined" :alt="imageName(asset)" :loading="index < 2 ? 'eager' : 'lazy'"
+              decoding="async" data-image-bloom @error="handleImageError($event, asset)">
             <TsIcon class="gallery-placeholder" name="image" :size="28" />
             <span v-if="imageTags(asset).length" class="gallery-image-tag">{{ imageTags(asset)[0] }}</span>
             <TsButton class="gallery-open" variant="secondary" data-hit-area="parent" :aria-label="t(`查看大图：${imageTitle(asset)}`, `View image: ${imageTitle(asset)}`)" @click="state.selected = asset"><TsIcon name="maximize" :size="18" /></TsButton>
@@ -719,7 +733,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
                 </a>
                 <span v-else>{{ uploaderName(state.selected) }}</span>
                 <time :datetime="imageDate(state.selected)">{{ imageDate(state.selected) }}</time>
-                <span v-if="state.dimensions[state.selected.id]">{{ state.dimensions[state.selected.id] }}</span>
+                <span v-if="state.imageSize">{{ state.imageSize }}</span>
               </div>
               <div v-if="imageTags(state.selected).length" class="gallery-viewer-tags">
                 <span v-for="tag in imageTags(state.selected)" :key="tag">{{ tag }}</span>

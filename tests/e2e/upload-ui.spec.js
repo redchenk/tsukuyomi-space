@@ -66,9 +66,9 @@ test('measured slow upload, pause/resume and server confirmation remain readable
   await expect(card).toHaveAttribute('data-stage','complete',{timeout:20000});
   await expect(page.locator('.attachments-grid')).toContainText(name);
   if(cdp) await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
-  const assets = await (await page.request.get('/api/assets')).json();
+  const assets = await (await page.request.get('/api/assets', { maxRetries: 1 })).json();
   const asset = assets.data.assets.find(a=>a.metadata.fileName===name); expect(asset).toBeTruthy();
-  const downloaded = await page.request.get(`/api/assets/proxy/${asset.id}`); expect(await downloaded.body()).toEqual(bytes);
+  const downloaded = await page.request.get(`/api/assets/proxy/${asset.id}`, { maxRetries: 1 }); expect(await downloaded.body()).toEqual(bytes);
   await page.request.delete(`/api/assets/${asset.id}`,{headers:{Origin:new URL(page.url()).origin,'X-Requested-With':'XMLHttpRequest'}});
 });
 test('editor modal keeps controls readable and inserts the uploaded attachment', async ({ page }, info) => {
@@ -129,6 +129,11 @@ test('Room images wait for private upload confirmation before starting the reply
     localStorage.setItem('roomLLMSettings', JSON.stringify({useProxy:true,apiUrl:'https://api.deepseek.com/chat/completions',apiKey:'fixture-room-key',model:'deepseek-chat'}));
     localStorage.setItem('roomMemorySettings', JSON.stringify({enabled:false}));
   });
+  const weather = {
+    city: '月海市', address: '月海市望月路', temperature: 0, windSpeed: 3, weather: 'snow', season: 'winter',
+    location: { lat: 25.55, lon: 125.55, accuracy: 10 }, source: 'open-meteo', locationSource: 'browser-geolocation'
+  };
+  await page.route(/\/api\/room\/world\/live\//, route => route.fulfill({ json: { success: true, data: weather } }));
   let replyStarted=false;
   await page.route('**/api/chat/stream', route => {
     replyStarted=true;
@@ -162,10 +167,75 @@ test('Room images wait for private upload confirmation before starting the reply
   if (!await shareButton.isVisible()) await assistant.locator('.room-message-options summary').click();
   await shareButton.click();
   const dialog=page.getByRole('dialog',{name:'对话分享卡'});
+  const scope = dialog.getByRole('combobox', { name: '分享地点' });
+  const title = dialog.getByRole('textbox', { name: '标题' });
+  await expect(scope).toHaveValue('city');
+  await expect(title).toHaveValue('月海市 · 与八千代的一次对话');
+  await expect(dialog.locator('#room-share-place')).toHaveText('将显示 月海市');
+  await scope.selectOption('address');
+  await expect(dialog.locator('#room-share-place')).toContainText('月海市望月路');
+  await scope.selectOption('hidden');
+  await expect(title).toHaveValue('与八千代的一次对话');
+  await title.fill('冬日来信');
+  await scope.selectOption('city');
+  await expect(title).toHaveValue('冬日来信');
+  await scope.selectOption('hidden');
+  await expect(dialog.locator('.room-share-preview img')).toHaveAttribute('alt', '冬日来信');
+  await fits(page, '.room-share-dialog, .room-share-preview, #room-share-scope');
+  const submitted = page.waitForRequest(r => r.method() === 'POST' && new URL(r.url()).pathname === '/api/room/shares');
   await dialog.getByRole('button',{name:'创建公开链接'}).click();
   const shareCard=dialog.locator('.upload-progress-card');
   await expect(shareCard).toHaveAttribute('data-stage','processing');
   await fits(page,'.room-share-dialog, .room-share-dialog .upload-progress-card, .room-share-dialog .upload-progress-file');
   await expect(shareCard).toHaveAttribute('data-stage','complete');
   await expect(shareCard).toContainText('分享卡已上传');
+  const payload = (await submitted).postDataJSON();
+  expect(payload.title).toBe('冬日来信');
+  expect(payload.scene).toMatchObject({ weather: 'snow', temperature: 0 });
+  expect(Object.keys(payload.scene).sort()).toEqual(['season','temperature','timePhase','weather','windSpeed']);
+  expect(JSON.stringify(payload.scene)).not.toContain('月海市');
+
+  const response = await (await submitted).response();
+  expect(response.status()).toBe(201);
+  const created = await response.json();
+  expect(created.success).toBe(true);
+  const { path, shareKey } = created.data;
+  const endpoint = '/api/room/shares/' + encodeURIComponent(shareKey);
+  // Read back the actual link as a visitor. The logged-in author and the
+  // reader do not share a browser storage partition.
+  const visitor = await page.context().browser().newPage({ baseURL: new URL(page.url()).origin, viewport: { width: 320, height: 640 } });
+  try {
+    const opened = await visitor.request.get(endpoint);
+    expect(opened.status()).toBe(200);
+    expect(opened.headers()['cache-control']).toContain('no-store');
+    const { data } = await opened.json();
+    expect(data.scene).toMatchObject({ city: '月读空间', address: '', weather: 'snow', temperature: 0 });
+    expect(JSON.stringify(data)).not.toMatch(/月海市|望月路|25\.55|125\.55|browser-geolocation/);
+    const image = await visitor.request.get(data.ogImageUrl);
+    expect(image.status()).toBe(200);
+    expect(image.headers()['cache-control']).toContain('no-store');
+    expect(image.headers()['content-type']).toContain('image/jpeg');
+    await visitor.goto(path);
+    const reader = visitor.locator('.share-reader');
+    await expect(reader.locator('h1')).toHaveText('冬日来信');
+    await expect(reader).toContainText('图片收到了。');
+    await expect(reader).not.toContainText('月海市');
+    await fits(visitor, '.share-reader, .share-reader .ui-actions');
+    await dialog.getByRole('button', { name: '撤销公开链接' }).click();
+    await expect(scope).toBeVisible();
+    const missing = await visitor.request.get(endpoint);
+    expect(missing.status()).toBe(404);
+    expect(missing.headers()['cache-control']).toContain('no-store');
+    const withdrawn = await visitor.request.get(data.ogImageUrl);
+    expect(withdrawn.status()).toBe(401);
+    expect(withdrawn.headers()['cache-control']).toContain('no-store');
+    const revoked = await visitor.reload();
+    expect(revoked.status()).toBe(404);
+    expect(revoked.headers()['cache-control']).toContain('no-store');
+    await expect(visitor.getByRole('heading', { name: '无法打开这段对话' })).toBeVisible();
+    await expect(visitor.locator('main a')).toHaveAttribute('href', '/room');
+    expect(await revoked.text()).not.toMatch(/图片收到了。|冬日来信/);
+  } finally {
+    await visitor.close();
+  }
 });

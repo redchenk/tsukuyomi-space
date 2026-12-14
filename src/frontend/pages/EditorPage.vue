@@ -18,7 +18,7 @@ import { apiUrl, authFetch, authHeaders, getSession, noStoreUrl, parseResponse }
 import { uploadAttachment, ATTACHMENT_ACCEPT, hasUnlimitedAttachmentSize } from '../api/attachments';
 import { uploadJson } from '../api/upload-json.mjs';
 import { compressImage } from '../utils/image';
-import { renderMarkdown } from '../utils/markdown';
+import { renderMarkdown, vMarkdownExtras } from '../utils/markdown';
 import { handleMarkdownClick } from '../utils/markdownActions';
 import { markdownTemplates, continueMarkdownList } from '../utils/markdownTemplates';
 import { applyGrowthResult } from '../services/userGrowth';
@@ -718,7 +718,7 @@ watch(currentArticleId, initEditor);
             </SplitterResizeHandle>
             <SplitterPanel class="editor-preview-pane" :min-size="30" :default-size="50">
               <div class="editor-preview-head"><strong>{{ copy.preview }}</strong><span>{{ copy.sync }}</span></div>
-              <section class="article-content editor-markdown-preview" :aria-label="copy.preview" @click="handleMarkdownClick" v-html="contentPreview"></section>
+              <section class="article-content editor-markdown-preview" :aria-label="copy.preview" @click="handleMarkdownClick" v-html="contentPreview" v-markdown-extras="contentPreview"></section>
               <p v-if="!previewSource.trim()" class="editor-preview-empty">{{ copy.empty }}</p>
             </SplitterPanel>
           </SplitterGroup>

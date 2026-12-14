@@ -2,37 +2,38 @@ const config = require('../config');
 const pageCopy = require('../../shared/seo-pages.json');
 const { safeJsonForHtml } = require('../services/html-sanitizer');
 const { articlePath } = require('./render-article');
+const { escapeHtml } = require('../../shared/markdown-media.cjs');
 const { wikiEntryPath } = require('./wiki-content');
 
 const SITE_NAME = '月读空间';
 const DEFAULT_IMAGE = `${config.publicSiteUrl}/assets/icons/icon-512.png`;
 
-function escapeHtml(value) {
-    return String(value || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+const siteOrigin = new URL(config.publicSiteUrl).origin;
+
+function webUrl(value) {
+    try {
+        const url = new URL(String(value || '/'), config.publicSiteUrl);
+        return ['http:', 'https:'].includes(url.protocol) ? url : null;
+    } catch {
+        return null;
+    }
 }
 
 function absoluteUrl(value = '/') {
-    try {
-        const url = new URL(String(value || '/'), config.publicSiteUrl);
-        return ['http:', 'https:'].includes(url.protocol) ? url.toString() : config.publicSiteUrl;
-    } catch (_) {
-        return config.publicSiteUrl;
-    }
+    return webUrl(value)?.href || config.publicSiteUrl;
+}
+
+// Structured data uses canonical URLs. Keep internal navigation on the
+// current host. An invalid external link retains the known safe fallback.
+function navigationUrl(value) {
+    const url = webUrl(value);
+    if (!url) return config.publicSiteUrl;
+    if (url.origin !== siteOrigin || url.pathname.startsWith('//')) return url.href;
+    return url.pathname + url.search + url.hash;
 }
 
 function externalLinkAttrs(href) {
-    try {
-        return new URL(href, config.publicSiteUrl).origin === new URL(config.publicSiteUrl).origin
-            ? ''
-            : ' target="_blank" rel="noopener noreferrer"';
-    } catch (_) {
-        return '';
-    }
+    return webUrl(href)?.origin === siteOrigin ? '' : ' target="_blank" rel="noopener noreferrer"';
 }
 
 function renderSeoCollectionPage({
@@ -62,10 +63,10 @@ function renderSeoCollectionPage({
         image: item.image ? absoluteUrl(item.image) : undefined
     }));
     const cards = normalizedItems.map((item) => {
-        const href = absoluteUrl(item.href);
+        const href = navigationUrl(item.href);
         return `
       <a class="card" href="${escapeHtml(href)}"${externalLinkAttrs(href)}>
-        ${item.image ? `<img${item.imageKind === 'avatar' ? ' class="avatar"' : ''} src="${escapeHtml(absoluteUrl(item.image))}" alt="${escapeHtml(item.imageAlt || item.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
+        ${item.image ? `<img${item.imageKind === 'avatar' ? ' class="avatar"' : ''} src="${escapeHtml(navigationUrl(item.image))}" alt="${escapeHtml(item.imageAlt || item.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}
         ${item.meta ? `<span>${escapeHtml(item.meta)}</span>` : ''}
         <h2>${escapeHtml(item.title)}</h2>
         ${item.description ? `<p>${escapeHtml(item.description)}</p>` : ''}
@@ -73,7 +74,7 @@ function renderSeoCollectionPage({
     `;
     }).join('');
     const actionLinks = actions.map((action) => {
-        const href = absoluteUrl(action.href);
+        const href = navigationUrl(action.href);
         return `<a href="${escapeHtml(href)}"${externalLinkAttrs(href)}>${escapeHtml(action.label)}</a>`;
     }).join('');
     const schema = {

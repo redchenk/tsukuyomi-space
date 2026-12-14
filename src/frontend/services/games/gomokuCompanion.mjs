@@ -60,7 +60,7 @@ export function visibleReply(text) {
 async function roomRequest(options) {
   // Reuse Room's provider protocols, proxy, site session and official billing.
   // Defer its larger transport bundle until a conversation actually starts.
-  const { requestRoomReply } = await import('../../composables/room/useRoomChat.js');
+  const { requestRoomReply } = await import('../room/roomChatTransport.mjs');
   if (options.signal.aborted) throw new DOMException('Aborted', 'AbortError');
   return requestRoomReply(options);
 }

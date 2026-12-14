@@ -1,17 +1,11 @@
+const { setNoStore } = require('../services/public-cache');
 const express = require('express');
 const { feedEtag, getSiteFeed, toRss } = require('../services/site-feed');
 
 const router = express.Router();
 
 function setFeedHeaders(res, etag) {
-    res.set({
-        'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-        'Pragma': 'no-cache',
-        'Expires': '0',
-        'Surrogate-Control': 'no-store',
-        'Vary': 'Accept-Encoding',
-        'ETag': etag
-    });
+    setNoStore(res, { Vary: 'Accept-Encoding', ETag: etag });
 }
 
 function isNotModified(req, etag) {

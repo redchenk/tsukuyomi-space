@@ -159,6 +159,31 @@ test('changing a model during a pending diagnostic prevents the old response fro
   await expect(page.locator('.runtime-workbench')).not.toContainText('stale-provider-response');
 });
 
+test('a delayed catalogue keeps the actual diagnostic report until request settings change', async ({ page }) => {
+  await setup(page, route => route.fulfill({ contentType: 'text/event-stream', headers: cors, body: sse('目录更新前的结果') }));
+  await page.evaluate(() => localStorage.removeItem('roomModelCatalog:v2'));
+  let sendCatalogue;
+  const waiting = new Promise(resolve => { sendCatalogue = resolve; });
+  await page.route('https://api.deepseek.com/**', async route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    await waiting;
+    return route.fulfill({ contentType: 'application/json', headers: cors,
+      body: JSON.stringify({ data: [{ id: settings.model, capabilities: { streaming: true } }] }) });
+  });
+  await page.reload();
+  try {
+    await openWorkbench(page);
+    await page.getByRole('button', { name: '开始模型测试' }).click();
+    await expect(result(page)).toContainText('目录更新前的结果');
+  } finally {
+    sendCatalogue();
+  }
+  await expect(result(page)).toContainText('模型能力已更新');
+  await expect(result(page)).toContainText('目录更新前的结果');
+  await page.locator('#settings-llm-model').fill('another-model');
+  await expect(result(page)).toHaveCount(0);
+});
+
 for (const [locale, labels] of [['en', ['Model parameters and capabilities', 'Reasoning effort', 'Model diagnostics', 'Run model test']],
   ['ja', ['モデルのパラメータと機能', '推論の強度', 'モデル診断', 'モデルテストを開始']]]) {
   test(`new model controls follow the ${locale} interface language`, async ({ page }) => {
@@ -180,12 +205,12 @@ for (const [locale, labels] of [['en', ['Model parameters and capabilities', 'Re
   });
 }
 
-test('settings defer the chat engine and a cancelled download never sends a diagnostic', async ({ page }) => {
+test('settings defer the model transport and a cancelled download never sends a diagnostic', async ({ page }) => {
   // Separate the current view from the router's intentional idle warm-up of /room.
   await page.addInitScript(() => Object.defineProperty(window, 'requestIdleCallback', { value: undefined, configurable: true }));
   let delay = false, moduleRequests = 0, prompts = 0, resume;
   const gate = new Promise(resolve => { resume = resolve; });
-  await page.route(/\/assets\/useRoomChat-[^/]+\.js$/, async route => {
+  await page.route(/\/assets\/roomChatTransport-[^/]+\.js$/, async route => {
     moduleRequests++;
     if (delay) await gate;
     await route.continue();

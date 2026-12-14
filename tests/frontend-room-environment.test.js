@@ -8,26 +8,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { describe, it } = require('node:test');
-const vm = require('node:vm');
+const { roomEnvironmentContext } = require('../shared/room-environment.cjs');
 
 const rootDir = path.resolve(__dirname, '..');
 const source = (p) => fs.readFileSync(path.join(rootDir, p), 'utf8');
 const chatSrc = () => source('src/frontend/composables/room/useRoomChat.js');
-
-function loadEnv() {
-    const code = chatSrc();
-    const start = code.indexOf('const WEATHER_LABELS');
-    const end = code.indexOf('async function buildRoomContext');
-    assert.ok(start > 0 && end > start, 'environment helper must be locatable');
-    const helpers = code.slice(start, end).replace(/^export function /gm, 'function ');
-    const ctx = { String, Array, Object, JSON, Number, Math, Boolean, Date, RegExp, Set };
-    vm.runInNewContext(
-        `${helpers}\nglobalThis.__e = { roomEnvironmentContext };`,
-        ctx,
-        { filename: 'roomEnv.js' }
-    );
-    return ctx.__e.roomEnvironmentContext;
-}
 
 const full = {
     weather: 'rain',
@@ -41,7 +26,7 @@ const full = {
 
 describe('room environment context', () => {
     it('reports location, weather, temperature, wind and season', () => {
-        const text = loadEnv()(full);
+        const text = roomEnvironmentContext(full);
         assert.match(text, /【当前环境】/);
         assert.match(text, /地点：浙江省杭州市西湖区/);
         assert.match(text, /天气：雨，18°C，风速 13 km\/h/);
@@ -49,7 +34,7 @@ describe('room environment context', () => {
     });
 
     it('tells the model to keep it in the background', () => {
-        const text = loadEnv()(full);
+        const text = roomEnvironmentContext(full);
         assert.match(text, /这只是背景条件/);
         assert.match(text, /不要主动播报天气或地点/);
         assert.match(text, /也不要反复提起/);
@@ -57,12 +42,12 @@ describe('room environment context', () => {
     });
 
     it('falls back to the city when there is no address', () => {
-        const text = loadEnv()({ ...full, address: '' });
+        const text = roomEnvironmentContext({ ...full, address: '' });
         assert.match(text, /地点：杭州/);
     });
 
     it('omits placeholders that carry no information', () => {
-        const load = loadEnv();
+        const load = roomEnvironmentContext;
         for (const placeholder of ['', '月读空间', '等待定位授权', '未知']) {
             const text = load({ ...full, city: placeholder, address: placeholder });
             assert.doesNotMatch(text, /地点：/, `"${placeholder}" must not be sent as a location`);
@@ -72,7 +57,7 @@ describe('room environment context', () => {
     });
 
     it('omits unknown weather and season words instead of leaking raw ids', () => {
-        const text = loadEnv()({ ...full, weather: 'meteor-shower', season: 'monsoon' });
+        const text = roomEnvironmentContext({ ...full, weather: 'meteor-shower', season: 'monsoon' });
         assert.doesNotMatch(text, /meteor-shower/);
         assert.doesNotMatch(text, /monsoon/);
         assert.doesNotMatch(text, /天气：/);
@@ -81,14 +66,14 @@ describe('room environment context', () => {
     });
 
     it('omits temperature and wind when they are unavailable', () => {
-        const text = loadEnv()({ ...full, temperature: null, windSpeed: null });
+        const text = roomEnvironmentContext({ ...full, temperature: null, windSpeed: null });
         assert.match(text, /天气：雨$/m);
         assert.doesNotMatch(text, /°C/);
         assert.doesNotMatch(text, /km\/h/);
     });
 
     it('translates every weather and season id', () => {
-        const load = loadEnv();
+        const load = roomEnvironmentContext;
         const weathers = { clear: '晴朗', cloudy: '多云', rain: '雨', storm: '雷雨', snow: '雪', fog: '雾' };
         for (const [id, label] of Object.entries(weathers)) {
             assert.match(load({ ...full, weather: id }), new RegExp(`天气：${label}`), `weather ${id}`);
@@ -100,14 +85,14 @@ describe('room environment context', () => {
     });
 
     it('sends nothing when there is no environment data at all', () => {
-        const load = loadEnv();
+        const load = roomEnvironmentContext;
         for (const empty of [undefined, null, {}, { weather: '', city: '', address: '' }]) {
             assert.equal(load(empty), '');
         }
     });
 
     it('accepts a ref as well as a plain state object', () => {
-        const load = loadEnv();
+        const load = roomEnvironmentContext;
         const viaRef = load({ value: full });
         assert.equal(viaRef, load(full));
         assert.match(viaRef, /地点：浙江省杭州市西湖区/);

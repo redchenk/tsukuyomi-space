@@ -5,65 +5,23 @@ const articleCategories = require('../repositories/article-category-repository')
 const messageRepository = require('../repositories/message-repository');
 const articleMedia = require('../services/article-media');
 const responseCache = require('../services/response-cache');
-const userGrowth = require('../services/user-growth');
+const { readArticlePage, withParsedTags } = require('../services/article-list');
 const { setPublicReadCache } = require('../services/public-cache');
-const { parsePositiveInt, safeJsonParse } = require('../validators');
+const { parsePositiveInt } = require('../validators');
 
 const { articleSearch } = require('../seo/article-search');
 const engagement = require('../services/article-engagement');
 const { createRateLimiter } = require('../middleware/security');
 const router = express.Router();
 const discoveryMetrics = require('../services/article-discovery-metrics');
-const { invalidateDiscovery } = require('../services/article-discovery');
+const articleWrite = require('../services/article-write');
 
 router.post('/summarize', authenticateToken, require('./article-summary'));
-
-function withParsedTags(article, categoryIds = new Map(articleCategories.list().map(item => [item.name, item.id]))) {
-    return {
-        ...article,
-        category_id: categoryIds.get(article.category) || null,
-        tags: safeJsonParse(article.tags, [])
-    };
-}
-
-function listArticlesPayload(req) {
-    const { category } = req.query;
-    const query = String(req.query.q || '').trim().slice(0, 120);
-    const page = parsePositiveInt(req.query.page, 1);
-    const limit = Math.min(parsePositiveInt(req.query.limit, 100), 100);
-    const offset = (page - 1) * limit;
-
-    const sort = ['featured', 'daily', 'latest'].includes(req.query.sort) ? req.query.sort : 'pinned';
-    const result = articleRepository.listArticles({ category, query, limit, offset, sort, snapshot: typeof req.query.snapshot === 'string' ? req.query.snapshot : '' });
-    const categoryIds = new Map(articleCategories.list().map(item => [item.name, item.id]));
-    const articles = result.articles.map(article => withParsedTags(article, categoryIds));
-
-    return {
-        success: true,
-        data: articles,
-        recommendationDate: ['featured', 'daily'].includes(sort) ? userGrowth.hongKongDate() : null,
-        recommendationSnapshot: result.snapshot || '',
-        recommendationEngine: 'native-v1',
-        pagination: {
-            page,
-            limit,
-            total: result.total,
-            totalPages: Math.ceil(result.total / limit)
-        }
-    };
-}
-
-function articleListCacheKey(req) {
-    const limit = Math.min(parsePositiveInt(req.query.limit, 100), 100);
-    const sort = ['featured', 'daily', 'latest'].includes(req.query.sort) ? req.query.sort : 'pinned';
-    const query = String(req.query.q || '').trim().slice(0, 120);
-    return `public:articles:${userGrowth.hongKongDate()}:${String(req.query.snapshot || '').slice(0, 24)}:${sort}:${String(req.query.category || '')}:${query}:${parsePositiveInt(req.query.page, 1)}:${limit}`;
-}
 
 function sendArticleList(req, res) {
     try {
         setPublicReadCache(res, { maxAge: 15, stale: 30 });
-        res.json(responseCache.remember(articleListCacheKey(req), 15000, () => listArticlesPayload(req)));
+        res.json(readArticlePage(req.query));
     } catch (error) {
         console.error('List articles failed:', error);
         res.status(error.statusCode || 500).json({ success: false, message: error.statusCode ? error.message : 'Server error' });
@@ -108,7 +66,7 @@ router.post('/discovery/session', optionalAuth, createRateLimiter({ windowMs: 60
         const query={sort,page:Math.min(10000,Math.max(1,parsePositiveInt(body.page,1))),limit:Math.min(24,parsePositiveInt(body.limit,6)),
             snapshot:typeof body.snapshot==='string'?body.snapshot:'',category:typeof body.category==='string'?body.category.slice(0,48):'',q:typeof body.search==='string'?body.search.slice(0,120):''};
         if (query.category==='all')query.category='';
-        const list=listArticlesPayload({query});
+        const list = readArticlePage(query, { fresh: true });
         const items=list.data.map((a,index)=>({id:a.id,position:(query.page-1)*query.limit+index}));
         res.setHeader('Cache-Control','private, no-store');
         res.json({success:true,data:discoveryMetrics.issueSession(req,res,items,`stage-${sort}`)});
@@ -155,13 +113,8 @@ router.post('/', authenticateToken, async (req, res) => {
             ownerId: req.user.scope === 'admin' ? null : req.user.id,
             allowAnyAsset: canPublishAnnouncement(req.user)
         });
-        const newArticle = articleRepository.createArticle(mediaPayload);
-        articleMedia.attachAssetsToArticle(mediaPayload.mediaAssetIds, newArticle.id);
+        const newArticle = articleWrite.createArticle(mediaPayload);
         require('../services/growth-measurement').observe(req, 'article_publish', newArticle.id);
-        invalidateDiscovery();
-        responseCache.delPrefix('public:articles:');
-        responseCache.delPrefix('public:stats');
-        responseCache.delPrefix('public:site-feed');
         const growth = null;
         res.status(201).json({ success: true, message: '操作成功', data: newArticle, growth });
     } catch (error) {
@@ -222,11 +175,7 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
             ownerId: req.user.scope === 'admin' ? null : req.user.id,
             allowAnyAsset: true
         });
-        const updatedArticle = articleRepository.updateArticle(req.params.id, mediaPayload);
-        articleMedia.attachAssetsToArticle(mediaPayload.mediaAssetIds, updatedArticle.id);
-        invalidateDiscovery();
-        responseCache.delPrefix('public:articles:');
-        responseCache.delPrefix('public:site-feed');
+        const updatedArticle = articleWrite.updateArticle(req.params.id, mediaPayload);
         res.json({ success: true, message: '文章更新成功', data: updatedArticle });
     } catch (error) {
         console.error('Update article failed:', error);
@@ -239,12 +188,7 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
 
 router.delete('/:id', authenticateToken, requireAdmin, (req, res) => {
     try {
-        articleRepository.deleteArticle(req.params.id);
-        invalidateDiscovery();
-        responseCache.delPrefix('public:articles:');
-        responseCache.delPrefix('public:article-messages:');
-        responseCache.delPrefix('public:stats');
-        responseCache.delPrefix('public:site-feed');
+        articleWrite.deleteArticle(req.params.id);
         res.json({ success: true, message: '操作成功' });
     } catch (error) {
         console.error('Delete article failed:', error);

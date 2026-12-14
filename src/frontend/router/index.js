@@ -414,23 +414,24 @@ const routeWarmups = {
   plaza: [FriendLinksPage, StagePage],
   friendLinks: [FriendLinkApplyPage],
   friendLinkApply: [FriendLinksPage],
-  stage: [ArticlePage],
+  // Detail renderers, uploads and the game engine load on intent only.
+  stage: [],
   article: [StagePage],
   articleDetail: [StagePage],
   roomSettings: [RoomPage],
-  gallery: [AttachmentsPage],
+  gallery: [],
   galleryManage: [GalleryPage],
   userCenter: [NotificationsPage, UserProfilePage, GrowthPage],
-  growth: [RoomPage, UserCenterPage],
+  growth: [UserCenterPage],
   terminal: [EditorPage, AttachmentsPage],
   admin: [EditorPage, GalleryPage, AttachmentsPage],
   pixel: [UserCenterPage],
   game: [HubPage],
-  wiki: [WikiEntryPage],
+  wiki: [],
   wikiCharacter: [WikiPage],
   wikiTerm: [WikiPage]
 };
-const defaultRouteWarmups = [HubPage];
+const defaultRouteWarmups = [];
 const warmedRouteComponents = new WeakMap();
 let cancelPendingRouteWarmup = null;
 let routeWarmupRun = 0;
@@ -449,7 +450,7 @@ export function warmRoutePath(path) {
   if (typeof window === 'undefined' || document.visibilityState === 'hidden') return;
   const connection = window.navigator?.connection;
   const effectiveType = String(connection?.effectiveType || '').toLowerCase();
-  if (connection?.saveData || ['slow-2g', '2g'].includes(effectiveType)) return;
+  if (connection?.saveData || ['slow-2g', '2g', '3g'].includes(effectiveType)) return;
   try {
     const resolved = router.resolve(path);
     resolved.matched.forEach((record) => {
@@ -458,7 +459,7 @@ export function warmRoutePath(path) {
     if (resolved.name === 'stage') {
       prefetchStageData({
         page: resolved.query.page,
-        sort: resolved.query.sort,
+        sort: resolved.query.sort || 'latest',
         category: resolved.query.category,
         search: resolved.query.q
       });
@@ -480,7 +481,7 @@ function scheduleRouteWarmup(to) {
   const effectiveType = String(connection?.effectiveType || '').toLowerCase();
   if (
     connection?.saveData ||
-    ['slow-2g', '2g'].includes(effectiveType) ||
+    ['slow-2g', '2g', '3g'].includes(effectiveType) ||
     document.visibilityState === 'hidden'
   ) return;
 
@@ -494,14 +495,11 @@ function scheduleRouteWarmup(to) {
     cancelPendingRouteWarmup = scheduleIdleTask(() => {
       cancelPendingRouteWarmup = null;
       if (!stillCurrent()) return;
-      if (nextLoader === selectedLoaders.length) {
-        if (to.name === 'hub') prefetchStageData();
-        return;
-      }
+      if (nextLoader === selectedLoaders.length) return;
       // Parse one adjacent page at a time, yielding between speculative loads.
       // Foreground navigation/intent prefetch remains immediate.
       Promise.resolve(warmRouteComponent(selectedLoaders[nextLoader++])).then(() => {
-        if (stillCurrent()) queueNext(500);
+        if (stillCurrent() && nextLoader < selectedLoaders.length) queueNext(500);
       });
     }, { delay, timeout: 4000, requireIdle: true });
   };

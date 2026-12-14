@@ -1,4 +1,12 @@
 {
+  "与八千代聊天": {
+    "en": "Chat with Yachiyo",
+    "ja": "ヤチヨと話す"
+  },
+  "插画、截图和壁纸，来自月读的创作者。": {
+    "en": "Illustrations, screenshots and wallpapers from the community.",
+    "ja": "みんなのイラスト、スクリーンショット、壁紙。"
+  },
   "收件箱筛选": {
     "en": "Inbox filters",
     "ja": "受信箱の絞り込み"
@@ -3739,10 +3747,6 @@
     "en": "Hello, I'm Yachiyo Kaguya. Tonight's moonlight is gentle too.",
     "ja": "こんにちは、八千代かぐや姫です。今夜の月明かりも優しいですね。"
   },
-  "你来啦。刚好，": {
-    "en": "You're here. Just in time,",
-    "ja": "来てくれたんですね。ちょうど、"
-  },
   "使用 Fushi 专属账号处理相关讨论。网页账号的管理权限不会授予插件。": {
     "en": "Let the Fushi account handle relevant discussions. Your web account's administrator privileges are not granted to the plugin.",
     "ja": "Fushi 専用アカウントで関連する議論を扱います。Web アカウントの管理権限はプラグインに付与されません。"
@@ -4294,6 +4298,10 @@
   "分享内容不存在": {
     "en": "Shared content not found",
     "ja": "共有内容が見つかりません"
+  },
+  "分享内容无法加载": {
+    "en": "Could not load this shared conversation",
+    "ja": "共有された会話を読み込めません"
   },
   "分享内容不存在或已撤销": {
     "en": "Shared content not found or revoked",
@@ -7819,10 +7827,6 @@
     "en": "Completing QQ sign-in",
     "ja": "QQ ログインを完了中"
   },
-  "正在房间里等你": {
-    "en": "Waiting for you in the room",
-    "ja": "房間であなたを待っています"
-  },
   "正在扫描 OSS 资源": {
     "en": "Scanning OSS assets",
     "ja": "OSS リソースを走査中"
@@ -7982,10 +7986,6 @@
   "正文过长，请手动填写摘要": {
     "en": "Body is too long. Enter a summary manually.",
     "ja": "本文が長すぎます。概要を手動で入力してください。"
-  },
-  "此刻，在月读相遇。": {
-    "en": "Meet in Tsukuyomi, right now.",
-    "ja": "今、月読で出会いましょう。"
   },
   "此工具服务要求客户端尚未启用的功能": {
     "en": "Tool service requires features not enabled in this client",
@@ -9154,10 +9154,6 @@
   "绘制、发布、点赞月光像素画": {
     "en": "Draw, publish and like moonlit pixel art",
     "ja": "月光のピクセルアートを描き、公開し、いいねする"
-  },
-  "给自己留一点放空的时间。": {
-    "en": "Give yourself a moment to unwind.",
-    "ja": "少しだけ、何もしない時間を。"
   },
   "给自己起一个名字": {
     "en": "Choose a name for yourself",
@@ -10601,7 +10597,15 @@
   },
   "重新加载": {
     "en": "Retry",
-    "ja": "重新加载"
+    "ja": "再読み込み"
+  },
+  "暂时无法打开此设置。请保存修改后刷新页面。": {
+    "en": "This setting is unavailable. Save your changes, then refresh the page.",
+    "ja": "この設定を開けません。変更を保存してからページを更新してください。"
+  },
+  "刷新页面": {
+    "en": "Refresh page",
+    "ja": "ページを更新"
   },
   "重新处理失败任务": {
     "en": "Retry failed tasks",
@@ -11390,6 +11394,10 @@
   "测试已取消": {
     "en": "Test cancelled",
     "ja": "テストをキャンセルしました"
+  },
+  "模型能力已更新。重新测试可使用最新配置。": {
+    "en": "Model capabilities have changed. Run the test again to use the latest settings.",
+    "ja": "モデルの機能が更新されました。最新の設定で確認するには、もう一度テストしてください。"
   },
   "模型测试超时": {
     "en": "Model test timed out",
@@ -14390,5 +14398,141 @@
   "点赞操作失败，请稍后重试": {
     "en": "Could not update your like. Try again later.",
     "ja": "いいねの更新に失敗しました。しばらくしてからもう一度お試しください。"
+  },
+  "其他方式注册": {
+    "en": "Other sign-up options",
+    "ja": "ほかの登録方法"
+  },
+  "{0} 登录": {
+    "en": "Sign in with {0}",
+    "ja": "{0} でログイン"
+  },
+  "{0} 登录暂时无法连接，请稍后重试": {
+    "en": "{0} sign-in is unavailable. Please try again.",
+    "ja": "{0} のログインに接続できません。しばらくしてからもう一度お試しください。"
+  },
+  "浏览器未允许更改浮窗位置，请检查存储权限。": {
+    "en": "Check browser storage permissions to reset panel positions.",
+    "ja": "パネルの位置をリセットするには、ブラウザのストレージ権限を確認してください。"
+  },
+  "调整开场、角色与浮窗位置。": {
+    "en": "Choose how to enter the room and position the character and panels.",
+    "ja": "入室時の演出や、キャラクターとパネルの位置を調整します。"
+  },
+  "跳过房间开场": {
+    "en": "Skip the room intro",
+    "ja": "入室時の演出をスキップ"
+  },
+  "在这台设备上，角色和背景准备好后直接进入聊天。": {
+    "en": "On this device, start chatting as soon as the character and background are ready.",
+    "ja": "この端末では、キャラクターと背景の準備ができ次第チャットに入ります。"
+  },
+  "无权编辑此文章": {
+    "en": "You do not have permission to edit this article.",
+    "ja": "この記事を編集する権限がありません。"
+  },
+  "无权删除此文章": {
+    "en": "You do not have permission to delete this article.",
+    "ja": "この記事を削除する権限がありません。"
+  },
+  "无权查看此文章": {
+    "en": "You do not have permission to view this article.",
+    "ja": "この記事を表示する権限がありません。"
+  },
+  "分享时的场景": {
+    "en": "Scene at sharing",
+    "ja": "共有時のシーン"
+  },
+  "用户位置实时同步": {
+    "en": "Local weather",
+    "ja": "現在地の天気"
+  },
+  "等待定位授权": {
+    "en": "Waiting for location access",
+    "ja": "位置情報の許可待ち"
+  },
+  "本地估计": {
+    "en": "Local estimate",
+    "ja": "端末での推定"
+  },
+  "夜晚": {
+    "en": "Night",
+    "ja": "夜"
+  },
+  "清晨": {
+    "en": "Dawn",
+    "ja": "早朝"
+  },
+  "黄昏": {
+    "en": "Dusk",
+    "ja": "夕暮れ"
+  },
+  "春": {
+    "en": "Spring",
+    "ja": "春"
+  },
+  "夏": {
+    "en": "Summer",
+    "ja": "夏"
+  },
+  "秋": {
+    "en": "Autumn",
+    "ja": "秋"
+  },
+  "冬": {
+    "en": "Winter",
+    "ja": "冬"
+  },
+  "晴朗": {
+    "en": "Clear",
+    "ja": "晴れ"
+  },
+  "多云": {
+    "en": "Cloudy",
+    "ja": "曇り"
+  },
+  "雨": {
+    "en": "Rain",
+    "ja": "雨"
+  },
+  "雷雨": {
+    "en": "Thunderstorms",
+    "ja": "雷雨"
+  },
+  "雪": {
+    "en": "Snow",
+    "ja": "雪"
+  },
+  "雾": {
+    "en": "Fog",
+    "ja": "霧"
+  },
+  "分享地点": {
+    "en": "Location on this share",
+    "ja": "共有する場所"
+  },
+  "隐藏地点": {
+    "en": "Hide location",
+    "ja": "場所を表示しない"
+  },
+  "只显示城市": {
+    "en": "City only",
+    "ja": "市区町村のみ"
+  },
+  "显示详细地点": {
+    "en": "Detailed location",
+    "ja": "詳しい場所"
+  },
+  "将显示 {0}": {
+    "en": "Visible to readers · {0}",
+    "ja": "公開される場所　{0}"
+  },
+  "卡片和场景均隐藏地点。": {
+    "en": "The card and scene will omit your location.",
+    "ja": "カードとシーンには場所を表示しません。"
+  },
+  "公开链接包含本轮问答和场景。分享前请检查标题与对话中的个人信息。": {
+    "en": "The public link includes this exchange and the scene. Check the title and messages for personal details before sharing.",
+    "ja": "公開リンクには今回のやりとりとシーンが含まれます。共有前にタイトルや会話に個人情報が含まれていないか確認してください。"
   }
 }

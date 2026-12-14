@@ -5,6 +5,16 @@ const {compile} = require('./statements');
 const { createRequire } = require('node:module');
 const defaultTypes = createRequire(require.resolve('pg-native'))('pg-types');
 
+// libpq owns an embedded uv_poll_t. Its finish() starts uv_close(), whose
+// close callbacks run after Node's check phase. Retain the native wrapper
+// through that phase, including in short, synchronous import / check scripts.
+const closing = new Set();
+function endClient(client) {
+    if (!client || closing.has(client)) return;
+    closing.add(client);
+    client.end(() => setImmediate(() => closing.delete(client)));
+}
+
 class PostgresConnection {
     constructor(url) {
         this.dialect = 'postgres';
@@ -26,16 +36,16 @@ class PostgresConnection {
             client.querySync("SET TIME ZONE 'UTC'; SET statement_timeout='20s'; SET lock_timeout='5s'; SET idle_in_transaction_session_timeout='30s'; SET synchronous_commit=on;");
         } catch (error) {
             this.reconnect = true;
-            client.end();
+            endClient(client);
             throw error;
         }
-        this.client?.end();
+        endClient(this.client);
         this.client = client;
         this.reconnect = false;
     }
 
     get inTransaction() {
-        return !this.reconnect && ['T', 'E'].includes(this.client.getTransactionStatus());
+        return Boolean(this.client) && !this.reconnect && ['T', 'E'].includes(this.client.getTransactionStatus());
     }
 
     query(sql, values = [], exact = false) {
@@ -91,7 +101,7 @@ class PostgresConnection {
 
     prepare(source) {
         const read = compile(source, false);
-        const write = compile(source, true);
+
         const db = this;
         let exact = false;
         const bind = args => {
@@ -113,6 +123,7 @@ class PostgresConnection {
             all(...args) { return fetch(args); },
             iterate(...args) { return fetch(args)[Symbol.iterator](); },
             run(...args) {
+                const write = compile(source, true);
                 const sql = write.sql;
                 const touchesArticle = /^INSERT\s+INTO\s+articles\b/i.test(sql) ||
                     /^UPDATE\s+articles\s+SET\b/i.test(sql) && /\b(?:title|category|content|excerpt|content_format|cover_image|cover_image_asset_id)\s*=/i.test(sql.split(/\bWHERE\b/i)[0]);
@@ -178,7 +189,10 @@ class PostgresConnection {
         throw new Error('Unsupported database setting: ' + name);
     }
 
-    close() { this.client.end(); }
+    close() {
+        endClient(this.client);
+        this.client = null;
+    }
 }
 
 module.exports = {PostgresConnection};

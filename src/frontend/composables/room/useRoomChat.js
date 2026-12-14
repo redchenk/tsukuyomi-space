@@ -1,9 +1,11 @@
 import { useRoomDeepseekInput } from './useRoomDeepseekInput';
-import { deepseek, requestDeepseekReply } from '../../services/room/roomDeepseek.mjs';
+import { deepseek } from '../../services/room/roomDeepseek.mjs';
 import { readRoomDialogueSettings } from '../../services/room/roomDialogueSettings';
+import roomEnvironment from '../../../../shared/room-environment.cjs';
 import roomDialogue from '../../../../shared/room-dialogue.cjs';
-import roomChatRuntime from '../../../../shared/room-chat-runtime.cjs';
-import { normalizeLocalGptSovitsUrl, requestLocalGptSovitsControl } from '../../services/room/gptSovitsControl.mjs';
+import { compileRoomPrompt, roomCharacterName } from '../../services/room/roomPersona.mjs';
+import { cleanReply, streamingVisibleText, unwrapJsonEnvelope } from '../../services/room/roomReplyText.mjs';
+import { useRoomSpeech } from './useRoomSpeech';
 import { callRoomMcp, mcpResultText as normalizeMcpResult } from '../../services/room/roomMcp.mjs';
 import llmProtocol from '../../../../shared/llm-protocol.cjs';
 import agentProtocol from '../../../../shared/agent-protocol.cjs';
@@ -14,7 +16,7 @@ import { selectRoomKnowledgeEntries, shouldRetrieveRoomPersona, roomKnowledgeQue
 import { packRoomContext, selectRecentRoomConversation, revalidateRoomMemorySnapshot } from '../../services/room/roomContext.mjs';
 import { fetchSiteKnowledge, appendKnowledgeSources } from '../../services/siteKnowledge.mjs';
 import memoryRetrieval from '../../../../shared/room-memory-retrieval.cjs';
-import { readRoomChatStream } from '../../services/room/roomChatStream.mjs';
+import { requestRoomReply } from '../../services/room/roomChatTransport.mjs';
 import { createRoomReplyPresenter } from '../../services/room/roomReplyPresentation.mjs';
 import {
   dispatchRoomLive2D,
@@ -22,17 +24,9 @@ import {
   inferLive2DIntentFromText
 } from '../../services/room/live2dControl';
 import { compileBehaviorIntent } from '../../services/room/live2dBehaviorController';
-import { isOllamaApi, normalizeOllamaUrl, isOllamaNativeApi, fetchWithLocalOllamaGuidance, normalizeLocalOllamaBaseUrl } from '../../services/room/localOllamaTransport';
+import { isOllamaApi } from '../../services/room/localOllamaTransport';
 import { readJson, writeJson } from '../../services/room/roomStorage';
-import { roomChatConfigured, isOfficialRoomApi, fetchOfficialRoomDashboard, officialRoomSettings, officialRoomRequestBody } from '../../services/room/roomOfficialApi.mjs';
-import {
-  describeAudioPlaybackError,
-  prepareAsyncAudioSource,
-  primeAsyncAudioPlayback,
-  releaseAsyncAudioPlayback
-} from '../../services/room/audioPlayback';
-import { requestTtsAudioBlob, ttsUsesProxy } from '../../services/room/ttsTransport';
-import { ONECLICK_TTS_DEFAULTS, buildGptSovitsControlRequest } from '../../services/room/oneclickTts.mjs';
+import { roomChatConfigured, isOfficialRoomApi } from '../../services/room/roomOfficialApi.mjs';
 import {
   clearLocalRoomConversation,
   clearRoomGenerationDraft,
@@ -78,644 +72,17 @@ function uid() {
   return `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function stripControlTags(text) {
-  return String(text || '')
-    .replace(/<\|ACT:[\s\S]*?\|>/g, '')
-    .replace(/<\|ACT:[\s\S]*$/g, '')
-    .replace(/<\|DELAY:\d+(?:\.\d+)?\|>/g, '')
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .replace(/<think>[\s\S]*$/gi, '')
-    .trim();
-}
-
-function streamingVisibleText(text) {
-  const visible = stripControlTags(text).replace(/<[^>]*$/u, '').trimStart();
-  // Some models stream a JSON wrapper despite the plain-text instruction.
-  // Wait for the completed response so readers never see half a JSON object.
-  return /^(?:\{|```(?:json)?)/iu.test(visible) ? '' : visible;
-}
-
-/**
- * Normalises a visible reply without deleting the writer's own style.
- *
- * Bracketed action beats, expression cues and kaomoji are part of the prose for
- * role-play personas, so they are preserved. Only true protocol artefacts are
- * removed: control tags and labelled field lines such as `动作：...`.
- */
-function stripActionHints(text) {
-  let value = String(text || '').trim();
-
-  return value
-    // Labelled field lines the old JSON protocol produced.
-    .replace(/^(?:\u52a8\u4f5c|\u8868\u60c5|\u59ff\u6001|\u8bed\u6c14|\u795e\u6001|\u52a8\u4f5c\u63d0\u793a|\u5fc3\u58f0|reply|emotion|live2d)\s*[:\uFF1A][^\n]{0,140}$/gimu, '')
-    // Trailing machine annotations, e.g. <好感变化:+2> or [害羞变化:-3].
-    .replace(/[<\u3010\[]\s*(?:\u597d\u611f\u53d8\u5316|\u4fe1\u4efb\u53d8\u5316|\u5bb3\u7f9e\u53d8\u5316|\u6027\u6b32\u53d8\u5316|\u597d\u611f\u5ea6|\u4fe1\u4efb\u5ea6)\s*[:\uFF1A][^>\u3011\]]*[>\u3011\]]/gu, '')
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
-function cleanReply(text) {
-  const cleaned = stripActionHints(stripControlTags(text));
-  return cleaned || '\u55ef\uff0c\u6211\u5728\u3002';
-}
-
-function stripSpeechBrackets(text) {
-  const pairs = { '(': ')', '（': '）', '[': ']', '【': '】', '{': '}' };
-  const stack = [];
-  let spoken = '';
-  for (const char of String(text || '')) {
-    if (pairs[char]) stack.push(pairs[char]);
-    else if (stack.length && char === stack[stack.length - 1]) stack.pop();
-    else if (!stack.length) spoken += char;
-  }
-  return spoken;
-}
-
-function cleanTtsText(text) {
-  const spoken = stripSpeechBrackets(text).trim();
-  if (!spoken) return '';
-  return cleanReply(spoken)
-    .replace(/(?:^|\n)\s*(?:動作|表情|姿勢|口調|感情|リアクション|しぐさ|ト書き)\s*[:：][^\n]{1,140}(?=\n|$)/gu, '\n')
-    .replace(/[\(\uFF08]([^()\uFF08\uFF09\n]{1,80})[\)\uFF09]/gu, (match, cue) => (
-      /(?:微笑|笑う|うなず|首をかしげ|見つめ|手を振|ため息|囁|近づ|照れ|沈黙|目を伏せ|表情|動作|しぐさ)/u.test(cue) ? '' : match
-    ))
-    .replace(/[\[\u3010]([^[\]\u3010\u3011\n]{1,80})[\]\u3011]/gu, (match, cue) => (
-      /(?:微笑|笑う|うなず|首をかしげ|見つめ|手を振|ため息|囁|近づ|照れ|沈黙|目を伏せ|表情|動作|しぐさ)/u.test(cue) ? '' : match
-    ))
-    .replace(/\*([^*\n]{1,80})\*/gu, (match, cue) => (
-      /(?:微笑|笑う|うなず|首をかしげ|見つめ|手を振|ため息|囁|近づ|照れ|沈黙|目を伏せ|表情|動作|しぐさ)/u.test(cue) ? '' : match
-    ))
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
-/**
- * Strips a JSON envelope if the model emits one anyway.
- *
- * The prompt asks for plain text, but models sometimes still answer with
- * {"reply":"..."}. When the whole message is such an object we unwrap it;
- * otherwise the text is returned untouched so ordinary braces in prose survive.
- */
-function unwrapJsonEnvelope(rawText) {
-  const raw = String(rawText || '').trim();
-  if (!raw) return raw;
-  const fenced = raw.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  const candidate = fenced ? fenced[1].trim() : raw;
-  if (!candidate.startsWith('{') || !candidate.endsWith('}')) return raw;
-  try {
-    const data = JSON.parse(candidate);
-    if (!data || typeof data !== 'object' || Array.isArray(data)) return raw;
-    const inner = data.reply ?? data.text ?? data.message ?? data.content;
-    if (typeof inner === 'string' && inner.trim()) return inner.trim();
-    return raw;
-  } catch (_) {
-    return raw;
-  }
-}
-
 function parseAssistantPayload(rawText) {
   const raw = unwrapJsonEnvelope(rawText);
   const reply = cleanReply(raw);
+  if (!reply) throw new Error('模型没有返回可显示的回复，请重试');
   return {
     reply,
     live2d: compileBehaviorIntent({ reply, text: raw }) || inferLive2DIntentFromText(reply)
   };
 }
 
-function defaultTtsUrl(provider) {
-  if (provider === 'gpt-sovits') return 'http://localhost:9880/tts';
-  return '';
-}
-
-const DEFAULT_GPT_SOVITS_GPT_WEIGHT = ONECLICK_TTS_DEFAULTS.gptWeightPath;
-const DEFAULT_GPT_SOVITS_SOVITS_WEIGHT = ONECLICK_TTS_DEFAULTS.sovitsWeightPath;
-
-function buildGptSovitsControlUrl(settings, pathname, params) {
-  return buildGptSovitsControlRequest(
-    normalizeLocalGptSovitsUrl(settings.apiUrl || defaultTtsUrl(settings.provider)), pathname, params
-  );
-}
-
-async function ensureGptSovitsWeights(settings) {
-  const gptWeightPath = settings.gptWeightPath || DEFAULT_GPT_SOVITS_GPT_WEIGHT;
-  const sovitsWeightPath = settings.sovitsWeightPath || DEFAULT_GPT_SOVITS_SOVITS_WEIGHT;
-  await requestLocalGptSovitsControl(buildGptSovitsControlUrl(settings, '/set_gpt_weights', { weights_path: gptWeightPath }));
-  await requestLocalGptSovitsControl(buildGptSovitsControlUrl(settings, '/set_sovits_weights', { weights_path: sovitsWeightPath }));
-}
-
-function normalizeGptSovitsLang(value, fallback = 'zh') {
-  const raw = String(value || '').trim().toLowerCase().replace(/_/g, '-');
-  const aliases = {
-    cn: 'zh',
-    'zh-cn': 'zh',
-    'zh-hans': 'zh',
-    chinese: 'zh',
-    mandarin: 'zh',
-    '\u4e2d\u6587': 'zh',
-    '\u6c49\u8bed': 'zh',
-    '\u6f22\u8a9e': 'zh',
-    jp: 'ja',
-    jpn: 'ja',
-    japanese: 'ja',
-    '\u65e5\u8bed': 'ja',
-    '\u65e5\u6587': 'ja',
-    '\u65e5\u672c\u8a9e': 'ja',
-    english: 'en',
-    '\u82f1\u8bed': 'en',
-    '\u82f1\u6587': 'en',
-    cantonese: 'yue',
-    '\u7ca4\u8bed': 'yue',
-    '\u7cb5\u8a9e': 'yue',
-    korean: 'ko',
-    '\u97e9\u8bed': 'ko',
-    '\u97d3\u8a9e': 'ko',
-    '\u81ea\u52a8': 'auto'
-  };
-  const normalized = aliases[raw] || raw || fallback;
-  return ['zh', 'ja', 'en', 'yue', 'ko', 'auto', 'all-zh', 'all-ja', 'all-yue', 'auto-yue'].includes(normalized)
-    ? normalized.replace(/-/g, '_')
-    : fallback;
-}
-
-function detectGptSovitsTextLang(text) {
-  const value = String(text || '');
-  if (/[\u3040-\u30ff]/u.test(value)) return 'ja';
-  if (/[\uac00-\ud7af]/u.test(value)) return 'ko';
-  if (/[\u4e00-\u9fff]/u.test(value)) return 'zh';
-  return 'en';
-}
-
-function resolveGptSovitsTextLang(text, settings) {
-  const configured = normalizeGptSovitsLang(settings.textLang || settings.model, 'auto');
-  return configured === 'auto' ? detectGptSovitsTextLang(text) : configured;
-}
-
-function wantsJapaneseTts(settings) {
-  const configured = normalizeGptSovitsLang(settings.textLang || settings.model, 'auto');
-  return configured === 'ja' || configured === 'all_ja';
-}
-
-function normalizeGptSovitsRefAudioPath(value) {
-  return String(value || '').trim();
-}
-
-function compactSpeechText(text) {
-  return String(text || '')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\s+/g, '')
-    .replace(/[，。！？、,.!?~～…—\-"'“”‘’()[\]{}<>《》【】]/g, '')
-    .trim();
-}
-
-function prepareGptSovitsText(text) {
-  const raw = String(text || '').trim();
-  const compact = compactSpeechText(raw);
-  const shortReplies = {
-    '\u55ef': '\u55ef\uff0c\u6211\u5728\u3002',
-    '\u6069': '\u55ef\uff0c\u6211\u5728\u3002',
-    '\u5509': '\u55ef\uff0c\u6211\u5728\u542c\u3002',
-    '\u563f': '\u563f\uff0c\u6211\u5728\u3002',
-    '\u55e8': '\u55e8\uff0c\u6211\u5728\u3002',
-    '\u54c8': '\u54c8\uff0c\u6211\u5728\u3002',
-    '\u54e6': '\u54e6\uff0c\u6211\u77e5\u9053\u4e86\u3002',
-    '\u5662': '\u54e6\uff0c\u6211\u77e5\u9053\u4e86\u3002',
-    '\u554a': '\u554a\uff0c\u6211\u5728\u542c\u3002',
-    '\u8bf6': '\u8bf6\uff0c\u6211\u5728\u542c\u3002',
-    '\u6b38': '\u8bf6\uff0c\u6211\u5728\u542c\u3002',
-    '\u597d': '\u597d\u7684\u3002',
-    '\u884c': '\u597d\u7684\u3002',
-    '\u662f': '\u662f\u7684\u3002'
-  };
-  if (shortReplies[compact]) return shortReplies[compact];
-  if (compact.length > 0 && compact.length <= 2) return `${compact}\uff0c\u6211\u5728\u3002`;
-  return raw || '\u55ef\uff0c\u6211\u5728\u3002';
-}
-
-function pickGptSovitsSplitMethod(text) {
-  return compactSpeechText(text).length <= 4 ? 'cut0' : 'cut5';
-}
-
-function buildGptSovitsAudioUrl(text, settings) {
-  const url = normalizeLocalGptSovitsUrl(settings.apiUrl || defaultTtsUrl(settings.provider));
-  const speechText = prepareGptSovitsText(text);
-  url.searchParams.set('text', speechText);
-  url.searchParams.set('text_lang', resolveGptSovitsTextLang(speechText, settings));
-  url.searchParams.set('ref_audio_path', normalizeGptSovitsRefAudioPath(settings.refAudioPath || settings.voice));
-  url.searchParams.set('prompt_text', settings.promptText || '');
-  url.searchParams.set('prompt_lang', normalizeGptSovitsLang(settings.promptLang, 'ja'));
-  url.searchParams.set('text_split_method', pickGptSovitsSplitMethod(speechText));
-  url.searchParams.set('batch_size', '1');
-  url.searchParams.set('media_type', 'wav');
-  url.searchParams.set('streaming_mode', 'false');
-  url.searchParams.set('parallel_infer', 'true');
-  return url.toString();
-}
-
-/** Full display name of the built-in character, used when no persona is set. */
-export const BUILT_IN_CHARACTER_NAME = '\u516b\u5343\u4ee3\u8f89\u591c\u59ec';
-
-/** Short name of the built-in persona shipped with the archive. */
-export const BUILT_IN_PERSONA_SHORT_NAME = '\u516b\u5343\u4ee3';
-
-/** Stable chat persona. Diary archive settings are only used for diary generation. */
-/**
- * The transport half of the system prompt: output shape rules only.
- *
- * Replies are plain conversational text, not a JSON envelope. Brackets inside
- * the prose are welcome — action beats, expressions and kaomoji all use them —
- * so only whole-message wrapping and structured payloads are forbidden.
- */
-function roomProtocolPrompt() {
-  return [
-    '【输出格式 · 必须严格遵守】',
-    '直接输出你要说的正文，不要输出 JSON、不要输出 Markdown、不要输出代码块。',
-    '不要把整段回复包在括号里，也不要输出字段名、键值对或结构化数据。',
-    '不要输出「reply:」「emotion:」这类字段前缀，不要输出舞台指令或格式说明。',
-    '不要只输出一个孤立的括号标注。',
-    '正文里可以正常使用括号、引号、标点、换行和颜文字；动作描写偶尔一小处即可，不写连续的动作、心理旁白。',
-    '【聊天节奏】默认像即时聊天：每轮通常 1–3 条短消息，每条 1–2 个短句；中文整轮通常 20–100 字，英文通常 15–65 个词。简单应答可以更短，不为凑字数添话。',
-    '不同消息之间用一个空行分隔。不输出分段编号、角色名标签、分隔标记或“第一条消息”等说明。先回应眼前的一件事，说完就停，给对方接话的空间。对方只想听一句或不想要建议，就照着做；不添没有问过的悬念、神秘尾巴或没发生过的经过。',
-    '最多自然地接一个问题，也可以不提问。不要在短回复后再追加一段总结、安慰清单、连续追问或固定的“需要我……”收尾。',
-    '对方明确要求详细解释、完整步骤、长故事、长文或继续展开时，可以按需要写长，分成易读的小段，完整回答，不机械删句或截断。不要因为旧聊天记录、角色资料或示例较长，就继续写成长篇独白。',
-    '【自然对话】先说与眼前事情有关的具体话，句子可长可短，允许应声、改口、随口的小意见。知道的直说，没根据的留白。私聊不用标题、粗体、主持开场或客服的复述和服务邀约。',
-    '发出前默读一遍：删掉无用的套话、夸大意义、三项排比、重解释和总结金句；不要把每次回复都套成“这不是……而是……”。需要纠正事实时可以自然解释。笑话不是必选项，别为了显得俏皮又补一个无关的拟人比喻或悬念。保留八千代有点怪的笑话、真实的犹豫和认真，别把话修得像作文。只输出最后的对话，不输出检查过程。'
-  ].join('\n');
-}
-
-function applyRoomAct(live2d) {
-  dispatchRoomLive2D(live2d);
-}
-
-/** Chat labels deliberately do not read the diary archive. */
-export function roomCharacterName() {
-  return BUILT_IN_PERSONA_SHORT_NAME;
-}
-
-export function roomStageCharacterName() {
-  return BUILT_IN_CHARACTER_NAME;
-}
-
-export function resolveRoomSystemPrompt(options = {}) {
-  return roomChatRuntime.compile({ ...options, protocol: roomProtocolPrompt() }).systemPrompt;
-}
-
-function pickReply(data) {
-  if (data?.output_text) return String(data.output_text || '').trim();
-  if (Array.isArray(data?.output)) {
-    return data.output
-      .flatMap(item => Array.isArray(item?.content) ? item.content : [])
-      .filter(block => block?.type === 'output_text' || block?.type === 'text')
-      .map(block => block.text || '')
-      .join('\n')
-      .trim();
-  }
-  if (Array.isArray(data?.content)) {
-    return data.content
-      .filter((block) => block?.type === 'text')
-      .map((block) => block.text || '')
-      .join('\n')
-      .trim();
-  }
-  return data?.choices?.[0]?.message?.content || data?.choices?.[0]?.text || data?.message?.content || data?.response || data?.reply || '';
-}
-
-function isOpenAIResponsesApi(apiUrl = '') {
-  return /(api\.openai\.com|api\.x\.ai)\/v1\/responses\/?$/i.test(String(apiUrl || '').replace(/\/$/, ''));
-}
-
-function isOpenRouterApi(apiUrl = '') {
-  return /openrouter\.ai\/api\/v1\/chat\/completions\/?$/i.test(String(apiUrl || '').replace(/\/$/, ''));
-}
-
-function isAnthropicChatApi(apiUrl = '', modelName = '') {
-  return /api\.anthropic\.com|anthropic\.com\/v1\/messages|minimaxi\.com\/anthropic|\/anthropic\/v1\/messages/i
-    .test(String(apiUrl || ''));
-}
-
-function isKimiChatTarget(apiUrl = '', modelName = '') {
-  return /api\.moonshot\.cn|moonshot|kimi/i.test(`${apiUrl || ''} ${modelName || ''}`);
-}
-
-function chatTemperatureFor(apiUrl = '', modelName = '', fallback = null) {
-  return isKimiChatTarget(apiUrl, modelName) ? 1 : fallback;
-}
-
-function openRouterHeaders(apiUrl = '') {
-  if (!isOpenRouterApi(apiUrl)) return {};
-  return {
-    'HTTP-Referer': window.location.origin,
-    'X-OpenRouter-Title': 'Tsukuyomi Space'
-  };
-}
-
-function normalizeOpenAIUrl(apiUrl = '') {
-  const url = normalizeLocalOllamaBaseUrl(apiUrl);
-  if (isOllamaApi(url)) return normalizeOllamaUrl(url);
-  if (/(api\.openai\.com|api\.x\.ai)\/v1\/?$/i.test(url)) return `${url.replace(/\/$/, '')}/responses`;
-  if (/(xiaomimimo\.com|token-plan-cn\.xiaomimimo\.com)\/v1\/?$/i.test(url)) return `${url.replace(/\/$/, '')}/chat/completions`;
-  return url;
-}
-
-function chatRequestHeaders(apiUrl = '', apiKey = '', modelName = '', workspaceId = '') {
-  const normalized = normalizeOpenAIUrl(apiUrl);
-  if (isOllamaApi(normalized)) return { 'Content-Type': 'application/json' };
-  if (/api\.anthropic\.com/i.test(normalized)) return llmProtocol.messagesHeaders(normalized, apiKey, modelName, { browser: true, workspaceId, respectRefusal: true });
-  return {
-    'Content-Type': 'application/json',
-    ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
-    ...openRouterHeaders(normalized)
-  };
-}
-
-function dataUrlBase64(dataUrl = '') {
-  const match = String(dataUrl || '').match(/^data:[^;,]+;base64,(.+)$/);
-  return match?.[1] || '';
-}
-
-function openAIResponsesContent(text, image) {
-  const content = [{ type: 'input_text', text: String(text || (image ? '\u8bf7\u63cf\u8ff0\u8fd9\u5f20\u56fe\u7247\u3002' : '')) }];
-  if (image?.dataUrl) content.push({ type: 'input_image', image_url: image.dataUrl });
-  return content;
-}
-
-function makeBaseLLMRequestBody(settings, systemPrompt, conversation, message, image, stream = false) {
-  const apiUrl = normalizeOpenAIUrl(settings.apiUrl || '');
-  const model = isOllamaApi(apiUrl) ? (settings.model || 'qwen2.5:7b') : (settings.model || 'gpt-4o-mini');
-  if (isOllamaNativeApi(apiUrl)) {
-    const userMessage = {
-      role: 'user',
-      content: String(message || (image ? '\u8bf7\u63cf\u8ff0\u8fd9\u5f20\u56fe\u7247\u3002' : ''))
-    };
-    const imageBase64 = dataUrlBase64(image?.dataUrl);
-    if (imageBase64) userMessage.images = [imageBase64];
-    return {
-      model,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        ...conversation.map((item) => ({ role: item.role, content: String(item.content || '') })),
-        userMessage
-      ],
-      stream,
-      options: {
-        temperature: chatTemperatureFor(apiUrl, model, 0.4)
-      }
-    };
-  }
-  if (isOpenAIResponsesApi(apiUrl)) {
-    return {
-      model: settings.model || 'gpt-5.5',
-      instructions: systemPrompt,
-      input: [
-        ...conversation.map((item) => ({ role: item.role === 'assistant' ? 'assistant' : 'user', content: String(item.content || '') })),
-        { role: 'user', content: openAIResponsesContent(message, image) }
-      ],
-      ...(stream ? { stream: true } : {})
-    };
-  }
-  if (isAnthropicChatApi(apiUrl, model)) {
-    const imageBase64 = dataUrlBase64(image?.dataUrl);
-    const userContent = imageBase64
-      ? [
-          { type: 'text', text: String(message || '\u8bf7\u63cf\u8ff0\u8fd9\u5f20\u56fe\u7247\u3002') },
-          {
-            type: 'image',
-            source: {
-              type: 'base64',
-              media_type: image?.type || 'image/png',
-              data: imageBase64
-            }
-          }
-        ]
-      : String(message || '');
-    return {
-      model,
-      system: systemPrompt,
-      messages: [
-        ...conversation.map((item) => ({ role: item.role === 'assistant' ? 'assistant' : 'user', content: String(item.content || '') })),
-        { role: 'user', content: userContent }
-      ],
-      max_tokens: 16384,
-      ...llmProtocol.messagesOptions(apiUrl, model, { respectRefusal: true }),
-      stream
-    };
-  }
-  const userContent = image?.dataUrl
-    ? [
-        { type: 'text', text: String(message || '\u8bf7\u63cf\u8ff0\u8fd9\u5f20\u56fe\u7247\u3002') },
-        { type: 'image_url', image_url: { url: image.dataUrl } }
-      ]
-    : String(message || '');
-  return {
-    model,
-    messages: [
-      { role: 'system', content: systemPrompt },
-      ...conversation.map((item) => ({ role: item.role, content: String(item.content || '') })),
-      { role: 'user', content: userContent }
-    ],
-    ...llmProtocol.chatOptions(apiUrl, model),
-    ...(stream ? { stream: true } : {})
-  };
-}
-
-function makeLLMRequestBody(settings, systemPrompt, conversation, message, image, stream = false, { tools = [], agentTurns = [] } = {}) {
-  const body = llmProtocol.runtime.applyParameters(makeBaseLLMRequestBody(settings, systemPrompt, conversation, message, image, stream), settings).payload;
-  const provider = roomProvider(normalizeOpenAIUrl(settings.apiUrl || ''), settings.model);
-  const validated = agentProtocol.wireOptions(tools, agentTurns, provider);
-  return validated.tools.length || validated.turns.length ? llmProtocol.withTools(body, provider, validated.tools, validated.turns, validated) : body;
-}
-
-async function translateForJapaneseTts(text) {
-  const source = cleanTtsText(text);
-  if (!source) return '';
-  const settings = readJson('roomLLMSettings', {});
-  const apiUrl = normalizeOpenAIUrl(settings.apiUrl || '');
-  const useLocalOllama = isOllamaApi(apiUrl);
-  if (!settings.apiUrl || (!settings.apiKey && !useLocalOllama && !isOfficialRoomApi(settings.apiUrl))) {
-    throw new Error('请先在 Room 设置中配置 LLM，用于把回复翻译成日文后再播放语音。');
-  }
-  const systemPrompt = [
-    '你是给 TTS 使用的日文翻译器。',
-    '把用户提供的文本翻译成自然、适合朗读的日文。',
-    '只输出日文正文，不要解释，不要 Markdown，不要括号里的动作提示，不要舞台提示。',
-    '如果原文含有动作、表情、姿态、语气、旁白提示，请彻底删除，只保留角色真正要说出口的话。'
-  ].join('\n');
-  if (isOfficialRoomApi(settings.apiUrl)) {
-    const result = await requestRoomReply({ settings, systemPrompt, message: source, stream: false });
-    return cleanTtsText(result.reply || '');
-  }
-  llmProtocol.runtime.requireCapability({ ...settings, apiUrl }, 'text');
-
-  if (settings.useProxy && !useLocalOllama) {
-    const result = await postJson('/api/chat', {
-      message: source,
-      conversation: [],
-      apiKey: settings.apiKey,
-      apiUrl: settings.apiUrl,
-      model: settings.model,
-      workspaceId: settings.catalogWorkspaceId,
-      systemPrompt,
-      runtimeConfig: llmProtocol.runtime.transportRuntime(settings)
-    });
-    return cleanTtsText(result.reply || '');
-  }
-
-  const response = await fetchWithLocalOllamaGuidance(apiUrl, {
-    method: 'POST',
-    headers: chatRequestHeaders(apiUrl, settings.apiKey, settings.model, settings.catalogWorkspaceId),
-    // Messages endpoints have no system role in messages; reuse the chat builder.
-    body: JSON.stringify(llmProtocol.runtime.applyParameters(isOllamaNativeApi(apiUrl) || isAnthropicChatApi(apiUrl, settings.model)
-      ? makeLLMRequestBody({ ...settings, apiUrl }, systemPrompt, [], source, null)
-      : (isOpenAIResponsesApi(apiUrl)
-        ? { model: settings.model || 'gpt-5.5', instructions: systemPrompt, input: source, max_output_tokens: 240 }
-        : {
-            model: settings.model || 'gpt-4o-mini',
-            messages: [
-              { role: 'system', content: systemPrompt },
-              { role: 'user', content: source }
-            ],
-            temperature: chatTemperatureFor(apiUrl, settings.model || 'gpt-4o-mini', 0.2)
-          }), settings).payload)
-  });
-  if (!response.ok) throw new Error(`日文翻译失败：LLM ${response.status}`);
-  const data = await response.json();
-  // Claude reports refusals and length cuts as HTTP 200; never speak a partial reply.
-  if (isAnthropicChatApi(apiUrl, settings.model)) llmProtocol.checkStatus(data);
-  return cleanTtsText(pickReply(data));
-}
-
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(reader.error || new Error('Image read failed'));
-    reader.readAsDataURL(file);
-  });
-}
-
-async function postJson(path, payload, signal) {
-  const response = await authFetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload), signal
-  });
-  const result = await llmProtocol.readJson(response, signal);
-  if (!response.ok || !result.success) throw Object.assign(new Error(result.message || `HTTP ${response.status}`), { statusCode: response.status,
-    ...(/^[A-Z0-9_]{1,48}$/.test(result.code || '') ? { code: result.code } : {}) });
-  return result.data || {};
-}
-
-function roomProvider(apiUrl, model = '') {
-  if (isOllamaNativeApi(apiUrl)) return 'ollama';
-  if (isOpenAIResponsesApi(apiUrl)) return 'responses';
-  if (isAnthropicChatApi(apiUrl, model)) return 'anthropic';
-  return 'openai';
-}
-
-export async function requestRoomReply({ settings, systemPrompt, conversation = [], message, image, signal, onDelta = () => {}, onDiagnostic = () => {}, onUpdate = () => {}, files = [], features, stream = true, tools = [], agentTurns = [] }) {
-  if (!roomChatConfigured(settings)) throw Object.assign(new Error('请先在房间设置中选择并配置聊天模型。'), { code: 'ROOM_MODEL_NOT_CONFIGURED' });
-  if (deepseek.supported(settings) && !isOfficialRoomApi(settings.apiUrl)) return requestDeepseekReply({ settings, systemPrompt, conversation, message, image, files, features, stream, tools, agentTurns, signal, onDelta, onUpdate });
-  let officialModel, officialAccount;
-  if (isOfficialRoomApi(settings.apiUrl)) {
-    const owner = String(getSession()?.user?.id || '');
-    const dashboard = await fetchOfficialRoomDashboard({ signal });
-    if (String(getSession()?.user?.id || '') !== owner) throw new Error('账号已切换，请重新发送。');
-    settings = officialRoomSettings(settings, dashboard);
-    officialModel = dashboard.models.find(model => model.id === settings.model);
-    officialAccount = dashboard.me.account_id;
-    if (officialModel.capabilities?.apps && deepseek.supported(settings)) return requestDeepseekReply({ dashboard, settings, systemPrompt, conversation, message, image, files, features, stream, tools, agentTurns, signal, onDelta, onUpdate });
-    if (image && settings.visionMode !== 'mcp' && officialModel.capabilities?.vision !== true) throw new Error('当前站内模型不支持图片，请选择支持图片的模型，或在设置中选择 MCP 识图。');
-  }
-  if (files.length) throw new Error('当前模型无法读取这些附件，请选择支持文件的模型后重新发送。');
-  const apiUrl = settings.apiUrl ? normalizeOpenAIUrl(settings.apiUrl) : '';
-  const useLocalOllama = isOllamaApi(apiUrl);
-  const activeSettings = { ...settings, apiUrl };
-  llmProtocol.runtime.requireCapability(activeSettings, 'text');
-  if (image && settings.visionMode !== 'mcp') llmProtocol.runtime.requireCapability(activeSettings, 'image');
-  if (tools.length) llmProtocol.runtime.requireCapability(activeSettings, 'tools');
-  stream = stream && llmProtocol.runtime.resolveCapabilities(activeSettings).streaming.value !== false;
-  onDiagnostic({ type: 'request', protocol: roomProvider(apiUrl, settings.model), parameters: llmProtocol.runtime.resolveParameters(activeSettings) });
-
-  const proxyPayload = {
-    message: message || (image ? '\u8bf7\u770b\u8fd9\u5f20\u56fe\u7247\u3002' : ''),
-    conversation,
-    apiKey: settings.apiKey,
-    apiUrl: settings.apiUrl,
-    model: settings.model,
-    workspaceId: settings.catalogWorkspaceId,
-    systemPrompt,
-    image: settings.visionMode === 'mcp' ? null : image,
-    tools, agentTurns, runtimeConfig: llmProtocol.runtime.transportRuntime(activeSettings), diagnostic: true, respectRefusal: true
-  };
-  if (settings.useProxy && !useLocalOllama) {
-    // Older WebViews without readable response bodies still use the established
-    // one-shot proxy. This also keeps the legacy Room transport compatible.
-    if (!stream || typeof ReadableStream === 'undefined') {
-      let result;
-      try { result = await postJson('/api/chat', proxyPayload, signal); }
-      catch (error) { if (error.statusCode) onDiagnostic({ type: 'response', httpStatus: error.statusCode }); throw error; }
-      onDiagnostic({ type: 'response', ...result.diagnostics });
-      onDelta(result.reply || '');
-      return result;
-    }
-    const response = await authFetch('/api/chat/stream', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-      body: JSON.stringify(proxyPayload),
-      signal
-    });
-    onDiagnostic({ type: 'response', httpStatus: response.status, contentType: response.headers.get('content-type') || '' });
-    if (!response.ok) {
-      const data = await llmProtocol.readJson(response, signal).catch(() => ({}));
-      throw Object.assign(new Error(data.message || `LLM ${response.status}`), { statusCode: response.status,
-        ...(/^[A-Z0-9_]{1,48}$/.test(data.code || '') ? { code: data.code } : {}) });
-    }
-    const result = await readRoomChatStream(response, { provider: 'proxy', onDelta, signal, allowTools: Boolean(tools.length), onEvent: () => onDiagnostic({ type: 'event' }) });
-    if (result.diagnostics) onDiagnostic({ type: 'response', ...result.diagnostics });
-    return result;
-  }
-
-  const provider = roomProvider(apiUrl, settings.model);
-  const providerImage = settings.visionMode === 'mcp' ? null : image;
-  const rawBody = makeLLMRequestBody({ ...settings, apiUrl }, systemPrompt, conversation, message, providerImage, stream, { tools, agentTurns });
-  const body = officialModel ? officialRoomRequestBody(rawBody, officialModel) : rawBody;
-  const options = {
-    method: 'POST',
-    headers: {
-      ...chatRequestHeaders(apiUrl, settings.apiKey, body.model, settings.catalogWorkspaceId),
-      ...(officialAccount ? { 'X-Official-Expected-Account': officialAccount, 'Idempotency-Key': crypto.randomUUID() } : {})
-    },
-    ...(officialAccount ? { credentials: 'same-origin', redirect: 'error' } : {}),
-    body: JSON.stringify(body),
-    signal
-  };
-  let response = await fetchWithLocalOllamaGuidance(apiUrl, options);
-  onDiagnostic({ type: 'response', httpStatus: response.status, contentType: response.headers.get('content-type') || '' });
-  if (!response.ok) {
-    const errorText = await llmProtocol.readText(response, signal, 8192).catch(() => '');
-    // Some OpenAI-compatible providers reject the stream flag. A no-stream
-    // retry is safe only when the response explicitly says that is why it
-    // rejected the request, before any reply bytes have been accepted.
-    if (!officialModel && [400, 422].includes(response.status) && /(?:stream[^.]{0,80}(?:unsupported|not supported|not available)|(?:unsupported|not supported)[^.]{0,80}stream)/i.test(errorText)) {
-      response = await fetchWithLocalOllamaGuidance(apiUrl, {
-        ...options,
-        body: JSON.stringify(makeLLMRequestBody({ ...settings, apiUrl }, systemPrompt, conversation, message, providerImage, false, { tools, agentTurns }))
-      });
-      onDiagnostic({ type: 'fallback' });
-      onDiagnostic({ type: 'response', httpStatus: response.status, contentType: response.headers.get('content-type') || '' });
-      if (!response.ok) throw new Error(`LLM ${response.status}`);
-    } else {
-      if (officialModel) {
-        let error; try { error = JSON.parse(errorText)?.error; } catch {}
-        const message = response.status === 401 ? '登录已失效，请重新登录后使用站内直供。' : response.status === 402 ? '网站余额不足，请前往「余额与支付」充值后重试。' : error?.message || '站内直供暂时无法响应，请稍后重试。';
-        throw Object.assign(new Error(message), { statusCode: response.status });
-      }
-      throw new Error(`LLM ${response.status}，请检查模型设置或稍后重试`);
-    }
-  }
-  return readRoomChatStream(response, { provider, onDelta, signal, allowTools: Boolean(tools.length), onEvent: () => onDiagnostic({ type: 'event' }) });
-}
+const { roomEnvironmentContext } = roomEnvironment;
 
 function compactText(value, limit = 1200) {
   return String(value || '').replace(/\s+/g, ' ').trim().slice(0, limit);
@@ -838,73 +205,6 @@ export function currentTimeContext(now = new Date()) {
   ].join('\n');
 }
 
-const WEATHER_LABELS = {
-  clear: '\u6674\u6717',
-  cloudy: '\u591a\u4e91',
-  rain: '\u96e8',
-  storm: '\u96f7\u96e8',
-  snow: '\u96ea',
-  fog: '\u96fe'
-};
-
-const SEASON_LABELS = {
-  spring: '\u6625',
-  summer: '\u590f',
-  autumn: '\u79cb',
-  winter: '\u51ac'
-};
-
-/** Location strings that carry no real information and must not be sent. */
-const PLACEHOLDER_LOCATIONS = new Set(['', '\u6708\u8bfb\u7a7a\u95f4', '\u7b49\u5f85\u5b9a\u4f4d\u6388\u6743', '\u672a\u77e5']);
-
-/**
- * Converts a reading to a finite number, or null when it is genuinely absent.
- * Guards against Number(null) === 0 turning a missing value into a real one.
- */
-function toFiniteNumber(value) {
-  if (value === null || value === undefined || value === '') return null;
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}
-
-/**
- * The room's weather and location, so the character shares the same conditions
- * as the user. Framed as background only: the model should not announce it.
- */
-export function roomEnvironmentContext(worldState) {
-  // Accepts either the state object or a ref wrapping it.
-  const unwrapped = worldState && typeof worldState === 'object' && worldState.value && typeof worldState.value === 'object'
-    ? worldState.value
-    : worldState;
-  const state = unwrapped && typeof unwrapped === 'object' ? unwrapped : {};
-  const lines = [];
-
-  const place = String(state.address || state.city || '').trim();
-  if (place && !PLACEHOLDER_LOCATIONS.has(place)) lines.push(`\u5730\u70b9\uff1a${place}`);
-
-  const weather = WEATHER_LABELS[String(state.weather || '').toLowerCase()] || '';
-  if (weather) {
-    const parts = [weather];
-    // Number(null) is 0, so absent readings must be rejected before conversion.
-    const temp = toFiniteNumber(state.temperature);
-    if (temp !== null) parts.push(`${Math.round(temp)}\u00b0C`);
-    const wind = toFiniteNumber(state.windSpeed);
-    if (wind !== null) parts.push(`\u98ce\u901f ${Math.round(wind)} km/h`);
-    lines.push(`\u5929\u6c14\uff1a${parts.join('\uff0c')}`);
-  }
-
-  const season = SEASON_LABELS[String(state.season || '').toLowerCase()] || '';
-  if (season) lines.push(`\u5b63\u8282\uff1a${season}`);
-
-  if (!lines.length) return '';
-
-  return [
-    '\u3010\u5f53\u524d\u73af\u5883\u3011',
-    ...lines,
-    '\u8fd9\u53ea\u662f\u80cc\u666f\u6761\u4ef6\uff0c\u8ba9\u4f60\u81ea\u7136\u5730\u8d34\u5408\u5f53\u4e0b\u6c1b\u56f4\u3002\u4e0d\u8981\u4e3b\u52a8\u64ad\u62a5\u5929\u6c14\u6216\u5730\u70b9\uff0c\u4e5f\u4e0d\u8981\u53cd\u590d\u63d0\u8d77\uff1b\u9664\u975e\u5bf9\u65b9\u5148\u8bf4\u8d77\uff0c\u6216\u5b83\u786e\u5b9e\u4e0e\u5f53\u4e0b\u8bdd\u9898\u76f8\u5173\u3002'
-  ].join('\n');
-}
-
 async function buildRoomContext(message, image, llmSettings, environment = '', signal = null, { excludeTurnIds = [], snapshot = null, recentMessages = [] } = {}) {
   const mcpSettings = readJson('roomMCPSettings', {});
   const knowledgeEnabled = readJson('roomKnowledgeSettings', null)?.enabled !== false;
@@ -997,14 +297,10 @@ export function useRoomChat({ live2d, world, diary = null }) {
   const imageAttachment = ref(null);
   const imageUpload = useUploadProgress();
   const messageListRef = ref(null);
-  const ttsState = ref({ messageId: '', status: 'idle' });
+  const { ttsState, playTTS, stopTTS } = useRoomSpeech({ live2d, messages, addMessage });
   const sharedConversation = ref(null);
   const growth = ref(getCachedGrowth());
   const characterName = ref(roomCharacterName());
-  let ttsUrl = '';
-  let currentAudio = null;
-  let currentAudioPlayback = null;
-  let ttsRequestId = 0;
   let historyLoadRevision = 0;
   let conversationRevision = 0;
   let refreshHistoryAfterSend = false;
@@ -1417,8 +713,8 @@ export function useRoomChat({ live2d, world, diary = null }) {
         if (operation.controller.signal.aborted || activeGeneration !== operation
           || requestArchiveKey !== diaryArchiveKey() || requestConversationRevision !== conversationRevision) return false;
         if (roomContext.snapshot) turnContextSnapshot = { key: contextKey, value: roomContext.snapshot };
-        const compiled = roomChatRuntime.compile({
-          userPrompt: settings.systemPrompt, protocol: roomProtocolPrompt(),
+        const compiled = compileRoomPrompt({
+          userPrompt: settings.systemPrompt,
           context: roomContext.text, message, history: conversation,
           account: getSession()?.user, settings: readRoomDialogueSettings()
         });
@@ -1490,12 +786,9 @@ export function useRoomChat({ live2d, world, diary = null }) {
       const { result, trace, sources } = generated;
       if (destroyed || activeGeneration !== operation || operation.controller.signal.aborted
         || requestConversationRevision !== conversationRevision || requestArchiveKey !== diaryArchiveKey()) return false;
-      if (!stripActionHints(stripControlTags(unwrapJsonEnvelope(result.reply))).trim()) {
-        throw new Error('模型没有返回可显示的回复，请重试');
-      }
-      promptTrace.value = trace;
       const structured = parseAssistantPayload(result.reply);
-      const spokenReply = structured.reply || fallbackReply(message, image);
+      promptTrace.value = trace;
+      const spokenReply = structured.reply;
       const reply = appendKnowledgeSources(spokenReply, sources, document.documentElement.lang || (ROOM_ENGLISH ? 'en' : 'zh'));
       await presenter.finish(reply);
       if (destroyed || activeGeneration !== operation || operation.controller.signal.aborted
@@ -1517,7 +810,7 @@ export function useRoomChat({ live2d, world, diary = null }) {
       }
       const ttsSettings = readJson('roomTTSSettings', {});
       if (ttsSettings.enabled) dispatchRoomLive2DExpression(structured.live2d);
-      else applyRoomAct(structured.live2d);
+      else dispatchRoomLive2D(structured.live2d);
       if (replacement) {
         messages.value = messages.value.filter((item) => item.id !== pendingId);
         const oldUser = messages.value.find((item) => item.id === replacement.userMessageId);
@@ -1846,7 +1139,6 @@ export function useRoomChat({ live2d, world, diary = null }) {
     pendingDiaryEntry = null;
     sessionStartedAt = Date.now();
     persistDiaryRecording();
-    // The archive may have been replaced by an import, so re-read the name.
     characterName.value = roomCharacterName();
     endChatState.value = {
       ...endChatState.value,
@@ -1858,154 +1150,6 @@ export function useRoomChat({ live2d, world, diary = null }) {
     };
   }
 
-  function stopTTS() {
-    ttsRequestId += 1;
-    live2d?.stopSpeaking?.();
-    if (currentAudio) {
-      currentAudio.pause();
-      currentAudio.onplay = null;
-      currentAudio.onplaying = null;
-      currentAudio.ontimeupdate = null;
-      currentAudio.onended = null;
-      currentAudio.onerror = null;
-      currentAudio = null;
-    }
-    releaseAsyncAudioPlayback(currentAudioPlayback);
-    currentAudioPlayback = null;
-    ttsState.value = { messageId: '', status: 'idle' };
-  }
-
-  function startLive2DSpeechPlayback(speechText, audio, live2dIntent = null) {
-    const audioDuration = Number(audio?.duration);
-    live2d?.speak?.({
-      text: speechText,
-      audioDuration: Number.isFinite(audioDuration) && audioDuration > 0 ? audioDuration : undefined,
-      audio,
-      live2d: live2dIntent,
-      source: 'tts-playback'
-    });
-  }
-
-  function bindTtsAudioPlayback(audio, messageId, speechText, live2dIntent) {
-    let started = false;
-    let playbackStartFrame = 0;
-    const clearPlaybackStartCheck = () => {
-      if (!playbackStartFrame) return;
-      window.cancelAnimationFrame(playbackStartFrame);
-      playbackStartFrame = 0;
-    };
-    const hasPlaybackProgress = () => {
-      const playedEnd = audio.played?.length ? audio.played.end(audio.played.length - 1) : 0;
-      return !audio.paused
-        && !audio.ended
-        && audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
-        && ((Number(audio.currentTime) || 0) > 0 || playedEnd > 0);
-    };
-    const watchPlaybackStart = () => {
-      if (started || currentAudio !== audio || audio.ended) return;
-      clearPlaybackStartCheck();
-      playbackStartFrame = window.requestAnimationFrame(startSyncedPlayback);
-    };
-    const startSyncedPlayback = () => {
-      playbackStartFrame = 0;
-      if (started || currentAudio !== audio || audio.ended) return;
-      if (!hasPlaybackProgress()) {
-        watchPlaybackStart();
-        return;
-      }
-      started = true;
-      ttsState.value = { messageId, status: 'playing' };
-      startLive2DSpeechPlayback(speechText, audio, live2dIntent);
-    };
-    audio.onplay = watchPlaybackStart;
-    audio.onplaying = watchPlaybackStart;
-    audio.ontimeupdate = startSyncedPlayback;
-    audio.onended = () => {
-      clearPlaybackStartCheck();
-      if (currentAudio === audio) stopTTS();
-    };
-    audio.onerror = () => {
-      clearPlaybackStartCheck();
-      if (currentAudio === audio) stopTTS();
-    };
-    return { watchPlaybackStart, clearPlaybackStartCheck };
-  }
-
-  async function playTTS(text, messageId = '', live2dIntent = null) {
-    const settings = readJson('roomTTSSettings', {});
-    if (settings.provider === 'gpt-sovits') settings.useProxy = ttsUsesProxy(settings);
-    if (!settings.enabled) {
-      addMessage('system', '\u8bf7\u5148\u5728 TTS \u8bbe\u7f6e\u4e2d\u542f\u7528\u8bed\u97f3\u5408\u6210');
-      return;
-    }
-    const directLocalGptSovits = settings.provider === 'gpt-sovits' && !settings.useProxy;
-    stopTTS();
-    const audioPlayback = primeAsyncAudioPlayback();
-    currentAudioPlayback = audioPlayback;
-    currentAudio = audioPlayback.audio;
-    const requestId = ttsRequestId + 1;
-    ttsRequestId = requestId;
-    ttsState.value = { messageId, status: 'loading' };
-    const messageLive2D = live2dIntent || messages.value.find((item) => item.id === messageId)?.live2d || null;
-    try {
-      if (directLocalGptSovits) {
-        const ttsText = await translateForJapaneseTts(text);
-        if (!ttsText) throw new Error('日文翻译结果为空，已取消语音播放。');
-        await ensureGptSovitsWeights(settings);
-        const audio = await prepareAsyncAudioSource(
-          audioPlayback,
-          buildGptSovitsAudioUrl(ttsText, { ...settings, textLang: 'ja', promptLang: settings.promptLang || 'ja' })
-        );
-        currentAudio = audio;
-        audio.onerror = () => {
-          if (currentAudio === audio) stopTTS();
-          addMessage('system', `TTS 播放失败：无法直接访问本机 GPT-SoVITS ${settings.apiUrl || defaultTtsUrl(settings.provider)}，请确认 API 已启动且浏览器允许访问本机服务。`);
-        };
-        const previousErrorHandler = audio.onerror;
-        const playbackBinding = bindTtsAudioPlayback(audio, messageId, ttsText, messageLive2D);
-        audio.onerror = () => {
-          playbackBinding.clearPlaybackStartCheck();
-          previousErrorHandler?.();
-        };
-        await audio.play().then(playbackBinding.watchPlaybackStart);
-        return;
-      }
-      const ttsText = settings.provider === 'gpt-sovits' || (['minimax', 'fish-audio'].includes(settings.provider) && wantsJapaneseTts(settings))
-        ? await translateForJapaneseTts(text)
-        : cleanTtsText(text);
-      if (!ttsText) throw new Error('TTS 文本为空，已取消语音播放。');
-      // Synced history only stores dialogue. Recover the cue for older replies
-      // using the same text inference as the stage uses for a new reply.
-      const fishVoice = settings.provider === 'fish-audio' || settings.officialEngine === 'fish-audio' || settings.supportsEmotion;
-      const speechIntent = messageLive2D || (fishVoice ? inferLive2DIntentFromText(text) : null);
-      const audioBlob = await requestTtsAudioBlob(ttsText, {
-        ...settings,
-        replyEmotion: speechIntent?.emotion || speechIntent?.expression,
-        textLang: settings.provider === 'gpt-sovits' ? 'ja' : (settings.textLang || 'auto')
-      }, {
-        fetchDirect: fetch,
-        fetchProxy: apiFetch,
-        prepareText: settings.provider === 'official' ? (value, language) => (language || settings.textLang) === 'ja' ? translateForJapaneseTts(value) : value : undefined
-      });
-      if (requestId !== ttsRequestId) return;
-      if (ttsUrl) URL.revokeObjectURL(ttsUrl);
-      ttsUrl = URL.createObjectURL(audioBlob);
-      if (requestId !== ttsRequestId) {
-        URL.revokeObjectURL(ttsUrl);
-        ttsUrl = '';
-        return;
-      }
-      const audio = await prepareAsyncAudioSource(audioPlayback, ttsUrl);
-      currentAudio = audio;
-      const playbackBinding = bindTtsAudioPlayback(audio, messageId, ttsText, messageLive2D);
-      await audio.play().then(playbackBinding.watchPlaybackStart);
-    } catch (error) {
-      if (requestId !== ttsRequestId) return;
-      stopTTS();
-      addMessage('system', `TTS \u64ad\u653e\u5931\u8d25\uff1a${describeAudioPlaybackError(error)}`);
-    }
-  }
-
   function destroy() {
     deepseekInput.destroy();
     turnContextSnapshot = null;
@@ -2014,8 +1158,6 @@ export function useRoomChat({ live2d, world, diary = null }) {
     stopRoomConversationUpdates();
     stopRoomMemorySync();
     stopTTS();
-    if (ttsUrl) URL.revokeObjectURL(ttsUrl);
-    ttsUrl = '';
     window.removeEventListener(GROWTH_UPDATED_EVENT, handleGrowthUpdate);
     window.removeEventListener('storage', onDiaryRecordingStorage);
   }

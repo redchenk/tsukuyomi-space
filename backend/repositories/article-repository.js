@@ -1,6 +1,6 @@
 const db = require('../db');
 const articleCategories = require('./article-category-repository');
-const { ensureDiscoverySnapshot, invalidateDiscovery } = require('../services/article-discovery');
+const { ensureDiscoverySnapshot } = require('../services/article-discovery');
 const { routineReason, TASK_CATEGORY } = require('../services/article-content-policy');
 const { createSlug } = require('../utils/slug');
 const { publicAvatarUrl } = require('../utils/avatar');
@@ -69,84 +69,167 @@ function compactArticleRows(rows) {
     return rows.map(compactArticleRow);
 }
 
-function listArticles({ category, query: searchQuery, limit, offset, sort = 'pinned', now = Date.now(), snapshot = '' }) {
-    const ranked = sort === 'featured' || sort === 'daily';
-    const version = ranked ? ensureDiscoverySnapshot({ now, snapshot }) : '';
-    const routine = (prefix='a.') => isPostgres ? `${prefix}site_routine` : `article_is_routine(${prefix}title,${prefix}category,${prefix}content,${prefix}content_format)`;
-    let query = `
-        SELECT a.id, a.title, a.slug, ${ARTICLE_EXCERPT}, a.category, a.tags, a.author_id,
-            a.publish_date, a.published_at, a.read_time, a.view_count, a.cover_image, a.cover_image_asset_id,
-            a.content_format, a.status, a.pinned_at, a.created_at, a.updated_at,
-            ${ARTICLE_COUNTS},
-            ${ranked ? isPostgres ? 'a.site_quality' : `article_content_quality(CASE WHEN a.content_format = 'block' THEN a.content ELSE substr(a.content, 1, ${MAX_CONTENT_LENGTH}) END, a.content_format)` : '0'} AS content_quality,
-            ${ranked ? `CASE WHEN ${routine()}=1 AND r.routine=0 THEN r.score*0.05 ELSE r.score END AS featured_score, CASE WHEN ${routine()}=1 THEN 0 ELSE r.recommended END AS daily_recommended, r.slot AS discovery_slot,` : ''}
-            u.username AS author_username, COALESCE(NULLIF(u.nickname, ''), u.username) AS author_nickname,
-            u.avatar AS author_avatar,
-            COALESCE(u.updated_at, u.created_at) AS author_avatar_updated_at,
-            cover_asset.url AS cover_asset_url,
-            CASE WHEN cover_asset.id IS NULL THEN 0 ELSE 1 END AS cover_asset_exists
-        FROM articles a
-        ${ranked ? `JOIN article_discovery_items r ON r.article_id = a.id AND r.snapshot_id = '${version}'` : ''}
-        LEFT JOIN users u ON a.author_id = u.id
-        LEFT JOIN article_assets cover_asset ON cover_asset.id = a.cover_image_asset_id
-        WHERE COALESCE(a.status, 'published') = 'published'
-    `;
-    let countQuery = "SELECT COUNT(*) AS total FROM articles WHERE COALESCE(status, 'published') = 'published'";
-    if (ranked && sort !== 'daily') countQuery += ` AND id IN (SELECT article_id FROM article_discovery_items WHERE snapshot_id = '${version}')`;
-    const params = [];
-    if (sort === 'daily') {
-        query += ` AND r.recommended = 1 AND ${routine()} = 0`;
-        countQuery += ` AND id IN (SELECT article_id FROM article_discovery_items WHERE snapshot_id = '${version}' AND recommended = 1) AND ${routine('')} = 0`;
-    }
+const PUBLIC_ARTICLE_FIELDS = `
+    a.id, a.title, a.slug, ${ARTICLE_EXCERPT}, a.category, a.tags, a.author_id,
+    a.publish_date, a.published_at, a.read_time, a.view_count, a.cover_image, a.cover_image_asset_id,
+    a.content_format, a.status, a.pinned_at, a.created_at, a.updated_at,
+    u.username AS author_username, COALESCE(NULLIF(u.nickname, ''), u.username) AS author_nickname,
+    u.avatar AS author_avatar, COALESCE(u.updated_at, u.created_at) AS author_avatar_updated_at,
+    cover_asset.url AS cover_asset_url,
+    CASE WHEN cover_asset.id IS NULL THEN 0 ELSE 1 END AS cover_asset_exists`;
+const PUBLIC_ARTICLE_JOINS = `
+    LEFT JOIN users u ON a.author_id = u.id
+    LEFT JOIN article_assets cover_asset ON cover_asset.id = a.cover_image_asset_id`;
+const PUBLISHED = "COALESCE(a.status, 'published') = 'published'";
+const ROUTINE = isPostgres ? 'a.site_routine' : 'article_is_routine(a.title,a.category,a.content,a.content_format)';
+const QUALITY = isPostgres ? 'a.site_quality' : `article_content_quality(CASE WHEN a.content_format = 'block'
+    THEN a.content ELSE substr(a.content, 1, ${MAX_CONTENT_LENGTH}) END, a.content_format)`;
 
+// Count and page must use exactly the same predicates and snapshot bindings.
+function articleSelection({ sort, version, category, search }) {
+    const where = [PUBLISHED];
+    const params = [];
+    let join = '';
+    if (version) {
+        join = 'JOIN article_discovery_items r ON r.article_id = a.id AND r.snapshot_id = ?';
+        params.push(version);
+    }
+    if (sort === 'daily') where.push('r.recommended = 1', ROUTINE + ' = 0');
     if (category) {
-        query += ' AND a.category = ?';
-        countQuery += ' AND category = ?';
+        where.push('a.category = ?');
         params.push(category);
     }
+    if (search) {
+        const excerpt = isPostgres ? 'a.site_excerpt' : 'article_auto_excerpt(a.content, a.content_format)';
+        where.push(`(instr(lower(COALESCE(a.title, '')), lower(?)) > 0
+            OR instr(lower(CASE WHEN trim(COALESCE(a.excerpt, '')) = ''
+                THEN ${excerpt} ELSE a.excerpt END), lower(?)) > 0)`);
+        params.push(search, search);
+    }
+    return { join, params, filter: 'WHERE ' + where.join(' AND ') };
+}
 
-    const normalizedSearch = String(searchQuery || '').trim().slice(0, 120);
-    if (normalizedSearch) {
-        const searchCondition = (prefix = '') => `(instr(lower(COALESCE(${prefix}title, '')), lower(?)) > 0
-            OR instr(lower(CASE WHEN trim(COALESCE(${prefix}excerpt, '')) = ''
-                THEN ${isPostgres ? `${prefix}site_excerpt` : `article_auto_excerpt(${prefix}content, ${prefix}content_format)`} ELSE ${prefix}excerpt END), lower(?)) > 0)`;
-        query += ` AND ${searchCondition('a.')}`;
-        countQuery += ` AND ${searchCondition()}`;
-        params.push(normalizedSearch, normalizedSearch);
+// A snapshot fixes position, but a later edit can move the post between
+// ordinary work and tasks. Read the two groups in order from the nearer end.
+// Only the requested IDs stay in memory, even when the offset is very large.
+function featuredPageIds({ join, filter, params }, limit, offset, total) {
+    const count = Math.min(limit, total - offset);
+    const fromEnd = total - offset - count;
+    const reverse = fromEnd < offset;
+    const order = reverse ? 'r.position DESC, r.article_id ASC' : 'r.position ASC, r.article_id DESC';
+    const scan = db.prepare(`
+        SELECT CAST(r.article_id AS TEXT)
+        FROM articles a ${join}
+        ${filter} AND ${ROUTINE} = ?
+        ORDER BY ${order}
+    `).pluck();
+    let skip = Math.min(offset, fromEnd);
+    const page = [];
+    for (const task of reverse ? [1, 0] : [0, 1]) {
+        for (const id of scan.iterate(...params, task)) {
+            if (skip > 0) {
+                skip--;
+                continue;
+            }
+            page.push({ id, task });
+            if (page.length === count) return page;
+        }
+    }
+    return page;
+}
+
+function rankingFields(task) {
+    return `CASE WHEN ${task}=1 AND r.routine=0 THEN r.score*0.05 ELSE r.score END AS featured_score,
+        CASE WHEN ${task}=1 THEN 0 ELSE r.recommended END AS daily_recommended, r.slot AS discovery_slot`;
+}
+
+function countSelection({ join, filter, params }) {
+    return db.prepare(`SELECT COUNT(*) AS total FROM articles a ${join} ${filter}`).get(...params).total;
+}
+
+// Keep count, selection and projection on the same read snapshot. Fetch
+// author data, engagement counts and article summaries for this page only.
+const readFeaturedPage = db.transaction((selection, snapshot, limit, offset) => {
+    const total = countSelection(selection);
+    if (total <= offset) return { total, articles: [] };
+    const ids = featuredPageIds(selection, limit, offset, total);
+    const rows = db.prepare(`
+        WITH page AS MATERIALIZED (
+            SELECT CAST(json_extract(value, '$.id') AS INTEGER) AS id, json_extract(value, '$.task') AS task
+            FROM json_each(?)
+        )
+        SELECT ${PUBLIC_ARTICLE_FIELDS}, ${ARTICLE_COUNTS}, ${QUALITY} AS content_quality,
+            ${rankingFields('page.task')}
+        FROM page JOIN articles a ON a.id = page.id ${selection.join} ${PUBLIC_ARTICLE_JOINS}
+        ORDER BY page.task ASC, r.position ASC, a.id DESC
+    `).all(JSON.stringify(ids), snapshot);
+    return { total, articles: compactArticleRows(rows) };
+});
+
+function listArticles({ category, query, limit, offset, sort = 'pinned', now = Date.now(), snapshot = '' }) {
+    const ranked = sort === 'featured' || sort === 'daily';
+    const version = ranked ? ensureDiscoverySnapshot({ now, snapshot }) : '';
+    const search = String(query || '').trim().slice(0, 120);
+    const selection = articleSelection({ sort, version, category, search });
+    if (!isPostgres && sort === 'featured' && Number.isSafeInteger(limit) && limit > 0
+        && Number.isSafeInteger(offset) && offset >= 0) {
+        return { snapshot: version, ...readFeaturedPage(selection, version, limit, offset) };
+    }
+    const { join, filter, params } = selection;
+    const total = countSelection(selection);
+    const result = rows => ({ snapshot: version || undefined, total, articles: compactArticleRows(rows) });
+    const order = ranked
+        ? `${ROUTINE} ASC, r.position ASC, a.id DESC`
+        : `${sort === 'pinned' ? 'a.pinned_at IS NULL, a.pinned_at DESC,' : ''}
+            COALESCE(a.published_at, a.created_at, a.publish_date) DESC, a.id DESC`;
+    if (!isPostgres && !ranked) {
+        // Defer excerpt parsing, author/cover joins and counts until the page
+        // is known. The outer ORDER BY is required even for a materialized CTE.
+        return result(db.prepare(`
+            WITH page AS MATERIALIZED (
+                SELECT a.id FROM articles a ${filter} ORDER BY ${order} LIMIT ? OFFSET ?
+            )
+            SELECT ${PUBLIC_ARTICLE_FIELDS}, ${ARTICLE_COUNTS}, 0 AS content_quality
+            FROM page JOIN articles a ON a.id = page.id ${PUBLIC_ARTICLE_JOINS}
+            ORDER BY ${order}
+        `).all(...params, limit, offset));
     }
 
-    if (ranked) {
-        query += ` ORDER BY ${routine()} ASC, r.position ASC, a.id DESC LIMIT ? OFFSET ?`;
-    } else {
-        query += ` ORDER BY ${sort === 'pinned' ? 'a.pinned_at IS NULL, a.pinned_at DESC,' : ''}
-            COALESCE(a.published_at, a.created_at, a.publish_date) DESC, a.id DESC LIMIT ? OFFSET ?`;
-    }
+    const scores = ranked ? ', ' + rankingFields(ROUTINE) : '';
+    return result(db.prepare(`
+        SELECT ${PUBLIC_ARTICLE_FIELDS}, ${ARTICLE_COUNTS}, ${ranked ? QUALITY : '0'} AS content_quality ${scores}
+        FROM articles a ${join} ${PUBLIC_ARTICLE_JOINS}
+        ${filter} ORDER BY ${order} LIMIT ? OFFSET ?
+    `).all(...params, limit, offset));
+}
 
-    return {
-        snapshot: version || undefined,
-        total: db.prepare(countQuery).get(...params).total,
-        articles: compactArticleRows(db.prepare(query).all(...params, limit, offset))
-    };
+const RECENT_ORDER = 'COALESCE(a.updated_at, a.created_at, a.publish_date) DESC, a.id DESC';
+
+function countPublishedArticles() {
+    return db.prepare(`SELECT COUNT(*) AS total FROM articles a WHERE ${PUBLISHED}`).get().total;
 }
 
 function listRecentPublishedArticles(limit = 8) {
-    const safeLimit = Math.max(1, Math.min(Number.parseInt(limit, 10) || 8, 30));
+    const count = Math.max(1, Math.min(Number.parseInt(limit, 10) || 8, 30));
+    // PostgreSQL stores the classification. SQLite would parse every story's
+    // Markdown on each visit just to find the first non-routine publication.
+    // A full page of ordinary stories from the newest candidates is already
+    // the exact answer. Otherwise run the unbounded ranking, including tasks.
+    if (!isPostgres) {
+        const rows = db.prepare(`
+            WITH recent AS MATERIALIZED (
+                SELECT a.id FROM articles a WHERE ${PUBLISHED} ORDER BY ${RECENT_ORDER} LIMIT ?
+            )
+            SELECT ${PUBLIC_ARTICLE_FIELDS} FROM recent
+            JOIN articles a ON recent.id = a.id ${PUBLIC_ARTICLE_JOINS}
+            WHERE ${ROUTINE} = 0 ORDER BY ${RECENT_ORDER} LIMIT ?
+        `).all(count * 2, count);
+        if (rows.length === count) return compactArticleRows(rows);
+    }
     return compactArticleRows(db.prepare(`
-        SELECT a.id, a.title, a.slug, ${ARTICLE_EXCERPT}, a.category, a.tags, a.author_id,
-            a.publish_date, a.published_at, a.read_time, a.view_count, a.cover_image, a.cover_image_asset_id,
-            a.content_format, a.status, a.pinned_at, a.created_at, a.updated_at,
-            u.username AS author_username, COALESCE(NULLIF(u.nickname, ''), u.username) AS author_nickname,
-            u.avatar AS author_avatar,
-            COALESCE(u.updated_at, u.created_at) AS author_avatar_updated_at,
-            cover_asset.url AS cover_asset_url,
-            CASE WHEN cover_asset.id IS NULL THEN 0 ELSE 1 END AS cover_asset_exists
-        FROM articles a
-        LEFT JOIN users u ON a.author_id = u.id
-        LEFT JOIN article_assets cover_asset ON cover_asset.id = a.cover_image_asset_id
-        WHERE COALESCE(a.status, 'published') = 'published'
-        ORDER BY ${isPostgres ? 'a.site_routine' : 'article_is_routine(a.title,a.category,a.content,a.content_format)'} ASC, COALESCE(a.updated_at, a.created_at, a.publish_date) DESC, a.id DESC
-        LIMIT ?
-    `).all(safeLimit));
+        SELECT ${PUBLIC_ARTICLE_FIELDS} FROM articles a ${PUBLIC_ARTICLE_JOINS}
+        WHERE ${PUBLISHED} ORDER BY ${ROUTINE} ASC, ${RECENT_ORDER} LIMIT ?
+    `).all(count));
 }
 
 function taskCategory(article) {
@@ -181,7 +264,6 @@ function createArticle(article) {
         article.coverImage || null,
         article.coverImageAssetId || null
     );
-    invalidateDiscovery();
     return findArticleById(result.lastInsertRowid);
 }
 
@@ -243,7 +325,6 @@ function updateArticle(id, article) {
         article.coverImageAssetId || null,
         id
     );
-    invalidateDiscovery();
     return findArticleById(id);
 }
 
@@ -346,7 +427,6 @@ function updateUserArticle(id, article) {
         article.coverImageAssetId || null,
         id
     );
-    invalidateDiscovery();
     return findArticleById(id);
 }
 
@@ -354,6 +434,7 @@ module.exports = {
     uniqueArticleSlug,
     normalizeContentFormat,
     listArticles,
+    countPublishedArticles,
     listRecentPublishedArticles,
     createArticle,
     findArticleById,

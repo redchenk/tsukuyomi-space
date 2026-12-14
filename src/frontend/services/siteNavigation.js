@@ -55,3 +55,16 @@ export function filterNavigationItems(items, query) {
     return terms.every(term => haystack.includes(term));
   });
 }
+
+// The front door and the main navigation use the same destinations and names.
+export function editorialLinks(lang, t, current) {
+  const labels = lang === 'en' ? ['Read', 'Plaza'] : lang === 'ja' ? ['読む', '広場'] : ['阅读', '广场'];
+  return [
+    { key: 'stage', label: labels[0], icon: 'book', related: ['article', 'articleDetail', 'editor'] },
+    { key: 'gallery', label: t.gallery, icon: 'image', related: ['galleryManage'] },
+    { key: 'plaza', label: labels[1], icon: 'plaza' },
+    { key: 'wiki', label: t.wiki, icon: 'crown', related: ['wikiCharacter', 'wikiTerm'] }
+  ].map(({ key, label, icon, related = [] }) => ({
+    key, label, icon, path: '/' + key, active: current === key || related.includes(current), spa: true
+  }));
+}

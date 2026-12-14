@@ -36,7 +36,7 @@
 
 ## 安装与启用
 
-依赖 Linux/systemd、Python 3.10+（生产为 3.12，需 `python3-venv`）及现有 Node 20 项目依赖。模型不放入 Git；下载清单固定版本及 SHA-256，Python 包通过官方 PyPI 哈希锁定。第一次安装仅下载约 95 MB 的语义权重及 CPU 运行库，不编译或加载 PyTorch。
+依赖 Linux/systemd、Python 3.10+（生产为 3.12，需 `python3-venv`）及根目录的 Node.js 依赖，版本见 [`.node-version`](../.node-version)。模型不放入 Git；下载清单固定版本及 SHA-256，Python 包通过官方 PyPI 哈希锁定。第一次安装仅下载约 95 MB 的语义权重及 CPU 运行库，不编译或加载 PyTorch。
 
 ```sh
 sudo systemd-run --scope --quiet \

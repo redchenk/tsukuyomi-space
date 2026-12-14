@@ -1,4 +1,6 @@
-FROM node:20.20.2-bookworm-slim AS deps
+FROM node:24.24.0-bookworm-slim AS node-base
+
+FROM node-base AS deps
 
 WORKDIR /app
 
@@ -16,7 +18,7 @@ FROM deps AS prod-deps
 
 RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund
 
-FROM node:20.20.2-bookworm-slim AS build
+FROM node-base AS build
 
 WORKDIR /app
 
@@ -35,7 +37,7 @@ COPY favicon.ico live2d-core.js site.webmanifest ./
 
 RUN npm run build:web && npm run build:live2d-studio
 
-FROM node:20.20.2-bookworm-slim AS runtime
+FROM node-base AS runtime
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \

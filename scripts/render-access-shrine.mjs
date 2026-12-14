@@ -101,7 +101,10 @@ try {
       const filename = 'shrine-' + name + suffix + '.mp4';
       execFileSync(ffmpeg, ['-v','error','-y','-framerate','30','-start_number',String(start),
         '-i',path.join(dir,'%03d.png'),'-frames:v',String(count),'-vf','scale=out_color_matrix=bt709:out_range=tv',
-        '-c:v','libx264','-preset','medium','-crf','20','-pix_fmt','yuv420p','-color_range','tv',
+        // Keep the original phone / desktop decoder levels when using more
+        // efficient motion estimation. Unbounded refs can require Level 5.
+        '-c:v','libx264','-preset','slower','-tune','animation','-crf','26',
+        '-level:v',suffix ? '3.1' : '3.2','-refs','4','-pix_fmt','yuv420p','-color_range','tv',
         '-color_primaries','bt709','-color_trc','iec61966-2-1','-colorspace','bt709',
         path.join(dir,filename)]);
       // Also set the coded stream's VUI. Some encoders replace its transfer

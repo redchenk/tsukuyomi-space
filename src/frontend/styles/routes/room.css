@@ -9,7 +9,7 @@
 .room-stage { position: absolute; inset: 0 480px 0 0; }
 .room-live2d-container { position: absolute; top: 0; bottom: 0; left: 50%; width: 100%; height: 100%; }
 .room-live2d-container canvas { width: 100%; height: 100%; object-fit: contain; }
-.room-stage-copy, .room-stage-greeting, .room-stage-caption, .room-weather-card, .room-dock, .room-companion-avatar, .room-mobile-header, .room-mobile-presence { display: none; }
+.room-companion-avatar, .room-mobile-header { display: none; }
 .room-stage-desktop-ui { display: contents; }
 /* Keep the signature above all toolbar rows, including wrapped translations.
    Temporary status messages occupy the row above both without moving them. */
@@ -130,9 +130,6 @@
 .chat-generation-error, .chat-generation-notice, .chat-memory-notice { margin: 8px 20px; padding: 12px; background: var(--soft); border-radius: 12px; font-size: 12px; }
 .chat-image-preview { margin: 0 20px 8px; max-height: 120px; overflow: auto; }
 .chat-image-preview img { max-height: 96px; border-radius: 8px; }
-.room-weather-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.room-weather-particle { position: absolute; top: -10%; left: var(--x, 50%); width: 2px; height: 14px; opacity: .35; background: #fff; animation: room-weather-fall var(--duration, 5s) linear infinite; animation-delay: var(--delay, 0s); }
-@keyframes room-weather-fall { to { transform: translate3d(-30px, 110vh, 0); } }
 @media (min-width: 1500px) { .room-conversation-surface { width: 500px; inset-block: 32px; right: 32px; } .room-stage { right: 550px; } }
 @media (max-width: 1100px) and (min-width: 861px) { .room-stage-toolbar { flex-wrap: wrap; border-radius: 18px; justify-content: center; } }
 @media (max-width: 1199px) {
@@ -201,7 +198,6 @@
  .room-message-options { position: relative; }
  .room-message-options[open] .chat-message-actions { position: absolute; right: 0; bottom: 32px; padding: 8px; min-width: 200px; background: var(--surface); box-shadow: var(--shadow); border-radius: 12px; z-index: 5; }
 }
-@media (prefers-reduced-motion: reduce) { .room-weather-particle { animation: none; } }
 @media (min-width: 861px) { html[data-performance='reduced'] .room-conversation-surface { backdrop-filter: none; background: var(--paper); } }
 }
 

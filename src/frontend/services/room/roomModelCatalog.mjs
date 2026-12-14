@@ -4,22 +4,22 @@ export const CATALOG_TTL = 6 * 60 * 60 * 1000;
 export const CATALOG_CACHE_KEY = 'roomModelCatalog:v2';
 const RETAIN_MS = 7 * 24 * 60 * 60 * 1000;
 
-export async function catalogScope(settings, { crypto = globalThis.crypto, storage = globalThis.localStorage } = {}) {
+export async function catalogScope(settings, { crypto = globalThis.crypto, storage } = {}) {
   const plan = catalogPlan(settings);
   if (!crypto?.subtle) return ''; // No insecure credential hashes or shared-account fallback.
   let salt;
-  try { salt = storage.getItem('roomModelCatalog:salt'); } catch (_) { /* Storage may be disabled. */ }
+  try { salt = (storage ?? globalThis.localStorage).getItem('roomModelCatalog:salt'); } catch (_) { /* Storage may be disabled. */ }
   if (!salt || !/^[a-f0-9]{32}$/.test(salt)) {
     salt = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
-    try { storage.setItem('roomModelCatalog:salt', salt); } catch (_) { /* Refresh still works without a cache. */ }
+    try { (storage ?? globalThis.localStorage).setItem('roomModelCatalog:salt', salt); } catch (_) { /* Refresh still works without a cache. */ }
   }
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}\n${plan.url}\n${settings.apiKey || ''}`));
   return Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, '0')).join('');
 }
-export function readCatalogCache(scope, storage = globalThis.localStorage, now = Date.now()) {
+export function readCatalogCache(scope, storage, now = Date.now()) {
   if (!scope) return null;
   try {
-    const text = storage.getItem(CATALOG_CACHE_KEY);
+    const text = (storage ?? globalThis.localStorage).getItem(CATALOG_CACHE_KEY);
     if (!text || text.length > 1024 * 1024) return null;
     const entry = JSON.parse(text)?.[scope];
     const age = now - Date.parse(entry?.updatedAt);
@@ -28,10 +28,10 @@ export function readCatalogCache(scope, storage = globalThis.localStorage, now =
     return { ...entry, fresh: age < CATALOG_TTL };
   } catch (_) { return null; }
 }
-export function writeCatalogCache(scope, entry, storage = globalThis.localStorage, now = Date.now()) {
+export function writeCatalogCache(scope, entry, storage, now = Date.now()) {
   if (!scope) return;
   try {
-    let cached = JSON.parse(storage.getItem(CATALOG_CACHE_KEY) || '{}');
+    let cached = JSON.parse((storage ?? globalThis.localStorage).getItem(CATALOG_CACHE_KEY) || '{}');
     if (!cached || Array.isArray(cached) || typeof cached !== 'object') cached = {};
     // Copy metadata only, even if a caller accidentally supplies credentials.
     cached[scope] = { models: entry.models, updatedAt: entry.updatedAt, truncated: Boolean(entry.truncated) };
@@ -39,7 +39,7 @@ export function writeCatalogCache(scope, entry, storage = globalThis.localStorag
       .sort((a, b) => Date.parse(b[1].updatedAt) - Date.parse(a[1].updatedAt)).slice(0, 8);
     let text = JSON.stringify(Object.fromEntries(entries));
     while (text.length > 1024 * 1024 && entries.length > 1) { entries.pop(); text = JSON.stringify(Object.fromEntries(entries)); }
-    if (text.length <= 1024 * 1024) storage.setItem(CATALOG_CACHE_KEY, text);
+    if (text.length <= 1024 * 1024) (storage ?? globalThis.localStorage).setItem(CATALOG_CACHE_KEY, text);
   } catch (_) { /* Quota/privacy restrictions must not turn a successful refresh into a failure. */ }
 }
 export async function readCatalogJson(response, signal, acceptErrorBody = false, provider = '') {

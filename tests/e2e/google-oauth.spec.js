@@ -12,6 +12,9 @@ for (const lang of ['zh', 'en', 'ja']) for (const width of [320, 390, 1280]) {
       await expect(button).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       const image = button.locator('img');
+      // Button layout is available before the image has necessarily decoded.
+      // This also covers dev builds and installs without the optional resizer.
+      await image.evaluate(img => img.decode());
       expect(await image.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
       await page.screenshot({ path: `output/google-login/${info.project.name}-${lang}-${width}-${route.slice(1)}.png` });
     }

@@ -1,7 +1,8 @@
 import { authFetch } from '../api/client';
 const STORAGE = 'tsukuyomi:article-discovery';
-function saveAttribution(ids, token, storage = globalThis.sessionStorage, now = Date.now()) {
+function saveAttribution(ids, token, storage, now = Date.now()) {
   try {
+    storage ??= globalThis.sessionStorage;
     const entries = JSON.parse(storage.getItem(STORAGE) || '{}');
     for (const [id, value] of Object.entries(entries)) if (now - value.at > 20 * 60000) delete entries[id];
     for (const id of ids) entries[id] = { token, at: now };
@@ -9,11 +10,15 @@ function saveAttribution(ids, token, storage = globalThis.sessionStorage, now = 
     storage.setItem(STORAGE, JSON.stringify(Object.fromEntries(kept)));
   } catch { /* Storage is optional; it never blocks reading. */ }
 }
-export function discoveryReadToken(id, storage = globalThis.sessionStorage, now = Date.now()) {
-  try { const value=JSON.parse(storage.getItem(STORAGE)||'{}')[id];return value && now-value.at>=0 && now-value.at<20*60000 ? value.token : ''; } catch { return ''; }
+export function discoveryReadToken(id, storage, now = Date.now()) {
+  try {
+    const entries = JSON.parse((storage ?? globalThis.sessionStorage).getItem(STORAGE) || '{}');
+    const value = entries[id];
+    return value && now - value.at >= 0 && now - value.at < 20 * 60000 ? value.token : '';
+  } catch { return ''; }
 }
 export function createArticleDiscoveryTracker({ request = authFetch, documentImpl = globalThis.document,
-  Observer = globalThis.IntersectionObserver, storage = globalThis.sessionStorage,
+  Observer = globalThis.IntersectionObserver, storage,
   setTimer = globalThis.setTimeout, clearTimer = globalThis.clearTimeout } = {}) {
   let observer, token='', sessionAbort, revision=0, flushTimer;
   const visible=new Map(), timers=new Map(), sent=new Set(), queue=new Set();

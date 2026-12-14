@@ -1,33 +1,12 @@
 const express = require('express');
-const config = require('../config');
 const articleRepository = require('../repositories/article-repository');
 const assetRepository = require('../repositories/asset-repository');
 const messageRepository = require('../repositories/message-repository');
 const pixelArtRepository = require('../repositories/pixel-art-repository');
-const statsRepository = require('../repositories/stats-repository');
+const { publicStats } = require('../services/public-stats');
 const { setPrivateNoStore } = require('../services/public-cache');
 
 const router = express.Router();
-
-function siteUptimeSeconds() {
-    const launchedAt = Number.isFinite(config.siteLaunchedAtMs) ? config.siteLaunchedAtMs : Date.now();
-    return Math.max(0, Math.floor((Date.now() - launchedAt) / 1000));
-}
-
-function publicStats() {
-    const articles = statsRepository.articleCounters();
-    const views = statsRepository.publicViewCounters();
-    return {
-        articles: articles.count || 0,
-        articleViews: articles.views || 0,
-        users: statsRepository.userCount(),
-        messages: statsRepository.messageCount(),
-        todayViews: views.today || 0,
-        weekViews: views.week || 0,
-        totalViews: views.total || 0,
-        uptime: siteUptimeSeconds()
-    };
-}
 
 function latestArticle() {
     const article = articleRepository.listRecentPublishedArticles(1)[0];
@@ -101,16 +80,17 @@ function latestPixelArtwork() {
 router.get('/', (req, res) => {
     try {
         setPrivateNoStore(res, { vary: 'Accept-Encoding' });
-        res.json({
-            success: true,
-            data: {
-                article: latestArticle(),
-                messages: latestMessages(),
-                gallery: latestGalleryImage(),
-                pixel: latestPixelArtwork(),
-                stats: publicStats()
-            }
-        });
+        // The home page renders a PNG, so it needs neither the binary pixel
+        // matrix nor the counters. Other clients keep the full API by default.
+        const home = req.query.view === 'home';
+        const data = {
+            article: latestArticle(),
+            messages: latestMessages(),
+            gallery: latestGalleryImage(),
+            pixel: home ? pixelArtRepository.latestImageReference() : latestPixelArtwork()
+        };
+        if (!home) data.stats = publicStats();
+        res.json({ success: true, data });
     } catch (error) {
         console.error('Read hub preview failed:', error);
         res.status(500).json({ success: false, message: 'Hub content failed to load' });

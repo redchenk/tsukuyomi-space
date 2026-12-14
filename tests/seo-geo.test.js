@@ -163,7 +163,12 @@ test('direct wiki metadata and breadcrumbs use the editorial page, independently
     assert.ok(fallback);
     assert.equal(DomUtils.textContent(DomUtils.findOne(el => el.name === 'h1', [fallback])), '月见八千代');
     assert.ok(DomUtils.findOne(el => el.name === 'h2' && DomUtils.textContent(el) === '资料来源', [fallback]));
-    assert.equal(DomUtils.findAll(el => el.name === 'noscript', [fallback]).length, 0);
+    for (const element of DomUtils.findAll(el => el.name === 'noscript', [fallback])) {
+        assert.equal(DomUtils.textContent(element).trim(), '');
+        assert.ok(element.children.every(child => ['img', 'picture'].includes(child.name)));
+    }
+    const heading = DomUtils.findOne(el => el.name === 'h1', [fallback]);
+    for (let parent = heading.parent; parent; parent = parent.parent) assert.notEqual(parent.name, 'noscript');
     const schema = JSON.parse(html.match(/<script[^>]+data-seo-json="breadcrumb">([^<]+)<\/script>/)[1]);
     assert.equal(schema.itemListElement.at(-1).name, search.title);
     for (const route of ['/apply', '/growth', '/chatroom']) {
@@ -218,6 +223,7 @@ test('article structure and source-backed metadata are available before the app 
     assert.match(html, /<p>听潮记录<\/p>/);
     assert.match(html, /alt="退潮后的海岸"/);
     assert.match(html, /line\.png" alt=""/);
+    assert.match(html, /<noscript><img [^>]*src="\/shore\.jpg"[^>]*><\/noscript>/);
     assert.match(html, /<noscript><audio [^>]+><\/audio><\/noscript>/);
     assert.match(renderMarkdown('# 盐田\n\n## 潮汐'), /<h2>盐田<\/h2>[\s\S]*<h3>潮汐<\/h3>/);
     assert.match(renderMarkdown('## 海岸'), /<h2>海岸<\/h2>/);

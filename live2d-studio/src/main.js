@@ -1,9 +1,8 @@
 import { createApp } from 'vue';
 import App from './App.vue';
-import { configureAssetCssVars } from '../../src/frontend/utils/assetUrl';
+import '../../src/frontend/utils/assetUrl';
 import './style.css';
 
-configureAssetCssVars();
 
 const app = createApp(App);
 

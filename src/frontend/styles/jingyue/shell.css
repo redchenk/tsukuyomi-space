@@ -108,8 +108,7 @@
 .site-search-result:hover { background: var(--soft); }
 .site-search-result > span { flex: 1; display: grid; gap: 4px; }
 .site-search-result small, .site-search-help { color: var(--muted); font-size: 13px; }
-@media (max-width: 1400px) { .site-header { gap: 28px; } .desktop-nav { gap: 20px; } .header-search span, .header-search kbd { display: none; } .header-search { border: 0; padding: 12px; margin: 0; } .header-actions { gap: 0; } .header-room { margin-left: 8px; } }
-@media (min-width: 1081px) and (max-width: 1180px) { .site-header, .desktop-nav { gap: 12px; } }
+@media (max-width: 1400px) { .header-search span, .header-search kbd { display: none; } .header-search { border: 0; padding: 12px; margin: 0; } .header-actions { gap: 0; } .header-room { margin-left: 8px; } }
 @media (max-width: 1080px) {
   .desktop-nav, .header-room { display: none; }
   .header-download { display: inline-grid; }
@@ -153,13 +152,20 @@
   .header-actions { flex-shrink: 0; }
 }
 @media (min-width: 1081px) and (max-width: 1600px) {
-  .site-header { padding-inline: clamp(16px, 2vw, 30px); gap: 12px; }
-  .desktop-nav { gap: clamp(12px, 1.45vw, 22px); }
+  .site-header { gap: clamp(22px, 2.5vw, 40px); }
+  .desktop-nav { gap: clamp(18px, 1.8vw, 26px); }
+  .site-header:is(:lang(en), :lang(ja)) { padding-inline: clamp(16px, 2vw, 30px); gap: 12px; }
+  /* On the hero, each link already provides inline spacing for its hover
+     surface. Only add space between links on headers without those insets. */
+  :where(.site-header:is(:lang(en), :lang(ja))) .desktop-nav { gap: clamp(12px, 1.45vw, 22px); }
+  .hub-shell .site-header:is(:lang(en), :lang(ja)) .desktop-nav > :is(a, button) { padding-inline: clamp(4px, .48vw, 9px); }
 }
 @media (min-width: 1081px) and (max-width: 1220px) {
-  .site-header { padding-inline: 16px; }
-  .desktop-nav { gap: 8px; }
-  .hub-shell .desktop-nav > :is(a, button) { padding-inline: 4px; }
+  .site-header { gap: 20px; }
+  .desktop-nav { gap: 16px; }
+  .site-header:is(:lang(en), :lang(ja)) { padding-inline: 16px; }
+  :where(.site-header:is(:lang(en), :lang(ja))) .desktop-nav { gap: 8px; }
+  .hub-shell .site-header:is(:lang(en), :lang(ja)) .desktop-nav > :is(a, button) { padding-inline: 4px; }
   /* Use the existing download shortcut when the longer labels need room. */
   .site-header:is(:lang(en), :lang(ja)) .desktop-nav > a[href="/download"] { display: none; }
   .site-header:is(:lang(en), :lang(ja)) .header-download { display: inline-grid; }
@@ -170,10 +176,10 @@
   .site-header .site-brand img { flex-shrink: 0; }
   .site-header .site-brand > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
-@media (min-width: 381px) and (max-width: 440px) {
+@media (min-width: 355px) and (max-width: 440px) {
   .site-header:lang(en) .site-brand > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 }
-@media (max-width: 380px) {
+@media (max-width: 354px) {
   .site-header .site-brand > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 }
 

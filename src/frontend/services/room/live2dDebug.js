@@ -22,7 +22,6 @@ function roundDebugNumber(value, digits = 3) {
 }
 
 function readStoredDebugState() {
-  if (typeof localStorage === 'undefined') return {};
   try {
     return JSON.parse(localStorage.getItem(ROOM_LIVE2D_DEBUG_STATE_KEY) || '{}') || {};
   } catch (_) {
@@ -85,8 +84,9 @@ export function publishRoomLive2DDebugState(patch = {}, options = {}) {
   };
   debugStateCache = next;
   setWindowDebugState(next);
-  if (typeof localStorage !== 'undefined' && options.persist !== false && !options.volatile) {
-    localStorage.setItem(ROOM_LIVE2D_DEBUG_STATE_KEY, JSON.stringify(next));
+  if (options.persist !== false && !options.volatile) {
+    try { localStorage.setItem(ROOM_LIVE2D_DEBUG_STATE_KEY, JSON.stringify(next)); }
+    catch { /* The debug overlay can use the current in-memory state. */ }
   }
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(ROOM_LIVE2D_DEBUG_EVENT, { detail: next }));

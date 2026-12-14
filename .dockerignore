@@ -17,6 +17,7 @@ temp
 coverage
 playwright-report
 test-results
+output
 backups
 assets/uploads
 assets/music
@@ -33,3 +34,22 @@ tools/live2d-launcher/obj
 *.sqlite3
 *.bak
 *.backup
+
+# Retain the active Cubism core, source framework and named compatibility
+# releases. Exclude a historical demo build, its duplicated model and the
+# experimental loaders. Their archived originals stay in the checkout.
+lib/bundled/assets
+lib/bundled/resource
+lib/bundled/index.html
+lib/bundled/favicon.ico
+lib/bundled/Core/*.js
+lib/bundled/Core/*.map
+lib/bundled/Framework/src
+lib/bundled/Framework/package*.json
+lib/bundled/Framework/eslint.config.mjs
+lib/bundled/Framework/tsconfig.json
+lib/bundled/live2d-room-body-poses*.js
+lib/bundled/live2d-room-new.js
+lib/bundled/live2d-room.iife.js
+lib/*.js
+!lib/live2dcubismcore-v5.min.js

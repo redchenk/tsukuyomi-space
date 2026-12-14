@@ -61,7 +61,7 @@ function loadApiClient(fetchImpl) {
         translateFeedback: value => value,
         uiText: (value, parameters = []) => value.replace(/\{(\d+)\}/g, (_, index) => parameters[index])
     };
-    const code = source('src/frontend/api/client.js')
+    const code = (source('src/frontend/services/preferences.mjs') + '\n' + source('src/frontend/api/client.js'))
         .replace(/^import[^\n]*;\r?\n/gm, '')
         .replace(/export async function /g, 'async function ')
         .replace(/export function /g, 'function ')
@@ -115,21 +115,23 @@ describe('frontend room memory API client usage', () => {
     });
 
     it('routes settings memory management through the shared API client', () => {
-        const code = source('src/frontend/pages/RoomSettingsPage.vue');
+        const code = source('src/frontend/composables/room/settings/useMemorySettings.js');
 
-        assert.match(code, /import \{ apiFetch, apiUrl, authFetch, authHeaders, getSession, noStoreUrl, parseResponse \} from '\.\.\/api\/client';/);
+        assert.match(code, /import \{ authFetch, authHeaders, getSession, noStoreUrl, parseResponse \} from '\.\.\/\.\.\/\.\.\/api\/client';/);
+        assert.match(source('src/frontend/composables/room/settings/useChatModelSettings.js'), /import \{ apiFetch, apiUrl \} from '\.\.\/\.\.\/\.\.\/api\/client';/);
         assert.match(code, /return getSession\(\)\?\.user \|\| null;/);
         assert.match(code, /authFetch\(noStoreUrl\('\/api\/room\/memory\/status'\)/);
         assert.match(code, /authFetch\('\/api\/room\/memory\/search', memorySearchOptions\(params\)\)/);
         assert.match(code, /window\.addEventListener\('tsukuyomi:room-memory-updated', onRoomMemoryUpdated\)/);
         assertNoRawRoomMemoryFetch('src/frontend/pages/RoomSettingsPage.vue');
+        assertNoRawRoomMemoryFetch('src/frontend/composables/room/settings/useMemorySettings.js');
     });
 
     it('uses the browser local-network permission flow for every Ollama request', async () => {
         const transport = source('src/frontend/services/room/localOllamaTransport.js');
-        const chat = source('src/frontend/composables/room/useRoomChat.js');
+        const chat = source('src/frontend/services/room/roomChatTransport.mjs');
         const control = source('src/frontend/services/room/live2dLlmControl.js');
-        const settings = source('src/frontend/pages/RoomSettingsPage.vue');
+        const settings = source('src/frontend/composables/room/settings/useChatModelSettings.js');
 
         assert.match(transport, /targetAddressSpace:\s*'loopback'/);
         assert.match(transport, /parsed\.hostname = 'localhost'/);
@@ -165,7 +167,7 @@ describe('frontend room memory API client usage', () => {
     it('keeps one authenticated realtime stream and invalidates memory views without exposing account ids', () => {
         const sync = source('src/frontend/services/room/roomMemorySync.js');
         const chat = source('src/frontend/composables/room/useRoomChat.js');
-        const settings = source('src/frontend/pages/RoomSettingsPage.vue');
+        const settings = source('src/frontend/pages/RoomSettingsPage.vue') + source('src/frontend/composables/room/settings/useMemorySettings.js');
 
         assert.match(sync, /new EventSource\(apiUrl\('\/api\/room\/memory\/events'\)/);
         assert.match(sync, /getSession\(\)\?\.user\?\.id/);
@@ -211,8 +213,8 @@ describe('frontend room memory API client usage', () => {
     });
 
     it('keeps the resolved city attached to cached browser coordinates', () => {
-        const world = source('src/frontend/composables/useRoomWorld.js');
-        const route = source('backend/routes/room.js');
+        const world = source('src/frontend/composables/room/useRoomWorld.js');
+        const route = source('backend/routes/room-world.js') + source('backend/services/room-weather.js');
 
         assert.match(world, /writeCachedLocation\(\{ \.\.\.nextWorld\.location, city: nextWorld\.city, address: nextWorld\.address \}\)/);
         assert.match(world, /city: String\(location\.city \|\| city \|\| ''\)/);
@@ -272,6 +274,31 @@ describe('frontend session refresh resilience', () => {
         assert.ok(env.localStorage.getItem('tsukuyomi_user'));
     });
 
+    it('ignores stale successes after logout and keeps the newer request coalesced', async () => {
+        const releases = [];
+        const env = loadApiClient(() => new Promise(resolve => releases.push(resolve)));
+        const first = env.client.loadCurrentSession();
+        env.client.clearSession();
+        const second = env.client.loadCurrentSession();
+        releases[0](jsonResponse(200, { success: true, data: { username: 'previous' } }));
+        assert.equal(await first, null);
+        assert.equal(env.client.getSession(), null);
+        const third = env.client.loadCurrentSession();
+        assert.equal(releases.length, 2);
+        releases[1](jsonResponse(200, { success: true, data: { username: 'current' } }));
+        assert.equal((await second).user.username, 'current');
+        assert.equal((await third).user.username, 'current');
+    });
+
+    it('supports cookie sessions when the browser refuses persistent storage', async () => {
+        const env = loadApiClient(async () => jsonResponse(200, { success: true, data: { username: 'current' } }));
+        for (const name of ['getItem', 'setItem', 'removeItem']) {
+            env.localStorage[name] = () => { throw new Error('Storage denied'); };
+        }
+        assert.equal((await env.client.loadCurrentSession()).user.username, 'current');
+        assert.doesNotThrow(() => env.client.clearSession());
+    });
+
     it('trusts a just-saved session through a transient auth mismatch', async () => {
         const env = loadApiClient(async () => jsonResponse(401, {
             success: false,
@@ -318,7 +345,7 @@ describe('room Live2D mobile quality parity', () => {
         const behaviorBridge = source('src/frontend/services/room/live2dCubismBehaviorBridge.js');
         const localBridge = source('src/frontend/services/room/live2dLocalCubismBridge.js');
         const bodyActuator = source('src/frontend/services/room/live2dBodyActuator.js');
-        const panels = source('src/frontend/composables/useRoomPanels.js');
+        const panels = source('src/frontend/composables/room/useRoomPanels.js');
         const manager = source('src/live2d/lapplive2dmanager.ts');
         const glManager = source('src/live2d/lappglmanager.ts');
 
@@ -410,17 +437,20 @@ describe('room Live2D mobile quality parity', () => {
 
 describe('room model and voice defaults', () => {
     it('keeps the DeepSeek and GPT-SoVITS defaults aligned across every request path', () => {
-        const settings = source('src/frontend/pages/RoomSettingsPage.vue');
-        const roomChat = source('src/frontend/composables/room/useRoomChat.js');
+        const settings = source('src/frontend/composables/room/settings/useChatModelSettings.js') + source('src/frontend/composables/room/settings/useVoiceSettings.js');
+        const roomChat = source('src/frontend/services/room/roomSpeechSource.mjs');
         const live2dSpeech = source('src/frontend/services/room/live2dSpeech.js');
         const backendTts = source('backend/services/tts.js');
         const defaults = source('src/frontend/services/room/oneclickTts.mjs');
 
         assert.match(settings, /model: 'deepseek-flash'/);
         for (const content of [settings, roomChat, live2dSpeech]) {
-            assert.match(content, /DEFAULT_GPT_SOVITS_GPT_WEIGHT = ONECLICK_TTS_DEFAULTS\.gptWeightPath/);
-            assert.match(content, /DEFAULT_GPT_SOVITS_SOVITS_WEIGHT = ONECLICK_TTS_DEFAULTS\.sovitsWeightPath/);
+            assert.match(content, /ensureGptSovitsWeights\(/);
+            assert.match(content, /buildGptSovitsAudioUrl\(/);
+            assert.match(content, /from '[^']*gptSovitsControl\.mjs'/);
         }
+        assert.match(settings, /ONECLICK_TTS_DEFAULTS\.gptWeightPath/);
+        assert.match(settings, /ONECLICK_TTS_DEFAULTS\.sovitsWeightPath/);
         for (const content of [defaults, backendTts]) {
             assert.match(content, /GPT_weights_v2ProPlus\/yachiyo-new-e20\.ckpt/);
             assert.match(content, /SoVITS_weights_v2ProPlus\/yachiyo-new_e12_s684\.pth/);
@@ -429,12 +459,13 @@ describe('room model and voice defaults', () => {
     });
 
     it('does not cap the visible Room LLM reply', () => {
-        const roomChat = source('src/frontend/composables/room/useRoomChat.js');
+        const roomChat = source('src/frontend/services/room/roomChatTransport.mjs');
+        const providers = source('src/frontend/services/room/modelEndpoints.mjs');
         const llmService = source('backend/services/llm.js');
 
         assert.doesNotMatch(roomChat, /max_output_tokens:\s*360/);
         assert.doesNotMatch(roomChat, /max_tokens:\s*240/);
-        assert.match(roomChat, /if \(Array\.isArray\(data\?\.content\)\)/);
+        assert.match(providers, /if \(Array\.isArray\(data\?\.content\)\)/);
         assert.match(roomChat, /max_tokens:\s*16384/);
         assert.doesNotMatch(llmService, /max_output_tokens:\s*360|max_tokens:\s*240/);
         assert.doesNotMatch(llmService, /每次回复不超过\s*\d+\s*字/);
@@ -618,9 +649,9 @@ describe('memory reads avoid URI length limits', () => {
         assert.deepEqual(JSON.parse(options.body), Object.fromEntries(params));
         controller.abort();
         assert.equal(options.signal.aborted, true);
-        const settings = source('src/frontend/pages/RoomSettingsPage.vue');
+        const settings = source('src/frontend/composables/room/settings/useMemorySettings.js');
         assert.match(settings, /authFetch\('\/api\/room\/memory\/search', memorySearchOptions\(params\)\)/);
-        for (const file of ['src/frontend/pages/RoomSettingsPage.vue', 'src/frontend/composables/room/useRoomChat.js']) {
+        for (const file of ['src/frontend/pages/RoomSettingsPage.vue', 'src/frontend/composables/room/settings/useMemorySettings.js', 'src/frontend/composables/room/useRoomChat.js']) {
             assert.doesNotMatch(source(file), /(?:memory|persona-memory)\?\$\{params\}/);
         }
     });

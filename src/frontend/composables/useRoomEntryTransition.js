@@ -1,7 +1,8 @@
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { animateCircleReveal } from '../utils/circleReveal';
 import { until, useEventListener } from '@vueuse/core';
 import { lockPageScroll } from '../utils/pageScrollLock';
+import { readJson } from '../services/room/roomStorage';
 import { routeViewKey } from '../utils/routeNavigation';
 
 export const isRoom = route => route.name === 'room' || (route.name === 'roomShared' && route.query.continue === '1');
@@ -10,6 +11,7 @@ export function useRoomEntryTransition({ route, router }) {
   const splash = ref(null);
   const phase = ref('idle');
   const cinematic = ref(false);
+  const intro = shallowRef(null);
   const loaded = ref(false);
   const waiting = ref(false);
   const active = computed(() => phase.value !== 'idle');
@@ -32,6 +34,7 @@ export function useRoomEntryTransition({ route, router }) {
     film?.dispose();
     film = null;
     cinematic.value = false;
+    intro.value = null;
     waiting.value = false;
   }
 
@@ -60,7 +63,8 @@ export function useRoomEntryTransition({ route, router }) {
     width = window.innerWidth;
     height = window.innerHeight;
     phase.value = 'loading';
-    cinematic.value = motionAllowed() && !document.hidden;
+    cinematic.value = motionAllowed() && !document.hidden
+      && readJson('roomModelSettings', {}).skipIntro !== true;
     releaseScroll = lockPageScroll(() => false);
     // Slow connections stay covered, with an escape route instead of a trap.
     deadline = window.setTimeout(() => {
@@ -76,13 +80,18 @@ export function useRoomEntryTransition({ route, router }) {
       try {
         // The optional timeline is never on the critical path of a public page.
         // Skipping, navigating away or a slow chunk must not block a ready room.
-        const motionModule = await Promise.race([
-          import('../utils/moonlightEntryMotion'),
+        const scene = import('../components/MoonlightEntry.vue').then(({ default: component }) => {
+          if (run === revision && cinematic.value) intro.value = component;
+          return nextTick();
+        });
+        const modules = await Promise.race([
+          Promise.all([import('../utils/moonlightEntryMotion'), scene]),
           until(cinematic).toBe(false, { timeout: 1200 }).then(() => null)
         ]);
         if (run !== revision || !cinematic.value) return;
-        if (!motionModule) { stopFilm(); return; }
-        film = motionModule.playMoonlightEntry(element);
+        if (!modules) { stopFilm(); return; }
+        const [motion] = modules;
+        film = motion.playMoonlightEntry(element);
       } catch (_) {
         if (run === revision) stopFilm();
         return;
@@ -170,5 +179,5 @@ export function useRoomEntryTransition({ route, router }) {
     reset();
     removeGuard(); removeAfter(); removeError();
   });
-  return { splash, phase, active, cinematic, loaded, waiting, roomReady, reveal, retry, leave, skip };
+  return { splash, phase, active, cinematic, intro, waiting, roomReady, reveal, retry, leave, skip };
 }

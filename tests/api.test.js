@@ -265,14 +265,26 @@ function assertArticleDeletionGraphRemoved(graph) {
     assert.equal(db.prepare('SELECT article_id FROM article_assets WHERE id = ?').get(graph.assetId).article_id, null);
 }
 
-before(async () => {
+async function stopTestServer() {
+    if (!server) return;
+    await new Promise((resolve, reject) => {
+        server.close(error => error ? reject(error) : resolve());
+    });
+    server = null;
+}
+
+async function startTestServer() {
+    await stopTestServer();
     const app = createApp();
     server = await new Promise((resolve) => {
         const instance = app.listen(0, '127.0.0.1', () => resolve(instance));
     });
     const address = server.address();
     baseUrl = `http://127.0.0.1:${address.port}`;
+}
 
+before(async () => {
+    await startTestServer();
     db.prepare(`
         INSERT INTO users (id, username, email, password_hash, role, avatar)
         VALUES (?, ?, ?, ?, ?, ?)
@@ -292,11 +304,7 @@ before(async () => {
 });
 
 after(async () => {
-    if (server) {
-        await new Promise((resolve, reject) => {
-            server.close((error) => error ? reject(error) : resolve());
-        });
-    }
+    await stopTestServer();
     db.close();
     fs.rmSync(dataDir, { recursive: true, force: true });
 });
@@ -1113,7 +1121,20 @@ describe('articles API', () => {
                 cover_image_asset_id: coverAssetId
             }, userToken);
             assert.equal(updated.response.status, 200);
+            assert.equal(updated.body.success, true);
+            assert.equal(updated.body.message, '文章更新成功');
             assert.equal(updated.body.data.cover_image, durableUrl);
+            for (const [method, message] of [
+                ['GET', '无权查看此文章'], ['PUT', '无权编辑此文章'], ['DELETE', '无权删除此文章']
+            ]) {
+                const denied = await request(`/api/user/articles/${createdArticleId}`, {
+                    method,
+                    headers: jsonHeaders(managedUserToken),
+                    ...(method === 'PUT' ? { body: JSON.stringify({ title: 'Foreign edit' }) } : {})
+                });
+                assert.equal(denied.response.status, 403, method);
+                assert.deepEqual(denied.body, { success: false, message });
+            }
             assert.equal(db.prepare('SELECT cover_image FROM articles WHERE id = ?').get(createdArticleId).cover_image, durableUrl);
 
             db.prepare(`
@@ -4105,6 +4126,10 @@ describe('friend link applications API', () => {
 });
 
 describe('admin API permissions', () => {
+    // A new app keeps the real per-IP budget independent of the public API
+    // scenarios above. Both servers use the same temporary database.
+    before(startTestServer);
+
     it('requires authentication for admin APIs', async () => {
         const { response, body } = await request('/api/admin/stats');
 
@@ -4322,6 +4347,7 @@ describe('admin API permissions', () => {
         });
         assert.equal(loginWithNewPassword.response.status, 200);
         assert.equal(loginWithNewPassword.body.data.user.username, 'managed-user');
+        managedUserToken = loginWithNewPassword.body.data?.token || authCookieFrom(loginWithNewPassword.response);
 
         const banned = await patchJson(`/api/admin/users/${managed.id}/role`, { role: 'banned' }, adminToken);
         assert.equal(banned.response.status, 200);
@@ -4774,7 +4800,8 @@ describe('legacy page paths', () => {
                 title: 'stolen',
                 ogImageAssetId: assetId
             }, managedUserToken);
-            assert.ok([403, 404].includes(denied.response.status));
+            assert.equal(denied.response.status, 404);
+            assert.equal(denied.body.message, '只能分享当前账号中完整的一轮对话');
 
             const revoked = await request(`/api/room/shares/${created.body.data.shareKey}`, {
                 method: 'DELETE',

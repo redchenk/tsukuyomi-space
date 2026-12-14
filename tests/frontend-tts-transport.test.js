@@ -45,9 +45,9 @@ function response({ contentType, json, blob, status = 200, text = '' }) {
 
 describe('Room TTS transport selection', () => {
     it('honors the saved proxy choice during Room playback', () => {
-        const roomChat = source('src/frontend/composables/room/useRoomChat.js');
+        const roomChat = source('src/frontend/services/room/roomSpeechSource.mjs');
         const live2dSpeech = source('src/frontend/services/room/live2dSpeech.js');
-        const settingsPage = source('src/frontend/pages/RoomSettingsPage.vue');
+        const settingsPage = source('src/frontend/composables/room/settings/useVoiceSettings.js');
 
         assert.match(roomChat, /requestTtsAudioBlob/);
         assert.match(live2dSpeech, /requestTtsAudioBlob/);

@@ -67,8 +67,9 @@ for (const width of [1440, 390]) {
                     localStorage.setItem('tsukuyomi_season_theme_v1', JSON.stringify({ version: 1, mode: season, hemisphere: 'north' }));
                     localStorage.setItem('tsukuyomi_theme', theme);
                 }, { season, theme });
+                // One cold document per palette. A goto immediately followed by
+                // reload would race two grid requests against the same IP budget.
                 await page.goto(`/gallery?image=${asset.id}`);
-                await page.reload();
                 await expect(page.locator('html')).toHaveAttribute('data-season', season);
                 await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
                 await expectRedLike(cardLike);
@@ -80,7 +81,9 @@ for (const width of [1440, 390]) {
                 }
             }
         }
-        const persisted = await (await page.request.get(`/api/assets/gallery/${asset.id}`)).json();
+        const response = await page.request.get(`/api/assets/gallery/${asset.id}`);
+        expect(response.status()).toBe(200);
+        const persisted = await response.json();
         expect(persisted.data.viewer_liked).toBe(true);
         expect(persisted.data.like_count).toBe(1);
     });

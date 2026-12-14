@@ -129,3 +129,26 @@ for (const width of [390, 1280]) {
     await expect(page).toHaveURL(/\/hub$/);
   });
 }
+
+test('short screens fit the login action and method changes keep a single set of inline hints', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/login');
+  const submit = page.locator('.auth-card button[type="submit"]');
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  const account = page.locator('#loginAccount');
+  await account.fill('friend@example.test');
+  for (let i = 0; i < 3; i++) {
+    await page.locator('.mode-row').getByText('验证码登录', { exact: true }).click();
+    await expect(account).toHaveAttribute('inputmode', 'email');
+    await expect(page.locator('#loginCode')).toHaveAttribute('autocomplete', 'one-time-code');
+    await expect(page.locator('.ts-field-error')).toHaveCount(2);
+    await expect(submit).toBeInViewport({ ratio: 1 });
+    await page.locator('.mode-row').getByText('密码登录', { exact: true }).click();
+    await expect(account).toHaveAttribute('autocomplete', 'username');
+    await expect(account).toHaveValue('friend@example.test');
+    await expect(page.locator('.ts-field-error')).toHaveCount(2);
+  }
+  await expect(page.locator('.auth-card input[aria-describedby]')).toHaveCount(2);
+  await expect(page.locator('.oauth-provider-row')).toContainText('QQ');
+  await expect(page.locator('.oauth-provider-row')).toContainText('GitHub');
+});
