@@ -543,6 +543,7 @@ class DeploymentSafetyTest(unittest.TestCase):
         self.assertEqual((stage / 'node_modules/native/build.node').read_text(), 'new dependency')
 
     def runtime_fixture(self, backend=None):
+        self.write(self.root / 'Dockerfile', 'FROM fixture\n')
         self.write(self.root / 'backend/db/postgres/schema.sql', 'fixture schema')
         self.write(self.root / '.node-version', '24.24.0\n')
         self.write(self.root / 'package-lock.json', '{"lockfileVersion":3}')
@@ -675,6 +676,65 @@ class DeploymentSafetyTest(unittest.TestCase):
             self.assertEqual((self.root / 'backend/runtime.js').read_text(), 'already published untracked module')
             self.assertFalse((self.root / 'backend/new.js').exists())
             self.assertEqual((style.read_bytes(), style.stat().st_mtime_ns), original)
+
+    def test_preserve_untracked_room_build_input_only_for_unchanged_pinned_object(self):
+        room = self.root / release.ROOM_SOURCE
+        self.write(room, 'published')
+        self.write(self.root / 'backend/server.js', 'new build')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'published')
+        published = self.git('rev-parse', 'HEAD').decode().strip()
+        pinned = release.git_blob(room)
+        self.write(room, 'new upstream change')
+        self.git('commit', '-qam', 'changed')
+        updated = self.git('rev-parse', 'HEAD').decode().strip()
+        self.git('checkout', '--detach', self.before)
+        self.write(room, 'private build input')
+        original = (room.read_bytes(), room.stat().st_mtime_ns)
+        with patch.object(release, 'ROOM_BLOB', pinned), patch.object(release, 'PG_BASE', published):
+            def retained(target, reconcile=True):
+                return release.retained_room_source(self.root, self.before, target, [release.ROOM_SOURCE], reconcile)
+            self.assertFalse(retained(published, False))
+            self.assertFalse(retained(updated))
+            kept = retained(published)
+            self.assertEqual(kept, {release.ROOM_SOURCE: release.sha(room)})
+            paths = release.changed_paths(self.root, self.before, published)
+            snapshot = release.alignment_snapshot(self.root, self.before, paths, kept)
+            self.assertNotIn(release.ROOM_SOURCE, snapshot)
+            state = dict(root=str(self.root), before=self.before, target=published, retained=kept,
+                         paths=paths, alignment=snapshot, state_dir=str(self.base))
+            release.backup_alignment(state)
+            release.apply_alignment(state)
+            self.assertEqual((room.read_bytes(), room.stat().st_mtime_ns), original)
+            self.assertEqual(self.git('show', 'HEAD:' + release.ROOM_SOURCE), b'published')
+            release.restore_alignment(state)
+            self.assertEqual((room.read_bytes(), room.stat().st_mtime_ns), original)
+            release.verify_retained(state)
+            self.write(room, 'changed during preparation')
+            with self.assertRaisesRegex(RuntimeError, 'Retained Room'):
+                release.verify_retained(state)
+            room.unlink()
+            room.symlink_to(self.root / 'backend/server.js')
+            self.assertFalse(retained(published))
+
+    def test_subsequent_release_preserves_local_room_input_and_checks_backup(self):
+        room = self.root / release.ROOM_SOURCE
+        self.write(room, 'published')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'pinned room input')
+        self.before = self.git('rev-parse', 'HEAD').decode().strip()
+        pinned = release.git_blob(room)
+        target, bundle = self.candidate()
+        self.write(room, 'operator file')
+        original = (room.read_bytes(), room.stat().st_mtime_ns)
+        args = self.frontend_args(frontend_only=False, commit=target, bundle=str(bundle))
+        with patch.object(release, 'ROOM_BLOB', pinned), patch.object(release.subprocess, 'check_call'), \
+                patch.object(release, 'fetch', side_effect=self.mock_fetch):
+            state = release.prepare(args)
+            self.assertEqual((Path(args.state) / 'source.before' / release.ROOM_SOURCE).read_bytes(), original[0])
+            release.activate(state)
+            release.rollback(state)
+        self.assertEqual((room.read_bytes(), room.stat().st_mtime_ns), original)
 
     def test_postgres_alignment_fails_closed_on_missing_or_wrong_baseline(self):
         with patch.object(release, 'active_interpreter', return_value='/node'), \
