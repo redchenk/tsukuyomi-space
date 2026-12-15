@@ -271,9 +271,11 @@ curl http://your-domain.example/hub
 
 两站预检通过 `prepare-lightweight-release.sh` 在独立 systemd scope 内运行：内存高水位 384 MiB、硬上限 512 MiB、交换上限 128 MiB、最多一个 CPU 核、64 个任务，并设 5 分钟超时。需要 systemd 与可用的内存/CPU cgroup 控制器；无法建立限制会直接失败，不回退为无约束执行。发布的 Git 命令禁用自动 GC/maintenance，pack/index 使用单线程和较小缓存；既有全局 Git 配置不变。限制只覆盖发布预检，不改变正在运行的 API。服务器重启或资源不足时，先确认服务恢复再重试发布。
 
+代码发布通过 `deploy.sh --code-only` 复用已经配置好的服务账号、环境文件、数据和日志目录，不执行安装阶段的递归改属主、创建账号或安装维护任务。缺少必要目录会中止。使用 PostgreSQL 时，仅运行 `SITE_PG_BACKUP_COMMAND` 做原生备份，保留旧 SQLite 文件和历史备份。代码和应用专用依赖仍会执行权限加固。
+
 ### 随版本发布 Node 和原生依赖
 
-本次环境发布在合并提交中显式更新 `deploy/runtime-release.sha256`，锁定 Node 版本、根清单、根锁文件、后端命令清单、数据库结构、Dockerfile 和客户端库打包脚本。日常代码发布不改此文件。今后需要一并更换运行环境时，审核依赖后在仓库根目录运行 `sha256sum .node-version package.json package-lock.json backend/package.json backend/db/postgres/schema.sql Dockerfile deploy/bundle-libpq.sh > deploy/runtime-release.sha256`，将清单随变更一同评审。也可在同一清单对应的版本上通过 Actions 手动选择 `environment_release` 重发。它与 `frontend_only` 互斥。
+本次环境发布在合并提交中显式更新 `deploy/runtime-release.sha256`，锁定 Node 版本、根清单、根锁文件、后端命令清单、数据库结构、Dockerfile、客户端库及运行包打包脚本。日常代码发布不改此文件。今后需要一并更换运行环境时，审核依赖后在仓库根目录运行 `sha256sum .node-version package.json package-lock.json backend/package.json backend/db/postgres/schema.sql Dockerfile deploy/bundle-libpq.sh deploy/package-runtime.sh > deploy/runtime-release.sha256`，将清单随变更一同评审。也可在同一清单对应的版本上通过 Actions 手动选择 `environment_release` 重发。它与 `frontend_only` 互斥。
 
 CI 从通过冒烟测试的 Linux x64 镜像提取生产依赖和同版本 Node、npm，在独立目录演练解包，校验锁文件并实际加载 PostgreSQL、SQLite、sharp、mem0ai。镜像构建时把 libpq 和非系统依赖随 pg-native 插件一起打包，只在该插件设置相对库路径。最终镜像无需系统级 libpq，构建时用非特权账号验证驱动。CI 解包与国内预检还会核对 Node 实际加载的 libpq 路径。国内主机需要与该 Node 版本兼容的 glibc 和 Python 的 tarfile data 过滤器。预检在相同文件系统的私有目录中按 CI 摘要验包并复测，不改全局 Node，不在线安装。海外只收前端。数据库迁移、未保存的业务修改和受保护资源仍执行原有拦截规则。
 

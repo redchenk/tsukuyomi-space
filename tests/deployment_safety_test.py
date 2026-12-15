@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -542,9 +543,54 @@ class DeploymentSafetyTest(unittest.TestCase):
         self.assertEqual((self.root / 'node_modules/native/build.node').read_text(), 'old dependency')
         self.assertEqual((stage / 'node_modules/native/build.node').read_text(), 'new dependency')
 
+    def test_pg_code_only_reload_does_not_provision_or_walk_persistent_directories(self):
+        # Exercise the actual shell branches. Substitute all system operations
+        # so this test can run without privileges or a service installation.
+        env_dir, data, logs = (self.base / p for p in ('etc', 'data', 'logs'))
+        logs.mkdir()
+        retired = data / 'tsukuyomi.db'
+        self.write(retired, 'retired database')
+        retired.chmod(0o400)
+        self.write(data / 'backups/tsukuyomi-1.db', 'retired backup')
+        self.write(env_dir / 'tsukuyomi-space.env', 'DATABASE_URL=fixture\nSITE_PG_BACKUP_COMMAND=pg-backup\n')
+        self.write(self.root / 'deploy/backup-retention.sh', 'prune_sqlite_backups() { exit 82; }\n')
+        for name in ('lib/bundled/live2d-room-neuro-live.iife.js', 'dist/live2d-studio/index.html',
+                     'lib/bundled/live2d-room-neuro-live.20260727-adaptive-perf-r9.iife.js'):
+            self.write(self.root / name, 'prebuilt')
+        bindir = self.base / 'stubs'
+        trace = self.base / 'calls'
+        for command in ('find', 'install', 'chown', 'chmod', 'groupadd', 'useradd', 'npm', 'pm2',
+                        'pg-backup', 'node', 'curl', 'systemctl', 'nginx'):
+            executable = bindir / command
+            self.write(executable, '#!/bin/sh\ncmd=$(basename "$0")\nprintf "%s %s\\n" "$cmd" "$*" >> "$TRACE"\n'
+                       'case "$*" in *"$ENV_DIR"*|*"$DATA_DIR"*|*"$LOG_DIR"*) exit 83;; esac\n'
+                       'if [ "$cmd" = node ]; then cat >/dev/null; fi\n')
+            executable.chmod(0o755)
+        env = dict(APP_DIR=str(self.root), ENV_DIR=str(env_dir), DATA_DIR=str(data), LOG_DIR=str(logs),
+                   PATH=str(bindir) + os.pathsep + '/usr/bin:/bin', TRACE=str(trace), INSTALL_DEPS='true')
+        command = ['bash', str(PROJECT / 'deploy/deploy.sh'), '--code-only']
+        subprocess.run(command, cwd=self.root, env=env, check=True, capture_output=True)
+        calls = trace.read_text()
+        self.assertEqual(calls.count('pg-backup'), 1)
+        self.assertLess(calls.index('pg-backup'), calls.index('pm2 startOrReload'))
+        self.assertIn('npm ls --omit=dev', calls)
+        self.assertNotIn('npm install', calls)
+        self.assertNotIn('install -d', calls)
+        self.assertIn('pm2 save', calls)
+        self.assertEqual(retired.read_text(), 'retired database')
+        self.assertEqual(retired.stat().st_mode & 0o777, 0o400)
+        trace.unlink()
+        logs.rmdir()
+        result = subprocess.run(command, cwd=self.root, env=env, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b'existing environment', result.stderr)
+        self.assertFalse(trace.exists())
+        self.assertFalse(logs.exists())
+
     def runtime_fixture(self, backend=None):
         self.write(self.root / 'Dockerfile', 'FROM fixture\n')
         self.write(self.root / 'deploy/bundle-libpq.sh', '#!/bin/sh\n')
+        self.write(self.root / 'deploy/package-runtime.sh', '#!/bin/sh\n')
         self.write(self.root / 'backend/db/postgres/schema.sql', 'fixture schema')
         self.write(self.root / '.node-version', '24.24.0\n')
         self.write(self.root / 'package-lock.json', '{"lockfileVersion":3}')

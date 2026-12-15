@@ -311,7 +311,7 @@ def restore_alignment(state):
 
 
 RUNTIME_INPUTS = ('.node-version', 'package.json', 'package-lock.json', 'backend/package.json',
-                  'backend/db/postgres/schema.sql', 'Dockerfile', 'deploy/bundle-libpq.sh')
+                  'backend/db/postgres/schema.sql', 'Dockerfile', 'deploy/bundle-libpq.sh', 'deploy/package-runtime.sh')
 RUNTIME_BIN = Path('node_modules/.tsukuyomi-runtime/bin')
 
 
