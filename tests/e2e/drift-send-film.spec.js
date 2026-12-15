@@ -24,11 +24,13 @@ test('only a saved bottle starts the lantern film, which reveals My Bottles', as
     let id;
     await page.route(url => url.pathname === '/api/drift', async route => {
         if (route.request().method() !== 'POST') return route.continue();
-        pending = true;
-        await receiptGate;
         const response = await route.fetch();
         expect(response.status()).toBe(201);
         id = (await response.json()).data.id;
+        // Hold the confirmed receipt at the browser boundary. Server time
+        // must not consume the interval used to observe the animation.
+        pending = true;
+        await receiptGate;
         await route.fulfill({ response });
     });
     try {
@@ -38,40 +40,42 @@ test('only a saved bottle starts the lantern film, which reveals My Bottles', as
         await expect(page.locator('#drift-tab-write')).toHaveAttribute('aria-selected', 'true');
         const scrolled = await page.evaluate(() => window.scrollY);
         if (mobile) expect(scrolled).toBeGreaterThan(20);
-        const returnToLake = scrolled > 20 && page.evaluate(() => new Promise(resolve => {
-            const positions = [];
-            const started = performance.now();
-            const sample = now => {
-                positions.push(window.scrollY);
-                if (document.querySelector('.drift-film') || now - started > 2000) resolve(positions);
-                else requestAnimationFrame(sample);
-            };
-            requestAnimationFrame(sample);
-        }));
-        const moonExposure = page.evaluate(() => new Promise(resolve => {
-            const started = performance.now();
-            let flashed = false;
-            let appearedInZoom = false;
-            const sample = now => {
-                const film = document.querySelector('.drift-film');
-                const act = film?.dataset.act;
-                const moon = film?.querySelector('.drift-film-moon-detail');
-                if (moon) {
-                    const style = getComputedStyle(moon);
-                    if (style.visibility === 'visible' && Number(style.opacity) > .01) {
-                        if (act === 'zoom') appearedInZoom ||= moon.naturalWidth > 0;
-                        else flashed = true;
+        await page.evaluate(() => {
+            window.lakePositions = new Promise(resolve => {
+                const positions = [];
+                const started = performance.now();
+                const sample = now => {
+                    positions.push(window.scrollY);
+                    if (document.querySelector('.drift-film') || now - started > 2000) resolve(positions);
+                    else requestAnimationFrame(sample);
+                };
+                requestAnimationFrame(sample);
+            });
+            window.moonExposure = new Promise(resolve => {
+                const started = performance.now();
+                let flashed = false;
+                let appearedInZoom = false;
+                const sample = now => {
+                    const film = document.querySelector('.drift-film');
+                    const act = film?.dataset.act;
+                    const moon = film?.querySelector('.drift-film-moon-detail');
+                    if (moon) {
+                        const style = getComputedStyle(moon);
+                        if (style.visibility === 'visible' && Number(style.opacity) > .01) {
+                            if (act === 'zoom') appearedInZoom ||= moon.naturalWidth > 0;
+                            else flashed = true;
+                        }
                     }
-                }
-                if (act === 'reveal' || now - started > 8000) resolve({ flashed, appearedInZoom });
-                else requestAnimationFrame(sample);
-            };
-            requestAnimationFrame(sample);
-        }));
+                    if (act === 'reveal' || now - started > 8000) resolve({ flashed, appearedInZoom });
+                    else requestAnimationFrame(sample);
+                };
+                requestAnimationFrame(sample);
+            });
+        });
         release();
         await expect(film).toBeVisible();
-        if (returnToLake) {
-            const positions = await returnToLake;
+        if (scrolled > 20) {
+            const positions = await page.evaluate(() => window.lakePositions);
             expect(positions.some(y => y > 1 && y < scrolled - 8)).toBe(true);
             expect(positions.at(-1)).toBe(0);
         }
@@ -79,7 +83,7 @@ test('only a saved bottle starts the lantern film, which reveals My Bottles', as
         await expect(page.locator('#drift-draft')).toHaveValue(note);
         await expect(page.locator('#drift-panel-write .drift-notice')).toHaveCount(0);
         await expect(film.locator('.drift-film-moon-detail')).toHaveJSProperty('naturalWidth', 1254);
-        expect(await moonExposure).toEqual({ flashed: false, appearedInZoom: true });
+        expect(await page.evaluate(() => window.moonExposure)).toEqual({ flashed: false, appearedInZoom: true });
         await expect(page).toHaveURL(/tab=bottles/);
         await expect(film).toHaveCount(0);
         await expect(page.locator('#drift-tab-bottles')).toHaveAttribute('aria-selected', 'true');

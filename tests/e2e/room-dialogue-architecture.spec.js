@@ -58,11 +58,10 @@ for (const width of [390, 1440]) test(`character reference and continuity reach 
   await panel.locator(':scope > summary').scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath(`dialogue-settings-${width}.png`) });
   await page.goto('/room');
-  await waitForRenderedRoom(page);
   async function send(value) {
+    // Covers both direct entry and the return from the settings route.
+    await waitForRenderedRoom(page);
     await expect(page.locator('#chatInput')).toBeVisible();
-    await expect(page.locator('.room-entry-splash')).toHaveCount(0);
-    await expect(page.locator('#loadingOverlay')).toHaveCount(0);
     const count = requests.length;
     await page.locator('#chatInput').fill(value);
     await page.locator('#sendChatBtn').click();
