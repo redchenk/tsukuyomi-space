@@ -215,8 +215,38 @@ def published_versions(root, before, paths):
     return known
 
 
-def alignment_snapshot(root, before, paths):
-    names = [name for name in paths if name != LEGACY_STYLE and name not in RETIRED_ROOM_ARTWORK]
+# This build input was copied separately to the pre-cutover host. It is
+# neither loaded by the API nor built on the host. Keep the private copy in
+# place only while the reviewed upstream file remains exactly unchanged.
+ROOM_SOURCE = 'shared/room-chat-runtime.cjs'
+ROOM_BLOB = '7ec032afec10dfa831a3a0be2bf63c9f245ce461'
+
+
+def retained_room_source(root, before, target, paths, reconcile):
+    source = Path(root) / ROOM_SOURCE
+    if not source.exists() or source.is_symlink() or source.parent.is_symlink() or not source.is_file():
+        return {}
+    if ROOM_SOURCE in paths:
+        if not reconcile or git(root, 'ls-tree', before, '--', ROOM_SOURCE):
+            return {}
+    elif not git(root, 'ls-tree', before, '--', ROOM_SOURCE):
+        return {}
+    entry = git(root, 'ls-tree', target, '--', ROOM_SOURCE).split(b'\t')[0].split()
+    if entry != [b'100644', b'blob', ROOM_BLOB.encode()] or git_blob(source) == ROOM_BLOB:
+        return {}
+    return {ROOM_SOURCE: sha(source)}
+
+
+def verify_retained(state):
+    for name, expected in state.get('retained', {}).items():
+        source = Path(state['root']) / name
+        require(name == ROOM_SOURCE and not source.parent.is_symlink() and not source.is_symlink()
+                and source.is_file() and sha(source) == expected, 'Retained Room source changed')
+
+
+def alignment_snapshot(root, before, paths, retained=()):
+    names = [name for name in paths if name != LEGACY_STYLE and name not in RETIRED_ROOM_ARTWORK
+             and name not in retained]
     require(all(code_path(name) for name in names), 'Cannot reconcile protected files')
     known = published_versions(root, before, names)
     result, conflicts = {}, []
@@ -258,7 +288,9 @@ def apply_alignment(state):
     # Only its obsolete Git index entry is retired.
     # Hash-checked artwork has its own backup and restore operations.
     index_only = [name for name in state['paths'] if name not in state['alignment']]
-    require(set(index_only) <= {LEGACY_STYLE, *RETIRED_ROOM_ARTWORK}, 'Unexpected index-only path')
+    verify_retained(state)
+    require(set(index_only) <= {LEGACY_STYLE, *RETIRED_ROOM_ARTWORK, *state.get('retained', {})},
+            'Unexpected index-only path')
     git(root, 'restore', '--source=' + target, '--staged', '--', *index_only)
     git(root, 'restore', '--source=' + target, '--staged', '--worktree', '--', *state['alignment'])
     require(git(root, 'write-tree').strip() == git(root, 'rev-parse', target + '^{tree}').strip(),
@@ -279,7 +311,7 @@ def restore_alignment(state):
 
 
 RUNTIME_INPUTS = ('.node-version', 'package.json', 'package-lock.json', 'backend/package.json',
-                  'backend/db/postgres/schema.sql')
+                  'backend/db/postgres/schema.sql', 'Dockerfile')
 RUNTIME_BIN = Path('node_modules/.tsukuyomi-runtime/bin')
 
 
@@ -707,9 +739,10 @@ def prepare(args):
         print('Checking domestic Git baseline', before[:12], 'against', target[:12])
         paths = check_git(root, before, target, environment_release, bool(brand_source), retire_room_artwork,
                           bool(archive), reconcile)
+        state['retained'] = retained_room_source(root, before, target, paths, reconcile)
         if reconcile:
             verify_postgres(root)
-            state['alignment'] = alignment_snapshot(root, before, paths)
+            state['alignment'] = alignment_snapshot(root, before, paths, state['retained'])
         if brand_source:
             for name, hashes in state['brand']['files'].items():
                 require(hashlib.sha256(git(root, 'show', target + ':' + name)).hexdigest() == hashes['after'],
@@ -720,7 +753,7 @@ def prepare(args):
         dirty = [os.fsdecode(p) for p in git(root, 'diff', '--name-only', '-z').split(b'\0') if p]
         adopted = []
         for name in dirty:
-            if beneath(name, PROTECTED) or (reconcile and name in state['alignment']):
+            if beneath(name, PROTECTED) or name in state['retained'] or (reconcile and name in state['alignment']):
                 continue
             require(name in paths and code_path(name), 'Uncommitted server edit needs review: ' + name)
             path = root / name
@@ -728,7 +761,8 @@ def prepare(args):
                     'Incoming code does not exactly preserve server edit: ' + name)
             adopted.append(name)
         untracked = {os.fsdecode(p) for p in git(root, 'ls-files', '--others', '--exclude-standard', '-z').split(b'\0') if p}
-        require(not any(beneath(name, untracked) and name not in state.get('alignment', {}) for name in paths),
+        require(not any(beneath(name, untracked) and name not in state.get('alignment', {})
+                        and name not in state['retained'] for name in paths),
                 'Incoming code collides with untracked server files')
         state.update(before=before, target=target, paths=paths, adopted=adopted,
                      environment_release=environment_release,
@@ -753,6 +787,11 @@ def prepare(args):
         index = git(root, 'rev-parse', '--git-path', 'index').decode().strip()
         state['git_index'] = str((root / index).resolve())
         shutil.copy2(state['git_index'], state_dir / 'git-index.before')
+        for name, expected in state['retained'].items():
+            backup = state_dir / 'source.before' / name
+            copy_atomic(root / name, backup)
+            require(sha(backup) == expected, 'Retained Room backup mismatch')
+            print('Preserving host-local frontend source in place:', name)
         if 'alignment' in state:
             backup_alignment(state)
         if archive:
@@ -806,11 +845,14 @@ def activate(state):
         require(hashlib.sha256(git(state['root'], 'diff', '--binary', 'HEAD')).hexdigest() == state['worktree_patch'], 'Server edit changed after preparation')
         require(not git(state['root'], 'diff', '--cached', '--name-only'), 'Server index changed after preparation')
         untracked = {os.fsdecode(p) for p in git(state['root'], 'ls-files', '--others', '--exclude-standard', '-z').split(b'\0') if p}
-        require(not any(beneath(name, untracked) and name not in state.get('alignment', {}) for name in state['paths']),
+        verify_retained(state)
+        require(not any(beneath(name, untracked) and name not in state.get('alignment', {})
+                        and name not in state.get('retained', {}) for name in state['paths']),
                 'Incoming code collides with new server files')
         if 'alignment' in state:
             verify_postgres(state['root'])
-            require(alignment_snapshot(state['root'], state['before'], state['paths']) == state['alignment'],
+            require(alignment_snapshot(state['root'], state['before'], state['paths'],
+                                       state['retained']) == state['alignment'],
                     'Server code changed after alignment preparation')
     state['status'] = 'activating'
     save(state)
@@ -892,6 +934,7 @@ def check_extra_entries(state, phase, mixed=False):
 def verify(state, attempts=15):
     require(state['status'] in ('active', 'rolled_back'), 'Only an activated or rolled-back release can be verified')
     check_frontend_target(state)
+    verify_retained(state)
     expected = state['index_before'] if state['status'] == 'rolled_back' else state['index_after']
     require(sha(Path(state['frontend_real']) / 'index.html') == expected, 'Frontend entry does not match this release')
     check_extra_entries(state, 'before' if state['status'] == 'rolled_back' else 'after')
