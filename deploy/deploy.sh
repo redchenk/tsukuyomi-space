@@ -17,19 +17,28 @@ if [ "${BUILD_ON_SERVER:-false}" = "true" ]; then
     exit 1
 fi
 
-mkdir -p "$ENV_DIR" "$DATA_DIR" "$LOG_DIR"
+if [ "${1:-}" = "--code-only" ]; then
+    # A release uses the existing host installation. In particular, never
+    # walk or chown the data directory containing the retired SQLite database.
+    if [ ! -f "$ENV_FILE" ] || [ ! -d "$DATA_DIR" ] || [ ! -d "$LOG_DIR" ]; then
+        echo "Code-only release requires an existing environment, data and log directories." >&2
+        exit 1
+    fi
+else
+    mkdir -p "$ENV_DIR" "$DATA_DIR" "$LOG_DIR"
 
-if [ "${INSTALL_SERVER_MAINTENANCE:-true}" = "true" ] && [ "$(id -u)" -eq 0 ]; then
-    bash "$APP_DIR/deploy/install-server-maintenance.sh"
-fi
+    if [ "${INSTALL_SERVER_MAINTENANCE:-true}" = "true" ] && [ "$(id -u)" -eq 0 ]; then
+        bash "$APP_DIR/deploy/install-server-maintenance.sh"
+    fi
 
-if [ ! -f "$ENV_FILE" ]; then
-    cp .env.example "$ENV_FILE"
-    echo "Created $ENV_FILE. Edit secrets before starting."
+    if [ ! -f "$ENV_FILE" ]; then
+        cp .env.example "$ENV_FILE"
+        echo "Created $ENV_FILE. Edit secrets before starting."
+    fi
+    chown root:root "$ENV_DIR" "$ENV_FILE"
+    chmod 700 "$ENV_DIR"
+    chmod 600 "$ENV_FILE"
 fi
-chown root:root "$ENV_DIR" "$ENV_FILE"
-chmod 700 "$ENV_DIR"
-chmod 600 "$ENV_FILE"
 
 set -a
 # shellcheck disable=SC1090
@@ -43,6 +52,7 @@ fi
 
 if [ "${1:-}" = "--code-only" ]; then
     BUILD_ON_SERVER=false
+    INSTALL_DEPS=false
     INSTALL_NGINX_CONFIG=false
     HARDEN_OPENRESTY_ORIGIN=false
 fi
@@ -92,25 +102,31 @@ elif [ "${SITE_DB_ENGINE:-}" = postgres ]; then
     exit 1
 else
     backup_sqlite
-fi
-prune_sqlite_backups "$BACKUP_DIR" "$BACKUP_RETENTION"
-if [ "$DATABASE_BACKUP_DIR" != "$BACKUP_DIR" ]; then
-    prune_sqlite_backups "$DATABASE_BACKUP_DIR" "$BACKUP_RETENTION"
-fi
-
-if ! getent group "$APP_GROUP" >/dev/null; then
-    groupadd --system "$APP_GROUP"
-fi
-if ! id "$APP_USER" >/dev/null 2>&1; then
-    useradd --system --gid "$APP_GROUP" --home-dir "$DATA_DIR" --shell /usr/sbin/nologin "$APP_USER"
+    prune_sqlite_backups "$BACKUP_DIR" "$BACKUP_RETENTION"
+    if [ "$DATABASE_BACKUP_DIR" != "$BACKUP_DIR" ]; then
+        prune_sqlite_backups "$DATABASE_BACKUP_DIR" "$BACKUP_RETENTION"
+    fi
 fi
 
-install -d -o "$APP_USER" -g "$APP_GROUP" -m 750 "$DATA_DIR" "$LOG_DIR"
-if [ ! -e "$APP_DIR/assets/uploads" ] && [ ! -L "$APP_DIR/assets/uploads" ]; then
-    install -d -o "$APP_USER" -g "$APP_GROUP" -m 750 "$APP_DIR/assets/uploads"
+if [ "${1:-}" != "--code-only" ]; then
+    if ! getent group "$APP_GROUP" >/dev/null; then
+        groupadd --system "$APP_GROUP"
+    fi
+    if ! id "$APP_USER" >/dev/null 2>&1; then
+        useradd --system --gid "$APP_GROUP" --home-dir "$DATA_DIR" --shell /usr/sbin/nologin "$APP_USER"
+    fi
+
+    install -d -o "$APP_USER" -g "$APP_GROUP" -m 750 "$DATA_DIR" "$LOG_DIR"
+    if [ ! -e "$APP_DIR/assets/uploads" ] && [ ! -L "$APP_DIR/assets/uploads" ]; then
+        install -d -o "$APP_USER" -g "$APP_GROUP" -m 750 "$APP_DIR/assets/uploads"
+    fi
+    install -d -o "$APP_USER" -g "$APP_GROUP" -m 700 "$DATA_DIR/mcp-home"
+    # Legacy SQLite deployments can require service ownership on initial
+    # installation. Never reassign archived files after a PostgreSQL cutover.
+    if [ -z "${DATABASE_URL:-}" ]; then
+        chown -R "$APP_USER:$APP_GROUP" "$DATA_DIR" "$LOG_DIR"
+    fi
 fi
-install -d -o "$APP_USER" -g "$APP_GROUP" -m 700 "$DATA_DIR/mcp-home"
-chown -R "$APP_USER:$APP_GROUP" "$DATA_DIR" "$LOG_DIR"
 
 harden_app_permissions() {
     if [ -L "$APP_DIR/assets/uploads" ]; then
@@ -167,7 +183,10 @@ for output in dist/frontend/index.html lib/bundled/live2d-room-neuro-live.iife.j
     [ -f "$output" ] || { echo "Missing prebuilt artifact: $output" >&2; exit 1; }
 done
 
-harden_app_permissions
+# Only a full install can have created files since the permission pass.
+if [ "${1:-}" != "--code-only" ]; then
+    harden_app_permissions
+fi
 
 pm2 startOrReload deploy/ecosystem.config.cjs --update-env
 pm2 save
