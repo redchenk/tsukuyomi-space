@@ -25,4 +25,22 @@ async function waitForRoom(page) {
     await expect(page.locator('.app-shell')).not.toHaveAttribute('inert', '');
 }
 
-module.exports = { configureRoomFixture, waitForRoom };
+// These journeys require actual rendering. Never dismiss the slow/error
+// fallback here. The product shows the slow-load control after 20 seconds.
+async function waitForLive2D(page) {
+    const { expect } = require('./e2e-fixtures.cjs');
+    await expect(page.locator('.room-page')).toHaveAttribute('aria-busy', 'false', { timeout: 20000 });
+    expect(await page.evaluate(() => window.TSUKUYOMI_LIVE2D_READY)).toBe(true);
+    await expect(page.locator('#live2d-container canvas').first()).toBeVisible();
+}
+
+// Time-of-day tests freeze the scene clock and only exercise the canvas.
+// Interactive tests also require the full reveal and an enabled shell.
+async function waitForRenderedRoom(page) {
+    const { expect } = require('./e2e-fixtures.cjs');
+    await waitForLive2D(page);
+    await expect(page.locator('.room-entry-splash, #loadingOverlay')).toHaveCount(0);
+    await expect(page.locator('.app-shell')).not.toHaveAttribute('inert', '');
+}
+
+module.exports = { configureRoomFixture, waitForRoom, waitForLive2D, waitForRenderedRoom };

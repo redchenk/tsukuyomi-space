@@ -1,6 +1,7 @@
 const { settingsCategory, saveSettingsAndReturn } = require('../e2e-settings-helpers.cjs');
 const fs = require('node:fs');
 const { test, expect } = require('../e2e-fixtures.cjs');
+const { waitForRenderedRoom } = require('../e2e-room-helpers.cjs');
 const settings = { apiUrl: 'https://api.deepseek.com/chat/completions', apiKey: 'fixture-runtime-key', model: 'deepseek-chat', useProxy: false };
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' };
 const sse = text => [
@@ -45,7 +46,7 @@ test('layered settings persist, declarations retain manual overrides, and actual
   await saveSettingsAndReturn(page);
   await expect(page).toHaveURL(/\/room$/);
   await expect(page.locator('#chatInput')).toBeVisible();
-  await expect(page.locator('#loadingOverlay')).toHaveCount(0);
+  await waitForRenderedRoom(page);
   await page.locator('#chatInput').fill('验证保存后的参数');
   await page.locator('#sendChatBtn').click();
   await expect(page.locator('.chat-message.assistant:not([aria-busy="true"])')).toContainText('参数配置已生效');
