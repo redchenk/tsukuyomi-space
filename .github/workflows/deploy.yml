@@ -247,7 +247,7 @@ jobs:
             if [ "${{ inputs.frontend_only }}" = true ]; then
               set -- --frontend-only
             elif [ -n "${{ needs.check.outputs.runtime_sha }}" ]; then
-              set -- "$@" --environment-release \
+              set -- "$@" --environment-release --align-postgres \
                 --runtime-archive "$stage/deployment-artifacts/runtime.tar.gz" \
                 --runtime-sha256 "${{ needs.check.outputs.runtime_sha }}"
             fi

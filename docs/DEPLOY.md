@@ -273,11 +273,17 @@ curl http://your-domain.example/hub
 
 ### 随版本发布 Node 和原生依赖
 
-本次环境发布在合并提交中显式更新 `deploy/runtime-release.sha256`，锁定 Node 版本、根清单、根锁文件和后端命令清单。日常代码发布不改此文件。今后需要一并更换运行环境时，审核依赖后在仓库根目录运行 `sha256sum .node-version package.json package-lock.json backend/package.json > deploy/runtime-release.sha256`，将清单随变更一同评审。也可在同一清单对应的版本上通过 Actions 手动选择 `environment_release` 重发。它与 `frontend_only` 互斥。
+本次环境发布在合并提交中显式更新 `deploy/runtime-release.sha256`，锁定 Node 版本、根清单、根锁文件和后端命令清单。日常代码发布不改此文件。今后需要一并更换运行环境时，审核依赖后在仓库根目录运行 `sha256sum .node-version package.json package-lock.json backend/package.json backend/db/postgres/schema.sql > deploy/runtime-release.sha256`，将清单随变更一同评审。也可在同一清单对应的版本上通过 Actions 手动选择 `environment_release` 重发。它与 `frontend_only` 互斥。
 
 CI 从通过冒烟测试的 Linux x64 镜像提取生产依赖和同版本 Node、npm，在独立目录演练解包，校验锁文件并实际加载 PostgreSQL、SQLite、sharp、mem0ai。国内预检要求现有系统支持该 Node、libpq 和 Python 的 tarfile data 过滤器。预检在相同文件系统的私有目录中按 CI 摘要验包并复测，不改全局 Node，不在线安装。海外只收前端。数据库迁移、未保存的业务修改和受保护资源仍执行原有拦截规则。
 
 激活时将原根依赖和可能存在的后端依赖移到 `.release-dependencies/` 的独立目录，PM2 和友链任务使用应用专用的 `node_modules/.tsukuyomi-runtime/bin/node`。发布校验比对 PM2 进程实际使用的解释器。回退时恢复原依赖、原解释器及业务文件。备份目录与发布状态一一对应，保留回退窗口时须同时保留二者。
+
+### 校准 PostgreSQL 切换前的旧 Git 索引
+
+仅当环境发布带有 `--align-postgres` 且服务器 Git 仍跟踪旧入口样式时启用。程序检验旧样式的历史对象 ID、Git 祖先关系，并将目标迁移目录和 PostgreSQL 表结构与已上线的 `53d73f5` 版本逐字节比较。在准备与激活前都要以应用账号开启只读事务，确认 `site_pg_baseline` 的唯一值为 `061-pg-1`，并确认原生备份命令可执行。此流程不执行 SQL 迁移。
+
+校准只接受已发布历史中相同路径的文件内容，未知修改或同名文件会阻止切换。发布目录中的 `source.before` 保存切换前的实际业务文件，恢复时连同原 Git 索引、依赖和解释器一起恢复。旧的 `assets/css/vue-app.css` 仅从 Git 索引移除，磁盘内容、权限和时间保持原样。日常发布继续使用原先的快进合并和迁移拦截。
 
 ### 两站发布顺序
 

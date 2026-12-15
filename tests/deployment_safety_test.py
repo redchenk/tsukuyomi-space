@@ -543,6 +543,7 @@ class DeploymentSafetyTest(unittest.TestCase):
         self.assertEqual((stage / 'node_modules/native/build.node').read_text(), 'new dependency')
 
     def runtime_fixture(self, backend=None):
+        self.write(self.root / 'backend/db/postgres/schema.sql', 'fixture schema')
         self.write(self.root / '.node-version', '24.24.0\n')
         self.write(self.root / 'package-lock.json', '{"lockfileVersion":3}')
         self.write(self.root / 'backend/package.json', json.dumps(backend or {'private': True}))
@@ -622,6 +623,72 @@ class DeploymentSafetyTest(unittest.TestCase):
         self.assertEqual((self.root / 'backend/node_modules/module').read_text(), 'old nested')
         self.assertIn('/old/node', (Path(args.state) / 'rollback.config.cjs').read_text())
         self.assertEqual(self.git('rev-parse', 'HEAD').decode().strip(), self.before)
+
+    def test_align_only_known_versions_and_restore_actual_code_with_legacy_style_intact(self):
+        self.write(self.root / release.LEGACY_STYLE, 'legacy stylesheet')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'old baseline')
+        old = self.git('rev-parse', 'HEAD').decode().strip()
+        style = self.root / release.LEGACY_STYLE
+        style_blob = release.git_blob(style)
+        self.write(self.root / 'backend/server.js', 'already published code')
+        self.write(self.root / 'backend/runtime.js', 'already published untracked module')
+        self.write(self.root / 'backend/db/migrations/init.js', 'read pg baseline')
+        style.unlink()
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'postgres cutover')
+        published = self.git('rev-parse', 'HEAD').decode().strip()
+        self.write(self.root / 'backend/server.js', 'release code')
+        self.write(self.root / 'backend/runtime.js', 'release module')
+        self.write(self.root / 'backend/new.js', 'new file')
+        self.git('add', '-A')
+        self.git('commit', '-qm', 'candidate')
+        target = self.git('rev-parse', 'HEAD').decode().strip()
+        self.git('checkout', '--detach', old)
+        self.write(style, 'locally maintained CSS')
+        original = (style.read_bytes(), style.stat().st_mtime_ns)
+        self.write(self.root / 'backend/server.js', 'already published code')
+        self.write(self.root / 'backend/runtime.js', 'already published untracked module')
+        self.write(self.root / 'backend/db/migrations/init.js', 'read pg baseline')
+        with patch.object(release, 'PG_BASE', published), patch.object(release, 'LEGACY_STYLE_BLOB', style_blob), \
+                patch.object(release, 'check_runtime_plan'):
+            with self.assertRaisesRegex(RuntimeError, 'protected'):
+                release.check_git(self.root, old, target, environment_release=True, runtime_release=True)
+            paths = release.check_git(self.root, old, target, environment_release=True, runtime_release=True, reconcile=True)
+            self.write(self.root / 'backend/runtime.js', 'unknown edit')
+            with self.assertRaisesRegex(RuntimeError, 'Unrecognized production edits'):
+                release.alignment_snapshot(self.root, old, paths)
+            self.write(self.root / 'backend/runtime.js', 'already published untracked module')
+            state = dict(root=str(self.root), before=old, target=target, paths=paths, state_dir=str(self.base),
+                         alignment=release.alignment_snapshot(self.root, old, paths))
+            release.backup_alignment(state)
+            release.apply_alignment(state)
+            self.assertEqual((self.root / 'backend/server.js').read_text(), 'release code')
+            self.assertTrue((self.root / 'backend/new.js').is_file())
+            self.assertEqual((style.read_bytes(), style.stat().st_mtime_ns), original)
+            self.write(self.root / 'backend/db/migrations/init.js', 'new migration')
+            self.git('commit', '-qam', 'unexpected migration')
+            with self.assertRaisesRegex(RuntimeError, 'separate migration'):
+                release.check_alignment(self.root, old, 'HEAD')
+            release.restore_alignment(state)
+            self.assertEqual((self.root / 'backend/server.js').read_text(), 'already published code')
+            self.assertEqual((self.root / 'backend/runtime.js').read_text(), 'already published untracked module')
+            self.assertFalse((self.root / 'backend/new.js').exists())
+            self.assertEqual((style.read_bytes(), style.stat().st_mtime_ns), original)
+
+    def test_postgres_alignment_fails_closed_on_missing_or_wrong_baseline(self):
+        with patch.object(release, 'active_interpreter', return_value='/node'), \
+                patch.object(release.subprocess, 'run') as run:
+            for status in (1, 41, 42, 43):
+                run.return_value.returncode = status
+                with self.assertRaises(RuntimeError):
+                    release.verify_postgres(self.root)
+            run.return_value.returncode = 0
+            release.verify_postgres(self.root)
+            query = run.call_args.args[0][-1]
+            self.assertIn("BEGIN READ ONLY", query)
+            self.assertIn("ROLLBACK", query)
+            self.assertNotIn("COMMIT", query)
 
     def test_code_checkout_cannot_follow_a_server_symlink(self):
         target, _ = self.candidate()
