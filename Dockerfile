@@ -7,7 +7,7 @@ WORKDIR /app
 # Native SQLite must also build when a prebuilt binary is unavailable.
 # These tools stay in the dependency stage; the runtime uses the slim base.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3 make g++ ca-certificates libpq-dev \
+    && apt-get install -y --no-install-recommends python3 make g++ ca-certificates libpq-dev patchelf \
     && rm -rf /var/lib/apt/lists/*
 ENV npm_config_jobs=1
 
@@ -17,6 +17,8 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 FROM deps AS prod-deps
 
 RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+COPY deploy/bundle-libpq.sh /tmp/bundle-libpq.sh
+RUN --network=none bash /tmp/bundle-libpq.sh
 
 FROM node-base AS build
 
@@ -38,11 +40,6 @@ COPY favicon.ico live2d-core.js site.webmanifest ./
 RUN npm run build:web && npm run build:live2d-studio
 
 FROM node-base AS runtime
-
-# Only the shared libpq client is required by pg-native at runtime.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends libpq5 \
-    && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
@@ -72,6 +69,9 @@ RUN mkdir -p /data /app/assets/uploads /app/assets/music /app/assets/video /app/
     && find /app -path /app/assets/uploads -prune -o -type f -exec chmod a+r,go-w {} +
 
 USER node
+
+# No system libpq package in this stage. Test the shipped client as the app user.
+RUN --network=none node -e "require('pg-native')"
 
 EXPOSE 3000
 

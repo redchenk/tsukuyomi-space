@@ -198,6 +198,42 @@ jobs:
           fi
           git bundle verify "$bundle"
 
+      # This is a replaceable staging directory scoped to this run and attempt.
+      # Retry transport only, before the large runtime upload and any activation.
+      - name: Upload overseas frontend
+        id: upload_overseas
+        continue-on-error: true
+        uses: appleboy/scp-action@v0.1.7
+        with: &overseas_upload
+          host: ${{ secrets.OVERSEAS_SERVER_HOST }}
+          username: ${{ secrets.OVERSEAS_SERVER_USER || 'root' }}
+          password: ${{ secrets.OVERSEAS_SERVER_PASSWORD }}
+          key: ${{ secrets.OVERSEAS_SERVER_SSH_KEY }}
+          port: ${{ secrets.OVERSEAS_SERVER_PORT || 47388 }}
+          source: deployment-artifacts/overseas,deployment-source/deploy/safe-release.py,deployment-source/deploy/prepare-lightweight-release.sh,deployment-source/deploy/prune-release-backups.py
+          target: /tmp/tsukuyomi-prebuilt-${{ github.run_id }}-${{ github.run_attempt }}
+          overwrite: true
+
+      - name: Wait before retrying the overseas upload
+        if: steps.upload_overseas.outcome == 'failure'
+        run: sleep 15
+
+      - name: Retry overseas upload
+        id: retry_overseas
+        if: steps.upload_overseas.outcome == 'failure'
+        continue-on-error: true
+        uses: appleboy/scp-action@v0.1.7
+        with: *overseas_upload
+
+      - name: Wait before the final overseas upload
+        if: steps.retry_overseas.outcome == 'failure'
+        run: sleep 45
+
+      - name: Final overseas upload
+        if: steps.retry_overseas.outcome == 'failure'
+        uses: appleboy/scp-action@v0.1.7
+        with: *overseas_upload
+
       - name: Upload domestic frontend
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -206,18 +242,6 @@ jobs:
           key: ${{ secrets.SERVER_SSH_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
           source: deployment-artifacts/domestic${{ needs.check.outputs.runtime_sha && ',deployment-artifacts/runtime.tar.gz' || '' }},deployment-source/deploy/safe-release.py,deployment-source/deploy/prepare-lightweight-release.sh,deployment-source/deploy/prune-release-backups.py
-          target: /tmp/tsukuyomi-prebuilt-${{ github.run_id }}-${{ github.run_attempt }}
-          overwrite: true
-
-      - name: Upload overseas frontend
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.OVERSEAS_SERVER_HOST }}
-          username: ${{ secrets.OVERSEAS_SERVER_USER || 'root' }}
-          password: ${{ secrets.OVERSEAS_SERVER_PASSWORD }}
-          key: ${{ secrets.OVERSEAS_SERVER_SSH_KEY }}
-          port: ${{ secrets.OVERSEAS_SERVER_PORT || 47388 }}
-          source: deployment-artifacts/overseas,deployment-source/deploy/safe-release.py,deployment-source/deploy/prepare-lightweight-release.sh,deployment-source/deploy/prune-release-backups.py
           target: /tmp/tsukuyomi-prebuilt-${{ github.run_id }}-${{ github.run_attempt }}
           overwrite: true
 

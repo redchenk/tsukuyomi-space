@@ -273,9 +273,9 @@ curl http://your-domain.example/hub
 
 ### 随版本发布 Node 和原生依赖
 
-本次环境发布在合并提交中显式更新 `deploy/runtime-release.sha256`，锁定 Node 版本、根清单、根锁文件、后端命令清单、数据库结构和 Dockerfile。日常代码发布不改此文件。今后需要一并更换运行环境时，审核依赖后在仓库根目录运行 `sha256sum .node-version package.json package-lock.json backend/package.json backend/db/postgres/schema.sql Dockerfile > deploy/runtime-release.sha256`，将清单随变更一同评审。也可在同一清单对应的版本上通过 Actions 手动选择 `environment_release` 重发。它与 `frontend_only` 互斥。
+本次环境发布在合并提交中显式更新 `deploy/runtime-release.sha256`，锁定 Node 版本、根清单、根锁文件、后端命令清单、数据库结构、Dockerfile 和客户端库打包脚本。日常代码发布不改此文件。今后需要一并更换运行环境时，审核依赖后在仓库根目录运行 `sha256sum .node-version package.json package-lock.json backend/package.json backend/db/postgres/schema.sql Dockerfile deploy/bundle-libpq.sh > deploy/runtime-release.sha256`，将清单随变更一同评审。也可在同一清单对应的版本上通过 Actions 手动选择 `environment_release` 重发。它与 `frontend_only` 互斥。
 
-CI 从通过冒烟测试的 Linux x64 镜像提取生产依赖和同版本 Node、npm，在独立目录演练解包，校验锁文件并实际加载 PostgreSQL、SQLite、sharp、mem0ai。国内预检要求现有系统支持该 Node、libpq 和 Python 的 tarfile data 过滤器。预检在相同文件系统的私有目录中按 CI 摘要验包并复测，不改全局 Node，不在线安装。海外只收前端。数据库迁移、未保存的业务修改和受保护资源仍执行原有拦截规则。
+CI 从通过冒烟测试的 Linux x64 镜像提取生产依赖和同版本 Node、npm，在独立目录演练解包，校验锁文件并实际加载 PostgreSQL、SQLite、sharp、mem0ai。镜像构建时把 libpq 和非系统依赖随 pg-native 插件一起打包，只在该插件设置相对库路径。最终镜像无需系统级 libpq，构建时用非特权账号验证驱动。CI 解包与国内预检还会核对 Node 实际加载的 libpq 路径。国内主机需要与该 Node 版本兼容的 glibc 和 Python 的 tarfile data 过滤器。预检在相同文件系统的私有目录中按 CI 摘要验包并复测，不改全局 Node，不在线安装。海外只收前端。数据库迁移、未保存的业务修改和受保护资源仍执行原有拦截规则。
 
 激活时将原根依赖和可能存在的后端依赖移到 `.release-dependencies/` 的独立目录，PM2 和友链任务使用应用专用的 `node_modules/.tsukuyomi-runtime/bin/node`。发布校验比对 PM2 进程实际使用的解释器。回退时恢复原依赖、原解释器及业务文件。备份目录与发布状态一一对应，保留回退窗口时须同时保留二者。
 
@@ -290,7 +290,7 @@ CI 从通过冒烟测试的 Linux x64 镜像提取生产依赖和同版本 Node�
 ### 两站发布顺序
 
 1. CI 完成应用测试、部署安全测试、Docker 构建和容器冒烟测试，以及 Playwright E2E；分别构建国内和海外前端。
-2. 上传前端、Git bundle、`safe-release.py` 和轻量预检脚本至 `/tmp/tsukuyomi-prebuilt-<run>-<attempt>/`。
+2. 先上传海外前端。若传输失败，等候后最多再试两次，任何一次成功即停止重试。三次都失败就终止发布。再上传国内前端、Git bundle、`safe-release.py` 和轻量预检脚本至 `/tmp/tsukuyomi-prebuilt-<run>-<attempt>/`。
 3. 两站都先运行 `prepare`，备份首页、记录资源校验清单，国内额外校验 Git 快进和服务器差异。任何预检失败都不激活站点。
 4. 国内更新代码并重载 PM2，海外更新英文前端。先写入新的哈希文件，最后原子替换首页；同名哈希文件内容不一致时拒绝发布，旧资源不删除。
 5. 校验两站 API 的 `status=ok`、HTTP 首页内容及入口引用的 JS/CSS 文件哈希，并复核受保护资源。HTTPS 检查通过 `--resolve` 直达本机 OpenResty，仍验证真实域名的 TLS 证书。
