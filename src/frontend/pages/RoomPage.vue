@@ -8,7 +8,7 @@ import { takeRoomEntryDraft } from "../services/roomEntryDraft.mjs";
 import { computed, nextTick, onMounted, ref, toRefs, watch } from 'vue';
 import PaymentCenterLink from '../components/PaymentCenterLink.vue';
 import TsIcon from '../components/TsIcon.vue';
-import { apiFetch, parseResponse } from '../api/client';
+import { apiFetch, getSession, parseResponse } from '../api/client';
 import RoomChatPanel from '../components/room/RoomChatPanel.vue';
 import RoomDiaryPanel from '../components/room/RoomDiaryPanel.vue';
 import RoomNotePanel from '../components/room/RoomNotePanel.vue';
@@ -16,11 +16,11 @@ import RoomProfilePanel from '../components/room/RoomProfilePanel.vue';
 import RoomStage from '../components/room/RoomStage.vue';
 import RoomShareDialog from '../components/room/RoomShareDialog.vue';
 import RoomSetupDialog from '../components/room/RoomSetupDialog.vue';
+import chatAvatar from '../../../assets/images/wiki/entries/characters/yachiyo-tsukuyomi.webp?chat-avatar';
 import RoomHelpDialog from '../components/room/RoomHelpDialog.vue';
 import RoomRelationshipDrawer from '../components/room/RoomRelationshipDrawer.vue';
 import { useRoomRelationship } from '../composables/room/useRoomRelationship';
 import { roomChatConfigured } from '../services/room/roomOfficialApi.mjs';
-import { getSession } from '../api/client';
 import { useCompactLayout } from '../composables/useCompactLayout';
 import { useRoomState } from '../composables/room/useRoomState';
 import { useRoomBackdrop } from '../composables/room/useRoomBackdrop';
@@ -39,7 +39,7 @@ const backdrop = useRoomBackdrop();
 watch(() => !room.loading.active && backdrop.ready.value, ready => {
   if (ready) emit('room-ready', { error: room.live2d.error.value });
 }, { flush: 'post' });
-const roomStyle = computed(() => ({ ...room.roomStyle.value, ...backdrop.style.value }));
+const roomStyle = computed(() => ({ ...backdrop.style.value, '--chat-avatar': `url("${chatAvatar}")` }));
 const mobileRoom = useCompactLayout();
 const { desktopPanel, mobileTool, chatVisible } = toRefs(room.panels);
 const detents = ['peek', 'half', 'full'];
@@ -189,30 +189,48 @@ function openConversationShare(message) {
   shareDialogOpen.value = true;
 }
 
-async function loadSharedConversation() {
-  const shareId = String(props.shareId || '').trim();
-  if (!shareId) return;
+async function loadScene(value, _, onCleanup) {
+  const shareId = String(value || '').trim();
+  if (!shareId) {
+    room.world.initRoomWorld();
+    onCleanup(room.world.destroyRoomWorld);
+    return;
+  }
+  // A shared scene belongs to the conversation. Do not request the
+  // reader's position or let a previous share replace the active one.
+  const controller = new AbortController();
+  let disposed = false;
+  const deadline = setTimeout(() => controller.abort(), 15000);
+  onCleanup(() => {
+    disposed = true;
+    controller.abort();
+    clearTimeout(deadline);
+  });
   try {
-    const response = await apiFetch(`/api/room/shares/${encodeURIComponent(shareId)}`, { cache: 'no-store' });
+    const response = await apiFetch(`/api/room/shares/${encodeURIComponent(shareId)}`, {
+      cache: 'no-store', signal: controller.signal
+    });
     const result = await parseResponse(response);
+    if (disposed) return;
     if (!response.ok || !result.success) throw new Error(result.message || '分享内容不存在');
     room.world.applySharedWorld(result.data.scene || {});
     room.chat.showSharedConversation(result.data);
     chatVisible.value = true;
     mobileTool.value = null;
   } catch (error) {
-    room.chat.addMessage('system', error.message || '分享内容无法加载', { shareable: false });
-  }
+    if (disposed) return;
+    const message = controller.signal.aborted ? '分享内容无法加载' : error.message || '分享内容无法加载';
+    room.chat.addMessage('system', message, { shareable: false });
+  } finally { clearTimeout(deadline); }
 }
 
 onMounted(() => {
-  loadSharedConversation();
+  watch(() => props.shareId, loadScene, { immediate: true });
   if (!props.shareId) {
     const draft = takeRoomEntryDraft();
     if (draft) room.chat.input.value = draft;
   }
 });
-watch(() => props.shareId, loadSharedConversation);
 </script>
 
 <template>
@@ -269,7 +287,7 @@ watch(() => props.shareId, loadSharedConversation);
         <button data-ui-part="canvas" v-if="mobileRoom" class="room-sheet-handle" type="button" :aria-label="`${lang === 'en' ? 'Resize chat panel' : '调整聊天面板高度'} · ${detent}`" @click="cycleDetent" @keydown="panelKey" ref="sheetHandle"><span></span></button>
         <section class="room-companion-bar" aria-label="角色与房间工具">
           <div class="room-companion-identity" :class="{ 'is-ready': room.live2d.ready.value, 'is-offline': room.live2d.error.value }">
-            <img :src="'/assets/images/wiki/entries/characters/yachiyo-tsukuyomi.webp'" alt="" width="42" height="42" data-image-bloom="subtle">
+            <img :src="chatAvatar" alt="" width="42" height="42" data-image-bloom="subtle">
             <span class="room-companion-avatar" aria-hidden="true"></span>
             <div><h1>{{ companionName }}</h1><p :class="{ 'is-ready': room.live2d.ready.value }">{{ companionStatus }}</p></div>
           </div>
@@ -329,6 +347,7 @@ watch(() => props.shareId, loadSharedConversation);
     <RoomHelpDialog :open="helpOpen" :configured="configuredForHelp" :completed="completedConversation" @close="helpOpen = false" @go="helpNavigate" @chat="helpChat" @diary="helpOpen = false; openDiary()" />
     <RoomRelationshipDrawer v-if="!shareId" :open="relationshipOpen" :relationship="relationship" :lang="lang" @open="openRelationship" @close="closeRelationship" />
     <RoomShareDialog
+      :key="selectedShareTurn?.turnId"
       :open="shareDialogOpen"
       :turn="selectedShareTurn"
       :scene="room.world.world.value"

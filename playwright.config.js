@@ -1,5 +1,15 @@
 const { defineConfig, devices } = require('@playwright/test');
 
+// Keep the mobile baseline in one place. WebKit additionally exercises
+// provider integrations and the navigation/keyboard behavior specific to iOS.
+const mobile = [
+    /(?:restricted-browser|ui-primitives|like-burst|notification-badge|community-chat|vendor-browser-compat)\.spec\.js/,
+    /(?:room-mobile-(?:keyboard|scene)|room-deepseek|room-dialogue-architecture|room-affection|room-entry|room-feedback)\.spec\.js/,
+    /(?:terminal-official-(?:usage|services)|drift-keyboard|drift-themes|drift-daily|drift-send-film|mobile-jingyue|scroll-motion)\.spec\.js/,
+    /(?:access-transition|hub-feedback|stage-pagination|article-loading|site-knowledge|article-sharing|pixel-mobile-canvas)\.spec\.js/,
+    /(?:game-center|kaguya-ride|upload-ui|attachment-upload)\.spec\.js/
+];
+
 module.exports = defineConfig({
     testDir: './tests/e2e',
     // Shared CI runners need time for browser setup and multi-page journeys.
@@ -29,12 +39,18 @@ module.exports = defineConfig({
         },
         {
             name: 'chromium-mobile',
-            testMatch: /(?:ui-primitives|like-burst|notification-badge|community-chat|vendor-browser-compat|room-mobile-(?:keyboard|scene)|stage-pagination|room-deepseek|terminal-official-(?:usage|services)|room-dialogue-architecture|room-affection|drift-keyboard|drift-themes|drift-daily|drift-send-film|mobile-jingyue|scroll-motion|access-transition|room-entry|site-knowledge|article-sharing|pixel-mobile-canvas|room-feedback|game-center|kaguya-ride|upload-ui|attachment-upload)\.spec\.js/,
+            testMatch: mobile,
             use: { ...devices['Pixel 7'], channel: process.env.PW_CHANNEL || undefined, launchOptions: process.env.PW_EXECUTABLE_PATH ? { executablePath: process.env.PW_EXECUTABLE_PATH } : undefined }
         },
         {
             name: 'webkit-mobile',
-            testMatch: /(?:ui-primitives|like-burst|notification-badge|design-system|growth-report|community-chat|vendor-browser-compat|room-mobile-(?:keyboard|scene)|stage-pagination|room-deepseek|terminal-official-(?:usage|services)|room-dialogue-architecture|room-affection|drift-keyboard|drift-themes|drift-daily|drift-send-film|mobile-jingyue|scroll-motion|access-transition|room-entry|site-knowledge|github-oauth|google-oauth|qq-binding|partner-oauth|route-return|access-i18n|gallery-liked-feedback|room-oneclick-tts|room-gpt-sovits-remote|room-mobile-(?:keyboard|scene)|room-season-scene|room-settings-(?:redesign|hub)|room-model-catalog|room-model-runtime|room-reading-recording|room-images-article-replies|room-feedback|game-center|kaguya-ride|upload-ui|attachment-upload|article-loading|article-jump|article-sharing|pixel-mobile-canvas|unified-navigation|directed-replies|content-translation-drafts|user-nickname|search-password-forms|netease-music)\.spec\.js/,
+            testMatch: [
+                ...mobile,
+                /(?:design-system|growth-report|github-oauth|google-oauth|qq-binding|partner-oauth|route-return|access-i18n|gallery-liked-feedback)\.spec\.js/,
+                /(?:room-oneclick-tts|room-gpt-sovits-remote|room-season-scene|room-settings-(?:redesign|hub)|room-model-catalog|room-model-runtime)\.spec\.js/,
+                /(?:room-reading-recording|room-images-article-replies|article-jump|unified-navigation|directed-replies)\.spec\.js/,
+                /(?:content-translation-drafts|user-nickname|search-password-forms|netease-music)\.spec\.js/
+            ],
             use: { ...devices['iPhone 13'] }
         }
     ],

@@ -35,7 +35,7 @@ Captured on the English site on November 21, 2026. The Room shows Yachiyo in Liv
 
 ## Quick start
 
-Use **Node.js 22.12+**. The current Vite release also supports Node.js 20.19+. Install dependencies once from the repository root; a separate install inside `backend/` is not required.
+Use **Node.js 22.12 or later**. Local builds and CI use [Node.js 24.24.0](.node-version). Both the API and the frontend use the root `package-lock.json`. Run `npm ci` once at the repository root. The commands in `backend/package.json` use that installation.
 
 ```bash
 git clone https://github.com/redchenk/tsukuyomi-space.git
@@ -106,6 +106,7 @@ The detailed documents are currently maintained in Chinese.
 
 | Document | Contents |
 | --- | --- |
+| [December 2026 refactor report, in Chinese](docs/qa/2026-12-refactor/README.md) | Local preview, interface comparisons, measured performance, and test instructions |
 | [Deployment and operations](docs/DEPLOY.md) | Docker, PM2, reverse proxies, asset mounts, backup, and recovery |
 | [Permission model](docs/PERMISSIONS.md) | User, administrator, and super administrator boundaries |
 | [Room long-term memory](docs/room-memory.md) | Memory storage, retrieval, and user isolation |

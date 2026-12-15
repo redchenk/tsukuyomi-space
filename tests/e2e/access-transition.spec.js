@@ -162,6 +162,27 @@ test('rotation reframes the frontal hold without restarting the opening', async 
   await expect(page).toHaveURL(/\/hub$/);
 });
 
+test('a visitor on 3G can choose to play the film without an automatic download', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      value: Object.assign(new EventTarget(), { effectiveType: '3g', saveData: false })
+    });
+  });
+  const films = [];
+  page.on('request', request => { if (/\.mp4(?:\?|$)/.test(request.url())) films.push(request.url()); });
+  await entry(page);
+  const play = page.locator('.access-motion-control');
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.access-video')).toHaveCount(0);
+  expect(films).toHaveLength(0);
+  await play.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.access-video')).toHaveCount(1);
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => films.length).toBeGreaterThan(0);
+});
+
 test('the end of the side take cuts to the frontal still and live dusk camera', async ({ page }) => {
   let releaseScene;
   const delayed = new Promise(resolve => { releaseScene = resolve; });

@@ -18,7 +18,7 @@ async function pauseReveal(page) {
 // Real renderer coverage is below; these cases exercise failure and cancellation.
 async function controlledRenderer(page) {
   await page.route('**/lib/live2dcubismcore-v5.min.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
-  await page.route('**/*live2d-room-neuro-live*.js', route => route.fulfill({ contentType: 'application/javascript', body: `
+  await page.route(/live2d-room-neuro-live[^/]*\.js(?:\?.*)?$/, route => route.fulfill({ contentType: 'application/javascript', body: `
     window.initTsukuyomiLive2DRoom = () => { window.roomInitCount = (window.roomInitCount || 0) + 1; };
     window.destroyTsukuyomiLive2DRoom = () => {};
   ` }));
@@ -258,12 +258,23 @@ test('leaving during renderer download cannot initialize a stale room after navi
 
 const publicTurn = {
   shareKey: 'entry-fixture', title: '窗边的月亮', author: '旅人',
-  userMessage: '今晚能看见月亮吗？', assistantMessage: '我们一起到窗边看看。'
+  userMessage: '今晚能看见月亮吗？', assistantMessage: '我们一起到窗边看看。',
+  scene: { city: '月光岛', temperature: 0, weather: 'snow', season: 'winter', timePhase: 'night' }
 };
 
 test('shared room links open the reader before the same readiness and reveal flow', async ({ page }) => {
   await controlledRenderer(page);
   let requests = 0;
+  const weatherRequests = [];
+  page.on('request', request => {
+    if (request.url().includes('/api/room/world')) weatherRequests.push(request.url());
+  });
+  await page.addInitScript(() => {
+    window.positionRequests = 0;
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: {
+      getCurrentPosition(_, reject) { window.positionRequests++; reject(new Error('Unavailable')); }
+    } });
+  });
   await page.route(/\/api\/room\/shares\/entry-fixture(?:\?|$)/, route => {
     requests++;
     return route.fulfill({ json: { success: true, data: publicTurn } });
@@ -286,6 +297,13 @@ test('shared room links open the reader before the same readiness and reveal flo
   await expect(room).toBeVisible();
   await expect(room).toContainText(publicTurn.assistantMessage);
   expect(requests).toBe(2);
+  expect(await page.evaluate(() => window.positionRequests)).toBe(0);
+  expect(weatherRequests).toEqual([]);
+  await expect(room).toHaveAttribute('data-weather', 'snow');
+  await page.locator('.room-scene-trigger').click();
+  await expect(page.locator('.room-scene-info')).toContainText('月光岛 · 0°C 雪');
+  await expect(page.locator('.room-scene-info')).toContainText('分享时的场景');
+  await page.keyboard.press('Escape');
   await page.goBack();
   await expect(reader.locator('h1')).toHaveText(publicTurn.title);
   await expect(page.locator('.room-entry-splash, .room-page')).toHaveCount(0);
@@ -330,34 +348,105 @@ test('an unavailable intro timeline cannot block entry or leave focus behind', a
   await expect(page.locator('.room-page')).toBeFocused();
 });
 
-test('skipping a stalled intro does not wait on its network request', async ({ page }) => {
+for (const chunk of ['moonlightEntryMotion', 'MoonlightEntry']) {
+  test(`skipping a stalled intro does not wait for ${chunk}`, async ({ page }) => {
+    await configureRoomFixture(page);
+    await controlledRenderer(page);
+    // Freeze the optional timeline's fallback deadline so only Escape can
+    // dismiss the intro, even if recording a trace takes longer than the intro.
+    const now = Date.now();
+    await page.clock.install({ time: new Date(now - 60_000) });
+    await page.clock.pauseAt(new Date(now));
+    let release;
+    let requested = false;
+    const blocked = new Promise(resolve => { release = resolve; });
+    await page.route(`**/*${chunk}*.js`, async route => {
+      requested = true;
+      await blocked;
+      await route.continue();
+    });
+    try {
+      await page.goto('/room', { waitUntil: 'domcontentloaded' });
+      await expect.poll(() => requested).toBe(true);
+      const skip = page.getByRole('button', { name: '跳过开场' });
+      await expect(skip).toBeVisible();
+      await skip.press('Escape');
+      await expect(skip).toHaveCount(0);
+      await page.clock.resume();
+      await completeRenderer(page);
+      await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+      await expect(page.locator('#chatInput')).toBeEditable();
+    } finally {
+      release();
+    }
+  });
+}
+
+test('a failed runtime download can recover on the next in-app visit without reloading', async ({ page }) => {
   await configureRoomFixture(page);
   await controlledRenderer(page);
-  // Freeze the optional timeline's fallback deadline so only Escape can
-  // dismiss the intro, even if recording a trace takes longer than the intro.
-  const now = Date.now();
-  await page.clock.install({ time: new Date(now - 60_000) });
-  await page.clock.pauseAt(new Date(now));
-  let release;
-  let requested = false;
-  const blocked = new Promise(resolve => { release = resolve; });
-  await page.route('**/*moonlightEntryMotion*.js', async route => {
-    requested = true;
-    await blocked;
-    await route.continue();
+  let failed = true;
+  const requests = new Set();
+  await page.route(/live2d-room-neuro-live[^/]*\.js(?:\?.*)?$/, route => {
+    requests.add(route.request().url());
+    return failed ? route.fulfill({ status: 503, body: 'temporary' }) : route.fallback();
   });
-  try {
-    await page.goto('/room', { waitUntil: 'domcontentloaded' });
-    await expect.poll(() => requested).toBe(true);
-    const skip = page.getByRole('button', { name: '跳过开场' });
-    await expect(skip).toBeVisible();
-    await skip.press('Escape');
-    await expect(skip).toHaveCount(0);
-    await page.clock.resume();
-    await completeRenderer(page);
-    await expect(page.locator('.room-entry-splash')).toHaveCount(0);
-    await expect(page.locator('#chatInput')).toBeEditable();
-  } finally {
-    release();
-  }
+  await openHub(page);
+  await page.evaluate(() => { window.sameRoomDocument = true; });
+  await enterRoom(page);
+  await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'error');
+  await page.getByRole('button', { name: '返回大厅', exact: true }).click();
+  await expect(page).toHaveURL(/\/hub$/);
+  failed = false;
+  await enterRoom(page);
+  await completeRenderer(page);
+  await waitForRoom(page);
+  expect(await page.evaluate(() => window.sameRoomDocument)).toBe(true);
+  expect(requests.size).toBe(2);
+  await expect(page.locator('.room-companion-identity')).toHaveClass(/is-ready/);
+  await page.locator('#chatInput').fill('重新进入后可正常输入');
+  await expect(page.locator('#sendChatBtn')).toBeEnabled();
+});
+
+test('a synchronous renderer error leaves no stale readiness timeout', async ({ page }) => {
+  await controlledRenderer(page);
+  await configureRoomFixture(page);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*live2d-room-neuro-live*.js', route => route.fulfill({
+    contentType: 'application/javascript',
+    body: "window.initTsukuyomiLive2DRoom = () => { throw new Error('Cannot initialize fixture'); };"
+  }));
+  await page.clock.install();
+  await page.goto('/room');
+  await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'error');
+  await waitForRoom(page);
+  await page.clock.fastForward(212000);
+  await expect(page.locator('#chatInput')).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('opt-in direct entry skips the film assets while still waiting for a ready room', async ({ page }) => {
+  const scenes = [];
+  page.on('request', request => {
+    if (/MoonlightEntry-|moonlight-corridor|yachiyo-room-guide/.test(request.url())) scenes.push(request.url());
+  });
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  await page.goto('/room/settings?section=model');
+  const option = page.getByRole('switch', { name: '跳过房间开场' });
+  await expect(option).not.toBeChecked();
+  await option.check();
+  await page.locator('.settings-savebar').getByRole('button', { name: '保存修改', exact: true }).click();
+  await expect(page.locator('.settings-save-state')).toContainText('已保存');
+  await page.reload();
+  await expect(option).toBeChecked();
+  await page.locator('.settings-page-heading').getByRole('link', { name: '返回房间', exact: true }).click();
+  await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'loading');
+  await expect(page.locator('.moonlight-entry')).toHaveCount(0);
+  await completeRenderer(page);
+  await waitForRoom(page);
+  await page.locator('#chatInput').fill('直接进入');
+  await expect(page.locator('#sendChatBtn')).toBeEnabled();
+  expect(scenes).toEqual([]);
 });

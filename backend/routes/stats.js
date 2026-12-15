@@ -1,3 +1,4 @@
+const { setNoStore } = require('../services/public-cache');
 const express = require('express');
 const crypto = require('crypto');
 const config = require('../config');
@@ -8,10 +9,7 @@ const router = express.Router();
 const VISITOR_COOKIE = 'tsukuyomi_visitor';
 const VISITOR_COOKIE_MAX_AGE_MS = 400 * 24 * 60 * 60 * 1000;
 
-function siteUptimeSeconds() {
-    const launchedAt = Number.isFinite(config.siteLaunchedAtMs) ? config.siteLaunchedAtMs : Date.now();
-    return Math.max(0, Math.floor((Date.now() - launchedAt) / 1000));
-}
+const { publicStats } = require('../services/public-stats');
 
 function normalizeIp(value) {
     return String(value || '')
@@ -76,32 +74,8 @@ function visitorIdentity(req, res) {
     };
 }
 
-function statsPayload() {
-    const articles = statsRepository.articleCounters();
-    const userCount = statsRepository.userCount();
-    const messageCount = statsRepository.messageCount();
-    const views = statsRepository.publicViewCounters();
-
-    return {
-        articles: articles.count || 0,
-        articleViews: articles.views || 0,
-        users: userCount,
-        messages: messageCount,
-        todayViews: views.today || 0,
-        weekViews: views.week || 0,
-        totalViews: views.total || 0,
-        uptime: siteUptimeSeconds()
-    };
-}
-
 function setLiveStatsHeaders(res) {
-    res.set({
-        'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-        'Pragma': 'no-cache',
-        'Expires': '0',
-        'Surrogate-Control': 'no-store',
-        'Vary': 'Accept-Encoding'
-    });
+    setNoStore(res, { Vary: 'Accept-Encoding' });
 }
 
 function publicViewPath(value) {
@@ -119,7 +93,7 @@ function sendStats(req, res) {
         setLiveStatsHeaders(res);
         res.json({
             success: true,
-            data: statsPayload()
+            data: publicStats()
         });
     } catch (error) {
         console.error('Read stats failed:', error);
@@ -176,7 +150,7 @@ router.post('/view', optionalAuth, (req, res) => {
             message: 'OK',
             recorded: outcome.recorded,
             deduped: outcome.deduped,
-            data: statsPayload()
+            data: publicStats()
         });
     } catch (error) {
         console.error('Record view failed:', error);

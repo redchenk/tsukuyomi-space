@@ -94,7 +94,7 @@ describe('constrained-device performance policy', () => {
         assert.match(router, /let routePromise = null/);
         assert.match(router, /if \(!routePromise\)/);
         assert.match(router, /export function warmRoutePath\(path\)/);
-        assert.match(router, /\['slow-2g', '2g'\]\.includes\(effectiveType\)/);
+        assert.match(router, /\['slow-2g', '2g', '3g'\]\.includes\(effectiveType\)/);
         assert.match(router, /reduced \? loaders\.slice\(0, 1\) : loaders/);
         assert.match(router, /refreshPerformanceProbe\(\)/);
         assert.match(router, /router\.resolve\(path\)/);
@@ -214,7 +214,10 @@ describe('constrained-device performance policy', () => {
         assert.deepEqual(zlib.gunzipSync(compressedModel), model);
         assert.match(pet, /spritesheet-perf-r2\.webp/);
         assert.doesNotMatch(runtime, /(?:tsukuyomi|room)-bg\.png/);
-        assert.match(productPolish, /tsukuyomi-bg\.webp/);
+        const authFrame = source('src/frontend/components/AuthFrame.vue');
+        assert.match(authFrame, /tsukuyomi-bg\.webp\?auth-cover/);
+        assert.match(authFrame, /'--auth-island'/);
+        assert.match(productPolish, /\.auth-visual\s*\{[^}]*var\(--auth-island\)/);
         assert.doesNotMatch(runtime, /room-night-apartment/);
         assert.doesNotMatch(baseThemes, /tsukuyomi-bg\.webp/);
         assert.doesNotMatch(productPolish, /body,\s*html\[data-theme="dark"\] body,\s*body\.vue-global-bg-route\s*\{[^}]*tsukuyomi-bg/s);

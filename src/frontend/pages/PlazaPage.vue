@@ -113,29 +113,29 @@ const friends = computed(() => {
 });
 
 const designCopy = computed(() => isEn.value ? {
-  intro: 'A little hello, a shared idea. Leave a moment of your day here.',
+  intro: 'Share a thought or catch up with the community.',
   composer: 'What’s on your mind?', composerNote: 'Greetings, feedback and inspiration are all welcome.',
   topics: 'Trending topics', sites: 'Around the plaza', info: 'About the plaza',
   directory: 'Partner sites', apply: 'Apply for a link exchange', clear: 'Clear search',
   topicCount: 'messages', search: 'Search messages, people or topics',
   refresh: 'Refresh messages', signIn: 'Sign in to join the conversation',
-  guestHint: 'Browse freely. Sign in to post, reply and like.', allMessages: 'Show all messages'
+  guestHint: 'Sign in to post, reply or like a message.', allMessages: 'Show all messages'
 } : isZh.value ? {
-  intro: '留下一句问候，分享一点灵感。在这里，遇见同频的朋友。',
+  intro: '聊聊近况，分享创作和灵感。',
   composer: '今天有什么想分享的？', composerNote: '问候、反馈、灵感，都可以留在这里。',
   topics: '热门话题', sites: '广场周边', info: '关于广场',
   directory: '浏览友链', apply: '申请友链', clear: '清除搜索',
   topicCount: '条留言', search: '搜索留言、用户或话题',
   refresh: '刷新留言', signIn: '登录，加入这场对话',
-  guestHint: '可以自由浏览，登录后即可发布、回复和点赞。', allMessages: '查看全部留言'
+  guestHint: '登录后可以留言、回复和点赞。', allMessages: '查看全部留言'
 } : {
-  intro: '挨拶も、ひらめきも。ここで同じ気持ちの仲間に出会う。',
+  intro: '近況や作品、ひらめきを分かち合おう。',
   composer: '今日は何を話しましょう？', composerNote: '挨拶、フィードバック、アイデアを気軽に。',
   topics: '人気の話題', sites: '広場の周辺', info: '広場について',
   directory: '相互リンク一覧', apply: '相互リンクを申請', clear: '検索をクリア',
   topicCount: '件', search: 'メッセージ、ユーザー、話題を検索',
   refresh: '投稿を更新', signIn: 'ログインして会話に参加',
-  guestHint: '閲覧は自由です。ログインして投稿、返信、いいね。', allMessages: 'すべての投稿を表示'
+  guestHint: 'ログインすると投稿や返信、いいねができます。', allMessages: 'すべての投稿を表示'
 });
 
 const fallback = computed(() => isEn.value ? {
@@ -767,10 +767,13 @@ function chooseFilter(value) {
       </div>
     </MobileSheet>
     <section class="plaza-layout">
-      <section class="panel plaza-compose-panel ui-panel" :aria-label="t.publish">
+      <section class="plaza-compose-panel" :class="{ 'ui-panel': isAuthed && !mobileCompose }" :aria-label="t.publish">
         <div v-if="!isAuthed" class="plaza-composer plaza-composer-locked">
           <div class="plaza-compose-icon"><TsIcon name="message" :size="24" /></div>
-          <div class="plaza-guest-copy"><h2>{{ designCopy.signIn }}</h2><p>{{ designCopy.guestHint }}</p></div>
+          <div class="plaza-guest-copy">
+            <h2 class="sr-only">{{ designCopy.signIn }}</h2>
+            <p>{{ designCopy.guestHint }}</p>
+          </div>
           <TsButtonLink variant="primary" class="primary-btn" href="/login" @click.prevent="go('/login')">{{ t.goLogin }}<TsIcon name="chevronRight" :size="16" /></TsButtonLink>
         </div>
         <TsButton variant="primary" v-else-if="mobileCompose" ref="composeTrigger" class="plaza-compose-trigger" type="button" :aria-expanded="composeOpen" @click="composeOpen = true"><TsIcon name="penLine" :size="22" /><span>{{ designCopy.composer }}</span><TsIcon name="plus" :size="20" /></TsButton>
@@ -800,7 +803,7 @@ function chooseFilter(value) {
           </label>
         </div>
         <div v-if="plaza.query" class="plaza-active-query"><span>{{ plaza.query }}</span><TsButton variant="secondary" class="ghost-btn" type="button" :aria-label="designCopy.clear" @click="clearPlazaSearch"><TsIcon name="x" :size="14" />{{ designCopy.clear }}</TsButton></div>
-        <div v-if="!plaza.loading && plazaMessages.length" class="plaza-result-strip" role="status" aria-live="polite">
+        <div v-if="!plaza.loading && plazaMessages.length && (plazaTotalPages > 1 || plaza.query)" class="plaza-result-strip" role="status" aria-live="polite">
           <span>{{ plazaRangeSummary }}</span><span>{{ plazaPageSummary }}</span>
         </div>
 

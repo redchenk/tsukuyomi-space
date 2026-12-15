@@ -103,6 +103,26 @@ function artworkSelect(viewerId = '') {
     `;
 }
 
+function listFeedItems(limit) {
+    return db.prepare(`
+        SELECT a.id, a.title, a.description, a.created_at, a.updated_at,
+               COALESCE(NULLIF(u.nickname, ''), u.username) AS author_nickname
+        FROM pixel_artworks a LEFT JOIN users u ON u.id = a.author_id
+        ORDER BY a.created_at DESC, a.id DESC LIMIT ?
+    `).all(clampLimit(limit));
+}
+
+function countArtworks() {
+    return db.prepare('SELECT COUNT(*) AS count FROM pixel_artworks').get().count || 0;
+}
+
+function latestImageReference() {
+    return db.prepare(`
+        SELECT id, title, COALESCE(background_color, '#0b1020') AS background_color, created_at, updated_at
+        FROM pixel_artworks ORDER BY created_at DESC, id DESC LIMIT 1
+    `).get() || null;
+}
+
 function listArtworks({ viewerId = '', sort = 'latest', limit = 24, offset = 0, preview = false } = {}) {
     const safeLimit = clampLimit(limit);
     const safeOffset = clampOffset(offset);
@@ -114,7 +134,7 @@ function listArtworks({ viewerId = '', sort = 'latest', limit = 24, offset = 0, 
         ${orderBy}
         LIMIT ? OFFSET ?
     `).all(viewerId, viewerId, safeLimit, safeOffset);
-    const total = db.prepare('SELECT COUNT(*) AS count FROM pixel_artworks').get().count || 0;
+    const total = countArtworks();
 
     return {
         items: rows.map(normalizeArtwork).map(artwork => preview ? compactArtworkPreview(artwork, { compact: preview === 'compact' }) : artwork),
@@ -257,6 +277,9 @@ function unlikeArtwork(artworkId, userId) {
 }
 
 module.exports = {
+    latestImageReference,
+    listFeedItems,
+    countArtworks,
     listArtworks,
     listManageArtworks,
     findArtworkById,

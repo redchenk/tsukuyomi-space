@@ -8,12 +8,14 @@ const frontendShared = new Set(['markdown', 'notice-markdown', 'pixel-color', 'r
 // Only top-level unit/integration tests belong here. E2E, Python and live-service
 // verification retain their own entry points and environment requirements.
 function discoverTests(group = 'all', directory = path.join(root, 'tests')) {
-    if (!['all', 'frontend'].includes(group)) throw new Error(`Unknown test group: ${group}`);
+    if (!['all', 'frontend', 'api'].includes(group)) throw new Error(`Unknown test group: ${group}`);
     return fs.readdirSync(directory, { withFileTypes: true })
         .filter(entry => entry.isFile() && /\.test\.(?:js|cjs|mjs)$/.test(entry.name))
         .map(entry => entry.name)
-        .filter(name => group === 'all' || name.startsWith('frontend-')
-            || frontendShared.has(name.replace(/\.test\.(?:js|cjs|mjs)$/, '')))
+        .filter(name => {
+            const frontend = name.startsWith('frontend-') || frontendShared.has(name.split('.')[0]);
+            return group === 'all' || (group === 'frontend' ? frontend : !frontend);
+        })
         .sort()
         .map(name => path.join(directory, name));
 }

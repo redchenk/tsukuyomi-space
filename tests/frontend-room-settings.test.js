@@ -5,7 +5,9 @@ const { test } = require('node:test');
 const strip = s => s.replace(/^import [\s\S]*?from '[^']*';$/gm, '').replace(/^export /gm, '');
 const source = path => fs.readFileSync(path, 'utf8');
 const knowledgeCode = strip(source('src/frontend/constants/room/knowledgeEntries.js')) + '\n' + strip(source('src/frontend/services/room/roomKnowledge.js'));
-const pageCode = strip(source('src/frontend/constants/room/settingsNavigation.js')) + '\n' + strip(source('src/frontend/services/room/roomStorage.js')) + '\n' + strip(source('src/frontend/services/room/localOllamaTransport.js')) + '\n' + strip(source('src/frontend/pages/RoomSettingsPage.vue').split('<script setup>')[1].split('</script>')[0]);
+const domains = fs.readdirSync('src/frontend/composables/room/settings/').filter(name => /^use\w+Settings\.js$/.test(name))
+  .map(name => strip(source('src/frontend/composables/room/settings/' + name))).join('\n');
+const pageCode = domains + '\n' + strip(source('src/frontend/services/room/gptSovitsControl.mjs')) + '\n' + strip(source('src/frontend/services/room/modelEndpoints.mjs')) + '\n' + strip(source('src/frontend/constants/room/settingsNavigation.js')) + '\n' + strip(source('src/frontend/services/room/roomStorage.js')) + '\n' + strip(source('src/frontend/services/room/localOllamaTransport.js')) + '\n' + strip(source('src/frontend/pages/RoomSettingsPage.vue').split('<script setup>')[1].split('</script>')[0]);
 const ttsUsesProxy = vm.runInNewContext(strip(source('src/frontend/services/room/ttsTransport.js')) + '\nttsUsesProxy;', { URL });
 let validateMcpEndpoint;
 let catalog;
@@ -23,7 +25,7 @@ function setup(options = {}) {
   const navigation = [];
   const ctx = {
     deepseek: require('../shared/deepseek-chat.cjs'),
-    fishAudio: require('../shared/fish-audio.cjs'), URL, console, AbortController, setTimeout: () => 0, clearTimeout() {}, uiText: value => value,
+    fishAudio: require('../shared/fish-audio.cjs'), URL, console, AbortController, setTimeout: () => 0, clearTimeout() {}, uiText: value => value, translateFeedback: value => value,
     ttsUsesProxy, validateMcpEndpoint, llmRuntime: require('../shared/model-runtime.cjs'), llmProtocol: require('../shared/llm-protocol.cjs'), memoryRetrieval: require('../shared/room-memory-retrieval.cjs'), ...catalog, ...oneclickTts,
     ...officialApi,
     officialChatUrl: () => officialApi.officialChatUrl('https://example.test'),
@@ -35,6 +37,7 @@ function setup(options = {}) {
     defineProps: () => ({}), defineEmits: () => (...args) => navigation.push(args),
     useRoute: () => ({ query: options.query || {} }),
     useUploadPicker: (_input, _accept, receive) => receive,
+    useSettingsPanels: () => ({ loadPanel: () => {} }),
     onMounted() {}, onBeforeUnmount() {}, watch() {}, onBeforeRouteLeave: fn => { routeGuard = fn; },
     nextTick: fn => fn?.(), getSession: () => session,
     readMemorySource: id => id ? JSON.parse(store.get(`roomMemorySource:${id}`) || '{"mode":"cloud","fingerprint":""}') : ({ mode: 'local', fingerprint: '' }),
@@ -49,9 +52,16 @@ function setup(options = {}) {
     importDiaryArchive: () => { imported = true; return { data: { diary: [] } }; }
   };
   vm.runInNewContext(knowledgeCode + '\n' + pageCode + `
-    loadMemoryCount = () => {};
+    memorySettings.loadMemoryCount = () => {};
+    const { applyPreset } = chatSettings;
+    const { chooseSetupLlmMode, modelCatalog, syncModelCatalog, testLLM } = chatSettings.panel;
+    const { applyTtsPreset } = voiceSettings;
+    const { saveKnowledgeEntry } = knowledgeSettings.panel;
+    const { pickDiaryFile } = diarySettings.panel;
+    const { storedUser } = memorySettings;
+    const { clearMemory } = memorySettings.panel;
     globalThis.api = { loadSettings, llm, tts, model, mcp, knowledge, diary, memory, activeSection, savingSettings, settingsSearch, filteredSettingsGroups, connectionCheck, testedConnectionStatus, toast, pendingSections, hasUnsavedSettings, storedUser, memorySourceMode, clearMemory,
-      saveLLM, saveTTS, saveMCP, saveModel, saveKnowledge, saveKnowledgeEntry, discardSettings, testLLM, selectSettingsSection, saveAllSettings, enterRoom, finishLeave, chooseSetupLlmMode, setupLlmMode, officialSupply,
+      saveLLM, saveTTS, saveMCP, saveModel, saveKnowledge, saveKnowledgeEntry, discardSettings, testLLM, selectSettingsSection, saveAllSettings, finishLeave, chooseSetupLlmMode, setupLlmMode, officialSupply,
       pickDiaryFile, normalizeRoomKnowledge, knowledgeContext, applyKnowledgeDraft, defaultKnowledgeEntries, applyPreset, applyTtsPreset, modelCatalog, syncModelCatalog };
   `, ctx);
   ctx.api.loadSettings();
@@ -184,17 +194,22 @@ test('memory reference settings preserve legacy opt-out, track drafts and bound 
   assert.equal(h.memory.enabled, false);
 });
 
+async function expectSaveToBlockNavigation(h) {
+  const leaving = h.leave();
+  await h.finishLeave('save');
+  assert.equal(await leaving, false);
+  assert.equal(h.navigation.length, 0);
+}
+
 test('invalid or failed saves retain drafts and prevent return navigation', async () => {
   const h = setup();
   h.knowledge.draft = { title: '不能丢失', content: '' };
-  await h.enterRoom();
-  assert.equal(h.navigation.length, 0);
+  await expectSaveToBlockNavigation(h);
   assert.equal(h.knowledge.draft.title, '不能丢失');
   assert.match(h.toast.text, /标题和内容/);
   h.knowledge.draft.content = '完整内容';
   h.fail();
-  await h.enterRoom();
-  assert.equal(h.navigation.length, 0);
+  await expectSaveToBlockNavigation(h);
   assert.equal(h.knowledge.draft.content, '完整内容');
   assert.match(h.toast.text, /保存失败/);
   assert.equal(h.hasUnsavedSettings.value, true);
@@ -244,6 +259,7 @@ test('chat context reads the saved knowledge switch on every turn, never diary a
   let enabled = true;
   let corpusCalls = 0;
   const ctx = { URL, console, ...oneclickTts, getSession: () => null,
+    roomEnvironment: require('../shared/room-environment.cjs'),
     fetchSiteKnowledge: async () => ({ sources: [], mode: 'skipped' }), apiFetch: async () => {},
     isEnglishSite: () => false,
     readJson: (key, fallback) => key === 'roomKnowledgeSettings' ? { enabled, entries: [{ title: '当前小说知识', content: '已保存的修改' }] } : fallback,
@@ -342,7 +358,7 @@ test('saving an invalid hidden section reveals it without navigating or dropping
   const h = setup();
   h.activeSection.value = 'memory';
   h.llm.apiUrl = 'invalid'; h.llm.model = 'keep-this-draft';
-  await h.enterRoom();
+  await expectSaveToBlockNavigation(h);
   assert.equal(h.activeSection.value, 'llm');
   assert.equal(h.savingSettings.value, false);
   assert.equal(h.llm.model, 'keep-this-draft');

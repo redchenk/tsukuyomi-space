@@ -79,9 +79,11 @@ test('weight control preserves receipt, timeout and late-response behavior', asy
     const f = fixture();
     const request = f.api.requestLocalGptSovitsControl('/set_sovits_weights', 25);
     assert.equal([...f.timers.values()][0].delay, 25);
+    const lateReceipt = f.images[0].onload;
     [...f.timers.values()][0].callback();
     assert.equal(await request, false);
-    f.images[0].onload();
+    assert.equal(f.images[0].onload, null);
+    lateReceipt();
     assert.equal(await request, false, 'a late receipt cannot reverse a timeout');
     assert.equal(f.timers.size, 0);
 });

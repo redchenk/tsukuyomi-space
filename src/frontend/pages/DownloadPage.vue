@@ -4,7 +4,7 @@ import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import TsButton from '../components/TsButton.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import TsIcon from '../components/TsIcon.vue';
-import appIcon from '../../../assets/icons/icon-512.png';
+import appIcon from '../../../assets/icons/icon-512.png?app-badge';
 import releaseSnapshot from '../../../shared/native-app-release.json';
 import { nativeAppCopy } from '../data/nativeAppCopy';
 import { APP_REPOSITORY, APP_RELEASE_REFRESH_MS, chooseAppRelease, detectDownloadPlatform, loadAppReleases, selectAppReleases } from '../services/nativeAppRelease.mjs';

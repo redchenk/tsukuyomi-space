@@ -11,6 +11,9 @@ const LIVE2D_READY_EVENT = 'tsukuyomi:live2d-ready';
 const LIVE2D_ERROR_EVENT = 'tsukuyomi:live2d-error';
 const LIVE2D_READY_TIMEOUT = 210000;
 
+// WebKit can reuse a failed document preload after the element is removed.
+// Only a new explicit attempt after failure should request a fresh URL.
+const failedScripts = new Map();
 let loadingPromise = null;
 let initialized = false;
 let initPromise = null;
@@ -41,14 +44,25 @@ function loadScript(src) {
     }
 
     const script = document.createElement('script');
-    script.src = src;
+    const attempt = failedScripts.get(src);
+    if (attempt) {
+      const retry = new URL(src, document.baseURI);
+      retry.searchParams.set('room-retry', String(attempt));
+      script.src = retry.href;
+    } else script.src = src;
     script.defer = true;
     script.dataset.live2dScript = src;
     script.addEventListener('load', () => {
+      failedScripts.delete(src);
       script.dataset.loaded = 'true';
       resolve();
     }, { once: true });
-    script.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), { once: true });
+    script.addEventListener('error', () => {
+      failedScripts.set(src, (attempt || 0) + 1);
+      script.remove();
+      document.head.querySelector(`link[data-room-preload="${src}"]`)?.remove();
+      reject(new Error(`Failed to load ${src}`));
+    }, { once: true });
     document.body.appendChild(script);
   });
 }
@@ -215,13 +229,10 @@ export function preloadLive2DResources() {
   [
     { href: CORE_SCRIPT, as: 'script' },
     { href: ROOM_SCRIPT, as: 'script' },
-      {
-        href: modelJson,
-        as: 'fetch',
-        type: 'application/json'
-      },
+    { href: modelJson, as: 'fetch', type: 'application/json' },
     { href: modelMoc, as: 'fetch', type: 'application/octet-stream' }
   ].forEach((resource) => {
+    if (resource.as === 'script' && failedScripts.has(resource.href)) return;
     if (document.head.querySelector(`link[data-room-preload="${resource.href}"]`)) return;
     const link = document.createElement('link');
     link.rel = 'preload';
@@ -239,7 +250,11 @@ export async function ensureLive2DScripts() {
     window.TSUKUYOMI_EXTERNAL_LIVE2D = true;
     window.TSUKUYOMI_LIVE2D_DISABLE_POINTER = shouldDisableLive2DPointer();
     window.TSUKUYOMI_LIVE2D_PERFORMANCE = live2DPerformanceMode();
-    loadingPromise = loadScript(CORE_SCRIPT).then(() => loadScript(ROOM_SCRIPT));
+    loadingPromise = loadScript(CORE_SCRIPT).then(() => loadScript(ROOM_SCRIPT)).catch(error => {
+      // A later visit can retry only the missing script after a network failure.
+      loadingPromise = null;
+      throw error;
+    });
   }
   return loadingPromise;
 }
@@ -288,8 +303,15 @@ export async function initLive2DRoom() {
       throw new Error('Live2D 初始化入口不存在');
     }
     const readyPromise = waitForLive2DReady();
-    window.initTsukuyomiLive2DRoom();
-    initialized = true;
+    try {
+      window.initTsukuyomiLive2DRoom();
+      initialized = true;
+    } catch (error) {
+      // Drop the listener and its deadline if the renderer failed synchronously.
+      cancelPendingReady?.();
+      await readyPromise.catch(() => {});
+      throw error;
+    }
     await readyPromise;
     if (generation !== roomGeneration) return;
     // Apply once to the fresh view matrix; repeating would accumulate offsets.

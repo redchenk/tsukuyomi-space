@@ -102,7 +102,7 @@ function galleryItems(limit) {
 }
 
 function pixelItems(limit) {
-    return pixelArtRepository.listArtworks({ sort: 'latest', limit, offset: 0 }).items.map(artwork => makeItem({
+    return pixelArtRepository.listFeedItems(limit).map(artwork => makeItem({
         id: artwork.id,
         type: 'pixel',
         title: artwork.title,
@@ -120,9 +120,9 @@ function itemTime(item) {
 function buildSiteFeed(limit = 20) {
     const safeLimit = Math.max(1, Math.min(Number.parseInt(limit, 10) || 20, 30));
     const sectionLimit = Math.min(8, safeLimit);
-    const articleCount = articleRepository.listArticles({ limit: 1, offset: 0 }).total;
+    const articleCount = articleRepository.countPublishedArticles();
     const galleryCount = assetRepository.countGalleryAssets();
-    const pixelPayload = pixelArtRepository.listArtworks({ sort: 'latest', limit: 1, offset: 0 });
+    const pixelCount = pixelArtRepository.countArtworks();
     const views = statsRepository.publicViewCounters();
     const items = [
         ...articleItems(sectionLimit),
@@ -147,7 +147,7 @@ function buildSiteFeed(limit = 20) {
         stats: {
             articles: articleCount,
             galleryItems: galleryCount,
-            pixelArtworks: pixelPayload.total,
+            pixelArtworks: pixelCount,
             plazaMessages: statsRepository.messageCount(),
             users: statsRepository.userCount(),
             todayVisitors: views.today || 0,

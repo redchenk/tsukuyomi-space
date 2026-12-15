@@ -1,5 +1,6 @@
 const copy = require('../../shared/seo-pages.json');
 const articles = require('../repositories/article-repository');
+const { readArticlePage } = require('../services/article-list');
 const messages = require('../repositories/message-repository');
 const social = require('../repositories/social-repository');
 const { profileDescription } = require('../../shared/profile-search.cjs');
@@ -68,10 +69,10 @@ function renderStagePage(query = {}) {
     const sort = ['latest', 'pinned', 'featured', 'daily'].includes(query.sort) ? query.sort : 'featured';
     const category = typeof query.category === 'string' ? query.category.slice(0, 80) : '';
     const search = typeof query.q === 'string' ? query.q.slice(0, 120) : '';
-    const result = articles.listArticles({ limit: 6, offset: (page - 1) * 6, sort, category, query: search });
-    const noindex = Boolean(search || category || sort !== 'featured' || (page > 1 && !result.articles.length));
-    const actions = [{ href: '/stage', label: '主舞台首页' }, ...(page > 1 ? [{ href: page === 2 ? '/stage' : `/stage?page=${page - 1}`, label: '上一页' }] : []), ...(result.total > page * 6 ? [{ href: `/stage?page=${page + 1}`, label: '下一页' }] : [])];
-    let html = renderSeoCollectionPage({ path: `/stage${params.size ? `?${params}` : ''}`, ...copy['/stage'], title: copy['/stage'].title + (page > 1 ? `｜第 ${page} 页` : ''), items: articleItems(result.articles), actions });
+    const { data: stories, pagination } = readArticlePage({ limit: 6, page, sort, category, q: search });
+    const noindex = Boolean(search || category || sort !== 'featured' || (page > 1 && !stories.length));
+    const actions = [{ href: '/stage', label: '主舞台首页' }, ...(page > 1 ? [{ href: page === 2 ? '/stage' : `/stage?page=${page - 1}`, label: '上一页' }] : []), ...(pagination.totalPages > page ? [{ href: `/stage?page=${page + 1}`, label: '下一页' }] : [])];
+    let html = renderSeoCollectionPage({ path: `/stage${params.size ? `?${params}` : ''}`, ...copy['/stage'], title: copy['/stage'].title + (page > 1 ? `｜第 ${page} 页` : ''), items: articleItems(stories), actions });
     if (noindex) html = html.replace(/content="index,follow[^"]*"/, 'content="noindex,follow"');
     return { html, noindex };
 }

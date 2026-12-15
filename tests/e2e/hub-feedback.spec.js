@@ -3,6 +3,27 @@ const { test, expect } = require('../e2e-fixtures.cjs');
 const preview = /\/api\/(?:live\/[^/]+\/)?hub-preview(?:\?|$)/;
 const listing = /\/api\/(?:live\/[^/]+\/)?articles\?/;
 
+test('a direct visit requests the selected seasonal hero once and keeps it off other routes', async ({ page }) => {
+  const images = [];
+  page.on('request', request => {
+    if (request.resourceType() === 'image') images.push(request.url());
+  });
+  await page.addInitScript(() => localStorage.setItem('tsukuyomi_season_theme_v1', JSON.stringify({ mode: 'winter' })));
+  await page.goto('/hub');
+  const hero = page.locator('.home-hero[data-art-season="winter"] .home-hero-art');
+  await expect.poll(() => hero.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  const src = await hero.evaluate(img => img.currentSrc);
+  await expect(page.locator('link[rel="preload"][as="image"]')).toHaveCount(1);
+  expect(await page.locator('link[rel="preload"][as="image"]').evaluate(link => link.href)).toBe(src);
+  expect(images.filter(url => url === src)).toHaveLength(1);
+
+  images.length = 0;
+  await page.goto('/login');
+  await expect(page.locator('#loginAccount')).toBeVisible();
+  await expect(page.locator('link[rel="preload"][as="image"]')).toHaveCount(0);
+  expect(images).not.toContain(src);
+});
+
 test('Hub distinguishes pending previews, empty stories and an empty plaza', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   let finish;
@@ -46,3 +67,32 @@ test('Hub preserves available stories and restores keyboard focus after retrying
   await expect(page.locator('.home-error')).toHaveCount(0);
   expect(requests).toBe(2);
 });
+
+for (const slow of ['preview', 'listing']) {
+  test(`Hub renders the first useful result without waiting for the ${slow}`, async ({ page }) => {
+    let release;
+    const delayed = new Promise(resolve => { release = resolve; });
+    const hold = kind => kind === slow ? delayed : Promise.resolve();
+    await page.route(preview, async route => {
+      await hold('preview');
+      await route.fulfill({ json: { success: true, data: { messages: [{ id: 101, author: '旅人', content: '独立的留言' }] } } });
+    });
+    await page.route(listing, async route => {
+      await hold('listing');
+      await route.fulfill({ json: { success: true, data: [{ id: 101, title: '独立的文章' }] } });
+    });
+    try {
+      await page.goto('/hub');
+      if (slow === 'preview') {
+        await expect(page.locator('.featured-story')).toContainText('独立的文章');
+        await expect(page.locator('.home-messages .ts-skeleton')).toBeVisible();
+      } else {
+        await expect(page.locator('.home-message')).toContainText('独立的留言');
+        await expect(page.locator('.home-journal .ts-skeleton')).toBeVisible();
+      }
+    } finally { release(); }
+    await expect(page.locator('.hub')).toHaveAttribute('aria-busy', 'false');
+    await expect(page.locator('.featured-story')).toContainText('独立的文章');
+    await expect(page.locator('.home-message')).toContainText('独立的留言');
+  });
+}

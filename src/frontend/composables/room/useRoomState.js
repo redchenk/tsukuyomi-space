@@ -1,6 +1,9 @@
 import { computed, inject, onBeforeUnmount, onMounted, reactive } from 'vue';
+import { apiFetch } from '../../api/client';
+import { uiText } from '../../i18n/runtime';
 import { useLive2D } from './useLive2D';
-import { roomStageCharacterName, useRoomChat } from './useRoomChat';
+import { useRoomChat } from './useRoomChat';
+import { roomStageCharacterName } from '../../services/room/roomPersona.mjs';
 import { useRoomDiary } from './useRoomDiary';
 import { useRoomMusic } from './useRoomMusic';
 import { useRoomNote } from './useRoomNote';
@@ -17,7 +20,7 @@ export function useRoomState() {
   });
   const live2d = useLive2D();
   const panels = useRoomPanels();
-  const world = useRoomWorld();
+  const world = useRoomWorld(apiFetch, uiText);
   const sharedMusic = inject('siteMusic', null);
   const music = sharedMusic || useRoomMusic();
   const profile = useRoomProfile();
@@ -30,7 +33,6 @@ export function useRoomState() {
     loading.error = false;
     loading.title = 'SYNCHRONIZING...';
     loading.detail = 'Loading room assets...';
-    world.initRoomWorld();
     try {
       await live2d.init();
       loading.active = false;
@@ -43,7 +45,6 @@ export function useRoomState() {
   }
 
   function destroy() {
-    world.destroyRoomWorld();
     chat.destroy();
     if (!sharedMusic) music.destroy();
     live2d.destroy();
@@ -62,7 +63,6 @@ export function useRoomState() {
     note,
     diary,
     chat,
-    stageCharacterName: computed(() => roomStageCharacterName()),
-    roomStyle: computed(() => (world.world.value.temperature == null ? null : { '--room-temperature': world.world.value.temperature }))
+    stageCharacterName: computed(() => roomStageCharacterName())
   };
 }

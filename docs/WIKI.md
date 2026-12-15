@@ -38,10 +38,10 @@ Wiki 是原站视觉体系下的一组 Vue 3 页面，不需要数据库，也�
 
 ## 5. 安装与运行
 
-环境要求：Node.js 20 或更高版本。
+按根目录的 [Node 版本文件](../.node-version) 选择运行环境。项目要求 Node.js 22.12 或更高版本。
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -145,7 +145,7 @@ package.json
 
 1. 把新增目录和文件复制到相同路径。
 2. 合并路由、侧栏、生产 SPA 回退和测试脚本四个集成点。
-3. 使用原项目锁文件执行 `npm install`；本功能不需要新增依赖。
+3. 在仓库根目录执行 `npm ci`，使用项目锁文件安装依赖。
 4. 运行 `npm run test:frontend`、`npm run build:web` 和 Wiki Playwright 用例。
 5. 同时启动前后端，逐项访问总览、一个长角色页和一个名词页。
 

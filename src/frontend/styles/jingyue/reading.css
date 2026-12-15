@@ -59,7 +59,6 @@ body .page[data-ui-layout="content"]:is(.stage-page, .plaza-page, .gallery-page,
 .wiki-page .wiki-mobile-toc nav a, .gomoku-options summary {
   display: inline-flex; align-items: center; min-block-size: var(--ui-touch);
 }
-.auth-page .auth-card-footer { gap: .25rem 1rem; margin-block-start: 1rem; font-size: .8125rem; }
 @media (hover: hover) and (pointer: fine) {
   :is(.plaza-friend-card, .uc-room-link):hover :is(.plaza-friend-name, strong),
   :is(.article-author-link, .wiki-entry-toc a, .auth-card-footer a, .footer-link, .article-toc a):hover {
@@ -74,41 +73,43 @@ body .page[data-ui-layout="content"]:is(.stage-page, .plaza-page, .gallery-page,
   .wiki-page .wiki-mobile-toc nav { gap: .25rem 1rem; }
   .wiki-page .wiki-mobile-toc { padding-bottom: .375rem; }
   .download-page .download-container { margin-top: 0; }
-  .plaza-page .plaza-intro {
+  .stage-page .stage-heading, .plaza-page .plaza-intro {
     display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .75rem;
-    margin-bottom: 1.25rem;
+    align-items: center;
   }
-  .plaza-intro > .ui-heading { display: contents; }
-  .plaza-intro .ui-heading p { grid-area: 2 / 1 / 3 / -1; text-wrap: pretty; }
-  .plaza-intro > .ui-actions { grid-area: 1 / 2; }
-  .plaza-page .plaza-layout { gap: 1.25rem; }
-  .plaza-page .plaza-composer-locked { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
-  .plaza-composer-locked .plaza-guest-copy { flex: 1 1 11rem; }
-  .plaza-composer-locked .plaza-guest-copy h2 { font: 600 1rem/1.5 var(--sans); }
-  .plaza-page .plaza-compose-panel { padding: .875rem; }
-  .plaza-page .plaza-composer-locked .primary-btn { width: auto; }
+  .plaza-page .plaza-intro { margin-bottom: .5rem; }
+  :is(.stage-heading, .plaza-intro) > .ui-heading { display: contents; }
+  :is(.stage-heading, .plaza-intro) .ui-heading p { grid-area: 2 / 1 / 3 / -1; text-wrap: pretty; }
+  :is(.stage-heading, .plaza-intro) > .ui-actions { grid-area: 1 / 2; }
+  .plaza-page .plaza-layout { gap: .75rem; }
   .gallery-workspace .gallery-main { gap: 1rem; }
+  .gallery-workspace .ui-page-header { gap: .625rem; padding-bottom: 0; border: none; }
+  .gallery-workspace .ui-page-header > .ui-heading { min-width: 0; flex: 1 1 max-content; }
+  .gallery-workspace .ui-page-header .ui-actions { gap: .5rem; --ui-action-inset: .625rem; }
+  .gallery-workspace .ui-page-header .ui-heading p { display: none; }
   .gallery-workspace .gallery-card-meta { margin-block-start: .25rem; }
   .gallery-workspace .gallery-card-actions { margin-block-start: 0; }
   .gallery-workspace .gallery-breadcrumb { margin-block-end: .75rem; }
-  .gallery-workspace:not(.gallery-page-manage) .gallery-breadcrumb { display: none; }
   .gallery-workspace .gallery-discovery { gap: .625rem; padding-block: 0 .75rem; }
   .gallery-workspace .gallery-result-title { gap: .125rem .625rem; }
   .gallery-workspace .gallery-filter-group { gap: .125rem; }
   :root .gallery-workspace .gallery-filter-button[data-ui] { --ui-action-inset: .5rem; }
   .gallery-workspace .gallery-more-tags summary { min-height: var(--ui-touch); padding-inline: .5rem; }
 }
-@media (max-width: 640px) {
+@media (min-width: 861px) {
   .gallery-workspace .ui-page-header-art {
-    display: flex; align-items: center; min-height: 0;
-    gap: .75rem; padding: 0 .875rem .875rem;
+    min-height: clamp(10rem, 12.2vw, 12rem);
+    padding: 1.25rem clamp(1.5rem, 2.4vw, 2.25rem);
+    gap: 1rem;
   }
-  .gallery-workspace .ui-header-art {
-    flex: none; width: calc(100% + 1.75rem); margin-inline: -.875rem; height: clamp(4.5rem, 20vw, 6rem);
+  .gallery-workspace .ui-header-art { width: 48%; object-position: 65% 24%; }
+  .gallery-workspace .ui-page-header-art .ui-heading {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: .5rem 1.25rem;
   }
-  .gallery-workspace .ui-page-header-art > .ui-heading { min-width: 0; flex: 1 1 max-content; }
-  .gallery-workspace .ui-page-header-art .ui-actions { gap: .5rem; --ui-action-inset: .625rem; }
-  .gallery-workspace .ui-page-header-art .ui-heading p { display: none; }
+  .gallery-workspace .gallery-discovery { padding-block: 0 .875rem; gap: .625rem; }
 }
 @media (min-width: 20em) and (max-width: 680px) {
   .gallery-workspace .gallery-discovery { grid-template-columns: minmax(0, 1fr) auto; }
@@ -120,7 +121,6 @@ body .page[data-ui-layout="content"]:is(.stage-page, .plaza-page, .gallery-page,
 @media (max-width: 360px) {
   .plaza-page .plaza-intro { display: flex; }
   .plaza-intro > .ui-heading { display: grid; }
-  .plaza-page .plaza-composer-locked .primary-btn { width: 100%; }
 }
 
 /* Older layouts reserved space for a fixed header. The header is now sticky. */

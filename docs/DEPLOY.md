@@ -263,13 +263,21 @@ curl http://your-domain.example/hub
 
 ## 6. 更新
 
-当前双站使用 `.github/workflows/deploy.yml`。推送 `main` 会在测试成功后发布；PR 只运行检查，不部署。检查环境固定为 Node 20.20.2，并使用 `npm ci` 安装锁定依赖。
+当前双站使用 `.github/workflows/deploy.yml`。推送 `main` 会在测试成功后发布；PR 只运行检查，不部署。检查环境从 [`.node-version`](../.node-version) 读取 Node.js 24.24.0，并使用 `npm ci` 安装锁定依赖。升级时同步修改 [Dockerfile](../Dockerfile) 的基础镜像。
 
 正常更新只发布业务代码和中英文 web 产物。不要直接在生产目录执行 `git pull`、`git reset --hard`、`git clean`，也不要对站点根目录执行 `rsync --delete`。`deploy/deploy.sh` 禁止服务器构建 Live2D；既有资源的内容、权限和软链接必须保持原样。
 
 国内 2 核 2 GB 主机使用轻量发布：构建、测试及依赖安装都在 CI；日常发布复用服务器现有 `node_modules`，不默认启用 `--environment-release`。修改构建脚本不会触发 `npm ci`。依赖、安装生命周期脚本或锁文件有变更时，必须另行安排环境发布，不能在日常发布中临时安装。
 
 两站预检通过 `prepare-lightweight-release.sh` 在独立 systemd scope 内运行：内存高水位 384 MiB、硬上限 512 MiB、交换上限 128 MiB、最多一个 CPU 核、64 个任务，并设 5 分钟超时。需要 systemd 与可用的内存/CPU cgroup 控制器；无法建立限制会直接失败，不回退为无约束执行。发布的 Git 命令禁用自动 GC/maintenance，pack/index 使用单线程和较小缓存；既有全局 Git 配置不变。限制只覆盖发布预检，不改变正在运行的 API。服务器重启或资源不足时，先确认服务恢复再重试发布。
+
+### 随版本发布 Node 和原生依赖
+
+本次环境发布在合并提交中显式更新 `deploy/runtime-release.sha256`，锁定 Node 版本、根清单、根锁文件和后端命令清单。日常代码发布不改此文件。今后需要一并更换运行环境时，审核依赖后在仓库根目录运行 `sha256sum .node-version package.json package-lock.json backend/package.json > deploy/runtime-release.sha256`，将清单随变更一同评审。也可在同一清单对应的版本上通过 Actions 手动选择 `environment_release` 重发。它与 `frontend_only` 互斥。
+
+CI 从通过冒烟测试的 Linux x64 镜像提取生产依赖和同版本 Node、npm，在独立目录演练解包，校验锁文件并实际加载 PostgreSQL、SQLite、sharp、mem0ai。国内预检要求现有系统支持该 Node、libpq 和 Python 的 tarfile data 过滤器。预检在相同文件系统的私有目录中按 CI 摘要验包并复测，不改全局 Node，不在线安装。海外只收前端。数据库迁移、未保存的业务修改和受保护资源仍执行原有拦截规则。
+
+激活时将原根依赖和可能存在的后端依赖移到 `.release-dependencies/` 的独立目录，PM2 和友链任务使用应用专用的 `node_modules/.tsukuyomi-runtime/bin/node`。发布校验比对 PM2 进程实际使用的解释器。回退时恢复原依赖、原解释器及业务文件。备份目录与发布状态一一对应，保留回退窗口时须同时保留二者。
 
 ### 两站发布顺序
 

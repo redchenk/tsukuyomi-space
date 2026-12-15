@@ -719,11 +719,10 @@ export function dispatchRoomLive2DExpression(intent) {
 
 export function queueRoomLive2DForNextRoom(intent) {
   const normalized = normalizeLive2DIntent(intent);
-  if (!normalized || typeof localStorage === 'undefined') return null;
-  localStorage.setItem(ROOM_LIVE2D_PENDING_INTENT_KEY, JSON.stringify({
-    intent: normalized,
-    createdAt: Date.now()
-  }));
+  if (!normalized) return null;
+  try {
+    localStorage.setItem(ROOM_LIVE2D_PENDING_INTENT_KEY, JSON.stringify({ intent: normalized, createdAt: Date.now() }));
+  } catch { return null; }
   writeDebugState({
     status: 'pending',
     raw: intent,
@@ -736,16 +735,13 @@ export function queueRoomLive2DForNextRoom(intent) {
 }
 
 export function consumePendingRoomLive2DIntent(maxAgeMs = 120000) {
-  if (typeof localStorage === 'undefined') return null;
   try {
-    const payload = JSON.parse(localStorage.getItem(ROOM_LIVE2D_PENDING_INTENT_KEY) || 'null');
+    const stored = localStorage.getItem(ROOM_LIVE2D_PENDING_INTENT_KEY);
     localStorage.removeItem(ROOM_LIVE2D_PENDING_INTENT_KEY);
+    const payload = JSON.parse(stored || 'null');
     if (!payload?.intent || Date.now() - Number(payload.createdAt || 0) > maxAgeMs) return null;
     return dispatchRoomLive2D(payload.intent);
-  } catch (_) {
-    localStorage.removeItem(ROOM_LIVE2D_PENDING_INTENT_KEY);
-    return null;
-  }
+  } catch { return null; }
 }
 
 export function readRoomLive2DDebugState() {
@@ -755,9 +751,8 @@ export function readRoomLive2DDebugState() {
 export function clearRoomLive2DQueue() {
   activeQueueTimers.forEach((timer) => window.clearTimeout(timer));
   activeQueueTimers = [];
-  if (typeof localStorage !== 'undefined') {
-    localStorage.removeItem(ROOM_LIVE2D_PENDING_INTENT_KEY);
-  }
+  try { localStorage.removeItem(ROOM_LIVE2D_PENDING_INTENT_KEY); }
+  catch { /* Always clear the active timers, even when storage is disabled. */ }
   writeDebugState({ status: 'idle', current: null, activeIndex: 0, total: 0 });
 }
 

@@ -5,7 +5,7 @@
   --settings-line: var(--pages-line, var(--line));
   max-width: 1600px;
   margin: 0 auto;
-  padding-bottom: 150px;
+  padding-bottom: 96px;
 }
 .room-settings-page :where(h1, h2, h3, p) {
   margin: 0;
@@ -67,8 +67,10 @@
 }
 .settings-welcome {
   display: flex;
-  align-items: center;
-  gap: 18px;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 760px;
+  margin-inline: auto;
   padding: 22px 26px;
   margin-bottom: 26px;
   background: color-mix(
@@ -79,16 +81,8 @@
   border: 1px solid var(--settings-line);
   border-radius: var(--ts-radius-card);
 }
-.settings-welcome-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: var(--settings-soft);
-  color: var(--ts-accent);
-  flex-shrink: 0;
-}
+.settings-first-use > div { flex: 1; min-width: 0; }
+.settings-first-use > button { flex-shrink: 0; }
 .settings-welcome strong {
   font-size: 15px;
   font-weight: 600;
@@ -99,19 +93,17 @@
   line-height: 1.6;
   margin-top: 5px;
 }
-.settings-welcome > button {
-  align-self: flex-start;
-  width: 32px;
-}
 .settings-flow {
   display: flex;
-  gap: 22px;
+  flex-wrap: wrap;
+  gap: 12px;
   align-items: center;
-  margin: 0 0 0 auto;
+  margin-top: 12px;
   padding: 0;
   list-style: none;
   color: var(--muted);
 }
+.settings-flow [aria-current="step"] { font-weight: 700; color: var(--text); }
 .settings-flow li {
   display: flex;
   gap: 8px;
@@ -132,10 +124,15 @@
 }
 .settings-workspace {
   display: grid;
-  grid-template-columns: 204px minmax(0, 1fr) 252px;
+  grid-template-columns: 204px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
+.settings-workspace.settings-guided {
+  grid-template-columns: minmax(0, 760px);
+  justify-content: center;
+}
+.settings-guided .settings-main { grid-column: 1; min-width: 0; }
 .settings-navigation {
   position: sticky;
   top: 102px;
@@ -830,10 +827,9 @@
   flex-wrap: wrap;
 }
 .settings-context {
-  display: grid;
-  gap: 18px;
-  position: sticky;
-  top: 102px;
+  display: block;
+  grid-column: 2;
+  margin-top: 20px;
 }
 .settings-context-card {
   border: 1px solid var(--settings-line);
@@ -963,9 +959,6 @@
   font-size: 10px;
   margin-top: 4px;
 }
-.settings-mobile-menu {
-  display: none !important;
-}
 .room-settings-page .error,
 .settings-badge.error {
   color: var(--ts-color-pink-600);
@@ -1045,14 +1038,7 @@
 }
 @media (max-width: 1250px) {
   .settings-workspace {
-    grid-template-columns: 190px minmax(0, 1fr);
     gap: 20px;
-  }
-  .settings-context {
-    display: none;
-  }
-  .settings-flow {
-    gap: 12px;
   }
 }
 @media (max-width: 860px) {
@@ -1081,43 +1067,6 @@
   }
   .settings-welcome p {
     font-size: 12px;
-  }
-  .settings-welcome > button {
-    position: absolute;
-    right: 5px;
-    top: 5px;
-    width: 26px;
-  }
-  .settings-flow {
-    display: none;
-  }
-  .settings-workspace {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
-  .room-settings-page .settings-mobile-menu {
-    display: flex !important;
-    width: 100%;
-    justify-content: flex-start;
-    min-height: 52px;
-    padding: 14px 18px;
-    background: var(--settings-surface);
-  }
-  .settings-mobile-menu strong {
-    font-size: 14px;
-    font-weight: 500;
-  }
-  .settings-mobile-menu > span {
-    margin-left: auto;
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .settings-navigation {
-    display: none;
-    position: static;
-  }
-  .settings-navigation.is-open {
-    display: block;
   }
   .settings-nav-button {
     min-height: 48px;
@@ -1339,14 +1288,12 @@
 .diagnostic-events { font-size: 13px; padding-left: 22px; }
 .diagnostic-image { width: 160px; max-height: 160px; object-fit: contain; border-radius: 12px; margin: 12px 0; }
 @media (max-width: 600px) {
+  .settings-first-use { flex-direction: column; }
   .runtime-parameter-row, .runtime-capability-row { grid-template-columns: minmax(0, 1fr); }
   .diagnostic-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* The settings hub keeps every category visible before entering a form. */
-.content-shell .room-settings-page { padding-bottom: 96px; }
-.settings-workspace { grid-template-columns: 204px minmax(0, 1fr); }
-.settings-context { display: none; }
 .settings-detail-toolbar {
   grid-column: 2;
   display: flex;
@@ -1361,6 +1308,7 @@
   border-radius: var(--ts-radius-card);
   background: var(--settings-surface);
 }
+.settings-detail-toolbar > button { flex: none; }
 .settings-detail-toolbar .settings-search {
   flex: 1 1 360px;
   min-width: 0;
@@ -1419,9 +1367,7 @@
 @media (max-width: 350px) {
   .settings-category-card { padding: 12px 10px; min-height: 116px; }
   .settings-category-card strong { font-size: 13px; }
-  .settings-detail-toolbar .settings-search input { font-size: 12px; }
 }
-.settings-context { display: block; grid-column: 2; position: static; margin-top: 20px; }
 .settings-context > summary { cursor:pointer; font-size:12px; color:var(--muted); padding:12px 0; }
 .settings-context:not([open]) > :not(summary) { display:none; }
 .settings-heading-actions { display: flex; align-items: center; gap: 8px; }

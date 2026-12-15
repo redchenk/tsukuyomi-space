@@ -1,6 +1,8 @@
+const { setNoStore } = require('../services/public-cache');
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
+const { frontendAssets, roomRuntimeAssets } = require('./frontend-assets');
 const config = require('../config');
 const articleRepository = require('../repositories/article-repository');
 const assetRepository = require('../repositories/asset-repository');
@@ -147,15 +149,6 @@ const TOPIC_ROUTES = [
     }
 ];
 
-function setNoStore(res) {
-    res.set({
-        'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-        'Pragma': 'no-cache',
-        'Expires': '0',
-        'Surrogate-Control': 'no-store'
-    });
-}
-
 function setStaticCacheHeaders(res, filePath) {
     if (String(filePath || '').replace(/\\/g, '/').includes('/assets/uploads/')) {
         res.setHeader('Content-Disposition', 'attachment');
@@ -167,7 +160,7 @@ function setStaticCacheHeaders(res, filePath) {
         return;
     }
 
-    if (/[.-][A-Za-z0-9_-]{8,}\.(?:js|css|png|jpe?g|gif|webp|svg|woff2?)$/i.test(filePath)) {
+    if (/[.-][A-Za-z0-9_-]{8,}\.(?:js|css|png|jpe?g|gif|webp|avif|mp4|svg|woff2?)$/i.test(filePath)) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     }
 }
@@ -490,7 +483,7 @@ function serveStaticFiles(app) {
     });
 
     if (useFrontendDist) {
-        app.use(express.static(frontendDistRoot, { setHeaders: setStaticCacheHeaders }));
+        app.use(frontendAssets(frontendDistRoot, setStaticCacheHeaders));
     }
 
     for (const fileName of ['favicon.ico', 'site.webmanifest', 'live2d-core.js']) {
@@ -506,6 +499,7 @@ function serveStaticFiles(app) {
         return res.redirect(307, `/api/assets/local/${suffix}`);
     });
     app.use('/assets', express.static(path.join(publicRoot, 'assets'), { setHeaders: setStaticCacheHeaders }));
+    app.use(roomRuntimeAssets(publicRoot));
     app.use('/lib', express.static(path.join(publicRoot, 'lib'), { setHeaders: setStaticCacheHeaders }));
     app.use('/models', express.static(path.join(publicRoot, 'models'), { setHeaders: setStaticCacheHeaders }));
     app.use('/models-v3', express.static(path.join(publicRoot, 'models'), { setHeaders: setStaticCacheHeaders }));

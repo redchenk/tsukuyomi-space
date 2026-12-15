@@ -22,7 +22,7 @@ function setup({ mobile=false, reduced=false, saveData=false, bootCovered=false 
   window:{dispatchEvent:()=>{},addEventListener:(k,f)=>windowEvents.set(k,f),removeEventListener:k=>windowEvents.delete(k),matchMedia:s=>s.includes('reduced')?query:{matches:mobile},setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:n=>timers.delete(n)},
   performance:{now:()=>now},requestAnimationFrame:fn=>{frames.set(++id,fn);return id;},cancelAnimationFrame:n=>frames.delete(n)
  });
- vm.runInContext(script+'\nthis.access={videoEl,accessVideoSrc,motionAllowed,userPaused,videoState,tryPlayAccessVideo,setMotionPaused,syncMotionPreference,startAccess,markVideoFailed,restoreEntry,preventVideoFullscreen};',context);
+ vm.runInContext(script+'\nthis.access={videoEl,accessVideoSrc,motionAvailable,isMotionPaused,motionAllowed,userPaused,videoState,tryPlayAccessVideo,setMotionPaused,syncMotionPreference,startAccess,markVideoFailed,restoreEntry,preventVideoFullscreen};',context);
  const a=context.access;a.videoEl.value=video;
  const mount=async()=>{mounted.forEach(fn=>fn());await Promise.resolve();await Promise.resolve();};
  const advance=ms=>{now+=ms;for(const [key,fn] of [...frames]){frames.delete(key);fn();}};
@@ -70,4 +70,24 @@ test('BFCache resumes media without initiating navigation',async()=>{
 });
 test('unexpected native video fullscreen falls back to the poster and preserves navigation',async()=>{
  const s=setup({mobile:true});let exited=0;s.video.webkitExitFullscreen=()=>exited++;await s.mount();s.a.preventVideoFullscreen();assert.equal(exited,1);assert.equal(s.a.videoState.failed,true);s.a.startAccess(activation);assertEntered(s);s.unmount();assert.equal(s.windowEvents.size,0);
+});
+
+test('a slow estimate keeps the poster until a deliberate play, and respects later data saving', async () => {
+ const s=setup();
+ s.connection.effectiveType='3g';
+ await s.mount();
+ assert.equal(s.a.isMotionPaused.value,true);
+ assert.equal(s.a.motionAvailable.value,true);
+ assert.equal(s.counts().plays,0);
+ await s.a.setMotionPaused(false);
+ assert.equal(s.counts().plays,1);
+ assert.equal(s.a.motionAllowed.value,true);
+ s.connection.saveData=true;
+ await s.changes.get('data')();
+ assert.equal(s.a.motionAvailable.value,false);
+ assert.equal(s.a.motionAllowed.value,false);
+ s.connection.saveData=false;
+ await s.changes.get('data')();
+ assert.equal(s.a.motionAllowed.value,false);
+ assert.equal(s.counts().plays,1);
 });

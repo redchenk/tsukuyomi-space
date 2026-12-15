@@ -262,7 +262,8 @@ function canonicalAliyunV1Resource(settings, url) {
         'response-content-encoding',
         'response-content-language',
         'response-content-type',
-        'response-expires'
+        'response-expires',
+        'x-oss-process'
     ]);
     const parts = [...url.searchParams.entries()]
         .filter(([key]) => signedQueryKeys.has(key))
@@ -282,7 +283,7 @@ function publicRequestUrl(settings, objectKey) {
     }
 }
 
-function aliyunV1SignatureUrl(objectKey, { expiresSeconds = 21600, contentType = '', contentDisposition = '', preferPublicBase = false, settings: providedSettings = null } = {}) {
+function aliyunV1SignatureUrl(objectKey, { expiresSeconds = 21600, contentType = '', contentDisposition = '', preferPublicBase = false, thumbnailWidth = 0, settings: providedSettings = null } = {}) {
     const settings = providedSettings || getSettings();
     const key = normalizeObjectKey(objectKey);
     if (!hasUploadParams(settings) || !key || !isAliyunProvider(settings)) return '';
@@ -290,6 +291,9 @@ function aliyunV1SignatureUrl(objectKey, { expiresSeconds = 21600, contentType =
     if (!url) return '';
     if (String(settings.ossPublicBaseUrl || '').trim().startsWith('https://') || String(settings.ossEndpoint || '').trim().startsWith('https://')) {
         url.protocol = 'https:';
+    }
+    if ([320, 640, 960].includes(thumbnailWidth)) {
+        url.searchParams.set('x-oss-process', 'image/resize,m_lfit,w_' + thumbnailWidth + ',limit_1');
     }
     if (contentType) url.searchParams.set('response-content-type', contentType);
     if (contentDisposition) url.searchParams.set('response-content-disposition', contentDisposition);

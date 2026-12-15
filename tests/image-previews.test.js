@@ -1,0 +1,131 @@
+const { test, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { randomBytes, createHmac } = require('node:crypto');
+const { once } = require('node:events');
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tsukuyomi-thumbnail-'));
+Object.assign(process.env, {
+    NODE_ENV: 'test', DATABASE_URL: '', SITE_DB_ENGINE: 'sqlite', REDIS_URL: '',
+    DATA_DIR: root, DB_PATH: path.join(root, 'preview.db'), JWT_SECRET: randomBytes(32).toString('hex'),
+    ENABLE_FRONTEND_DIST: 'false', APP_RELEASES_OFFLINE: 'true', ROOM_WEATHER_OFFLINE: 'true'
+});
+const config = require('../backend/config');
+const uploads = path.join(root, 'assets/uploads');
+fs.mkdirSync(uploads, { recursive: true });
+config.projectRoot = root;
+const app = require('../backend/app').createApp();
+const db = require('../backend/db');
+const { aliyunV1SignatureUrl } = require('../backend/services/object-storage');
+const { previewWidth, localPreview } = require('../backend/services/image-previews');
+let sharp;
+try { sharp = require('sharp'); } catch { /* Optional native extension. */ }
+after(() => {
+    db.close();
+    fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('the optional OSS operation is included in the signed resource and only accepts fixed widths', () => {
+    const settings = { ossProvider: 'aliyun', ossBucket: 'example', ossEndpoint: 'https://oss-cn-hongkong.aliyuncs.com',
+        ossAccessKeyId: 'fixture', ossAccessKeySecret: 'fixture-secret', ossPublicBaseUrl: 'https://static.example.test' };
+    const urlFor = thumbnailWidth => new URL(aliyunV1SignatureUrl('sample.png', { settings, preferPublicBase: true, thumbnailWidth }));
+    const query = urlFor(640).searchParams;
+    const command = 'image/resize,m_lfit,w_640,limit_1';
+    assert.equal(query.get('x-oss-process'), command);
+    const message = ['GET', '', '', query.get('Expires'), '/example/sample.png?x-oss-process=' + command].join('\n');
+    assert.equal(query.get('Signature'), createHmac('sha1', settings.ossAccessKeySecret).update(message).digest('base64'));
+    for (const width of [0, 4, '960', '640&other=1', undefined]) assert.equal(urlFor(width).searchParams.has('x-oss-process'), false);
+});
+
+test('only explicit public raster requests without a byte range can be resized', () => {
+    const width = (thumb, type = 'image/jpeg', visibility = 'public', range = '') =>
+        previewWidth({ query: { thumb }, headers: { range } }, { mime_type: type, metadata: { visibility } });
+    assert.equal(width('640'), 640);
+    assert.equal(width('640', 'image/jpeg', 'private'), 0);
+    assert.equal(width('640', 'image/jpeg', 'public', 'bytes=0-200'), 0);
+    for (const type of ['text/html', 'video/mp4', 'image/svg+xml', 'image/gif']) assert.equal(width('640', type), 0);
+    for (const query of ['641', '640.0', '640&', ['320', '640'], null]) assert.equal(width(query), 0);
+    assert.equal(localPreview(-1, { size: 100_000_000 }, 320), null);
+});
+
+test('thumbnail URLs survive direct and legacy routes, still require access and retain originals', async t => {
+    const source = fs.readFileSync(path.join(__dirname, '../src/frontend/assets/sakura/yachiyo-lake.webp'));
+    db.exec("INSERT INTO users(id,username,email,password_hash) VALUES('owner','owner','o@example.test','unused')");
+    const row = db.prepare(`INSERT INTO article_assets(id,owner_id,asset_type,mime_type,url,storage_key,metadata)
+        VALUES(?, 'owner', 'image', 'image/webp', ?, ?, ?)`);
+    for (const id of ['normal', 'private', 'invalid', 'link']) {
+        const file = 'assets/uploads/' + id + '.webp';
+        if (id === 'link') fs.symlinkSync(path.join(uploads, 'normal.webp'), path.join(root, file));
+        else fs.writeFileSync(path.join(root, file), id === 'invalid' ? Buffer.alloc(6000) : source);
+        row.run(id, '/' + file, file, JSON.stringify({ visibility: id === 'private' ? 'private' : 'public' }));
+    }
+    const server = app.listen(0, '127.0.0.1');
+    t.after(() => server.close());
+    await once(server, 'listening');
+    const request = (url, options) => fetch('http://127.0.0.1:' + server.address().port + url, options);
+    const read = async (url, options) => Buffer.from(await (await request(url, options)).arrayBuffer());
+    const original = '/api/assets/proxy/normal';
+    const samples = await Promise.all([original, '/assets/uploads/normal.webp', '/api/assets/local/normal.webp']
+        .map(url => read(url + '?thumb=320')));
+    assert.deepEqual(samples[0], samples[1]);
+    assert.deepEqual(samples[0], samples[2]);
+    if (sharp) {
+        assert.ok(samples[0].byteLength < source.byteLength / 2);
+        assert.equal((await sharp(samples[0]).metadata()).width, 320);
+        assert.equal((await sharp(await read(original + '?thumb=640')).metadata()).width, 640);
+    } else assert.deepEqual(samples[0], source);
+    for (const suffix of ['', '?thumb=15', '?thumb=320&thumb=960']) assert.deepEqual(await read(original + suffix), source);
+    assert.deepEqual(await read(original + '?thumb=320', { headers: { Range: 'bytes=20-39' } }), source.subarray(20, 40));
+    const tail = await request('/api/assets/local/normal.webp?thumb=320', { headers: { Range: 'bytes=-23' } });
+    assert.equal(tail.status, 206);
+    assert.equal(tail.headers.get('content-range'), `bytes ${source.length - 23}-${source.length - 1}/${source.length}`);
+    assert.deepEqual(Buffer.from(await tail.arrayBuffer()), source.subarray(-23));
+    assert.deepEqual(await read(original, { headers: { Range: 'bytes=-9999999' } }), source);
+    assert.deepEqual(await read(original, { headers: { Range: 'bytes=' + (source.length - 10) + '-' } }), source.subarray(-10));
+    assert.deepEqual(await read(original, { headers: { Range: 'bytes=4-8,10-13' } }), source);
+    const head = await request(original, { method: 'HEAD', headers: { Range: 'bytes=123-125' } });
+    assert.equal(head.status, 206);
+    assert.equal(head.headers.get('content-length'), '3');
+    assert.equal((await head.arrayBuffer()).byteLength, 0);
+    for (const range of ['bytes=-0', 'bytes=100-2', 'bytes=' + source.length + '-']) {
+        const beyond = await request(original, { headers: { Range: range } });
+        assert.equal(beyond.status, 416);
+        assert.equal(beyond.headers.get('content-range'), 'bytes */' + source.length);
+        assert.equal((await beyond.arrayBuffer()).byteLength, 0);
+    }
+    assert.deepEqual(await read('/api/assets/proxy/invalid?thumb=320'), Buffer.alloc(6000));
+    assert.equal((await request('/api/assets/proxy/private?thumb=320')).status, 401);
+    if (fs.constants.O_NOFOLLOW) assert.equal((await request('/api/assets/proxy/link?thumb=320')).status, 404);
+});
+
+test('closing a download early releases its descriptor and leaves the next request usable', async t => {
+    const target = path.join(uploads, 'stream.mp4');
+    fs.writeFileSync(target, Buffer.alloc(6 * 1024 * 1024, 32));
+    db.prepare(`INSERT INTO article_assets(id,asset_type,mime_type,url,storage_key,metadata)
+        VALUES('stream-test','video','video/mp4','/assets/uploads/stream.mp4','assets/uploads/stream.mp4',?)`)
+        .run(JSON.stringify({ visibility: 'public' }));
+    const server = app.listen(0, '127.0.0.1');
+    t.after(() => { server.closeAllConnections(); server.close(); });
+    await once(server, 'listening');
+    const url = 'http://127.0.0.1:' + server.address().port + '/api/assets/proxy/stream-test';
+    const open = fs.promises.open;
+    const closed = [];
+    t.mock.method(fs.promises, 'open', async (...args) => {
+        const file = await open(...args);
+        if (args[0] === target) closed.push(once(file, 'close', { signal: AbortSignal.timeout(5000) }));
+        return file;
+    });
+    const response = await fetch(url);
+    assert.equal(response.status, 200);
+    const reader = response.body.getReader();
+    assert.ok((await reader.read()).value.length > 0);
+    await reader.cancel();
+    assert.equal(closed.length, 1);
+    await closed[0];
+    const next = await fetch(url, { headers: { Range: 'bytes=-5' } });
+    assert.equal(next.status, 206);
+    assert.deepEqual(Buffer.from(await next.arrayBuffer()), Buffer.alloc(5, 32));
+    assert.equal(closed.length, 2);
+    await closed[1];
+});

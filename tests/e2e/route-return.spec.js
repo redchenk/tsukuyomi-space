@@ -166,6 +166,8 @@ test('Hub keeps the seasonal pixel cover when no shared artwork exists', async (
     await page.goto('/hub');
     await expect(page.locator('.hub')).toHaveAttribute('aria-busy', 'false');
     const image = page.locator('.discovery-item[href="/pixel"] img');
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
     await expect(image).toHaveAttribute('src', /\/assets\/sakura-station-[^/]+\.webp$/);
     await expect(image).not.toHaveClass(/pixel-preview/);
 });

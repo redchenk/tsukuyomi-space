@@ -30,6 +30,16 @@ for (const width of [360, 390, 430, 768]) {
     });
 }
 
+test('a downward focus jump restores the dock even without an upward swipe', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 740 });
+    await openPage(page, '/stage');
+    await page.evaluate(() => window.scrollTo({ top: 260, behavior: 'instant' }));
+    const dock = page.locator('.mobile-dock');
+    await expect(dock).toHaveClass(/is-hidden/);
+    await expect(dock).not.toHaveClass(/is-hidden/);
+    await expect(dock.locator('button')).toBeInViewport({ ratio: 1 });
+});
+
 test('mobile navigation traps focus, locks scroll, restores focus and follows routes', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openPage(page, '/stage');

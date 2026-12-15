@@ -2,7 +2,7 @@ const config = require('../config');
 const { articleSearch } = require('./article-search');
 const pageCopy = require('../../shared/seo-pages.json');
 const { renderMarkdown: renderMarkdownContent } = require('../../shared/markdown.cjs');
-const { renderMediaCard, renderIframeEmbed, sanitizeMarkdownUrl } = require('../../shared/markdown-media.cjs');
+const { escapeHtml, escapeAttr, renderMediaCard, renderIframeEmbed, sanitizeMarkdownUrl } = require('../../shared/markdown-media.cjs');
 const markdownStyles = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../shared/article-markdown.css'), 'utf8');
 const { safeJsonForHtml, sanitizeRenderedHtml } = require('../services/html-sanitizer');
 
@@ -17,19 +17,6 @@ const TOPIC_LINKS = [
     { href: '/topics/cosmic-princess-kaguya-wiki', title: '角色与世界观 Wiki', text: '全部角色、设定和音乐词条' },
     { href: '/topics/pixel-art-community', title: '192×108 在线像素画', text: '像素创作、分享、点赞与导出' }
 ];
-
-function escapeHtml(value) {
-    return String(value || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
-
-function escapeAttr(value) {
-    return escapeHtml(value).replace(/`/g, '&#96;');
-}
 
 function stripMarkdown(value) {
     return String(value || '')
@@ -481,34 +468,6 @@ function renderGalleryHtml(assets = []) {
 </html>`;
 }
 
-function renderArticleSpaHtml(indexHtml, article) {
-    const englishSite = /<html\s+lang="en"/i.test(indexHtml);
-    const siteName = englishSite ? 'Tsukuyomi Space' : SITE_NAME;
-    const search = articleSearch(article);
-    const title = escapeHtml(`${englishSite ? article.title : search.title} | ${siteName}`);
-    const description = escapeHtml(search.description);
-    const url = escapeHtml(articleUrl(article));
-    const image = escapeHtml(absoluteUrl(article.cover_image || DEFAULT_IMAGE));
-    const metadata = articleSchema(article, search.description);
-    metadata.inLanguage = englishSite ? 'en' : 'zh-CN';
-    metadata.publisher.name = siteName;
-    const schema = safeJsonForHtml(metadata);
-    return String(indexHtml)
-        .replace(/<meta\s+name="robots"[^>]*>/i, () => `<meta name="robots" content="${search.noindex ? 'noindex' : 'index'},follow">`)
-        .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${title}</title>`)
-        .replace(/<meta\s+name="description"[^>]*>/i, () => `<meta name="description" content="${description}">`)
-        .replace(/<link\s+rel="canonical"[^>]*>/i, () => `<link rel="canonical" href="${url}">`)
-        .replace(/<meta\s+property="og:type"[^>]*>/i, '<meta property="og:type" content="article">')
-        .replace(/<meta\s+property="og:title"[^>]*>/i, () => `<meta property="og:title" content="${title}">`)
-        .replace(/<meta\s+property="og:description"[^>]*>/i, () => `<meta property="og:description" content="${description}">`)
-        .replace(/<meta\s+property="og:url"[^>]*>/i, () => `<meta property="og:url" content="${url}">`)
-        .replace(/<meta\s+property="og:image"[^>]*>/i, () => `<meta property="og:image" content="${image}">`)
-        .replace(/<meta\s+name="twitter:title"[^>]*>/i, () => `<meta name="twitter:title" content="${title}">`)
-        .replace(/<meta\s+name="twitter:description"[^>]*>/i, () => `<meta name="twitter:description" content="${description}">`)
-        .replace(/<meta\s+name="twitter:image"[^>]*>/i, () => `<meta name="twitter:image" content="${image}">`)
-        .replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/i, () => `<script type="application/ld+json">${schema}</script>`);
-}
-
 // Missing links must work before Vue loads, even without the frontend bundle.
 // All page text and destinations are static. Never echo an invalid URL or share key.
 function renderNotFoundHtml(kind = 'article') {
@@ -540,7 +499,6 @@ module.exports = {
     articlePath,
     articleUrl,
     renderArticleHtml,
-    renderArticleSpaHtml,
     renderGalleryHtml,
     renderStageHtml,
     renderTopicLandingHtml,

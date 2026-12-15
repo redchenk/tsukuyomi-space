@@ -14,6 +14,7 @@ const {
 } = require('../middleware/auth');
 const assetRepository = require('../repositories/asset-repository');
 const articleMedia = require('../services/article-media');
+const { previewWidth, localPreview } = require('../services/image-previews');
 const objectStorage = require('../services/object-storage');
 const responseCache = require('../services/response-cache');
 const userGrowth = require('../services/user-growth');
@@ -145,12 +146,23 @@ function normalizeAsset(row, { signUrl = false } = {}) {
                 preferPublicBase: true
             }) || asset.access_url
             : asset.access_url;
+        if (process.env.OSS_IMAGE_RESIZE === 'true' && hasOriginImageFallback(asset)) {
+            asset.thumbnail_url = objectStorage.aliyunV1SignatureUrl(asset.storage_key, {
+                preferPublicBase: true, thumbnailWidth: 640
+            }) || asset.preview_url;
+        }
         if (hasOriginImageFallback(asset)) asset.fallback_url = `/api/assets/gallery-fallback/${encodeURIComponent(asset.id)}`;
     } else {
         asset.markdown_url = durableAssetUrl(asset.id);
         asset.access_url = signUrl ? signedAssetUrl(asset.id) : durableAssetUrl(asset.id);
         asset.display_url = asset.access_url;
         asset.preview_url = asset.access_url;
+        // Public gallery thumbnails can be reused across sessions. The proxy
+        // still checks current visibility, and private signed URLs stay intact.
+        if (asset.metadata.visibility === 'public' && asset.metadata.collection === 'gallery' &&
+            isBrowserPreviewMedia(asset) && cleanMime(asset.mime_type).startsWith('image/')) {
+            asset.thumbnail_url = durableAssetUrl(asset.id) + '?thumb=640';
+        }
     }
     return asset;
 }
@@ -159,18 +171,30 @@ function isAdminUser(user) {
     return user?.role === 'admin' || user?.role === 'super_admin' || user?.scope === 'admin';
 }
 
+// An owned attachment may only be readable through a signed URL, the
+// current account, or an active reference (e.g. a revocable room share).
+// Old uploads did not set visibility. Never turn those checks into a cached
+// public response or a long-lived URL that bypasses a subsequent revocation.
+function hasPublicVisibility(asset) {
+    const visibility = asset.metadata?.visibility;
+    return visibility === 'public' || (!asset.owner_id && visibility !== 'private');
+}
+
+function assetCacheControl(asset, maxAge = 300) {
+    return hasPublicVisibility(asset) ? `public, max-age=${maxAge}` : 'private, no-store';
+}
+
 function canAccessAsset(req, asset) {
-    const metadata = asset?.metadata || {};
-    const isOwner = Boolean(asset?.owner_id && asset.owner_id === req.user?.id);
-    const publicAsset = !asset?.owner_id || metadata.visibility === 'public';
+    const isOwner = Boolean(asset.owner_id && asset.owner_id === req.user?.id);
     return hasValidAssetSignature(asset.id, req.query)
         || isAdminUser(req.user)
         || isOwner
-        || publicAsset
+        || hasPublicVisibility(asset)
         || assetRepository.isAssetPubliclyReferenced(asset.id);
 }
 
 function rejectAssetAccess(req, res) {
+    res.set('Cache-Control', 'private, no-store');
     return fail(res, req.user ? 403 : 401, '无权访问附件');
 }
 
@@ -307,50 +331,76 @@ function isBrowserPreviewMedia(asset) {
     return BROWSER_PREVIEW_MIME_TYPES.has(cleanMime(asset?.mime_type));
 }
 
-function streamLocalAsset(req, res, asset, metadata = {}) {
+// Only one byte range is supported. An unsupported unit or multipart header
+// falls back to the complete file. A valid but unsatisfiable range gets 416.
+function singleByteRange(header, size) {
+    const match = /^bytes=(\d*)-(\d*)$/i.exec(header || '');
+    if (!match || (!match[1] && !match[2])) return null;
+    const start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+    const end = match[1] && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+    return { start, end };
+}
+
+async function streamLocalAsset(req, res, asset, metadata = {}) {
     const target = resolveLocalUpload(asset.storage_key);
-    if (!target || !fs.existsSync(target)) return fail(res, 404, 'Attachment not found');
-    const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0);
-    let fd;
+    if (!target) return fail(res, 404, 'Attachment not found');
+    let file;
     try {
-        fd = fs.openSync(target, flags);
-    } catch (_) {
+        file = await fs.promises.open(target, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+    } catch {
         return fail(res, 404, 'Attachment not found');
     }
-    const stat = fs.fstatSync(fd);
-    if (!stat.isFile()) {
-        fs.closeSync(fd);
-        return fail(res, 404, 'Attachment not found');
-    }
-    const range = String(req.headers.range || '');
-    setAttachmentHeaders(res, asset, metadata, { inline: isBrowserPreviewMedia(asset) });
-    res.setHeader('Accept-Ranges', 'bytes');
-    res.setHeader('Cache-Control', metadata.visibility === 'private' ? 'private, no-store' : 'public, max-age=300');
-
-    const match = range.match(/^bytes=(\d*)-(\d*)$/i);
-    if (match) {
-        const start = match[1] === '' ? 0 : Number(match[1]);
-        const end = match[2] === '' ? stat.size - 1 : Math.min(Number(match[2]), stat.size - 1);
-        if (Number.isFinite(start) && Number.isFinite(end) && start <= end && start < stat.size) {
-            res.status(206);
-            res.setHeader('Content-Range', `bytes ${start}-${end}/${stat.size}`);
-            res.setHeader('Content-Length', end - start + 1);
-            return fs.createReadStream(target, { fd, autoClose: true, start, end }).pipe(res);
+    try {
+        const stat = await file.stat();
+        if (!stat.isFile()) return fail(res, 404, 'Attachment not found');
+        if (res.destroyed) return;
+        const width = previewWidth(req, asset);
+        const preview = width ? await localPreview(file.fd, stat, width) : null;
+        if (res.destroyed) return;
+        res.setHeader('Cache-Control', assetCacheControl(asset));
+        if (preview) {
+            return res.set({
+                'Content-Type': 'image/webp',
+                'X-Content-Type-Options': 'nosniff'
+            }).send(preview);
         }
-    }
 
-    res.setHeader('Content-Length', stat.size);
-    return fs.createReadStream(target, { fd, autoClose: true }).pipe(res);
+        res.setHeader('Accept-Ranges', 'bytes');
+        const range = singleByteRange(req.headers.range, stat.size);
+        if (range && range.start > range.end) {
+            return res.status(416).set('Content-Range', 'bytes */' + stat.size).end();
+        }
+        setAttachmentHeaders(res, asset, metadata, { inline: isBrowserPreviewMedia(asset) });
+        if (range) {
+            res.status(206).set('Content-Range', 'bytes ' + range.start + '-' + range.end + '/' + stat.size);
+        }
+        res.setHeader('Content-Length', range ? range.end - range.start + 1 : stat.size);
+        if (req.method === 'HEAD' || !stat.size) return res.end();
+        // pipeline tears down the source on disconnect. The same descriptor
+        // opened above is used for the thumbnail, fallback and range read.
+        await pipeline(file.createReadStream(range || {}), res);
+    } catch (error) {
+        if (res.headersSent || res.destroyed) return;
+        console.error('Read local attachment failed:', error.code || error.name);
+        for (const name of ['Content-Type', 'Content-Length', 'Content-Range', 'Content-Disposition']) {
+            res.removeHeader(name);
+        }
+        res.set('Cache-Control', 'private, no-store');
+        return fail(res, 500, '附件读取失败');
+    } finally {
+        await file.close();
+    }
 }
 
 async function streamOssAsset(req, res, asset, metadata, originFallback = false) {
-    if (isBrowserPreviewMedia(asset) && !originFallback) {
+    if (hasPublicVisibility(asset) && isBrowserPreviewMedia(asset) && !originFallback) {
         const redirectUrl = objectStorage.aliyunV1SignatureUrl(asset.storage_key, {
             expiresSeconds: 6 * 60 * 60,
-            preferPublicBase: true
+            preferPublicBase: true,
+            thumbnailWidth: process.env.OSS_IMAGE_RESIZE === 'true' ? previewWidth(req, asset) : 0
         });
         if (redirectUrl) {
-            res.setHeader('Cache-Control', metadata.visibility === 'private' ? 'private, no-store' : 'public, max-age=60');
+            res.setHeader('Cache-Control', assetCacheControl(asset, 60));
             return res.redirect(302, redirectUrl);
         }
     }
@@ -363,7 +413,7 @@ async function streamOssAsset(req, res, asset, metadata, originFallback = false)
     if (object.contentRange) res.setHeader('Content-Range', object.contentRange);
     if (object.etag) res.setHeader('ETag', object.etag);
     if (object.lastModified) res.setHeader('Last-Modified', object.lastModified);
-    res.setHeader('Cache-Control', metadata.visibility === 'private' ? 'private, no-store' : 'public, max-age=300');
+    res.setHeader('Cache-Control', assetCacheControl(asset));
     res.status(object.status === 206 ? 206 : 200);
     if (!object.body) return res.send(object.buffer);
     const source = Readable.fromWeb(object.body);
@@ -671,15 +721,16 @@ router.post('/oss-scan', authenticateAdminToken, requireAdmin, requireSuperAdmin
     }
 });
 
-router.get('/local/*', optionalAuth, (req, res) => {
+router.get('/local/*', optionalAuth, async (req, res) => {
     try {
         const relativeKey = String(req.params[0] || '').replace(/\\/g, '/').replace(/^\/+/, '');
         if (!relativeKey || relativeKey.includes('\0')) return fail(res, 404, '附件不存在');
         const asset = assetRepository.findAssetByStorageKey(`assets/uploads/${relativeKey}`);
         if (!asset || asset.metadata?.storage === 'oss') return fail(res, 404, '附件不存在');
         if (!canAccessAsset(req, asset)) return rejectAssetAccess(req, res);
-        return streamLocalAsset(req, res, asset, asset.metadata || {});
+        return await streamLocalAsset(req, res, asset, asset.metadata || {});
     } catch (error) {
+        if (res.headersSent || res.destroyed) return;
         console.error('Read local asset failed:', error);
         return fail(res, 500, '附件读取失败');
     }
@@ -693,7 +744,7 @@ router.get(['/proxy/:id', '/gallery-fallback/:id'], optionalAuth, async (req, re
         if (!canAccessAsset(req, asset)) return rejectAssetAccess(req, res);
         const originFallback = req.path.startsWith('/gallery-fallback/');
         if (originFallback && !hasOriginImageFallback(asset)) return fail(res, 404, 'Attachment not found');
-        if (metadata.storage !== 'oss') return streamLocalAsset(req, res, asset, metadata);
+        if (metadata.storage !== 'oss') return await streamLocalAsset(req, res, asset, metadata);
         return await streamOssAsset(req, res, asset, metadata, originFallback);
     } catch (error) {
         if (res.headersSent || res.destroyed) return;

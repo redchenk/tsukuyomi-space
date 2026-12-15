@@ -16,7 +16,7 @@ function fixture({ english = true, saved, storageFails = false } = {}) {
   const storage = new Map(saved === undefined ? [] : [['tsukuyomi_content_translation', saved]]);
   const listeners = new Map();
   const requests = [];
-  const context = vm.createContext({ ...vue, URLSearchParams, URL, Headers, Date,
+  const context = vm.createContext({ ...vue, URLSearchParams, URL, Headers, Date, AbortController, setTimeout, clearTimeout,
     localStorage: {
       getItem: key => { if (storageFails) throw new Error('Storage denied'); return storage.get(key) || null; },
       setItem: (key, value) => { if (storageFails) throw new Error('Storage denied'); storage.set(key, value); },
@@ -31,8 +31,10 @@ function fixture({ english = true, saved, storageFails = false } = {}) {
       return { text: async () => JSON.stringify({ success: true, data: { url } }) };
     }
   });
+  vm.runInContext(source('services/preferences.mjs'), context);
+  vm.runInContext(source('services/pageCache.mjs'), context);
   vm.runInContext(source('services/contentTranslation.js') + '\nthis.preference = { contentTranslationEnabled, contentTranslationMode, setContentTranslationEnabled };', context);
-  vm.runInContext(source('api/client.js') + '\nthis.client = { apiFetch, authFetch, loadPublicSettings };', context);
+  vm.runInContext(source('api/client.js') + '\nthis.client = { apiFetch, authFetch, loadPublicSettings, readPublicJson };', context);
   return { context, requests, storage, listeners, ...context.preference, ...context.client };
 }
 
@@ -157,4 +159,30 @@ test('cached pages defer inactive refreshes and coalesce changes before activati
   scope.stop();
   state.value = true;
   assert.equal(refreshes, 2);
+});
+
+test('the public-read deadline covers the body and leaves no stuck cache entry', async () => {
+  const f = fixture();
+  vm.runInContext(source('services/stageArticles.js') + '\nthis.loadStage = loadStageArticles;', f.context);
+  let timeout;
+  f.context.setTimeout = (fn, ms) => { timeout = fn; assert.equal(ms, 15000); return 3; };
+  let cleared = 0;
+  f.context.clearTimeout = timerId => { assert.equal(timerId, 3); cleared++; };
+  const bodyReady = deferred();
+  const request = f.context.apiFetch;
+  f.context.apiFetch = async (_, { signal }) => ({
+    text: () => new Promise((resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason));
+      bodyReady.resolve();
+    })
+  });
+  const pending = f.context.loadStage();
+  await bodyReady.promise;
+  timeout();
+  await assert.rejects(pending, { name: 'AbortError' });
+  assert.equal(cleared, 1);
+  f.context.apiFetch = request;
+  await f.context.loadStage();
+  assert.equal(f.requests.length, 1);
+  assert.equal(cleared, 2);
 });

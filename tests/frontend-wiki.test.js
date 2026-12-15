@@ -35,7 +35,13 @@ test('Wiki route, navigation and production fallback are wired together', () => 
   assert.match(router, /path: '\/wiki',[\s\S]*name: 'wiki',[\s\S]*component: WikiPage/);
   assert.match(router, /path: '\/wiki\/characters\/:slug',[\s\S]*name: 'wikiCharacter'/);
   assert.match(router, /path: '\/wiki\/terms\/:slug',[\s\S]*name: 'wikiTerm'/);
-  assert.match(shell, /path: '\/stage'[\s\S]*path: '\/wiki'[\s\S]*label: props\.t\.wiki/);
+  const { editorialLinks } = loadBundledModule('src/frontend/services/siteNavigation.js');
+  assert.match(shell, /editorialLinks\(props\.lang, props\.t, props\.routeName\)/);
+  for (const route of ['wiki', 'wikiCharacter', 'wikiTerm']) {
+    const links = editorialLinks('zh', { wiki: '百科', gallery: '图库' }, route);
+    assert.deepEqual(links.map(item => item.path), ['/stage', '/gallery', '/plaza', '/wiki']);
+    assert.deepEqual(links.filter(item => item.active).map(item => item.label), ['百科']);
+  }
   assert.match(messages, /wiki: '百科'[\s\S]*wiki: 'Wiki'/);
   assert.match(staticMiddleware, /\{ path: '\/wiki', priority: '0\.8', changefreq: 'monthly' \}/);
   assert.match(staticMiddleware, /vueRoutes = new Set\(\[[^\]]*'\/wiki'/);

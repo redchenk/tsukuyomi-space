@@ -25,7 +25,7 @@ import UserLevelBadge from '../components/UserLevelBadge.vue';
 import { useUserLevels } from '../composables/useUserLevels';
 import { applyMessageLikeState } from '../services/messageLikes';
 import { applyGrowthResult } from '../services/userGrowth';
-import { renderBilibiliEmbed, renderIframeEmbed, renderMarkdown, renderMediaCard, sanitizeRenderedHtml } from '../utils/markdown';
+import { renderBilibiliEmbed, renderIframeEmbed, renderMarkdown, renderMediaCard, sanitizeRenderedHtml, vMarkdownExtras } from '../utils/markdown';
 import { handleMarkdownClick } from '../utils/markdownActions';
 import { applySeo, articleSeo } from '../utils/seo';
 import { formatDateMinute, formatDateTime } from '../utils/time';
@@ -667,7 +667,7 @@ watch(() => route.hash, revealCommentHash);
               </nav>
             </details>
           </aside>
-          <section ref="articleContentRef" class="article-content" @click="handleMarkdownClick" v-html="renderedContent"></section>
+          <section ref="articleContentRef" class="article-content" @click="handleMarkdownClick" v-html="renderedContent" v-markdown-extras="renderedContent"></section>
         </div>
 
         <section id="article-comments" tabindex="-1" class="comments-section" :aria-busy="commentsLoading">

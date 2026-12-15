@@ -13,7 +13,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { apiUrl, authFetch, authHeaders, githubOAuthStartUrl, googleOAuthStartUrl, loadCurrentSession, logoutSession, noStoreUrl, parseResponse, updateStoredUser } from '../api/client';
 import PixelCanvasCells from '../components/PixelCanvasCells.vue';
 import TsIcon from '../components/TsIcon.vue';
-import googleIconUrl from '../assets/icons/google-login.png';
+import googleIconUrl from '../assets/icons/google-login.png?provider-icon';
 import { useGoogleOAuthEnabled } from '../services/googleOAuth';
 const googleOAuthEnabled = useGoogleOAuthEnabled();
 import UserLevelBadge from '../components/UserLevelBadge.vue';
@@ -114,7 +114,6 @@ const ucRoleText = computed(() => {
 });
 const ucEmailText = computed(() => ucUser.value?.email || (props.lang === 'en' ? 'No email linked' : (props.lang === 'zh' ? '未绑定邮箱' : 'メール未連携')));
 const ucArticlesCount = computed(() => uc.articles.length.toLocaleString(locale.value));
-const ucPixelArtworkCount = computed(() => uc.pixelArtworks.length.toLocaleString(locale.value));
 const ucTotalViews = computed(() => {
   const total = uc.articles.reduce((sum, article) => sum + Number(article.view_count || 0), 0);
   return total.toLocaleString(locale.value);

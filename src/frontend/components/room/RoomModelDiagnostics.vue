@@ -11,13 +11,17 @@ const prompt = ref('请用一句话回复连接测试。');
 const image = ref(null);
 const imageError = ref('');
 const report = ref(null);
+const declarationKey = computed(() => JSON.stringify(props.declaration));
+const testedDeclaration = ref();
 const running = ref(false);
 let controller = null, imageRevision = 0, disposed = false;
 const labels = { running: '测试中', success: '测试完成', warning: '部分能力未验证', error: '测试失败', cancelled: '已取消' };
 const usage = computed(() => Object.entries(report.value?.usage || {}).map(([key, value]) => `${key}: ${value}`).join(' · ') || '供应商未提供');
 function cancel() { controller?.abort(Object.assign(new Error('测试已取消'), { code: 'CANCELLED' })); }
 function invalidate() { cancel(); controller = null; running.value = false; report.value = null; }
-watch(() => JSON.stringify([props.settings, props.declaration, mode.value]), invalidate);
+// Editing the request cancels it. A background catalogue refresh does not
+// change the request that was sent. Keep its result and flag the new metadata.
+watch(() => JSON.stringify([props.settings, mode.value]), invalidate);
 watch(prompt, invalidate);
 async function selectImage(event) {
   const revision = ++imageRevision;
@@ -30,7 +34,7 @@ async function selectImage(event) {
 // Opening settings does not require the conversation engine. Re-check
 // cancellation after the module arrives, before sending a diagnostic.
 async function requestDiagnosticReply(options) {
-  const { requestRoomReply } = await import('../../composables/room/useRoomChat');
+  const { requestRoomReply } = await import('../../services/room/roomChatTransport.mjs');
   options.signal?.throwIfAborted?.();
   return requestRoomReply(options);
 }
@@ -38,6 +42,7 @@ async function run() {
   if (running.value) return;
   const current = new AbortController(); controller = current;
   running.value = true; report.value = null;
+  testedDeclaration.value = declarationKey.value;
   const timer = setTimeout(() => current.abort(Object.assign(new Error('模型测试超时'), { code: 'TIMEOUT' })), 45000);
   try {
     const settings = JSON.parse(JSON.stringify(props.settings));
@@ -79,6 +84,7 @@ onBeforeUnmount(() => { disposed = true; imageRevision++; cancel(); });
       <div class="runtime-workbench-actions"><TsButton variant="secondary" type="button" class="ghost-btn" :disabled="running" @click="run">{{ running ? '测试中…' : '开始模型测试' }}</TsButton><TsButton variant="secondary" v-if="running" type="button" class="ghost-btn" @click="cancel">取消测试</TsButton></div>
       <section v-if="report" class="diagnostic-result" aria-label="模型诊断结果" aria-live="polite">
         <strong>{{ $ui(labels[report.status]) }}</strong>
+        <p v-if="testedDeclaration !== declarationKey" class="field-hint">模型能力已更新。重新测试可使用最新配置。</p>
         <p v-if="report.error" class="field-hint error">{{ $ui(report.error.message) }}</p>
         <dl class="diagnostic-metrics"><div><dt>协议 / 请求</dt><dd>{{ report.protocol || '—' }} / {{ report.transport === 'proxy' ? '受限代理' : '浏览器直连' }}</dd></div><div><dt>HTTP</dt><dd>{{ report.httpStatus ?? '—' }}</dd></div><div><dt>首段文字</dt><dd>{{ report.firstTokenMs === null || report.firstTokenMs === undefined ? '—' : `${report.firstTokenMs} ms` }}</dd></div><div><dt>总耗时</dt><dd>{{ report.durationMs ?? 0 }} ms</dd></div><div><dt>流事件</dt><dd>{{ report.eventCount ?? 0 }}</dd></div><div><dt>响应格式</dt><dd>{{ report.contentType || '—' }}</dd></div></dl>
         <p class="field-hint">用量：{{ $ui(usage) }}</p>

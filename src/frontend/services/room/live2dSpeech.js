@@ -1,43 +1,7 @@
-import { normalizeLocalGptSovitsUrl, requestLocalGptSovitsControl } from './gptSovitsControl.mjs';
+import { buildGptSovitsAudioUrl, ensureGptSovitsWeights } from './gptSovitsControl.mjs';
 import { apiFetch } from '../../api/client';
 import { readJson } from './roomStorage';
 import { requestTtsAudioBlob, ttsUsesProxy } from './ttsTransport';
-import { ONECLICK_TTS_DEFAULTS, buildGptSovitsControlRequest } from './oneclickTts.mjs';
-
-const DEFAULT_GPT_SOVITS_GPT_WEIGHT = ONECLICK_TTS_DEFAULTS.gptWeightPath;
-const DEFAULT_GPT_SOVITS_SOVITS_WEIGHT = ONECLICK_TTS_DEFAULTS.sovitsWeightPath;
-
-function defaultTtsUrl(provider) {
-  return provider === 'gpt-sovits' ? 'http://localhost:9880/tts' : '';
-}
-
-function normalizeGptSovitsLang(value, fallback = 'zh') {
-  const raw = String(value || '').trim().toLowerCase().replace(/_/g, '-');
-  const aliases = {
-    cn: 'zh',
-    'zh-cn': 'zh',
-    chinese: 'zh',
-    mandarin: 'zh',
-    jp: 'ja',
-    jpn: 'ja',
-    japanese: 'ja',
-    english: 'en',
-    korean: 'ko',
-    auto: 'auto'
-  };
-  const normalized = aliases[raw] || raw || fallback;
-  return ['zh', 'ja', 'en', 'ko', 'yue', 'auto', 'all-zh', 'all-ja', 'all-yue', 'auto-yue'].includes(normalized)
-    ? normalized.replace(/-/g, '_')
-    : fallback;
-}
-
-function detectTextLang(text) {
-  const value = String(text || '');
-  if (/[\u3040-\u30ff]/u.test(value)) return 'ja';
-  if (/[\uac00-\ud7af]/u.test(value)) return 'ko';
-  if (/[\u4e00-\u9fff]/u.test(value)) return 'zh';
-  return 'en';
-}
 
 function compactSpeechText(text) {
   return String(text || '')
@@ -60,39 +24,6 @@ function estimateSpeechDurationMs(text) {
 
 function pickSplitMethod(text) {
   return compactSpeechText(text).length <= 4 ? 'cut0' : 'cut5';
-}
-
-function buildGptSovitsControlUrl(settings, pathname, params) {
-  return buildGptSovitsControlRequest(
-    normalizeLocalGptSovitsUrl(settings.apiUrl || defaultTtsUrl(settings.provider)), pathname, params
-  );
-}
-
-async function ensureGptSovitsWeights(settings) {
-  await requestLocalGptSovitsControl(buildGptSovitsControlUrl(settings, '/set_gpt_weights', {
-    weights_path: settings.gptWeightPath || DEFAULT_GPT_SOVITS_GPT_WEIGHT
-  }));
-  await requestLocalGptSovitsControl(buildGptSovitsControlUrl(settings, '/set_sovits_weights', {
-    weights_path: settings.sovitsWeightPath || DEFAULT_GPT_SOVITS_SOVITS_WEIGHT
-  }));
-}
-
-function buildGptSovitsAudioUrl(text, settings) {
-  const url = normalizeLocalGptSovitsUrl(settings.apiUrl || defaultTtsUrl(settings.provider));
-  const speechText = String(text || '').trim() || 'OK.';
-  const configuredLang = normalizeGptSovitsLang(settings.textLang || settings.model, 'auto');
-  url.searchParams.set('text', speechText);
-  url.searchParams.set('text_lang', configuredLang === 'auto' ? detectTextLang(speechText) : configuredLang);
-  url.searchParams.set('ref_audio_path', settings.refAudioPath || settings.voice || '');
-  url.searchParams.set('prompt_text', settings.promptText || '');
-  url.searchParams.set('prompt_lang', normalizeGptSovitsLang(settings.promptLang, 'ja'));
-  url.searchParams.set('text_split_method', pickSplitMethod(speechText));
-  url.searchParams.set('batch_size', '1');
-  url.searchParams.set('media_type', 'wav');
-  url.searchParams.set('streaming_mode', 'false');
-  url.searchParams.set('parallel_infer', 'true');
-  url.searchParams.set('_', String(Date.now()));
-  return url.toString();
 }
 
 function dispatchMouth(value) {
@@ -234,7 +165,10 @@ export function createLive2DSpeechPlayer({ onState } = {}) {
     const directLocalGptSovits = settings.provider === 'gpt-sovits' && !ttsUsesProxy(settings);
     if (directLocalGptSovits) {
       await ensureGptSovitsWeights(settings);
-      const audio = new Audio(buildGptSovitsAudioUrl(text, settings));
+      const line = String(text || '').trim() || 'OK.';
+      const audio = new Audio(buildGptSovitsAudioUrl(line, settings, {
+        splitMethod: pickSplitMethod(line), refresh: true
+      }));
       audio.dataset.mouthMode = 'synthetic';
       return audio;
     }

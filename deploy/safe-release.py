@@ -16,6 +16,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 
@@ -35,7 +36,7 @@ RETIRED_ROOM_ARTWORK = {
     'assets/images/room-bg.png': '60ec45e2a4c5298d97ab8dbba3e8f1c6986aee06feaaeda6a28817539a90fb37',
     'assets/images/room-night-apartment-38e66dfa.webp': 'c49fddc6a4fc59760fc8bdf36632f858b20ecbacdd2098f4be80072966721922',
 }
-CODE_FILES = ('package.json', 'package-lock.json', 'Dockerfile', '.dockerignore', '.gitignore',
+CODE_FILES = ('.node-version', 'package.json', 'package-lock.json', 'Dockerfile', '.dockerignore', '.gitignore',
               '.gitattributes', '.env.example', '.env.docker.example', '.env.overseas',
               # Versioned staging definitions only; real .env and local overrides
               # remain unmanaged. A code-only release never starts this stack.
@@ -94,7 +95,8 @@ def dependency_install_needed(root, before, after, paths):
             or any(old.get('scripts', {}).get(key) != new.get('scripts', {}).get(key) for key in INSTALL_SCRIPTS))
 
 
-def check_git(root, before, after, environment_release=False, brand_release=False, retire_room_artwork=False):
+def check_git(root, before, after, environment_release=False, brand_release=False, retire_room_artwork=False,
+              runtime_release=False):
     git(root, 'merge-base', '--is-ancestor', before, after)
     paths = changed_paths(root, before, after)
     retired = set(paths) & RETIRED_ROOM_ARTWORK.keys() if retire_room_artwork else set()
@@ -113,10 +115,14 @@ def check_git(root, before, after, environment_release=False, brand_release=Fals
     # automatic code rollback against an unknown database schema.
     migrations = [p for p in paths if p.startswith('backend/db/migrations/')]
     require(not migrations, 'Database migration changes require a separate migration release: ' + ', '.join(migrations))
-    require(not any(p in ('backend/package.json', 'backend/package-lock.json') for p in paths)
-            and (environment_release or not dependency_install_needed(root, before, after, paths)),
-            'Dependency changes require a separate environment release with a dependency rollback plan')
-    if 'package.json' in paths:
+    if runtime_release:
+        require(environment_release, 'A runtime requires an explicit environment release')
+        check_runtime_plan(Path(root), after)
+    else:
+        require(not any(p in ('.node-version', 'backend/package.json', 'backend/package-lock.json') for p in paths)
+                and (environment_release or not dependency_install_needed(root, before, after, paths)),
+                'Dependency changes require a separate environment release with a dependency rollback plan')
+    if 'package.json' in paths and not runtime_release:
         old_package = json.loads(git(root, 'show', before + ':package.json'))
         new_package = json.loads(git(root, 'show', after + ':package.json'))
         require(old_package.get('engines') == new_package.get('engines'),
@@ -133,6 +139,100 @@ def check_git(root, before, after, environment_release=False, brand_release=Fals
     return paths
 
 
+RUNTIME_INPUTS = ('.node-version', 'package.json', 'package-lock.json', 'backend/package.json')
+RUNTIME_BIN = Path('node_modules/.tsukuyomi-runtime/bin')
+
+
+def check_runtime_plan(root, target):
+    """Only the reviewed package set can opt into a full runtime replacement."""
+    expected = ''.join(hashlib.sha256(git(root, 'show', target + ':' + name)).hexdigest()
+                       + '  ' + name + '\n' for name in RUNTIME_INPUTS)
+    require(git(root, 'show', target + ':deploy/runtime-release.sha256') == expected.encode(),
+            'Runtime plan does not match the requested release')
+    backend = json.loads(git(root, 'show', target + ':backend/package.json'))
+    require(backend.get('private') is True and not set(backend).intersection(DEPENDENCY_FIELDS)
+            and not set(backend.get('scripts', {})).intersection(INSTALL_SCRIPTS)
+            and not git(root, 'ls-tree', target, '--', 'backend/package-lock.json'),
+            'The backend must be a commands-only package using the root lock')
+    require(not (root / 'backend/node_modules').is_symlink(),
+            'Cannot replace symlinked backend dependencies')
+
+
+def extract_runtime(archive, digest, stage):
+    # Check the hash from the build job against the same file descriptor used
+    # for extraction. Reject devices, traversal and links outside the stage.
+    require(archive.is_file() and not archive.is_symlink(), 'Missing or symlinked runtime archive')
+    require(hasattr(tarfile, 'data_filter'), 'Python tarfile data filter required')
+    with archive.open('rb') as stream:
+        checksum = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            checksum.update(chunk)
+        require(checksum.hexdigest() == digest, 'Runtime archive digest mismatch')
+        stream.seek(0)
+        with tarfile.open(fileobj=stream, mode='r:gz') as package:
+            for entry in package:
+                path = Path(entry.name)
+                require(not path.is_absolute() and '..' not in path.parts and
+                        (entry.name in ('package.json', 'package-lock.json') or
+                         path.parts[:1] == ('node_modules',)), 'Unexpected runtime entry: ' + entry.name)
+                package.extract(entry, stage, filter='data')
+
+
+def validate_runtime(root, target, stage):
+    for name in ('package.json', 'package-lock.json'):
+        require((stage / name).read_bytes() == git(root, 'show', target + ':' + name),
+                'Runtime package does not match release: ' + name)
+    binary = stage / RUNTIME_BIN / 'node'
+    version = git(root, 'show', target + ':.node-version').strip()
+    require(run([str(binary), '-v'], cwd=stage).strip() == b'v' + version,
+            'Runtime Node version does not match release')
+    env = dict(os.environ, PATH=str(binary.parent) + os.pathsep + os.environ['PATH'],
+               MEM0_TELEMETRY='false', DOTENV_CONFIG_QUIET='true')
+    subprocess.check_call([str(binary.parent / 'npm'), 'ls', '--omit=dev', '--depth=0'],
+                          cwd=stage, env=env, stdout=subprocess.DEVNULL)
+    subprocess.check_call([str(binary), '-e', """
+        require('pg-native'); require('sharp'); require('mem0ai/oss');
+        const db = new (require('better-sqlite3'))(':memory:');
+        db.prepare('select 1').get(); db.close();
+    """], cwd=stage, env=env)
+
+
+def active_interpreter(root):
+    pid = run(['pm2', 'pid', 'tsukuyomi-api'], cwd=root).decode().strip()
+    require(pid.isdigit() and int(pid) > 1, 'Expected one running API process')
+    binary = Path('/proc', pid, 'exe').resolve(strict=True)
+    require(binary.is_file() and os.access(binary, os.X_OK), 'Cannot determine previous Node interpreter')
+    return str(binary)
+
+
+def stage_dependencies(root):
+    dependency_root = root / '.release-dependencies'
+    require(not dependency_root.is_symlink(), 'Dependency staging cannot be a symlink')
+    dependency_root.mkdir(exist_ok=True, mode=0o700)
+    os.chmod(dependency_root, 0o700)
+    require((root / 'node_modules').is_dir() and not (root / 'node_modules').is_symlink(),
+            'Environment release requires a regular existing node_modules tree')
+    return Path(tempfile.mkdtemp(prefix='environment-', dir=dependency_root))
+
+
+def prepare_runtime(state, archive, digest):
+    root = Path(state['root'])
+    prior = active_interpreter(root)
+    stage = stage_dependencies(root)
+    try:
+        extract_runtime(archive, digest, stage)
+        validate_runtime(root, state['target'], stage)
+        state['dependencies'] = dict(stage=str(stage), previous=str(stage / 'previous-node_modules'),
+                                     lock_hash=sha(stage / 'package-lock.json'), prior_node=prior)
+        nested = root / 'backend/node_modules'
+        if nested.exists():
+            require(nested.is_dir() and not nested.is_symlink(), 'Unexpected nested dependencies')
+            state['dependencies']['nested'] = str(stage / 'previous-backend-node_modules')
+    except Exception:
+        shutil.rmtree(stage)
+        raise
+
+
 def prepare_dependencies(state):
     """Install a locked dependency tree without touching the running application.
 
@@ -140,12 +240,7 @@ def prepare_dependencies(state):
     rollback moves it back verbatim. No npm command runs in the live checkout.
     """
     root = Path(state['root'])
-    dependency_root = root / '.release-dependencies'
-    require(not dependency_root.is_symlink(), 'Dependency staging cannot be a symlink')
-    dependency_root.mkdir(exist_ok=True)
-    stage = Path(tempfile.mkdtemp(prefix='environment-', dir=dependency_root))
-    require((root / 'node_modules').is_dir() and not (root / 'node_modules').is_symlink(),
-            'Environment release requires a regular existing node_modules tree')
+    stage = stage_dependencies(root)
     for name in ('package.json', 'package-lock.json'):
         (stage / name).write_bytes(git(root, 'show', state['target'] + ':' + name))
     subprocess.check_call(['npm', 'ci', '--omit=dev', '--no-audit', '--no-fund'], cwd=stage,
@@ -166,15 +261,23 @@ def activate_dependencies(state):
     require(not Path(dependency['previous']).exists(), 'Dependency backup already exists')
     # Persist the plan before either rename so rollback also handles a process
     # interruption between the two operations. Both paths are on one filesystem.
+    if dependency.get('nested'):
+        require(not Path(dependency['nested']).exists(), 'Nested dependency backup already exists')
+        os.replace(root / 'backend/node_modules', dependency['nested'])
     os.replace(root / 'node_modules', dependency['previous'])
     os.replace(stage / 'node_modules', root / 'node_modules')
 
 
 def rollback_dependencies(state):
     dependency = state.get('dependencies')
-    if not dependency or not Path(dependency['previous']).exists():
+    if not dependency:
         return
     root, stage = Path(state['root']), Path(dependency['stage'])
+    if dependency.get('nested') and Path(dependency['nested']).exists():
+        require(not (root / 'backend/node_modules').exists(), 'Nested dependencies changed outside this release')
+        os.replace(dependency['nested'], root / 'backend/node_modules')
+    if not Path(dependency['previous']).exists():
+        return
     if (root / 'node_modules').exists():
         require(not (stage / 'failed-node_modules').exists(), 'Failed dependency tree already exists')
         os.replace(root / 'node_modules', stage / 'failed-node_modules')
@@ -431,6 +534,11 @@ def prepare(args):
                                          getattr(args, 'brand_artifact', None),
                                          getattr(args, 'retire_room_artwork', False))),
             'Frontend-only releases cannot change dependencies or protected resources')
+    archive = getattr(args, 'runtime_archive', None)
+    digest = getattr(args, 'runtime_sha256', None)
+    require(not (archive or digest) or (archive and digest and args.site == 'domestic'
+            and getattr(args, 'environment_release', False) and re.fullmatch('[0-9a-f]{64}', digest)),
+            'A runtime archive and verified digest require a domestic environment release')
     files = frontend_files(args.artifact, frontend)
     state = dict(format='tsukuyomi-release-v1', site=args.site, root=str(root), frontend=str(frontend), frontend_real=str(frontend.resolve()),
                  frontend_only=frontend_only, source_commit=getattr(args, 'commit', None),
@@ -455,7 +563,7 @@ def prepare(args):
         require(target == args.commit, 'Bundle commit does not match requested commit')
         before = git(root, 'rev-parse', 'HEAD').decode().strip()
         environment_release = bool(getattr(args, 'environment_release', False))
-        paths = check_git(root, before, target, environment_release, bool(brand_source), retire_room_artwork)
+        paths = check_git(root, before, target, environment_release, bool(brand_source), retire_room_artwork, bool(archive))
         if brand_source:
             for name, hashes in state['brand']['files'].items():
                 require(hashlib.sha256(git(root, 'show', target + ':' + name)).hexdigest() == hashes['after'],
@@ -498,7 +606,10 @@ def prepare(args):
         index = git(root, 'rev-parse', '--git-path', 'index').decode().strip()
         state['git_index'] = str((root / index).resolve())
         shutil.copy2(state['git_index'], state_dir / 'git-index.before')
-        if state.get('environment_release') and dependency_install_needed(root, state['before'], state['target'], state['paths']):
+        if archive:
+            state['runtime_sha256'] = digest
+            prepare_runtime(state, Path(archive), digest)
+        elif state.get('environment_release') and dependency_install_needed(root, state['before'], state['target'], state['paths']):
             prepare_dependencies(state)
     state['status'] = 'prepared'
     save(state)
@@ -512,7 +623,17 @@ def restart(state):
             # without replacing source, dependencies or environment settings.
             subprocess.check_call(['pm2', 'reload', 'tsukuyomi-api'], cwd=state['root'])
             return
-        subprocess.check_call(['pm2', 'startOrReload', 'deploy/ecosystem.config.cjs', '--update-env'], cwd=state['root'])
+        config = 'deploy/ecosystem.config.cjs'
+        prior = state.get('dependencies', {}).get('prior_node')
+        if prior:
+            # PM2 retains a previously configured interpreter when the old
+            # ecosystem file omits it. Override it only in the rollback copy.
+            original = str(Path(state['root']) / config)
+            config = Path(state['state_dir']) / 'rollback.config.cjs'
+            config.write_text('const config = require(' + json.dumps(original) + ');\n'
+                              'config.apps.find(a => a.name === "tsukuyomi-api").interpreter = '
+                              + json.dumps(prior) + ';\nmodule.exports = config;\n')
+        subprocess.check_call(['pm2', 'startOrReload', str(config), '--update-env'], cwd=state['root'])
         subprocess.check_call(['pm2', 'save'], cwd=state['root'])
 
 
@@ -528,7 +649,10 @@ def activate(state):
     if publishes_code(state):
         require(git(state['root'], 'rev-parse', 'HEAD').decode().strip() == state['before'], 'Server HEAD changed after preparation')
         check_git(state['root'], state['before'], state['target'], state.get('environment_release', False),
-                  bool(state.get('brand')), bool(state.get('retired_artwork')))
+                  bool(state.get('brand')), bool(state.get('retired_artwork')), bool(state.get('runtime_sha256')))
+        if state.get('runtime_sha256'):
+            require(active_interpreter(Path(state['root'])) == state['dependencies']['prior_node'],
+                    'Running Node interpreter changed after preparation')
         require(hashlib.sha256(git(state['root'], 'diff', '--binary', 'HEAD')).hexdigest() == state['worktree_patch'], 'Server edit changed after preparation')
         require(not git(state['root'], 'diff', '--cached', '--name-only'), 'Server index changed after preparation')
         untracked = {os.fsdecode(p) for p in git(state['root'], 'ls-files', '--others', '--exclude-standard', '-z').split(b'\0') if p}
@@ -618,6 +742,10 @@ def verify(state, attempts=15):
     verify_retired_artwork(state)
     for attempt in range(attempts):
         try:
+            if state.get('runtime_sha256'):
+                root = Path(state['root'])
+                interpreter = state['dependencies']['prior_node'] if state['status'] == 'rolled_back' else str(root / RUNTIME_BIN / 'node')
+                require(active_interpreter(root) == interpreter, 'Unexpected API Node interpreter')
             health = json.loads(fetch(state, '/api/health'))
             require(health.get('status') == 'ok', 'API health response is not ok')
             html = fetch(state, '/?release-check=' + expected[:16])
@@ -725,6 +853,8 @@ def main():
     parser.add_argument('--extra-resource', action='append', default=[])
     parser.add_argument('--frontend-only', action='store_true', help='Publish built frontend files while preserving the existing server checkout and dependencies')
     parser.add_argument('--environment-release', action='store_true', help='Stage locked dependencies with verbatim rollback of the prior tree')
+    parser.add_argument('--runtime-archive', help='Prebuilt, version-pinned Node and native dependencies')
+    parser.add_argument('--runtime-sha256', help='Expected archive digest from the CI build job')
     parser.add_argument('--brand-artifact', help='Explicitly publish only six approved favicon/manifest/icon files, with hash checks and rollback')
     parser.add_argument('--retire-room-artwork', action='store_true', help='Retire only the two hash-pinned obsolete Room illustrations, with backups and rollback')
     args = parser.parse_args()

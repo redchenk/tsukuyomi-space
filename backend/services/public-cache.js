@@ -1,19 +1,21 @@
+const NO_STORE = {
+    'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+    Pragma: 'no-cache',
+    Expires: '0',
+    'Surrogate-Control': 'no-store'
+};
+
+function setNoStore(res, headers = {}) {
+    res.set({ ...NO_STORE, ...headers });
+}
+
 function setPrivateNoStore(res, { vary = 'Origin, Cookie, Authorization, Accept-Encoding' } = {}) {
-    res.set({
-        'Cache-Control': 'private, no-store, no-cache, must-revalidate, proxy-revalidate',
-        Pragma: 'no-cache',
-        Expires: '0',
-        'Surrogate-Control': 'no-store',
-        Vary: vary
-    });
+    setNoStore(res, { 'Cache-Control': 'private, ' + NO_STORE['Cache-Control'], Vary: vary });
 }
 
 function setPublicReadCache(res, { vary = 'Origin, Cookie, Authorization, Accept-Encoding' } = {}) {
-    // Public content APIs are mutable. Shared CDN caching made newly published data stale for days.
+    // Published content can change between requests, even for anonymous users.
     setPrivateNoStore(res, { vary });
 }
 
-module.exports = {
-    setPublicReadCache,
-    setPrivateNoStore
-};
+module.exports = { setNoStore, setPublicReadCache, setPrivateNoStore };

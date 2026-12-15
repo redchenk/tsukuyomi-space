@@ -1,0 +1,158 @@
+const express = require('express');
+const db = require('../db');
+const userGrowth = require('../services/user-growth');
+const articleRepository = require('../repositories/article-repository');
+const notificationRepository = require('../repositories/notification-repository');
+const { queueNotificationEmail } = require('../services/notification-email');
+const socialRepository = require('../repositories/social-repository');
+const responseCache = require('../services/response-cache');
+const { articlePath } = require('../seo/render-article');
+const { authenticateToken } = require('../middleware/auth');
+
+const router = express.Router();
+
+router.get('/bookmarks', authenticateToken, (req, res) => {
+    try {
+        res.json({
+            success: true,
+            data: socialRepository.listBookmarkedArticles(req.user.id, {
+                limit: req.query.limit,
+                offset: req.query.offset
+            })
+        });
+    } catch (error) {
+        console.error('List bookmarks failed:', error);
+        res.status(500).json({ success: false, message: '收藏列表读取失败' });
+    }
+});
+
+router.get('/article-likes/:articleId/status', authenticateToken, (req, res) => {
+    try {
+        const article = articleRepository.findPublishedArticleById(req.params.articleId);
+        if (!article) return res.status(404).json({ success: false, message: '文章不存在或未公开' });
+        res.json({ success: true, data: socialRepository.articleLikeStatus(req.user.id, article.id) });
+    } catch (error) {
+        console.error('Article like status failed:', error);
+        res.status(500).json({ success: false, message: '点赞状态读取失败' });
+    }
+});
+
+for (const method of ['post', 'delete']) {
+    router[method]('/article-likes/:articleId', authenticateToken, (req, res) => {
+        try {
+            const article = articleRepository.findPublishedArticleById(req.params.articleId);
+            if (!article) return res.status(404).json({ success: false, message: '文章不存在或未公开' });
+            const { wasLiked, data, growth } = db.transaction(() => {
+                const wasLiked = socialRepository.articleLikeStatus(req.user.id, article.id).liked;
+                const data = socialRepository.setArticleLike(req.user.id, article.id, method === 'post');
+                const growth = method === 'post' && !wasLiked
+                    ? userGrowth.recordDailyActivity(req.user.id, 'article_like', article.id) : null;
+                return { wasLiked, data, growth };
+            })();
+            responseCache.delPrefix('public:articles:');
+            if (method === 'post' && !wasLiked && article.author_id && article.author_id !== req.user.id) {
+                const title = `${req.user.nickname || req.user.username || '访客'} 点赞了你的文章`;
+                const link = articlePath(article);
+                const notification = notificationRepository.createNotification({
+                    userId: article.author_id,
+                    actorId: req.user.id,
+                    type: 'like',
+                    title,
+                    content: article.title,
+                    link,
+                    relatedArticleId: article.id,
+                    metadata: { actorName: req.user.nickname || req.user.username || '', articleId: article.id }
+                });
+                if (notification) queueNotificationEmail({
+                    userId: article.author_id,
+                    actorId: req.user.id,
+                    type: 'like',
+                    title,
+                    content: article.title,
+                    link,
+                    actorName: req.user.nickname || req.user.username || '访客'
+                });
+            }
+            res.json({ success: true, data, growth, changed: wasLiked !== data.liked });
+        } catch (error) {
+            console.error('Article like failed:', error);
+            res.status(500).json({ success: false, message: '点赞操作失败' });
+        }
+    });
+}
+
+router.get('/bookmarks/:articleId/status', authenticateToken, (req, res) => {
+    try {
+        const article = articleRepository.findPublishedArticleById(req.params.articleId);
+        if (!article) return res.status(404).json({ success: false, message: '文章不存在或未公开' });
+        res.json({
+            success: true,
+            data: {
+                bookmarked: socialRepository.isArticleBookmarked(req.user.id, article.id),
+                count: socialRepository.articleBookmarkCount(article.id)
+            }
+        });
+    } catch (error) {
+        console.error('Bookmark status failed:', error);
+        res.status(500).json({ success: false, message: '收藏状态读取失败' });
+    }
+});
+
+router.post('/bookmarks/:articleId', authenticateToken, (req, res) => {
+    try {
+        const article = articleRepository.findPublishedArticleById(req.params.articleId);
+        if (!article) return res.status(404).json({ success: false, message: '文章不存在或未公开' });
+        const { created, growth } = db.transaction(() => {
+            const created = socialRepository.bookmarkArticle(req.user.id, article.id);
+            const growth = created ? userGrowth.recordDailyActivity(req.user.id, 'article_bookmark', article.id) : null;
+            return { created, growth };
+        })();
+        responseCache.delPrefix('public:articles:');
+        if (created && article.author_id && article.author_id !== req.user.id) {
+            notificationRepository.createNotification({
+                userId: article.author_id,
+                actorId: req.user.id,
+                type: 'bookmark',
+                title: `${req.user.nickname || req.user.username || '访客'} 收藏了你的文章`,
+                content: article.title,
+                link: articlePath(article),
+                relatedArticleId: article.id,
+                metadata: { actorName: req.user.nickname || req.user.username || '', articleId: article.id }
+            });
+        }
+        res.json({
+            success: true,
+            data: {
+                bookmarked: true,
+                count: socialRepository.articleBookmarkCount(article.id)
+            },
+            growth,
+            message: '已收藏'
+        });
+    } catch (error) {
+        console.error('Bookmark article failed:', error);
+        res.status(500).json({ success: false, message: '收藏失败' });
+    }
+});
+
+router.delete('/bookmarks/:articleId', authenticateToken, (req, res) => {
+    try {
+        const article = articleRepository.findPublishedArticleById(req.params.articleId);
+        if (!article) return res.status(404).json({ success: false, message: '文章不存在或未公开' });
+        socialRepository.unbookmarkArticle(req.user.id, article.id);
+        responseCache.delPrefix('public:articles:');
+        res.json({
+            success: true,
+            data: {
+                bookmarked: false,
+                count: socialRepository.articleBookmarkCount(article.id)
+            },
+            message: '已取消收藏'
+        });
+    } catch (error) {
+        console.error('Unbookmark article failed:', error);
+        res.status(500).json({ success: false, message: '取消收藏失败' });
+    }
+});
+
+module.exports = router;

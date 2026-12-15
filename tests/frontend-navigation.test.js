@@ -513,7 +513,9 @@ describe('frontend navigation routes', () => {
         assert.match(arena, /limit=\$\{PIXEL_GALLERY_PAGE_SIZE\}/);
         assert.match(arena, /pixels_base64/);
         assert.match(arena, /await loadFullArtwork\(artwork\)/);
-        assert.match(hub, /\/api\/hub-preview/);
+        const home = source('src/frontend/composables/useHubContent.js');
+        assert.match(home, /\/api\/hub-preview\?view=home/);
+        assert.doesNotMatch(home, /\/api\/pixel-art\/gallery/);
         assert.doesNotMatch(hub, /\/api\/pixel-art\/gallery/);
         assert.doesNotMatch(arena, /\/api\/pixel-art\?sort=.*limit=36/);
     });
@@ -607,9 +609,9 @@ describe('frontend navigation routes', () => {
 
         assert.match(app, /timeZone: 'Asia\/Hong_Kong'/);
         assert.match(app, /authFetch\('\/api\/stats\/view'/);
-        assert.match(app, /localStorage\.setItem\(VIEW_RECORDED_KEY, marker\)/);
+        assert.match(app, /writePreference\(VIEW_RECORDED_KEY, marker\)/);
         assert.match(app, /STATS_UPDATED_EVENT/);
-        assert.doesNotMatch(app, /localStorage\.setItem\(VIEW_RECORDED_KEY, '1'\)/);
+        assert.doesNotMatch(app, /writePreference\(VIEW_RECORDED_KEY, '1'\)/);
         assert.doesNotMatch(app, /apiBeacon\('\/api\/stats\/view'/);
     });
 });
@@ -723,7 +725,7 @@ describe('unified async loading states', () => {
         assert.match(plaza, /LoadingSkeleton v-if="plaza\.loading"[\s\S]*v-else-if="plaza\.loadError"[^>]*role="alert"[\s\S]*v-else-if="!plazaMessages\.length"/);
         assert.match(userCenter, /LoadingSkeleton v-if="uc\.articleLoading && !uc\.articles\.length"[\s\S]*v-else-if="uc\.articleError && !uc\.articles\.length"[^>]*role="alert"/);
         assert.match(userCenter, /v-if="uc\.articleError && uc\.articles\.length"[^>]*role="alert"/);
-        assert.match(hub, /LoadingSkeleton v-if="loading" variant="hub"[\s\S]*v-else-if="error && !content"[^>]*role="alert"/);
+        assert.match(hub, /LoadingSkeleton v-if="storiesLoading" variant="hub"[\s\S]*LoadingSkeleton v-if="messagesLoading" variant="list"[\s\S]*v-else-if="error && !content"[^>]*role="alert"/);
     });
 
     it('loads the notification inbox in bounded server-side pages', () => {

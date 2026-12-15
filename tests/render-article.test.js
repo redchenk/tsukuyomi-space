@@ -119,18 +119,34 @@ describe('renderArticleHtml iframe XSS regression', () => {
 });
 
 describe('interactive article entry metadata', () => {
-    const { renderArticleSpaHtml } = require('../backend/seo/render-article');
+    const { composePage } = require('../backend/seo/compose-page');
+    const { renderRoomShareHtml } = require('../backend/seo/render-room-share');
     const template = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/frontend/index.html'), 'utf8');
     it('keeps the interactive app and publishes article-specific, escaped metadata', () => {
         const title = 'A $& story </script><script>alert(1)</script>';
-        const html = renderArticleSpaHtml(template, { ...articleWith('## Safe content'), title, excerpt: 'A "quoted" description', slug: 'safe-story' });
+        const html = composePage(template, renderArticleHtml({ ...articleWith('## Safe content'), title, excerpt: 'A "quoted" description', slug: 'safe-story' }));
         assert.match(html, /id="app"/);
         assert.match(html, /src="\/main\.js"/);
         assert.match(html, /A \$&amp; story/);
         assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
         assert.match(html, /property="og:type" content="article"/);
         assert.match(html, /rel="canonical" href="https:\/\/yachiyo\.hk\/articles\/test-1\/safe-story"/);
-        const schema = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+        const schema = JSON.parse(html.match(/<script data-seo-json="page" type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
         assert.equal(schema.headline, title);
+    });
+
+    it('preserves literal characters in room share metadata on both full and partial app shells', () => {
+        const title = "A $& story $' $$ ` <$1>";
+        const assistantMessage = "Tonight $$ & $' <a> 一起看月亮。";
+        const share = { shareKey: 'story', title, assistantMessage };
+        for (const indexHtml of [template, '<html><head></head><body>reader</body></html>']) {
+            const html = renderRoomShareHtml({ share, indexHtml, origin: 'https://example.test' });
+            assert.equal(html.match(/<body\b/g).length, 1);
+            assert.equal(html.match(/<title>/g).length, 1);
+            assert.ok(html.includes("A $&amp; story $&#39; $$ ` &lt;$1&gt;"));
+            const json = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1];
+            assert.equal(JSON.parse(json).headline, title);
+            assert.ok(JSON.parse(json).description.includes(assistantMessage));
+        }
     });
 });

@@ -12,6 +12,7 @@ const socialRepository = require('../repositories/social-repository');
 const { reviewMessageContent, readModerationSettings, messageModerationFeedback, messageSubmissionText } = require('../services/message-moderation');
 const { articlePath } = require('../seo/render-article');
 const responseCache = require('../services/response-cache');
+const { clearMessageCaches } = require('../services/content-cache');
 const userGrowth = require('../services/user-growth');
 const { setPublicReadCache } = require('../services/public-cache');
 const { commitMessage, submitReply } = require('../services/message-submission');
@@ -37,13 +38,6 @@ function rejectInvalidContent(res, review) {
 function messageId(value) {
     const id = Number.parseInt(value, 10);
     return Number.isSafeInteger(id) && id > 0 ? id : null;
-}
-
-function clearMessageCaches(articleId = null) {
-    responseCache.delPrefix(articleId ? `public:article-messages:${articleId}` : 'public:plaza-messages');
-    responseCache.delPrefix('public:message-topics');
-    responseCache.delPrefix('public:stats');
-    responseCache.delPrefix('public:site-feed');
 }
 
 function actorName(user) {

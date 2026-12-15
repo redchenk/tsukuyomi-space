@@ -1,0 +1,92 @@
+const fs = require('node:fs');
+const { promisify } = require('node:util');
+const read = promisify(fs.read);
+
+const WIDTHS = new Set(['320', '640', '960']);
+const INPUT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_PIXELS = 16 * 1024 * 1024;
+const CACHE_BYTES = 12 * 1024 * 1024;
+const MAX_JOBS = 16;
+const MAX_RUNNING = 2;
+const cache = new Map();
+const inFlight = new Map();
+const queue = [];
+let bytes = 0;
+let running = 0;
+let sharp;
+
+function previewWidth(req, asset) {
+    const width = req.query.thumb;
+    if (!WIDTHS.has(width) || req.headers.range || asset.metadata?.visibility !== 'public') return 0;
+    if (!INPUT_TYPES.has(String(asset.mime_type || '').toLowerCase())) return 0;
+    return Number(width);
+}
+
+function schedule() {
+    while (running < MAX_RUNNING && queue.length) {
+        const { task, resolve } = queue.shift();
+        running++;
+        task().catch(() => null).then(result => {
+            running--;
+            resolve(result);
+            schedule();
+        });
+    }
+}
+
+// Only consume a previously authorized, O_NOFOLLOW descriptor. Never reopen
+// a user-supplied path, follow an external URL, or decode vector documents.
+async function resize(fd, size, width) {
+    if (sharp === undefined) {
+        try { sharp = require('sharp'); } catch { sharp = null; }
+    }
+    if (!sharp) return null;
+    const input = Buffer.allocUnsafe(size);
+    let offset = 0;
+    while (offset < size) {
+        const { bytesRead } = await read(fd, input, offset, size - offset, offset);
+        if (!bytesRead) return null;
+        offset += bytesRead;
+    }
+    const jpeg = input[0] === 0xff && input[1] === 0xd8 && input[2] === 0xff;
+    const png = input.readUInt32BE(0) === 0x89504e47 && input.readUInt32BE(4) === 0x0d0a1a0a;
+    const webp = input.toString('ascii', 0, 4) === 'RIFF' && input.toString('ascii', 8, 12) === 'WEBP';
+    if (!jpeg && !png && !webp) return null;
+    const pipeline = sharp(input, { limitInputPixels: MAX_PIXELS, failOn: 'error' });
+    const info = await pipeline.metadata();
+    if (info.pages > 1 || !info.width || info.width <= width) return null;
+    const output = await pipeline.rotate().resize({
+        width, height: width * 2, fit: 'inside', withoutEnlargement: true
+    }).webp({ quality: 82, effort: 3 }).timeout({ seconds: 4 }).toBuffer();
+    return output.length < size ? output : null;
+}
+
+function remember(key, result) {
+    for (const [oldKey, old] of cache) {
+        if (cache.size < 128 && bytes + (result?.length || 0) <= CACHE_BYTES) break;
+        bytes -= old?.length || 0;
+        cache.delete(oldKey);
+    }
+    bytes += result?.length || 0;
+    cache.set(key, result);
+    return result;
+}
+
+// The caller owns fd until this resolves. Explicit byte positions leave the
+// descriptor at offset zero for the original-file fallback, even after errors.
+function localPreview(fd, stat, width) {
+    if (!WIDTHS.has(String(width)) || stat.size < 4096 || stat.size > MAX_BYTES) return null;
+    const key = [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs, width].join(':');
+    if (cache.has(key)) return cache.get(key);
+    if (inFlight.has(key)) return inFlight.get(key);
+    if (inFlight.size >= MAX_JOBS) return null;
+    const request = new Promise(resolve => {
+        queue.push({ task: () => resize(fd, stat.size, width), resolve });
+        schedule();
+    }).then(result => remember(key, result)).finally(() => inFlight.delete(key));
+    inFlight.set(key, request);
+    return request;
+}
+
+module.exports = { previewWidth, localPreview };

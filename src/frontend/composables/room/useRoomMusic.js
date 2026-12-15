@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, reactive, ref } from 'vue';
+import { readPreference, writePreference } from '../../services/preferences.mjs';
 import { musicRequest, useMusicLibrary } from './useMusicLibrary';
 import { MUSIC_BASE_PATH, MUSIC_TRACKS } from '../../constants/room/musicTracks';
 import { createPlaybackOrder, playbackMode } from '../../services/musicPlaybackOrder.mjs';
@@ -53,13 +54,13 @@ function parseFlacPicture(buffer) {
 
 export function useRoomMusic() {
   const audio = new Audio();
-  const trackIndex = ref(Math.max(0, Math.min(MUSIC_TRACKS.length - 1, Number.parseInt(localStorage.getItem('roomMusicTrackIndex') || '0', 10) || 0)));
+  const trackIndex = ref(Math.max(0, Math.min(MUSIC_TRACKS.length - 1, Number.parseInt(readPreference('roomMusicTrackIndex') || '0', 10) || 0)));
   const playing = ref(false);
   const duration = ref(0);
   const currentTime = ref(0);
-  const savedVolume = Number.parseFloat(localStorage.getItem('roomMusicVolume') ?? '0.72');
+  const savedVolume = Number.parseFloat(readPreference('roomMusicVolume') ?? '0.72');
   const volume = ref(Math.max(0, Math.min(1, Number.isFinite(savedVolume) ? savedVolume : 0.72)));
-  const mode = ref(playbackMode(localStorage.getItem('roomMusicPlaybackMode')));
+  const mode = ref(playbackMode(readPreference('roomMusicPlaybackMode')));
   const order = createPlaybackOrder();
   const playIntent = ref(false);
   let playAttempt = 0;
@@ -149,7 +150,7 @@ export function useRoomMusic() {
     const track = currentTrack.value;
     loadCover(track, ++coverRequestId);
     if (source.value === 'local') {
-      localStorage.setItem('roomMusicTrackIndex', String(trackIndex.value));
+      writePreference('roomMusicTrackIndex', String(trackIndex.value));
       audio.src = trackUrl(track);
       loadedTrackIndex = trackIndex.value;
       audio.preload = 'metadata';
@@ -239,14 +240,14 @@ export function useRoomMusic() {
   function setMode(value) {
     mode.value = playbackMode(value);
     order.reset(trackIndex.value, tracks.length);
-    localStorage.setItem('roomMusicPlaybackMode', mode.value);
+    writePreference('roomMusicPlaybackMode', mode.value);
   }
   function useLocal() {
     if (source.value === 'local') return;
     ++loadEpoch; playAttempt++; loading.value = false; playIntent.value = false;
     audio.pause(); audio.removeAttribute('src'); audio.load();
     source.value = 'local'; tracks.splice(0, tracks.length, ...MUSIC_TRACKS);
-    trackIndex.value = Math.max(0, Math.min(MUSIC_TRACKS.length - 1, Number(localStorage.getItem('roomMusicTrackIndex')) || 0));
+    trackIndex.value = Math.max(0, Math.min(MUSIC_TRACKS.length - 1, Number(readPreference('roomMusicTrackIndex')) || 0));
     loadedTrackIndex = -1;
     order.reset(trackIndex.value, tracks.length);
     preview.value = false; duration.value = 0; currentTime.value = 0;
@@ -265,7 +266,7 @@ export function useRoomMusic() {
   function setVolume(value) {
     volume.value = Math.max(0, Math.min(1, Number(value)));
     finishEntryFade();
-    localStorage.setItem('roomMusicVolume', String(volume.value));
+    writePreference('roomMusicVolume', String(volume.value));
   }
 
   function toggleDrawer(name) {

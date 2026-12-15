@@ -33,3 +33,22 @@
 
 /* Programmatic entry focus names the room without outlining the whole scene. */
 .room-page[tabindex="-1"]:focus { outline: none; }
+
+/* Keep the sky moving over the mounted Hub while the last shot dissolves. */
+.access-gate { position: fixed; inset: 0; z-index: 10000; overflow: auto; background: #222d47; }
+.access-gate[data-phase="revealing"] { overflow: hidden; pointer-events: none; will-change: opacity; }
+
+.room-entry-splash .moonlight-entry {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  overflow: hidden;
+}
+.room-entry-splash .moon-entry-skip {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 12;
+}

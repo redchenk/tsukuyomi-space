@@ -7,6 +7,11 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      environment_release:
+        description: Rebuild and publish the pinned runtime with dependency rollback
+        required: false
+        default: false
+        type: boolean
       frontend_only:
         description: Publish frontend assets while preserving server source and dependencies
         required: false
@@ -17,7 +22,7 @@ concurrency:
   # PR checks do not touch servers. Only main/deployment runs share the
   # production lock (also used by server diagnostics).
   group: ${{ github.event_name == 'pull_request' && format('pr-checks-{0}', github.event.pull_request.number) || 'production-deploy' }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   deployment-targets:
@@ -41,12 +46,16 @@ jobs:
   check:
     # Playwright 1.59 requires a supported, stable runner image.
     runs-on: ubuntu-24.04
+    outputs:
+      runtime_sha: ${{ steps.runtime.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.20.2
+          node-version-file: '.node-version'
           cache: npm
 
       - run: npm ci
@@ -58,30 +67,26 @@ jobs:
         run: |
           docker build --target runtime -t tsukuyomi-ci:${{ github.sha }} .
           bash tests/docker-smoke.sh tsukuyomi-ci:${{ github.sha }}
+      - name: Package a runtime only for an explicit environment release
+        id: runtime
+        env:
+          REQUESTED: ${{ inputs.environment_release }}
+          FRONTEND_ONLY: ${{ inputs.frontend_only }}
+        run: |
+          if [ "$FRONTEND_ONLY" = true ]; then
+            test "$REQUESTED" != true || { echo "Conflicting release types" >&2; exit 1; }
+            exit 0
+          fi
+          if [ "$REQUESTED" = true ] || ! git diff --quiet HEAD^ HEAD -- deploy/runtime-release.sha256; then
+            bash deploy/package-runtime.sh "tsukuyomi-ci:$GITHUB_SHA" deployment-artifacts/runtime.tar.gz
+            echo "sha=$(sha256sum deployment-artifacts/runtime.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build domestic frontend
         run: |
           npm run build:web
           mkdir -p deployment-artifacts/domestic
           cp -a dist/frontend/. deployment-artifacts/domestic/
-      - name: Install browser dependencies and binaries
-        timeout-minutes: 10
-        run: |
-          # The runner's Azure Ubuntu mirror can stall individual downloads.
-          # Use Ubuntu's archive while retaining apt's signature verification.
-          if [ -f /etc/apt/apt-mirrors.txt ]; then
-            sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/apt-mirrors.txt
-          fi
-          npx playwright install --with-deps chromium
-      - name: Run desktop and mobile Chromium tests
-        run: npm run test:e2e -- --project=chromium --project=chromium-mobile --trace=retain-on-failure
-      - name: Save Chromium failure diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: chromium-test-failures
-          path: test-results
-          if-no-files-found: ignore
-          retention-days: 3
 
       - name: Build overseas frontend
         run: |
@@ -95,15 +100,55 @@ jobs:
           path: deployment-artifacts
           if-no-files-found: error
 
-  check-webkit:
-    # Native WebKit provides the closest-to-Safari rendering and media behavior.
-    # Keep both existing WebKit projects mandatory alongside Chromium coverage.
-    runs-on: macos-15
+  check-chromium:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20.20.2
+          node-version-file: '.node-version'
+          cache: npm
+      - run: npm ci
+      - run: python3 -m pip install sqlite-vec==0.1.6
+      - run: npm run build:web
+      - name: Install browser dependencies and binaries
+        timeout-minutes: 10
+        run: |
+          # The runner's Azure Ubuntu mirror can stall individual downloads.
+          # Use Ubuntu's archive while retaining apt's signature verification.
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            sudo sed -i 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' /etc/apt/apt-mirrors.txt
+          fi
+          npx playwright install --with-deps chromium
+      - name: Run desktop and mobile Chromium tests
+        run: npm run test:e2e -- --project=chromium --project=chromium-mobile --shard=${{ matrix.shard }}/3 --trace=retain-on-failure
+      - name: Save Chromium failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromium-test-failures-${{ matrix.shard }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 3
+
+  check-webkit:
+    # Native WebKit provides the closest-to-Safari rendering and media behavior.
+    # Keep both existing WebKit projects mandatory alongside Chromium coverage.
+    # Use Apple silicon for the real Live2D canvas and video workloads.
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
           cache: npm
       - run: npm ci
       - run: npm run build:web
@@ -111,18 +156,18 @@ jobs:
         timeout-minutes: 10
         run: npx playwright install webkit
       - name: Run iPhone and responsive WebKit tests
-        run: npm run test:e2e -- --project=webkit-iphone11 --project=webkit-mobile --workers=2 --trace=retain-on-failure
+        run: npm run test:e2e -- --project=webkit-iphone11 --project=webkit-mobile --workers=2 --shard=${{ matrix.shard }}/3 --trace=retain-on-failure
       - name: Save WebKit failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: webkit-test-failures
+          name: webkit-test-failures-${{ matrix.shard }}
           path: test-results
           if-no-files-found: ignore
           retention-days: 3
 
   deploy:
-    needs: [check, check-webkit, deployment-targets]
+    needs: [check, check-chromium, check-webkit, deployment-targets]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
@@ -158,7 +203,7 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           port: ${{ secrets.SERVER_PORT || 22 }}
-          source: deployment-artifacts/domestic,deployment-source/deploy/safe-release.py,deployment-source/deploy/prepare-lightweight-release.sh,deployment-source/deploy/prune-release-backups.py
+          source: deployment-artifacts/domestic${{ needs.check.outputs.runtime_sha && ',deployment-artifacts/runtime.tar.gz' || '' }},deployment-source/deploy/safe-release.py,deployment-source/deploy/prepare-lightweight-release.sh,deployment-source/deploy/prune-release-backups.py
           target: /tmp/tsukuyomi-prebuilt-${{ github.run_id }}-${{ github.run_attempt }}
           overwrite: true
 
@@ -201,6 +246,10 @@ jobs:
             set -- --retire-room-artwork --bundle /tmp/tsukuyomi-deployment-${{ github.run_id }}-${{ github.run_attempt }}.bundle
             if [ "${{ inputs.frontend_only }}" = true ]; then
               set -- --frontend-only
+            elif [ -n "${{ needs.check.outputs.runtime_sha }}" ]; then
+              set -- "$@" --environment-release \
+                --runtime-archive "$stage/deployment-artifacts/runtime.tar.gz" \
+                --runtime-sha256 "${{ needs.check.outputs.runtime_sha }}"
             fi
             bash "$stage/deployment-source/deploy/prepare-lightweight-release.sh" \
               --site domestic --state "$state" \

@@ -1,16 +1,20 @@
-import springLight from '../assets/sakura/moonwhite-lake.webp';
-import springDark from '../assets/sakura/moonlit-shrine.webp';
-import summerLight from '../assets/seasons/summer-v1/background-light.webp';
-import summerDark from '../assets/seasons/summer-v1/background-dark.webp';
-import autumnLight from '../assets/seasons/autumn-v2/background-light.webp';
-import autumnDark from '../assets/seasons/autumn-v2/background-dark.webp';
-import winterLight from '../assets/seasons/winter-v1/background-light.webp';
-import winterDark from '../assets/seasons/winter-v1/background-dark.webp';
+import springHero from '../assets/sakura/yachiyo-lake.webp';
+import summerHero from '../assets/seasons/summer-v1/hero-scene.webp';
+import autumnHero from '../assets/seasons/autumn-v2/hero-scene.webp';
+import winterHero from '../assets/seasons/winter-v1/hero-scene.webp';
+import springLight from '../assets/sakura/moonwhite-lake.webp?paper';
+import springDark from '../assets/sakura/moonlit-shrine.webp?paper';
+import summerLight from '../assets/seasons/summer-v1/background-light.webp?paper';
+import summerDark from '../assets/seasons/summer-v1/background-dark.webp?paper';
+import autumnLight from '../assets/seasons/autumn-v2/background-light.webp?paper';
+import autumnDark from '../assets/seasons/autumn-v2/background-dark.webp?paper';
+import winterLight from '../assets/seasons/winter-v1/background-light.webp?paper';
+import winterDark from '../assets/seasons/winter-v1/background-dark.webp?paper';
 
 // Imports are URLs; the browser downloads only the background in use.
 export const seasonBackgrounds = {
-  spring: { light: springLight, dark: springDark },
-  summer: { light: summerLight, dark: summerDark },
-  autumn: { light: autumnLight, dark: autumnDark },
-  winter: { light: winterLight, dark: winterDark }
+  spring: { light: springLight, dark: springDark, hero: springHero },
+  summer: { light: summerLight, dark: summerDark, hero: summerHero },
+  autumn: { light: autumnLight, dark: autumnDark, hero: autumnHero },
+  winter: { light: winterLight, dark: winterDark, hero: winterHero }
 };

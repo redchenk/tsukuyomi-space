@@ -52,6 +52,7 @@ const code = [
     strip(src('src/frontend/services/room/localOllamaTransport.js')),
     strip(src('src/frontend/services/room/roomDiaryArchive.js')),
     strip(src('src/frontend/services/room/roomOfficialApi.mjs')),
+    strip(src('src/frontend/services/room/modelEndpoints.mjs')),
     strip(src('src/frontend/services/room/roomDiaryGeneration.js')),
     'globalThis.__api = { readDiaryArchive, writeDiaryArchive, appendDiaryEntry, generateDiaryEntry, activePersonaPrompt, updatePersonaPrompt, parseDiaryArchive, serializeDiaryArchive, diaryArchiveKey, archiveFileName, diarySortKey };'
 ].join('\n');

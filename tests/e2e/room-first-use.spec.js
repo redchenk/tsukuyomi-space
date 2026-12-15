@@ -34,7 +34,14 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await fixtures(page);
     await page.goto('/room/settings?setup=1');
-    await expect(page.getByLabel('首次聊天配置')).toBeVisible();
+    const guide = page.getByLabel('首次聊天配置');
+    await expect(guide).toBeVisible();
+    await expect(guide.locator('[aria-current="step"]')).toBeVisible();
+    const panel = page.locator('.settings-guided .settings-main');
+    await expect(panel).toBeVisible();
+    const box = await panel.boundingBox();
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(10);
+    expect(box.width).toBeGreaterThan(Math.min(width - 64, 700));
     await expect(page.getByRole('navigation', { name: '设置分类' })).toHaveCount(0);
     await page.getByRole('radio').nth(1).check();
     await page.getByRole('button', { name: '下一步', exact: true }).click();

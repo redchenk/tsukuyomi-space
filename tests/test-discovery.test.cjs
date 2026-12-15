@@ -18,8 +18,18 @@ test('test discovery includes new top-level tests once and leaves E2E and live s
         assert.deepEqual(names('all'), ['frontend-new.test.mjs', 'new.test.js',
             'official-api-entitlement.test.js', 'other.test.cjs', 'pixel-color.test.js']);
         assert.deepEqual(names('frontend'), ['frontend-new.test.mjs', 'pixel-color.test.js']);
+        assert.deepEqual(names('api'), ['new.test.js', 'official-api-entitlement.test.js', 'other.test.cjs']);
+        assert.deepEqual([...names('frontend'), ...names('api')].sort(), names('all'));
         assert.throws(() => discoverTests('unknown', directory), /Unknown test group/);
     } finally {
         fs.rmSync(directory, { recursive: true, force: true });
     }
+});
+
+test('the compiler check catches missing template bindings even in conditional branches', () => {
+    const { check } = require('../scripts/check-syntax.cjs');
+    const sfc = '<script setup>const ready = true; const rows = [];</script>';
+    check('Fixture.vue', sfc + '<template><p v-for="item in rows">{{ $ui(item.title) }} _ctx.plainText</p></template>');
+    assert.throws(() => check('Fixture.vue', sfc + '<template><p v-if="ready">{{ missingStatus }}</p></template>'),
+        /Unbound Vue template names: missingStatus/);
 });

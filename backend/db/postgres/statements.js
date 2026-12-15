@@ -10,7 +10,26 @@ const functionNames = new Map(Object.entries({
     instr: 'strpos', char: 'chr', ifnull: 'COALESCE'
 }));
 
-function compile(source, returning) {
+// Cache translation only, never bound values, result sets, transaction state
+// or per-call integer parsing preferences. Skip bulk and generated SQL.
+const translations = new Map();
+const MAX_TRANSLATIONS = 256;
+const MAX_SQL_LENGTH = 8192;
+
+function compile(source, returning = false) {
+    if (source.length > MAX_SQL_LENGTH) return translate(source, returning);
+    const cacheKey = (returning ? 'write:' : 'read:') + source;
+    const cached = translations.get(cacheKey);
+    if (cached) return cached;
+    const plan = translate(source, returning);
+    Object.freeze(plan.bindings);
+    Object.freeze(plan);
+    if (translations.size >= MAX_TRANSLATIONS) translations.delete(translations.keys().next().value);
+    translations.set(cacheKey, plan);
+    return plan;
+}
+
+function translate(source, returning) {
     const tokens = source.match(tokenPattern) || [];
     const stack = [];
     let param = 0;

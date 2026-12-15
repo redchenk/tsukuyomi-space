@@ -1,4 +1,5 @@
 <script setup>
+import { imagePreview, recoverImage } from '../utils/imagePreview.mjs';
 import { useDebounceFn } from '@vueuse/core';
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import TsPageHeader from '../components/TsPageHeader.vue';
@@ -6,9 +7,8 @@ import TsButton from '../components/TsButton.vue';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import { MobileSheet } from '../components/lazyOverlays';
 import { useCompactLayout } from '../composables/useCompactLayout';
-import { RouterLink } from 'vue-router';
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { loadStageArticles, STAGE_PAGE_SIZE } from '../services/stageArticles';
 import { useArticleCategories } from '../composables/useArticleCategories';
 import UserLevelBadge from '../components/UserLevelBadge.vue';
@@ -43,7 +43,7 @@ async function trackVisibleArticles() {
   await nextTick();
   if (active && !error.value) void discoveryTracker.start(stageGrid.value, discoveryContext());
 }
-const author = article => article.author_nickname || article.author_username || article.author || tr('月下旅人', 'Moonlit traveler');
+const author = article => article.author_nickname || article.author_username || article.author || tr('月下旅人', 'Moonlit traveler', '月下の旅人');
 const publishedAt = article => article?.published_at || article?.created_at || article?.publish_date;
 const date = article => formatDateMinute(publishedAt(article), props.lang === 'en' ? 'en-US' : props.lang === 'ja' ? 'ja-JP' : 'zh-CN');
 const articlePath = article => `/articles/${encodeURIComponent(article.id)}${article.slug ? `/${encodeURIComponent(article.slug)}` : ''}?from=${encodeURIComponent(route.fullPath)}`;
@@ -95,6 +95,11 @@ async function load(more = false, background = false) {
     if (!more) { articles.value = []; total.value = 0; loadedQuery = ''; }
   } finally { if (run === revision) { loading.value = false; loadingMore.value = false; trackVisibleArticles(); } }
 }
+function submitSearch(event) {
+  if (event.isComposing) return;
+  searchLater.cancel();
+  setFilter('q', search.value.trim());
+}
 const searchLater = useDebounceFn(value => setFilter('q', value.trim()), 250);
 watch(search, value => {
   if (value === querySearch.value) searchLater.cancel();
@@ -115,19 +120,19 @@ useContentTranslationRefresh(() => load());
 <template>
   <main data-ui-layout="content" class="page stage-page" :aria-busy="loading || loadingMore">
     <TsPageHeader class="stage-heading" :title="tr('主舞台', 'The journal', 'メインステージ')"
-      :description="tr('故事、创作与生活的切片。每一种表达，都有自己的光。', 'Stories, creations, and everyday discoveries. Every voice has its own light.')">
+      :description="tr('读故事、译文与创作手记。', 'Stories, translations and notes from creators.', '物語、翻訳、創作ノートを読む。')">
       <template #actions><TsButtonLink to="/editor" variant="primary"><TsIcon name="penLine" :size="17" />{{ tr('写点什么', 'Write a story', '書いてみる') }}</TsButtonLink></template>
     </TsPageHeader>
     <div class="journal-toolbar">
-      <ToggleGroupRoot class="journal-tabs" type="single" :aria-label="tr('文章分类', 'Categories')"
+      <ToggleGroupRoot class="journal-tabs ui-section-tabs" type="single" :aria-label="tr('文章分类', 'Categories', '記事のカテゴリー')"
         :model-value="category" @update:model-value="value => { if (value !== undefined) setFilter('category', value) }">
-        <ToggleGroupItem data-ui-part="navigation" value="">{{ tr('全部', 'All') }}</ToggleGroupItem>
+        <ToggleGroupItem data-ui-part="navigation" value="">{{ tr('全部', 'All', 'すべて') }}</ToggleGroupItem>
         <ToggleGroupItem data-ui-part="navigation" v-for="item in categories" :key="item.id" :value="item.name">{{ item.name }}</ToggleGroupItem>
       </ToggleGroupRoot>
       <div class="journal-tools ui-actions">
         <label class="journal-search shelf-field">
           <TsIcon name="search" :size="17" />
-          <input v-model="search" type="search" :aria-label="t.searchPlaceholder" :placeholder="tr('搜索文章…', 'Search stories…', '記事を検索…')">
+          <input v-model="search" type="search" maxlength="120" enterkeyhint="search" @keydown.enter="submitSearch" :aria-label="t.searchPlaceholder" :placeholder="tr('搜索', 'Search', '検索')">
         </label>
         <TsButton v-if="compactLayout" ref="sortTrigger" class="journal-sort-button"
           :aria-label="tr('文章排序', 'Sort stories', '記事の並べ替え')" :aria-expanded="sortOpen" @click="sortOpen = true">
@@ -139,7 +144,13 @@ useContentTranslationRefresh(() => load());
       </div>
     </div>
     <div class="journal-result-line">
-      <span>{{ category || tr('所有故事', 'All stories', 'すべての記事') }}</span>
+      <div class="journal-result-summary">
+        <span>{{ category || tr('所有故事', 'All stories', 'すべての記事') }}</span>
+        <span v-if="querySearch" class="journal-keyword">“{{ querySearch }}”</span>
+        <TsButton v-if="hasFilters" variant="ghost" size="sm" @click="resetFilters">
+          <TsIcon name="x" :size="15" />{{ tr('清除筛选', 'Clear filters', '絞り込みを解除') }}
+        </TsButton>
+      </div>
       <span role="status" v-if="!loading && articles.length">{{ total }} {{ tr('篇文字', 'stories', '件') }}</span>
     </div>
     <LoadingSkeleton v-if="loading" variant="stage" :count="STAGE_PAGE_SIZE" :label="t.loading" />
@@ -153,10 +164,40 @@ useContentTranslationRefresh(() => load());
       <TsButtonLink v-else to="/editor">{{ tr('写点什么', 'Write a story', '書いてみる') }}</TsButtonLink>
     </div>
     <div v-else ref="stageGrid" class="journal-list">
-      <article v-for="article in articles" :key="article.id" :data-article-id="article.id" class="journal-row">
-        <div class="journal-copy"><div class="journal-meta"><span>{{ article.category }}</span><span v-if="article.pinned_at" class="journal-pinned"><TsIcon name="sparkles" :size="13" />{{ tr('精选', 'Featured') }}</span><span>{{ readingTimeLabel(article, lang) }}</span></div><RouterLink :to="articlePath(article)" class="journal-title"><h2>{{ article.title }}</h2></RouterLink><p class="journal-excerpt">{{ article.excerpt }}</p><div class="journal-byline"><RouterLink v-if="article.author_username" :to="`/users/${encodeURIComponent(article.author_username)}`" class="journal-author"><span class="journal-avatar"><img v-if="article.author_avatar" :src="article.author_avatar" alt="" loading="lazy"><span v-else>{{ nameInitial(author(article)) }}</span></span>{{ author(article) }}</RouterLink><span v-else>{{ author(article) }}</span><UserLevelBadge v-if="article.author_id" :level="userLevel(article.author_id)" :lang="lang" compact :show-title="false" /><time :datetime="publishedAt(article)">{{ date(article) }}</time><span class="journal-engagement"><TsIcon name="eye" :size="14" />{{ article.view_count || 0 }}<TsIcon name="heart" :size="14" />{{ article.like_count || 0 }}</span></div></div>
-        <RouterLink v-if="article.cover_image" class="journal-cover" :to="articlePath(article)" :aria-label="article.title">
-          <img :key="article.cover_image" :src="article.cover_image" alt="" loading="lazy" width="400" height="260" @error="$event.currentTarget.hidden = true">
+      <article v-for="(article, index) in articles" :key="article.id" :data-article-id="article.id" class="journal-row">
+        <div class="journal-copy">
+          <div class="journal-meta">
+            <span>{{ article.category }}</span>
+            <span v-if="article.pinned_at" class="journal-pinned">
+              <TsIcon name="sparkles" :size="13" />{{ tr('精选', 'Featured', 'おすすめ') }}
+            </span>
+            <span>{{ readingTimeLabel(article, lang) }}</span>
+          </div>
+          <RouterLink :to="articlePath(article)" class="journal-title">
+            <h2>{{ article.title }}</h2>
+          </RouterLink>
+          <p v-if="article.excerpt" class="journal-excerpt">{{ article.excerpt }}</p>
+          <div class="journal-byline">
+            <RouterLink v-if="article.author_username" :to="`/users/${encodeURIComponent(article.author_username)}`" class="journal-author">
+              <span class="journal-avatar">
+                <img v-if="article.author_avatar" :src="article.author_avatar" alt="" loading="lazy">
+                <span v-else>{{ nameInitial(author(article)) }}</span>
+              </span>
+              {{ author(article) }}
+            </RouterLink>
+            <span v-else>{{ author(article) }}</span>
+            <UserLevelBadge v-if="article.author_id" :level="userLevel(article.author_id)" :lang="lang" compact :show-title="false" />
+            <time :datetime="publishedAt(article)">{{ date(article) }}</time>
+            <span class="journal-engagement">
+              <TsIcon name="eye" :size="15" /><span class="sr-only">{{ tr('阅读', 'Views', '閲覧') }}</span>{{ article.view_count || 0 }}
+              <TsIcon name="heart" :size="15" /><span class="sr-only">{{ tr('点赞', 'Likes', 'いいね') }}</span>{{ article.like_count || 0 }}
+            </span>
+          </div>
+        </div>
+        <RouterLink v-if="article.cover_image" class="journal-cover" :to="articlePath(article)" tabindex="-1" aria-hidden="true">
+          <img :key="article.cover_image" :src="imagePreview(article.cover_image, index === 0 ? 960 : 320)"
+            alt="" :loading="index === 0 ? 'eager' : 'lazy'" decoding="async" width="400" height="260"
+            @error="recoverImage($event, article.cover_image)">
           <TsIcon name="book" :size="24" />
         </RouterLink>
       </article>
@@ -168,7 +209,7 @@ useContentTranslationRefresh(() => load());
       <TsButton @click="load(Boolean(articles.length))"><TsIcon name="refresh" :size="16" />{{ tr('重新加载', 'Try again', '再読み込み') }}</TsButton>
     </div>
     <footer v-if="!loading && articles.length" class="journal-pagination">
-      <span>{{ tr('已读到这里', 'You’re here') }} · {{ articles.length }} / {{ total }}</span>
+      <span>{{ tr('已读到这里', 'You’re here', 'ここまで表示') }} · {{ articles.length }} / {{ total }}</span>
       <nav v-if="totalPages > 1" class="journal-page-navigation" :aria-label="tr('文章分页', 'Story pages', '記事のページ')">
         <span class="journal-page-count">{{ tr('页码', 'Page', 'ページ') }} {{ page }} / {{ totalPages }}</span>
         <form class="journal-page-jump" @submit.prevent="jumpToPage">
@@ -178,7 +219,7 @@ useContentTranslationRefresh(() => load());
         </form>
       </nav>
       <TsButton v-if="page < totalPages && !error" class="ghost-btn" :loading="loadingMore" @click="load(true)">{{ tr('再读一些', 'More stories', 'もっと読む') }}<TsIcon name="arrowDown" :size="17" /></TsButton>
-      <p v-else-if="!error">{{ tr('暂时读到这里，新的故事还在路上。', 'That’s all for now. More stories are on their way.') }}</p>
+      <p v-else-if="!error">{{ tr('暂时读到这里，新的故事还在路上。', 'That’s all for now. More stories are on their way.', 'ここまでです。次の物語をお楽しみに。') }}</p>
     </footer>
     <MobileSheet v-if="compactLayout" :open="sortOpen" :return-focus="sortTrigger" :title="tr('文章排序', 'Sort stories', '記事の並べ替え')" @close="sortOpen = false">
       <ToggleGroupRoot type="single" class="sheet-options ui-action-list" orientation="vertical" :aria-label="tr('文章排序', 'Sort stories', '記事の並べ替え')"

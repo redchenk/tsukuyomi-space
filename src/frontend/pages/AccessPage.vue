@@ -1,4 +1,5 @@
 <script setup>
+import { editorialLinks } from '../services/siteNavigation';
 import { Toggle } from 'reka-ui';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import BeianLink from '../components/BeianLink.vue';
@@ -15,11 +16,14 @@ import mobilePoster from '../assets/access/shrine/shrine-poster-mobile.webp';
 
 const props = defineProps({
   t: { type: Object, required: true },
+  lang: { type: String, default: 'zh' },
   skipping: Boolean,
   entering: { type: Boolean, default: false },
   entryFailed: { type: Boolean, default: false }
 });
 const emit = defineEmits(['enter', 'warm', 'skip']);
+const links = computed(() => editorialLinks(props.lang, props.t));
+const roomLabel = computed(() => props.lang === 'en' ? 'Chat with Yachiyo' : props.lang === 'ja' ? 'ヤチヨと話す' : '与八千代聊天');
 const videoEl = ref(null);
 const nightfallEl = ref(null);
 const shrine = ref(null);
@@ -36,7 +40,11 @@ const accessNightfallSrc = computed(() => endingPortrait.value ? mobileNightfall
 function syncEndingOrientation() {
   if (!nightfall.value && !finishNightfall) endingPortrait.value = orientation.matches;
 }
+// A slow estimate defers the film. Accessibility and data-saving preferences
+// also hide the control, so neither can be overridden by a network change.
+const motionAvailable = ref(false);
 const motionAllowed = ref(false);
+let requestedFilm = false;
 const showMotion = computed(() => motionAllowed.value && !props.skipping);
 const bootDismissed = ref(!document.getElementById('boot-splash'));
 const userPaused = ref(false);
@@ -76,12 +84,19 @@ function markVideoReady() {
 
 function setMotionPaused(paused) {
   userPaused.value = paused;
+  if (!paused && !motionAllowed.value && motionAvailable.value) {
+    requestedFilm = true;
+    return syncMotionPreference();
+  }
   if (userPaused.value) { playVersion++; videoEl.value?.pause(); }
   else tryPlayAccessVideo();
 }
 
 async function syncMotionPreference() {
-  motionAllowed.value = !reducedMotionQuery?.matches && !connection?.saveData;
+  motionAvailable.value = !reducedMotionQuery?.matches && !connection?.saveData;
+  if (!motionAvailable.value) requestedFilm = false;
+  const slowLink = ['slow-2g', '2g', '3g'].includes(connection?.effectiveType);
+  motionAllowed.value = motionAvailable.value && (requestedFilm || !slowLink);
   if (!motionAllowed.value) {
     liveAvailable.value = false;
     finishNightfall?.();
@@ -252,16 +267,16 @@ onBeforeUnmount(() => {
         ref="shrine" :holding="(standbyEnded || videoState.failed) && !nightfall"
         :paused="userPaused" @available="liveAvailable = $event" @hold-painted="holdPainted = true" />
       <video v-if="showMotion" ref="nightfallEl" class="access-nightfall" :src="accessNightfallSrc"
-        preload="metadata" muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback
+        preload="none" muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback
         tabindex="-1" @webkitbeginfullscreen="nightfallEl?.webkitExitFullscreen?.(); finishNightfall?.()"></video>
       <div class="access-overlay" aria-hidden="true"></div>
     </div>
-    <div class="access-controls">
+    <div class="access-controls" data-ui-tone="inverse">
       <div v-if="!entering" class="access-playback-controls">
-        <Toggle v-if="motionAllowed && (liveAvailable || (!standbyEnded && !videoState.failed))" class="access-motion-control" type="button"
-          :aria-label="userPaused ? t.accessPlay : t.accessPause" :title="userPaused ? t.accessPlay : t.accessPause"
-          :model-value="userPaused" @update:model-value="setMotionPaused">
-          <TsIcon :name="userPaused ? 'play' : 'pause'" :size="18" />
+        <Toggle v-if="motionAvailable && (liveAvailable || (!standbyEnded && !videoState.failed))" class="access-motion-control" data-ui-part="media" type="button"
+          :aria-label="isMotionPaused ? t.accessPlay : t.accessPause" :title="isMotionPaused ? t.accessPlay : t.accessPause"
+          :model-value="isMotionPaused" @update:model-value="setMotionPaused">
+          <TsIcon :name="isMotionPaused ? 'play' : 'pause'" :size="18" />
         </Toggle>
       </div>
       <TsButton v-if="!entryFailed" class="access-skip" :busy="skipping" @click="emit('skip')">
@@ -274,17 +289,28 @@ onBeforeUnmount(() => {
         <img :src="brandLogo" alt="" width="64" height="64" decoding="async">
         <span>{{ t.brand }}</span>
       </header>
+      <nav class="access-nav" :aria-label="t.navigation" :inert="entering">
+        <RouterLink v-for="item in links" :key="item.path" :to="item.path">
+          <TsIcon :name="item.icon" :size="17" :stroke-width="1.65" />
+          {{ item.label }}
+        </RouterLink>
+      </nav>
       <section class="access-hero" aria-labelledby="access-title">
         <p class="access-kicker">TSUKUYOMI SPACE</p>
         <h1 id="access-title" class="access-title">{{ t.title }}</h1>
         <p class="access-subtitle">{{ t.subtitle }}</p>
-        <TsButton variant="primary" class="primary-btn access-enter" type="button" :disabled="entering"
-          :aria-busy="entering" @pointerenter="emit('warm')" @focus="emit('warm')" @click="startAccess">
-          <span v-if="entering" class="access-enter-spinner" aria-hidden="true"></span>
-          <TsIcon v-else class="access-enter-moon" name="moon" :size="25" />
-          <span>{{ entering ? t.accessOpening : entryFailed ? t.accessReload : t.accessEnter }}</span>
-          <TsIcon name="arrowRight" :size="24" :stroke-width="1.65" />
-        </TsButton>
+        <div class="access-actions" data-ui-tone="inverse">
+          <TsButton variant="primary" size="lg" class="access-enter" type="button" :disabled="entering"
+            :aria-busy="entering" @pointerenter="emit('warm')" @focus="emit('warm')" @click="startAccess">
+            <span v-if="entering" class="access-enter-spinner" aria-hidden="true"></span>
+            <TsIcon v-else class="access-enter-moon" name="moon" :size="19" />
+            <span>{{ entering ? t.accessOpening : entryFailed ? t.accessReload : t.accessEnter }}</span>
+            <TsIcon name="arrowRight" :size="20" :stroke-width="1.7" />
+          </TsButton>
+          <RouterLink to="/room" class="access-room" :inert="entering">
+            {{ roomLabel }} <TsIcon name="arrowUpRight" :size="17" />
+          </RouterLink>
+        </div>
         <p v-if="entryFailed" class="access-entry-error" role="alert">{{ t.accessRetry }}</p>
       </section>
       <footer class="access-beian">

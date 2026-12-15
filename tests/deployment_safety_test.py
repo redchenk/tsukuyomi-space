@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -540,6 +541,87 @@ class DeploymentSafetyTest(unittest.TestCase):
         release.rollback_dependencies(state)
         self.assertEqual((self.root / 'node_modules/native/build.node').read_text(), 'old dependency')
         self.assertEqual((stage / 'node_modules/native/build.node').read_text(), 'new dependency')
+
+    def runtime_fixture(self, backend=None):
+        self.write(self.root / '.node-version', '24.24.0\n')
+        self.write(self.root / 'package-lock.json', '{"lockfileVersion":3}')
+        self.write(self.root / 'backend/package.json', json.dumps(backend or {'private': True}))
+        self.write(self.root / 'deploy/runtime-release.sha256',
+                   ''.join(release.sha(self.root / name) + '  ' + name + '\n' for name in release.RUNTIME_INPUTS))
+        self.git('add', '.')
+
+    def test_runtime_inputs_require_the_exact_reviewed_plan(self):
+        self.runtime_fixture()
+        self.git('commit', '-qm', 'runtime')
+        with self.assertRaisesRegex(RuntimeError, 'separate environment'):
+            release.check_git(self.root, self.before, 'HEAD', environment_release=True)
+        with self.assertRaisesRegex(RuntimeError, 'explicit environment'):
+            release.check_git(self.root, self.before, 'HEAD', runtime_release=True)
+        release.check_git(self.root, self.before, 'HEAD', environment_release=True, runtime_release=True)
+        self.write(self.root / '.node-version', '99.0.0\n')
+        self.git('commit', '-qam', 'unplanned runtime')
+        with self.assertRaisesRegex(RuntimeError, 'Runtime plan'):
+            release.check_git(self.root, self.before, 'HEAD', environment_release=True, runtime_release=True)
+
+    def test_runtime_does_not_authorize_nested_installs_or_migrations(self):
+        self.runtime_fixture({'private': True, 'scripts': {'install': 'bad'}})
+        self.git('commit', '-qm', 'nested install')
+        with self.assertRaisesRegex(RuntimeError, 'commands-only'):
+            release.check_git(self.root, self.before, 'HEAD', environment_release=True, runtime_release=True)
+        self.runtime_fixture()
+        self.write(self.root / 'backend/db/migrations/test.js', 'migration')
+        self.git('add', '.')
+        self.git('commit', '-qm', 'migration')
+        with self.assertRaisesRegex(RuntimeError, 'migration'):
+            release.check_git(self.root, self.before, 'HEAD', environment_release=True, runtime_release=True)
+
+    def test_runtime_rejects_unverified_archives_and_escaping_entries(self):
+        archive, stage = self.base / 'runtime.tar.gz', self.base / 'stage'
+        stage.mkdir()
+        with tarfile.open(archive, 'w:gz') as out:
+            out.addfile(tarfile.TarInfo('node_modules/../../escape'))
+        with self.assertRaisesRegex(RuntimeError, 'digest'):
+            release.extract_runtime(archive, '0' * 64, stage)
+        with self.assertRaisesRegex(RuntimeError, 'Unexpected runtime'):
+            release.extract_runtime(archive, release.sha(archive), stage)
+        with tarfile.open(archive, 'w:gz') as out:
+            link = tarfile.TarInfo('node_modules/link')
+            link.type = tarfile.SYMTYPE
+            link.linkname = '../../outside'
+            out.addfile(link)
+        with self.assertRaises(tarfile.FilterError):
+            release.extract_runtime(archive, release.sha(archive), stage)
+        self.assertFalse((self.base / 'escape').exists())
+
+    def test_runtime_transaction_recovers_interpreter_and_both_dependency_trees(self):
+        self.runtime_fixture()
+        target, bundle = self.candidate()
+        self.write(self.root / 'node_modules/module', 'old')
+        self.write(self.root / 'backend/node_modules/module', 'old nested')
+        runtime = self.root / release.RUNTIME_BIN / 'node'
+        archive = self.base / 'runtime.tar.gz'
+        self.write(self.base / 'node', 'new node')
+        with tarfile.open(archive, 'w:gz') as out:
+            out.add(self.base / 'node', arcname=str(release.RUNTIME_BIN / 'node'))
+            self.write(self.base / 'lock', '{"lockfileVersion":3}')
+            out.add(self.base / 'lock', arcname='package-lock.json')
+        args = self.frontend_args(frontend_only=False, environment_release=True,
+                                  commit=target, bundle=str(bundle), runtime_archive=str(archive),
+                                  runtime_sha256=release.sha(archive))
+        with patch.object(release, 'active_interpreter', side_effect=lambda root: str(runtime) if runtime.exists() else '/old/node'), \
+                patch.object(release, 'validate_runtime'), patch.object(release, 'fetch', side_effect=self.mock_fetch), \
+                patch.object(release.subprocess, 'check_call'):
+            state = release.prepare(args)
+            self.assertFalse(runtime.exists())
+            self.assertEqual((self.root / 'node_modules/module').read_text(), 'old')
+            release.activate(state)
+            self.assertEqual(runtime.read_text(), 'new node')
+            self.assertFalse((self.root / 'backend/node_modules').exists())
+            release.rollback(state)
+        self.assertEqual((self.root / 'node_modules/module').read_text(), 'old')
+        self.assertEqual((self.root / 'backend/node_modules/module').read_text(), 'old nested')
+        self.assertIn('/old/node', (Path(args.state) / 'rollback.config.cjs').read_text())
+        self.assertEqual(self.git('rev-parse', 'HEAD').decode().strip(), self.before)
 
     def test_code_checkout_cannot_follow_a_server_symlink(self):
         target, _ = self.candidate()

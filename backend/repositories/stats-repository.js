@@ -38,55 +38,45 @@ function allMessageCount() {
     return db.prepare('SELECT COUNT(*) AS count FROM messages').get().count;
 }
 
+// Migration 016 enforces one row per (day, visitor) for keyed views. Read
+// the covering index once, then sum days instead of building up to four
+// separate DISTINCT sets. Imported rows can predate those keys. Select the
+// fallback inside the same statement, so both paths use one database snapshot.
+const VIEW_DAYS = `
+    WITH legacy AS (
+        SELECT 1 FROM stats WHERE event_type = 'view' AND visit_day IS NULL
+        UNION ALL SELECT 1 FROM stats WHERE event_type = 'view' AND visit_day = ''
+        UNION ALL SELECT 1 FROM stats WHERE event_type = 'view' AND visitor_key IS NULL
+        UNION ALL SELECT 1 FROM stats WHERE event_type = 'view' AND visitor_key = ''
+        LIMIT 1
+    ), daily AS (
+        SELECT visit_day AS day, COUNT(*) AS visits
+        FROM stats WHERE event_type = 'view' AND NOT EXISTS (SELECT 1 FROM legacy)
+        GROUP BY visit_day
+        UNION ALL
+        SELECT ${VIEW_DAY_SQL} AS day, COUNT(DISTINCT CAST(${VIEW_VISITOR_KEY_SQL} AS TEXT)) AS visits
+        FROM stats WHERE event_type = 'view' AND EXISTS (SELECT 1 FROM legacy)
+        GROUP BY ${VIEW_DAY_SQL}
+    )`;
+
+function viewCounters() {
+    const windowTotal = days => `COALESCE(SUM(CASE
+        WHEN day BETWEEN date('now', '+8 hours', '-${days - 1} days') AND date('now', '+8 hours')
+        THEN visits ELSE 0 END), 0)`;
+    return db.prepare(`${VIEW_DAYS}
+        SELECT ${windowTotal(1)} AS today, ${windowTotal(7)} AS week,
+               ${windowTotal(30)} AS month, COALESCE(SUM(visits), 0) AS total
+        FROM daily WHERE day IS NOT NULL`).get();
+}
+
 function publicViewCounters() {
-    return db.prepare(`
-        WITH view_events AS (
-            SELECT
-                ${VIEW_DAY_SQL} AS visit_day,
-                ${VIEW_VISITOR_KEY_SQL} AS visitor_key
-            FROM stats
-            WHERE event_type = 'view'
-        )
-        SELECT
-            COUNT(DISTINCT CASE WHEN visit_day = date('now', '+8 hours') THEN visit_day || char(31) || visitor_key END) AS today,
-            COUNT(DISTINCT CASE WHEN visit_day BETWEEN date('now', '+8 hours', '-6 days') AND date('now', '+8 hours') THEN visit_day || char(31) || visitor_key END) AS week,
-            COUNT(DISTINCT visit_day || char(31) || visitor_key) AS total
-        FROM view_events
-    `).get();
+    const { today, week, total } = viewCounters();
+    return { today, week, total };
 }
 
 function adminViewCounters() {
-    return db.prepare(`
-        WITH view_events AS (
-            SELECT
-                ${VIEW_DAY_SQL} AS visit_day,
-                ${VIEW_VISITOR_KEY_SQL} AS visitor_key
-            FROM stats
-            WHERE event_type = 'view'
-        )
-        SELECT
-            COUNT(DISTINCT CASE WHEN visit_day = date('now', '+8 hours') THEN visit_day || char(31) || visitor_key END) AS today,
-            COUNT(DISTINCT visit_day || char(31) || visitor_key) AS total
-        FROM view_events
-    `).get();
-}
-
-function analyticsViewCounters() {
-    return db.prepare(`
-        WITH view_events AS (
-            SELECT
-                ${VIEW_DAY_SQL} AS visit_day,
-                ${VIEW_VISITOR_KEY_SQL} AS visitor_key
-            FROM stats
-            WHERE event_type = 'view'
-        )
-        SELECT
-            COUNT(DISTINCT CASE WHEN visit_day = date('now', '+8 hours') THEN visit_day || char(31) || visitor_key END) AS today,
-            COUNT(DISTINCT CASE WHEN visit_day BETWEEN date('now', '+8 hours', '-6 days') AND date('now', '+8 hours') THEN visit_day || char(31) || visitor_key END) AS week,
-            COUNT(DISTINCT CASE WHEN visit_day BETWEEN date('now', '+8 hours', '-29 days') AND date('now', '+8 hours') THEN visit_day || char(31) || visitor_key END) AS month,
-            COUNT(DISTINCT visit_day || char(31) || visitor_key) AS total
-        FROM view_events
-    `).get();
+    const { today, total } = viewCounters();
+    return { today, total };
 }
 
 function historicalVisitDays(from, through) {
@@ -181,7 +171,7 @@ module.exports = {
     allMessageCount,
     publicViewCounters,
     adminViewCounters,
-    analyticsViewCounters,
+    analyticsViewCounters: viewCounters,
     historicalVisitDays,
     pendingMessageCount,
     findRecentView,

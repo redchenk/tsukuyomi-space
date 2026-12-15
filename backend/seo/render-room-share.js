@@ -1,16 +1,12 @@
 const { safeJsonForHtml } = require('../services/html-sanitizer');
 
-function escapeHtml(value) {
-    return String(value || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
+const { escapeHtml } = require('../../shared/markdown-media.cjs');
 
 function replaceTag(html, pattern, replacement) {
-    return pattern.test(html) ? html.replace(pattern, replacement) : html.replace('</head>', `    ${replacement}\n</head>`);
+    // Preserve literal replacement tokens in titles, replies and JSON-LD.
+    return pattern.test(html)
+        ? html.replace(pattern, () => replacement)
+        : html.replace('</head>', () => `    ${replacement}\n</head>`);
 }
 
 function renderRoomShareHtml({ share, indexHtml, origin }) {

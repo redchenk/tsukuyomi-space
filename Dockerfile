@@ -1,11 +1,13 @@
-FROM node:20.20.2-bookworm-slim AS deps
+FROM node:24.24.0-bookworm-slim AS node-base
+
+FROM node-base AS deps
 
 WORKDIR /app
 
 # Native SQLite must also build when a prebuilt binary is unavailable.
 # These tools stay in the dependency stage; the runtime uses the slim base.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
+    && apt-get install -y --no-install-recommends python3 make g++ ca-certificates libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 ENV npm_config_jobs=1
 
@@ -16,7 +18,7 @@ FROM deps AS prod-deps
 
 RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund
 
-FROM node:20.20.2-bookworm-slim AS build
+FROM node-base AS build
 
 WORKDIR /app
 
@@ -35,7 +37,12 @@ COPY favicon.ico live2d-core.js site.webmanifest ./
 
 RUN npm run build:web && npm run build:live2d-studio
 
-FROM node:20.20.2-bookworm-slim AS runtime
+FROM node-base AS runtime
+
+# Only the shared libpq client is required by pg-native at runtime.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libpq5 \
+    && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
