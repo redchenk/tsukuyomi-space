@@ -155,8 +155,10 @@ jobs:
       - name: Install native WebKit
         timeout-minutes: 10
         run: npx playwright install webkit
+      # Each shard has its own machine. Concurrent full-resolution Live2D
+      # contexts on a single host can exhaust the WebKit GPU process.
       - name: Run iPhone and responsive WebKit tests
-        run: npm run test:e2e -- --project=webkit-iphone11 --project=webkit-mobile --workers=2 --shard=${{ matrix.shard }}/3 --trace=retain-on-failure
+        run: npm run test:e2e -- --project=webkit-iphone11 --project=webkit-mobile --workers=1 --shard=${{ matrix.shard }}/3 --trace=retain-on-failure
       - name: Save WebKit failure diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
