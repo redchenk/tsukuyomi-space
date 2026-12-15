@@ -133,7 +133,12 @@ test('two clients exchange messages when a CDN buffers both streaming transports
         const order = window.chatConnectionEvents = [];
         const fetch = window.fetch.bind(window);
         window.fetch = (url, options) => {
-          if (String(url).includes('/api/chatroom/games/sync')) order.push('sync');
+          if (String(url).includes('/api/chatroom/games/sync')) {
+            // A slow page load can outlast the 3.5 s polling interval. Only
+            // a second request without a cursor repeats the initial snapshot.
+            const cursor = new URL(url, location.href).searchParams.get('cursor');
+            order.push(cursor ? 'delta' : 'sync');
+          }
           return fetch(url, options);
         };
         window.WebSocket = class { close() { order.push('socket closed'); } };
@@ -158,5 +163,8 @@ test('two clients exchange messages when a CDN buffers both streaming transports
     await page.locator('.mc-compose textarea').fill(text);
     await page.locator('.mc-send').click();
     await expect(reader.locator('.mc-message-body p').filter({hasText:text})).toHaveCount(1,{timeout:12000});
+    const requests = await reader.evaluate(() => window.chatConnectionEvents);
+    expect(requests.filter(event => event === 'sync')).toHaveLength(1);
+    expect(requests).toContain('delta');
   } finally { await readerContext.close(); }
 });

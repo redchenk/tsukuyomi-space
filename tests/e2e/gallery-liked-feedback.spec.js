@@ -43,19 +43,29 @@ for (const width of [1440, 390]) {
         // Eight full reloads and two like controls per palette on CI WebKit.
         test.setTimeout(90_000);
         await page.setViewportSize({ width, height: 960 });
-        const title = `月下影像-${testInfo.project.name}-${width}`;
+        // The shared fixture database survives retries and repeated runs.
+        const title = `月下影像-${testInfo.project.name}-${width}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
         const asset = await createImage(page, title);
         await page.goto('/gallery');
         const card = page.locator('.gallery-card').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
         const cardLike = card.locator('.gallery-like-button');
         await expect(cardLike).toHaveAttribute('aria-pressed', 'false');
         await expect(cardLike.locator('svg')).toHaveCSS('fill', 'none');
+        if (width === 390) await card.locator('.gallery-thumb').click();
+        const trigger = width === 390 ? page.locator('.gallery-viewer .gallery-like-button') : cardLike;
+        // Verify both the exact write and the settled UI. Optimistic styling
+        // can precede completion of the POST while thumbnails are downloading.
+        const [saved] = await Promise.all([
+            page.waitForResponse(response => response.request().method() === 'POST'
+                && new URL(response.url()).pathname === `/api/assets/gallery/${asset.id}/like`),
+            trigger.click()
+        ]);
+        expect(saved.ok()).toBe(true);
+        expect((await saved.json()).data.viewer_liked).toBe(true);
         if (width === 390) {
-            await card.locator('.gallery-thumb').click();
-            await page.locator('.gallery-viewer .gallery-like-button').click();
-            await expectRedLike(page.locator('.gallery-viewer .gallery-like-button'));
+            await expectRedLike(trigger);
             await page.getByRole('button', { name: '关闭图片预览' }).click();
-        } else await cardLike.click();
+        }
         await expectRedLike(cardLike);
         await expect(cardLike.locator('.gallery-like-count')).toHaveText('1');
         await card.scrollIntoViewIfNeeded();
