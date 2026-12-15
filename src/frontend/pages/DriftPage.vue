@@ -174,9 +174,12 @@ async function returnToLake() {
   const start = Math.max(0, window.scrollY);
   const duration = Math.min(360, 180 + start * .65);
   const frame = () => new Promise(resolve => window.requestAnimationFrame(resolve));
-  const began = await frame();
+  let previous = await frame();
   for (let progress = 0; progress < 1 && !disposed;) {
-    progress = Math.min(1, ((await frame()) - began) / duration);
+    const now = await frame();
+    // Preserve intermediate positions if a slow paint spans the whole scroll.
+    progress = Math.min(1, progress + Math.min(1 / 3, (now - previous) / duration));
+    previous = now;
     if (disposed || !start) continue;
     const eased = progress * progress * (3 - 2 * progress);
     window.scrollTo({ top: start * (1 - eased), behavior: 'instant' });

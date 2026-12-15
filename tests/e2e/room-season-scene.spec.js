@@ -1,4 +1,5 @@
 const { test, expect } = require('../e2e-fixtures.cjs');
+const { waitForLive2D } = require('../e2e-room-helpers.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -41,7 +42,7 @@ for (const width of [1440, 390]) {
     await page.goto('/room');
     const room = page.locator('.room-page');
     await expect(room).toHaveAttribute('data-room-scene', 'spring-day');
-    await expect(room).toHaveAttribute('aria-busy', 'false');
+    await waitForLive2D(page);
     const canvas = page.locator('#live2d-container canvas').first();
     await expect(canvas).toBeVisible();
     const initialGeometry = await page.locator('.room-stage').boundingBox();

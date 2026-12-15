@@ -1,7 +1,7 @@
 const interfaceCopy = require('../../src/frontend/i18n/interface-catalog.json');
 const label = source => process.env.UI_ENGLISH_EDITION === '1' ? interfaceCopy[source].en : source;
 const { test, expect } = require('../e2e-fixtures.cjs');
-const { configureRoomFixture, waitForRoom } = require('../e2e-room-helpers.cjs');
+const { configureRoomFixture, waitForRoom, waitForRenderedRoom } = require('../e2e-room-helpers.cjs');
 test.beforeEach(async ({ page }) => configureRoomFixture(page));
 const fs = require('node:fs');
 const path = require('node:path');
@@ -29,8 +29,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 390, height: 667 }
                 createdAt: Date.now() - (16 - index) * 60000
             }))));
         });
-        await page.goto('/room'); await waitForRoom(page);
-        await expect(page.locator('.room-page')).toHaveAttribute('aria-busy', 'false');
+        await page.goto('/room');
+        await waitForRenderedRoom(page);
         const transcript = page.locator('#chatMessages');
         await expect(transcript.locator('.chat-message')).toHaveCount(16);
         await expect.poll(() => transcript.evaluate(node => node.scrollHeight - node.scrollTop - node.clientHeight)).toBeLessThan(24);

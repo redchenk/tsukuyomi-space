@@ -1,7 +1,7 @@
 const { settingsCategory, saveSettingsAndReturn } = require('../e2e-settings-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 const fs = require('node:fs');
-const { waitForRoom } = require('../e2e-room-helpers.cjs');
+const { waitForRoom, waitForRenderedRoom } = require('../e2e-room-helpers.cjs');
 
 async function category(page, label) {
   await settingsCategory(page, label);
@@ -58,11 +58,10 @@ for (const width of [390, 1440]) test(`character reference and continuity reach 
   await panel.locator(':scope > summary').scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath(`dialogue-settings-${width}.png`) });
   await page.goto('/room');
-  await expect(page.locator('.room-entry-splash')).toHaveCount(0);
   async function send(value) {
+    // Covers both direct entry and the return from the settings route.
+    await waitForRenderedRoom(page);
     await expect(page.locator('#chatInput')).toBeVisible();
-    await expect(page.locator('.room-entry-splash')).toHaveCount(0);
-    await expect(page.locator('#loadingOverlay')).toHaveCount(0);
     const count = requests.length;
     await page.locator('#chatInput').fill(value);
     await page.locator('#sendChatBtn').click();

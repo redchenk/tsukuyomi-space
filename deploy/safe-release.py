@@ -96,7 +96,7 @@ def dependency_install_needed(root, before, after, paths):
 
 
 def check_git(root, before, after, environment_release=False, brand_release=False, retire_room_artwork=False,
-              runtime_release=False):
+              runtime_release=False, reconcile=False):
     git(root, 'merge-base', '--is-ancestor', before, after)
     paths = changed_paths(root, before, after)
     retired = set(paths) & RETIRED_ROOM_ARTWORK.keys() if retire_room_artwork else set()
@@ -104,7 +104,11 @@ def check_git(root, before, after, environment_release=False, brand_release=Fals
         require(not git(root, 'ls-tree', after, '--', name), 'Retired artwork can only be deleted: ' + name)
         require(hashlib.sha256(git(root, 'show', before + ':' + name)).hexdigest() == RETIRED_ROOM_ARTWORK[name],
                 'Retired artwork does not match the approved original: ' + name)
-    forbidden = [p for p in paths if not code_path(p) and not (brand_release and p in BRAND_FILES) and p not in retired]
+    if reconcile:
+        require(environment_release and runtime_release and not brand_release, 'Alignment requires a verified runtime')
+        check_alignment(root, before, after)
+    forbidden = [p for p in paths if not code_path(p) and not (brand_release and p in BRAND_FILES)
+                 and p not in retired and not (reconcile and p == LEGACY_STYLE)]
     require(not forbidden, 'Code-only release would change protected/unmanaged paths: ' + ', '.join(forbidden))
     for name in paths:
         current = Path(root)
@@ -114,7 +118,7 @@ def check_git(root, before, after, environment_release=False, brand_release=Fals
     # Schema changes need an explicit migration/restore plan rather than an
     # automatic code rollback against an unknown database schema.
     migrations = [p for p in paths if p.startswith('backend/db/migrations/')]
-    require(not migrations, 'Database migration changes require a separate migration release: ' + ', '.join(migrations))
+    require(not migrations or reconcile, 'Database migration changes require a separate migration release: ' + ', '.join(migrations))
     if runtime_release:
         require(environment_release, 'A runtime requires an explicit environment release')
         check_runtime_plan(Path(root), after)
@@ -139,7 +143,143 @@ def check_git(root, before, after, environment_release=False, brand_release=Fals
     return paths
 
 
-RUNTIME_INPUTS = ('.node-version', 'package.json', 'package-lock.json', 'backend/package.json')
+# The domestic PostgreSQL cutover predates the server's next Git update.
+# Its active files may be newer than HEAD. The prior published main tree is
+# the upper bound for adoption, never the new PR or an arbitrary Git object.
+PG_BASE = '53d73f5ba6e8e97bc34c06261d47e2bfdfa9904a'
+LEGACY_STYLE = 'assets/css/vue-app.css'
+LEGACY_STYLE_BLOB = '1531528c9a14138ab5eb7385fcb82d5a00112f47'
+
+
+def check_alignment(root, before, target):
+    git(root, 'merge-base', '--is-ancestor', before, PG_BASE)
+    git(root, 'merge-base', '--is-ancestor', PG_BASE, target)
+    require(git(root, 'rev-parse', before + ':' + LEGACY_STYLE).decode().strip() == LEGACY_STYLE_BLOB
+            and not git(root, 'ls-tree', target, '--', LEGACY_STYLE),
+            'Unexpected historical stylesheet revision')
+    require(not git(root, 'diff', '--name-only', PG_BASE, target, '--',
+                    'backend/db/migrations', 'backend/db/postgres/schema.sql'),
+            'Database migration changes require a separate migration release')
+
+
+def verify_postgres(root):
+    """Read only the schema marker as the application account. No SQL migrations."""
+    # Keep the database URL inside the host environment and out of command
+    # arguments, serialized release state and Actions output.
+    script = """
+        set -a
+        . /etc/tsukuyomi-space/tsukuyomi-space.env
+        set +a
+        test -n "${DATABASE_URL:-}" || exit 41
+        test -n "${SITE_PG_BACKUP_COMMAND:-}" && command -v "$SITE_PG_BACKUP_COMMAND" >/dev/null || exit 42
+        exec runuser -u tsukuyomi -g www-data --preserve-environment -- "$1" -e "$2"
+    """
+    query = """
+        const db = new (require('pg-native'))();
+        db.connectSync(process.env.DATABASE_URL);
+        db.querySync('BEGIN READ ONLY');
+        const result = db.querySync('SELECT version FROM site_pg_baseline');
+        db.querySync('ROLLBACK');
+        db.end();
+        if (result.length !== 1 || result[0].version !== '061-pg-1') process.exitCode = 43;
+    """
+    result = subprocess.run(['bash', '-ec', script, 'baseline', active_interpreter(root), query],
+                            cwd=Path(root) / 'backend', stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            timeout=25)
+    reason = {41: 'PostgreSQL is not configured', 42: 'Native backup command unavailable',
+              43: 'PostgreSQL baseline does not match 061-pg-1'}
+    require(result.returncode == 0, reason.get(result.returncode, 'Read-only PostgreSQL preflight failed'))
+    print('PostgreSQL 061-pg-1 confirmed in a read-only transaction')
+
+
+def published_versions(root, before, paths):
+    # Every changed file is checked against its own path in main history.
+    # Unknown edits and untracked collisions are never overwritten.
+    known = {name: set() for name in paths}
+    for entry in git(root, 'ls-tree', '-r', '-z', before).split(b'\0'):
+        if entry:
+            meta, name = entry.split(b'\t', 1)
+            if os.fsdecode(name) in known:
+                known[os.fsdecode(name)].add(meta.split()[2].decode())
+    for values in known.values():
+        if not values:
+            values.add(None)
+    records = git(root, 'log', '--format=', '--raw', '--no-abbrev', '--no-renames', '-m', '-z',
+                  before + '..' + PG_BASE).split(b'\0')
+    for meta, name in zip(records[::2], records[1::2]):
+        name = os.fsdecode(name)
+        if name in known:
+            mode, blob = meta.split()[1], meta.split()[3]
+            if mode in (b'100644', b'100755', b'000000'):
+                known[name].add(None if mode == b'000000' else blob.decode())
+    return known
+
+
+def alignment_snapshot(root, before, paths):
+    names = [name for name in paths if name != LEGACY_STYLE and name not in RETIRED_ROOM_ARTWORK]
+    require(all(code_path(name) for name in names), 'Cannot reconcile protected files')
+    known = published_versions(root, before, names)
+    result, conflicts = {}, []
+    for name in names:
+        path = Path(root) / name
+        require(not path.is_symlink() and (not path.exists() or path.is_file()),
+                'Unexpected server file type: ' + name)
+        digest = None
+        if path.exists():
+            digest = git_blob(path)
+        if digest not in known[name]:
+            conflicts.append(name)
+        result[name] = digest
+    require(not conflicts, 'Unrecognized production edits need review (' + str(len(conflicts)) +
+            '): ' + ', '.join(conflicts[:25]))
+    print('Verified published code against server HEAD', before[:12], 'paths:', len(names))
+    return result
+
+
+def git_blob(path):
+    digest = hashlib.sha1(('blob %d\0' % path.stat().st_size).encode())
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def backup_alignment(state):
+    root, backup = Path(state['root']), Path(state['state_dir']) / 'source.before'
+    for name, digest in state['alignment'].items():
+        if digest:
+            copy_atomic(root / name, backup / name)
+            require(git_blob(backup / name) == digest, 'Server file changed during backup: ' + name)
+
+
+def apply_alignment(state):
+    root, target = Path(state['root']), state['target']
+    # Keep the old stylesheet intact, including metadata and directory times.
+    # Only its obsolete Git index entry is retired.
+    # Hash-checked artwork has its own backup and restore operations.
+    index_only = [name for name in state['paths'] if name not in state['alignment']]
+    require(set(index_only) <= {LEGACY_STYLE, *RETIRED_ROOM_ARTWORK}, 'Unexpected index-only path')
+    git(root, 'restore', '--source=' + target, '--staged', '--', *index_only)
+    git(root, 'restore', '--source=' + target, '--staged', '--worktree', '--', *state['alignment'])
+    require(git(root, 'write-tree').strip() == git(root, 'rev-parse', target + '^{tree}').strip(),
+            'Reconciled Git index differs from the tested tree')
+    git(root, 'update-ref', 'HEAD', target, state['before'])
+
+
+def restore_alignment(state):
+    root, backup = Path(state['root']), Path(state['state_dir']) / 'source.before'
+    for name, digest in state['alignment'].items():
+        if digest:
+            require(git_blob(backup / name) == digest, 'Code backup changed: ' + name)
+    for name, digest in state['alignment'].items():
+        if digest:
+            copy_atomic(backup / name, root / name)
+        else:
+            (root / name).unlink(missing_ok=True)
+
+
+RUNTIME_INPUTS = ('.node-version', 'package.json', 'package-lock.json', 'backend/package.json',
+                  'backend/db/postgres/schema.sql')
 RUNTIME_BIN = Path('node_modules/.tsukuyomi-runtime/bin')
 
 
@@ -563,7 +703,13 @@ def prepare(args):
         require(target == args.commit, 'Bundle commit does not match requested commit')
         before = git(root, 'rev-parse', 'HEAD').decode().strip()
         environment_release = bool(getattr(args, 'environment_release', False))
-        paths = check_git(root, before, target, environment_release, bool(brand_source), retire_room_artwork, bool(archive))
+        reconcile = getattr(args, 'align_postgres', False) and LEGACY_STYLE in changed_paths(root, before, target)
+        print('Checking domestic Git baseline', before[:12], 'against', target[:12])
+        paths = check_git(root, before, target, environment_release, bool(brand_source), retire_room_artwork,
+                          bool(archive), reconcile)
+        if reconcile:
+            verify_postgres(root)
+            state['alignment'] = alignment_snapshot(root, before, paths)
         if brand_source:
             for name, hashes in state['brand']['files'].items():
                 require(hashlib.sha256(git(root, 'show', target + ':' + name)).hexdigest() == hashes['after'],
@@ -574,7 +720,7 @@ def prepare(args):
         dirty = [os.fsdecode(p) for p in git(root, 'diff', '--name-only', '-z').split(b'\0') if p]
         adopted = []
         for name in dirty:
-            if beneath(name, PROTECTED):
+            if beneath(name, PROTECTED) or (reconcile and name in state['alignment']):
                 continue
             require(name in paths and code_path(name), 'Uncommitted server edit needs review: ' + name)
             path = root / name
@@ -582,7 +728,8 @@ def prepare(args):
                     'Incoming code does not exactly preserve server edit: ' + name)
             adopted.append(name)
         untracked = {os.fsdecode(p) for p in git(root, 'ls-files', '--others', '--exclude-standard', '-z').split(b'\0') if p}
-        require(not any(beneath(name, untracked) for name in paths), 'Incoming code collides with untracked server files')
+        require(not any(beneath(name, untracked) and name not in state.get('alignment', {}) for name in paths),
+                'Incoming code collides with untracked server files')
         state.update(before=before, target=target, paths=paths, adopted=adopted,
                      environment_release=environment_release,
                      worktree_patch=hashlib.sha256(git(root, 'diff', '--binary', 'HEAD')).hexdigest())
@@ -606,6 +753,8 @@ def prepare(args):
         index = git(root, 'rev-parse', '--git-path', 'index').decode().strip()
         state['git_index'] = str((root / index).resolve())
         shutil.copy2(state['git_index'], state_dir / 'git-index.before')
+        if 'alignment' in state:
+            backup_alignment(state)
         if archive:
             state['runtime_sha256'] = digest
             prepare_runtime(state, Path(archive), digest)
@@ -649,14 +798,20 @@ def activate(state):
     if publishes_code(state):
         require(git(state['root'], 'rev-parse', 'HEAD').decode().strip() == state['before'], 'Server HEAD changed after preparation')
         check_git(state['root'], state['before'], state['target'], state.get('environment_release', False),
-                  bool(state.get('brand')), bool(state.get('retired_artwork')), bool(state.get('runtime_sha256')))
+                  bool(state.get('brand')), bool(state.get('retired_artwork')), bool(state.get('runtime_sha256')),
+                  'alignment' in state)
         if state.get('runtime_sha256'):
             require(active_interpreter(Path(state['root'])) == state['dependencies']['prior_node'],
                     'Running Node interpreter changed after preparation')
         require(hashlib.sha256(git(state['root'], 'diff', '--binary', 'HEAD')).hexdigest() == state['worktree_patch'], 'Server edit changed after preparation')
         require(not git(state['root'], 'diff', '--cached', '--name-only'), 'Server index changed after preparation')
         untracked = {os.fsdecode(p) for p in git(state['root'], 'ls-files', '--others', '--exclude-standard', '-z').split(b'\0') if p}
-        require(not any(beneath(name, untracked) for name in state['paths']), 'Incoming code collides with new server files')
+        require(not any(beneath(name, untracked) and name not in state.get('alignment', {}) for name in state['paths']),
+                'Incoming code collides with new server files')
+        if 'alignment' in state:
+            verify_postgres(state['root'])
+            require(alignment_snapshot(state['root'], state['before'], state['paths']) == state['alignment'],
+                    'Server code changed after alignment preparation')
     state['status'] = 'activating'
     save(state)
     if publishes_code(state):
@@ -664,7 +819,10 @@ def activate(state):
         for name in state['adopted']:
             require((Path(state['root']) / name).read_bytes() == git(state['root'], 'show', state['target'] + ':' + name), 'Server edit changed after preparation')
             git(state['root'], 'add', '--', name)
-        git(state['root'], 'merge', '--ff-only', state['target'])
+        if 'alignment' in state:
+            apply_alignment(state)
+        else:
+            git(state['root'], 'merge', '--ff-only', state['target'])
         activate_dependencies(state)
     publish_brand(state)
     publish_retired_artwork(state)
@@ -811,7 +969,9 @@ def rollback(state):
     if publishes_code(state):
         head = git(state['root'], 'rev-parse', 'HEAD').decode().strip()
         require(head in (state['before'], state['target']), 'Refusing rollback over a newer server commit')
-        if state['paths']:
+        if 'alignment' in state:
+            restore_alignment(state)
+        elif state['paths']:
             # Restore only the allowlisted code paths, never the whole worktree.
             git(state['root'], 'restore', '--source=' + state['before'], '--staged', '--worktree', '--', *state['paths'])
         git(state['root'], 'update-ref', 'HEAD', state['before'], head)
@@ -853,6 +1013,8 @@ def main():
     parser.add_argument('--extra-resource', action='append', default=[])
     parser.add_argument('--frontend-only', action='store_true', help='Publish built frontend files while preserving the existing server checkout and dependencies')
     parser.add_argument('--environment-release', action='store_true', help='Stage locked dependencies with verbatim rollback of the prior tree')
+    parser.add_argument('--align-postgres', action='store_true',
+                        help='Align a pre-PostgreSQL Git index only after verifying the active 061-pg-1 site')
     parser.add_argument('--runtime-archive', help='Prebuilt, version-pinned Node and native dependencies')
     parser.add_argument('--runtime-sha256', help='Expected archive digest from the CI build job')
     parser.add_argument('--brand-artifact', help='Explicitly publish only six approved favicon/manifest/icon files, with hash checks and rollback')

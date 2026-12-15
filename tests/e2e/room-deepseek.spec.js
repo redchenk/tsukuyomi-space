@@ -1,4 +1,5 @@
 const { test, expect } = require('../e2e-fixtures.cjs');
+const { waitForRenderedRoom } = require('../e2e-room-helpers.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 test.use({ launchOptions: { args: ['--no-proxy-server'] } });
@@ -14,8 +15,8 @@ async function setup(page) {
   });
 }
 async function open(page) {
-  await page.goto('/room'); await expect(page.locator('#loadingOverlay')).toHaveCount(0);
-  await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+  await page.goto('/room');
+  await waitForRenderedRoom(page);
 }
 async function openChatTools(page) {
   const trigger = page.locator('.chat-attach-menu summary');
@@ -40,7 +41,8 @@ test('DeepSeek streams citations and keeps signed sources and file context acros
   await expect(page.getByRole('link', { name: '1. DeepSeek 文档' })).toBeVisible();
   expect(requests[0].tools).toContainEqual({ type: 'deepseek_web_search' });
   expect(requests[0].messages.at(-1).content[0]).toEqual({ type: 'file', file_id: 'file-fixture-document' });
-  await page.reload(); await expect(page.locator('#loadingOverlay')).toHaveCount(0); await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+  await page.reload();
+  await waitForRenderedRoom(page);
   await page.locator('#chatInput').fill('继续解释刚才的文件'); await page.locator('#sendChatBtn').click();
   await expect.poll(() => requests.length).toBe(2);
   expect(requests[1].messages.some(m => Array.isArray(m.content) && m.content.some(p => p.file_id === 'file-fixture-document'))).toBe(true);
