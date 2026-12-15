@@ -544,6 +544,7 @@ class DeploymentSafetyTest(unittest.TestCase):
 
     def runtime_fixture(self, backend=None):
         self.write(self.root / 'Dockerfile', 'FROM fixture\n')
+        self.write(self.root / 'deploy/bundle-libpq.sh', '#!/bin/sh\n')
         self.write(self.root / 'backend/db/postgres/schema.sql', 'fixture schema')
         self.write(self.root / '.node-version', '24.24.0\n')
         self.write(self.root / 'package-lock.json', '{"lockfileVersion":3}')

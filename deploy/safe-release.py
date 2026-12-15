@@ -311,7 +311,7 @@ def restore_alignment(state):
 
 
 RUNTIME_INPUTS = ('.node-version', 'package.json', 'package-lock.json', 'backend/package.json',
-                  'backend/db/postgres/schema.sql', 'Dockerfile')
+                  'backend/db/postgres/schema.sql', 'Dockerfile', 'deploy/bundle-libpq.sh')
 RUNTIME_BIN = Path('node_modules/.tsukuyomi-runtime/bin')
 
 
@@ -363,7 +363,14 @@ def validate_runtime(root, target, stage):
     subprocess.check_call([str(binary.parent / 'npm'), 'ls', '--omit=dev', '--depth=0'],
                           cwd=stage, env=env, stdout=subprocess.DEVNULL)
     subprocess.check_call([str(binary), '-e', """
-        require('pg-native'); require('sharp'); require('mem0ai/oss');
+        require('pg-native');
+        const path = require('node:path');
+        const loaded = process.report.getReport().sharedObjects;
+        const client = path.resolve('node_modules/libpq/build/Release/pg-libs/libpq.so.5');
+        if (!loaded.some(file => path.resolve(file) === client)) {
+            throw new Error('Runtime must use its bundled PostgreSQL client');
+        }
+        require('sharp'); require('mem0ai/oss');
         const db = new (require('better-sqlite3'))(':memory:');
         db.prepare('select 1').get(); db.close();
     """], cwd=stage, env=env)
