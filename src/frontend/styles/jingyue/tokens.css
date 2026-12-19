@@ -19,6 +19,8 @@
   --sans: 'MiSans', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Segoe UI', system-ui, Arial, sans-serif;
   --display: var(--serif);
   --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Cascadia Mono', 'Liberation Mono', monospace;
+  /* Match the editor's landscape cover and reserve the same space before decoding. */
+  --article-cover-ratio: 1200 / 630;
   --r-control: 8px;
   --r-button: var(--r-control);
   /* Ink and highlights printed over full-colour illustrations in either theme. */

@@ -16,7 +16,7 @@
 .article-excerpt h2 { display: none; }
 .article-social-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: .75rem; }
 .article-task-feedback { color: var(--accent); font-size: 13px; padding-top: 12px; }
-.article-cover { display: block; width: 100%; aspect-ratio: 2/1; object-fit: cover; border-radius: var(--r-media); margin-bottom: 48px; }
+.article-cover { display: block; width: 100%; aspect-ratio: var(--article-cover-ratio); object-fit: contain; border-radius: var(--r-media); margin-bottom: 48px; }
 .article-reading-layout { display: grid; grid-template-columns: minmax(0, 760px); justify-content: center; }
 .article-reading-layout.has-toc { grid-template-columns: 200px minmax(0, 760px); gap: 50px; justify-content: start; }
 .article-toc { position: sticky; top: calc(var(--header-height) + 28px); align-self: start; font-size: 13px; color: var(--muted); max-height: calc(100dvh - 130px); overflow: auto; }
@@ -54,7 +54,7 @@
 .article-quick-button { display: flex; align-items: center; gap: 6px; }
 @media (max-width: 1200px) { .article-reading-layout.has-toc { grid-template-columns: 160px minmax(0, 1fr); gap: 32px; } }
 @media (max-width: 860px) { .article-reading-layout.has-toc { grid-template-columns: 1fr; gap: 24px; } .article-toc { position: static; padding: 18px; background: var(--soft); border-radius: var(--r-control); max-height: none; } .article-quick-nav { bottom: calc(var(--dock-clearance) + 8px); right: 16px; } .article-quick-button span { display: none; } }
-@media (max-width: 600px) { .article-hero h1 { font-size: 31px; } .article-back { margin-bottom: 22px; } .article-meta { gap: 10px 14px; } .article-excerpt { font-size: 16px; } .article-cover { aspect-ratio: 4/3; margin-bottom: 28px; border-radius: var(--r-control); } .article-content { font-size: 16px; } .article-content h2 { font-size: 25px; } .comment-login { flex-wrap: wrap; } }
+@media (max-width: 600px) { .article-hero h1 { font-size: 31px; } .article-back { margin-bottom: 22px; } .article-meta { gap: 10px 14px; } .article-excerpt { font-size: 16px; } .article-cover { margin-bottom: 28px; border-radius: var(--r-control); } .article-content { font-size: 16px; } .article-content h2 { font-size: 25px; } .comment-login { flex-wrap: wrap; } }
 }
 
 @media (max-width: 1080px) {

@@ -18,6 +18,36 @@ async function reader(page, data = article) {
     await page.route(detail, route => route.fulfill({ json: { success: true, data } }));
 }
 
+test('wide cover lettering stays visible in both list positions and the reader on a narrow phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const story = { ...article, content: '正文', cover_image: '/cover-test.svg' };
+    await page.route('**/cover-test.svg', route => route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><text x="60" y="320">月读空间</text></svg>'
+    }));
+    await page.route(/\/api\/(?:live\/[^/]+\/)?articles\?/, route => route.fulfill({
+        json: { success: true, data: [story, { ...story, id: 4 }], pagination: { page: 1, totalPages: 1, total: 2 } }
+    }));
+    await reader(page, story);
+    const checkCover = async image => {
+        await image.scrollIntoViewIfNeeded();
+        const bounds = await image.evaluate(async node => {
+            await node.decode();
+            const { width, height } = node.getBoundingClientRect();
+            return { width, height };
+        });
+        expect(bounds.width).toBeGreaterThan(60);
+        expect(Math.abs(bounds.height - bounds.width * 630 / 1200)).toBeLessThan(1);
+    };
+    await page.goto('/stage');
+    const previews = page.locator('.journal-cover img');
+    await expect(previews).toHaveCount(2);
+    await checkCover(previews.first());
+    await checkCover(previews.last());
+    await page.goto('/articles/3');
+    await checkCover(page.locator('.article-cover'));
+});
+
 test('the footer stays below a phone viewport when a slow article replaces its placeholder', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const pending = gate();
