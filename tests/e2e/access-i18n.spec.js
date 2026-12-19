@@ -19,7 +19,13 @@ test('the entry wordmark fits a narrow phone and keeps a localized heading in fo
   const title = page.getByRole('heading', { name: '月読空間', level: 1, exact: true });
   const mark = title.locator('img');
   await expect(mark).toBeInViewport({ ratio: 1 });
-  await expect.poll(() => mark.evaluate(img => img.naturalWidth)).toBe(660);
+  // WebKit can report the rendered width for an SVG. Check the visible shape.
+  const ratio = await mark.evaluate(async img => {
+    await img.decode();
+    const rect = img.getBoundingClientRect();
+    return rect.width / rect.height;
+  });
+  expect(ratio).toBeCloseTo(660 / 200, 1);
   await expect(page.locator('.access-enter')).toBeInViewport();
   if (browserName === 'chromium') {
     await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
