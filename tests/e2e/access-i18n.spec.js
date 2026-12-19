@@ -10,6 +10,24 @@ async function language(page, lang) {
 async function openSettingsNavigation(page) {
  await page.locator('.settings-detail-toolbar').getByRole('button').click();
 }
+test('the entry wordmark fits a narrow phone and keeps a localized heading in forced colors', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await language(page, 'ja');
+  await page.goto('/');
+  await expect(page.locator('#boot-splash')).toHaveCount(0);
+  const title = page.getByRole('heading', { name: '月読空間', level: 1, exact: true });
+  const mark = title.locator('img');
+  await expect(mark).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => mark.evaluate(img => img.naturalWidth)).toBe(660);
+  await expect(page.locator('.access-enter')).toBeInViewport();
+  if (browserName === 'chromium') {
+    await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+    await expect(title.locator('span')).toBeVisible();
+    await expect(mark).toBeHidden();
+  }
+});
+
 for (const size of [{width:390,height:844},{width:320,height:568},{width:844,height:390}]) {
  test(`access entry is visible before any gesture at ${size.width}x${size.height}`, async({page})=>{
   await page.setViewportSize(size);

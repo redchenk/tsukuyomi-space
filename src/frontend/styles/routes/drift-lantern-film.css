@@ -123,7 +123,7 @@
     border-radius: 10px;
     background: #0b172a83;
     color: #fff4e3;
-    font: 500 clamp(15px, 1.25vw, 20px)/1.6 'Songti SC', 'Noto Serif SC', 'Yu Mincho', serif;
+    font: 500 clamp(15px, 1.25vw, 20px)/1.6 var(--display);
     letter-spacing: .05em;
     text-shadow: 0 1px 6px #0a1524;
 }

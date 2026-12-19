@@ -159,7 +159,7 @@ function selectLanguage(event) {
 .samples-plate-caption, .samples-plate-controls { display: grid; gap: .25rem; }
 .samples-plate-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ui-gap); }
 .samples-plate-caption h2, .samples-plate-controls > span { font: 500 var(--ui-control-type)/1.5 var(--sans); }
-.samples-plate-caption > span { font: var(--ui-control-type)/1.5 ui-monospace, monospace; color: var(--muted); }
+.samples-plate-caption > span { font: var(--ui-control-type)/1.5 var(--mono); color: var(--muted); }
 @media (max-width: 640px) {
   .samples-hero { min-height: auto; }
   .samples-plate { gap: var(--ui-gap); justify-content: space-between; }

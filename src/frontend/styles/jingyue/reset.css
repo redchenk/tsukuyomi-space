@@ -1,6 +1,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { min-height: 100%; scroll-padding-top: calc(var(--header-height) + 24px); -webkit-text-size-adjust: 100%; }
 body { margin: 0; min-width: 320px; background: var(--paper); color: var(--ink); font: 16px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
+code, pre, kbd, samp { font-family: var(--mono); }
 button, input, textarea, select { font: inherit; color: inherit; }
 button, a, summary { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 button, summary { cursor: pointer; }

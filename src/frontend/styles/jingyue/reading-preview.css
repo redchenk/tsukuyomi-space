@@ -92,7 +92,7 @@
 .spec-foundations p { margin: var(--read-pair-gap) 0 var(--read-card-pad); }
 .spec-type-list { border-block-start: 1px solid var(--read-rule); }
 .spec-type-row { display: grid; grid-template-columns: 6rem minmax(0,1fr) 8rem; align-items: baseline; gap: var(--read-icon-gap); padding: var(--read-icon-gap) 0; border-block-end: 1px solid var(--read-rule); }
-.spec-type-row code, .spec-swatch-list code, .spec-swatch-list small { font: 400 var(--read-meta)/1.5 ui-monospace, monospace; color: var(--read-secondary); }
+.spec-type-row code, .spec-swatch-list code, .spec-swatch-list small { font: 400 var(--read-meta)/1.5 var(--mono); color: var(--read-secondary); }
 .spec-type-row code { text-align: end; }
 .spec-label { font: 500 var(--read-description)/1.5 var(--sans); color: var(--read-secondary); }
 .spec-glyph { min-width: 0; overflow-wrap: anywhere; color: var(--read-ink); }

@@ -10,7 +10,7 @@
 .on-hero :is(.site-brand, .desktop-nav, .site-tool-button) {
   text-shadow: 0 1px 3px rgb(10 15 28 / 72%);
 }
-.site-brand { display: flex; align-items: center; flex-shrink: 0; gap: 11px; font-family: 'Songti SC', 'Noto Serif SC', Georgia, serif; font-size: 22px; font-weight: 600; letter-spacing: .08em; }
+.site-brand { display: flex; align-items: center; flex-shrink: 0; gap: 11px; font-family: var(--display); font-size: 22px; font-weight: 600; letter-spacing: .08em; }
 .site-brand img { border-radius: 50%; }
 .desktop-nav { display: flex; align-items: center; gap: 26px; font-size: 14px; font-weight: 500; height: 100%; }
 .desktop-nav > :is(a, button) { display: flex; align-items: center; gap: 5px; height: var(--ui-touch); padding: 0; position: relative; white-space: nowrap; }
