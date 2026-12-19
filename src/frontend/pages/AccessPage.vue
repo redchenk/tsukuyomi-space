@@ -6,6 +6,7 @@ import BeianLink from '../components/BeianLink.vue';
 import TsButton from '../components/TsButton.vue';
 import TsIcon from '../components/TsIcon.vue';
 import AccessShrine from '../components/AccessShrine.vue';
+import wordmark from '../assets/access/tsukuyomi-wordmark.svg?inline';
 import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
 import desktopVideo from '../assets/access/shrine/shrine-standby.mp4';
 import mobileVideo from '../assets/access/shrine/shrine-standby-mobile.mp4';
@@ -296,8 +297,10 @@ onBeforeUnmount(() => {
         </RouterLink>
       </nav>
       <section class="access-hero" aria-labelledby="access-title">
-        <p class="access-kicker">TSUKUYOMI SPACE</p>
-        <h1 id="access-title" class="access-title">{{ t.title }}</h1>
+        <h1 id="access-title" class="access-title">
+          <img :src="wordmark" :alt="t.title" width="660" height="200">
+          <span>{{ t.title }}</span>
+        </h1>
         <p class="access-subtitle">{{ t.subtitle }}</p>
         <div class="access-actions" data-ui-tone="inverse">
           <TsButton variant="primary" size="lg" class="access-enter" type="button" :disabled="entering"

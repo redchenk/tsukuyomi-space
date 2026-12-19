@@ -329,7 +329,7 @@ html[data-theme="dark"] .growth-error {
 }
 
 .growth-invite-code span {
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--mono);
   letter-spacing: 0.08em;
 }
 

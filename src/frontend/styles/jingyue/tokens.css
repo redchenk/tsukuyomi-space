@@ -14,10 +14,11 @@
   --site-background-image: var(--site-background-light);
   --background-edge: 0.83;
   --background-reading: 0.9;
-  /* Preserve the original Sakura site's font order and editorial headings. */
-  --serif: 'Source Han Serif SC', 'Songti SC', 'Noto Serif SC', 'Yu Mincho', Georgia, serif;
+  /* Use installed faces, with local glyphs first for the active language. */
+  --serif: 'Songti SC', 'Source Han Serif SC', 'Noto Serif SC', 'Yu Mincho', Georgia, serif;
   --sans: 'MiSans', 'HarmonyOS Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Segoe UI', system-ui, Arial, sans-serif;
-  --display: 'Songti SC', 'Noto Serif SC', var(--serif);
+  --display: var(--serif);
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Cascadia Mono', 'Liberation Mono', monospace;
   --r-control: 8px;
   --r-button: var(--r-control);
   /* Ink and highlights printed over full-colour illustrations in either theme. */
@@ -53,6 +54,16 @@
   --notification-red: #d83342;
   --success: #326b53;
 }
+
+:root:lang(ja) {
+  --serif: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+  --sans: 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', Meiryo, system-ui, sans-serif;
+}
+:root:lang(en) {
+  --serif: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
+  --sans: system-ui, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+}
+
 :root[data-season='spring'] { --accent: #ac4d6d; --accent-hover: #913d5b; }
 :root[data-season='summer'] {
   --paper: #f3f8fa; --surface: #fcfeff; --soft: #e7f0f5;
@@ -130,7 +141,7 @@
   --control-muted: color-mix(in srgb, var(--muted) 82%, var(--ink));
   --paper-tint: color-mix(in srgb, var(--accent) 4%, var(--surface));
   --ts-gradient-brand: var(--accent); --ts-gradient-brand-hover: var(--accent-hover);
-  --ts-font-sans: var(--sans); --ts-font-serif: var(--serif); --ts-panel-serif: 'Songti SC', 'Noto Serif SC', 'Yu Mincho', var(--serif);
+  --ts-font-sans: var(--sans); --ts-font-serif: var(--serif); --ts-panel-serif: var(--display);
   --ts-font-size-xs: 13px; --ts-font-size-sm: 14px; --ts-font-size-md: 16px; --ts-font-size-lg: 18px; --ts-font-size-xl: 24px; --ts-font-size-2xl: 40px;
   --ts-radius-xs: 8px; --ts-radius-sm: var(--r-control); --ts-radius-md: var(--r-control); --ts-radius-lg: var(--r-media); --ts-radius-xl: var(--r-panel);
   --ts-radius-control: var(--r-control); --ts-radius-card: var(--r-media); --ts-radius-button: var(--r-button); --ts-radius-pill: var(--r-pill);

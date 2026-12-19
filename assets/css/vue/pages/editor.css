@@ -499,7 +499,7 @@ body .editor-asset-card {
 .editor-workbench .markdown-toolbar .markdown-insert-select { width: auto; max-width: 100%; min-height: 40px; padding: .4em 1.7em .4em .7em; border-radius: 8px; font-size: .84rem; }
 .editor-panes { border: 1px solid var(--line); }
 .editor-panes > div { min-width: 0; }
-.editor-workbench #editorContent { display: block; min-height: 520px; height: 100%; margin: 0; border: 0; border-radius: 0; resize: vertical; font: .9rem/1.85 ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 2; padding: 1.1rem; color: var(--text); background: color-mix(in srgb, var(--panel) 90%, transparent); }
+.editor-workbench #editorContent { display: block; min-height: 520px; height: 100%; margin: 0; border: 0; border-radius: 0; resize: vertical; font: .9rem/1.85 var(--mono); tab-size: 2; padding: 1.1rem; color: var(--text); background: color-mix(in srgb, var(--panel) 90%, transparent); }
 .editor-preview-pane { padding: 1.1rem; border-inline-start: 1px solid var(--line); max-height: 760px; overflow: auto; background: var(--panel); }
 .editor-workbench .editor-preview-head { display: grid; gap: .3em; margin-bottom: 1.2rem; font-size: .8rem; color: var(--muted); }
 .editor-workbench .editor-preview-head strong { color: var(--text); }

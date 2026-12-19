@@ -805,7 +805,7 @@
   background: var(--settings-soft);
   border-radius: var(--ts-radius-control);
   padding: 16px;
-  font: 12px/1.7 monospace;
+  font: 12px/1.7 var(--mono);
 }
 .live2d-debug-details summary {
   color: var(--muted);
@@ -1031,7 +1031,7 @@
   border-radius: var(--ts-radius-control);
   background: var(--pages-soft);
   color: var(--pages-ink);
-  font: 12px/1.7 monospace;
+  font: 12px/1.7 var(--mono);
 }
 .room-test-repair {
   margin-top: 14px;
