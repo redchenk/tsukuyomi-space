@@ -1,3 +1,23 @@
+/* Available before Vue mounts. Keep the localized text for assistive technology,
+   forced colours and browsers without CSS masks. Use the same outline in every theme. */
+:root { --wordmark-ink: #241e38; --wordmark-light: #fffaf4; }
+:root[data-theme='dark'] { --wordmark-ink: var(--wordmark-light); }
+.boot-wordmark { margin: 0 auto 30px; width: min(210px, 70vw); color: var(--wordmark-light); }
+.site-wordmark { display: block; width: 100%; }
+@media (forced-colors: none) {
+  @supports (mask-image: linear-gradient(black, black)) or (-webkit-mask-image: linear-gradient(black, black)) {
+    .site-wordmark {
+      --wordmark-image: url('../assets/access/tsukuyomi-wordmark.svg?inline');
+      aspect-ratio: 660 / 200;
+      background-color: currentColor;
+      -webkit-mask: var(--wordmark-image) center / contain no-repeat;
+      mask: var(--wordmark-image) center / contain no-repeat;
+      font-size: 0;
+      line-height: 0;
+    }
+  }
+}
+
 .boot-splash {
   position: fixed; inset: 0; z-index: 20000; display: grid; place-items: center;
   background: radial-gradient(ellipse at 50% 43%, #34364f 0%, #222d47 48%, #182137 100%);

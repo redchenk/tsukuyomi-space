@@ -207,10 +207,10 @@
   .admin-row-actions { flex-wrap: wrap; gap: 8px; }
   .pw-toolbox, .pw-properties, .pw-context, .pw-document { background: var(--surface); color: var(--ink); border-color: var(--line); }
 }
+@media (max-width: 380px) {
+  .site-header { --gutter: 12px; }
+}
 @media (max-width: 600px) {
-  .site-brand { font-size: 20px; gap: 8px; }
-  .site-brand > span { max-width: none; overflow: visible; }
-  .site-brand img { width: 28px; height: 28px; }
   .footer-top nav { display: none; }
   .footer-intro { border: 0; padding: 0; gap: 10px; }
   .footer-top { padding-bottom: 16px; }
