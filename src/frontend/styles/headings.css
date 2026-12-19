@@ -1,0 +1,99 @@
+/* Site-hosted title faces only. Font copyright and OFL notices are in docs/licenses/. */
+@font-face {
+  font-family: 'Michroma';
+  src: url('../assets/type/michroma.woff2') format('woff2');
+  font-style: oblique 13deg;
+  font-display: swap;
+  size-adjust: 90%;
+  unicode-range: U+0000-024F, U+2000-206F;
+}
+@font-face {
+  font-family: 'Tsukuyomi SC';
+  src: url('../assets/type/noto-sc-headings.woff2') format('woff2');
+  font-weight: 900;
+  font-style: oblique 13deg;
+  font-display: swap;
+  unicode-range: U+3000-30FF, U+4E00-9FFF, U+FF01-FF60;
+}
+@font-face {
+  font-family: 'Tsukuyomi SC Extended';
+  src: url('../assets/type/noto-sc-a.woff2') format('woff2');
+  font-weight: 900;
+  font-style: oblique 13deg;
+  font-display: swap;
+  unicode-range: U+4E00-60FF;
+}
+@font-face {
+  font-family: 'Tsukuyomi SC Extended';
+  src: url('../assets/type/noto-sc-b.woff2') format('woff2');
+  font-weight: 900;
+  font-style: oblique 13deg;
+  font-display: swap;
+  unicode-range: U+6100-78FF;
+}
+@font-face {
+  font-family: 'Tsukuyomi SC Extended';
+  src: url('../assets/type/noto-sc-c.woff2') format('woff2');
+  font-weight: 900;
+  font-style: oblique 13deg;
+  font-display: swap;
+  unicode-range: U+7900-9FFF;
+}
+@font-face {
+  font-family: 'Tsukuyomi JP';
+  src: url('../assets/type/noto-jp-headings.woff2') format('woff2');
+  font-weight: 900;
+  font-style: oblique 13deg;
+  font-display: swap;
+  unicode-range: U+3000-30FF, U+4E00-9FFF, U+FF01-FF60;
+}
+@font-face {
+  font-family: 'Tsukuyomi JP Extended';
+  src: url('../assets/type/noto-jp-a.woff2') format('woff2');
+  font-weight: 900;
+  font-style: oblique 13deg;
+  font-display: swap;
+  unicode-range: U+4E00-60FF;
+}
+@font-face {
+  font-family: 'Tsukuyomi JP Extended';
+  src: url('../assets/type/noto-jp-b.woff2') format('woff2');
+  font-weight: 900;
+  font-style: oblique 13deg;
+  font-display: swap;
+  unicode-range: U+6100-78FF;
+}
+@font-face {
+  font-family: 'Tsukuyomi JP Extended';
+  src: url('../assets/type/noto-jp-c.woff2') format('woff2');
+  font-weight: 900;
+  font-style: oblique 13deg;
+  font-display: swap;
+  unicode-range: U+7900-9FFF;
+}
+
+/* The primary subset holds common interface characters. Only load a further
+   ideograph range when the actual heading contains a missing character. */
+:root {
+  --heading-cjk: 'Tsukuyomi SC', 'Tsukuyomi SC Extended', 'Noto Sans SC', 'Source Han Sans SC';
+}
+:root:lang(ja) {
+  --heading-cjk: 'Tsukuyomi JP', 'Tsukuyomi JP Extended', 'Noto Sans JP', 'Source Han Sans JP';
+}
+
+/* The initial SEO fallback must not request fonts before the UI language is known.
+   Keep each view's size and leading. The outlines carry the 13° slope without
+   transforming the heading box, its hit area, or its focus ring. */
+:root body :is(
+  h1:where(:not(.access-title)), h2, h3, h4, h5, h6, [role='heading'],
+  .ui-page-title, .section-title, .ts-empty-title, .panel-title,
+  .notice-title, .moon-entry-title, .boot-splash-name, .room-tools-heading,
+  .read-group-title, .plaza-disclosure-heading > span, .message-reply-heading,
+  .wiki-panel-heading > strong, .wiki-info-head strong, .wiki-template-title strong,
+  .uc-article-title:where(:not(.uc-message-content)), .uc-oauth-title > span, .gr-title > a, .endchat-title
+):where(:not([data-seo-fallback] *)) {
+  font-family: 'Michroma', var(--heading-cjk), var(--sans, system-ui), sans-serif;
+  font-weight: 900;
+  font-style: oblique 13deg;
+  overflow-wrap: anywhere;
+}

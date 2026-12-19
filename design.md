@@ -1,6 +1,12 @@
 # 月读空间界面设计规范
 
-月白纸面、深墨正文、樱粉支付入口构成默认配色。图库和 Hub 用现有八千代与四季插画承载叙事，文章、广场、支付和设置页用衬线标题、留白和细分隔线组织内容。桌面和手机共用颜色、控件状态和组件。
+月白纸面、深墨正文、樱粉支付入口构成默认配色。图库和 Hub 用现有八千代与四季插画承载叙事，文章、广场、支付和设置页用单色粗斜体标题、留白和细分隔线组织内容。桌面和手机共用颜色、控件状态和组件。
+
+## 字标与标题
+
+导航、页脚、开场和进站页复用 `.site-wordmark`，内部保留当前语言的站名。浅底用深紫色，深色和插画背景用暖白色。强制颜色模式保留系统文本。页面、卡片和弹窗使用语义标题元素，局部只设置字号、行距与布局。非标题的正文、按钮、代码沿用各自字体。
+
+标题规则集中在 `src/frontend/styles/headings.css`。中文和日文使用 Noto Sans SC / JP 的 900 字重，拉丁字母使用 Michroma。字形在生成 WOFF2 时向右倾斜 13°，与字标相同。字体从 [Google Fonts 的 Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc)、[Noto Sans JP](https://github.com/google/fonts/tree/main/ofl/notosansjp) 和 [Michroma](https://github.com/google/fonts/tree/main/ofl/michroma) 提取，许可文件随字体及 `docs/licenses/` 保存。站内 WOFF2 先加载常用标题字形，其余按汉字区段加载。未收录的生僻字使用设备字体。
 
 ## 为新页面选择组件
 

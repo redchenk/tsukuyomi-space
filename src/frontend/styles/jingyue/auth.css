@@ -1,8 +1,7 @@
 .auth-page { max-width: 1120px; padding-block: clamp(1.25rem, 5vh, 3.5rem); }
 .auth-shell { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 650px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--surface); }
 .auth-visual { position: relative; padding: 48px; display: flex; align-items: flex-end; background: linear-gradient(0deg, #151c32ba, #151c3210 75%), var(--auth-island) center / cover, var(--soft); color: white; }
-.auth-visual-kicker { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .1em; }
-.auth-visual h2 { font: 38px/1.6 var(--serif); margin: 16px 0; }
+.auth-visual h2 { width: min(22vw, 256px); color: var(--wordmark-light); margin: 16px 0; }
 .auth-visual p { font-size: 14px; line-height: 1.9; opacity: .85; }
 .auth-form-stage { display: flex; align-items: center; min-width: 0; padding: clamp(1.5rem, 4vw, 3rem); }
 .auth-card { width: 100%; }

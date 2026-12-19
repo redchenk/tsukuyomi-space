@@ -6,8 +6,6 @@ import BeianLink from '../components/BeianLink.vue';
 import TsButton from '../components/TsButton.vue';
 import TsIcon from '../components/TsIcon.vue';
 import AccessShrine from '../components/AccessShrine.vue';
-import wordmark from '../assets/access/tsukuyomi-wordmark.svg?inline';
-import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
 import desktopVideo from '../assets/access/shrine/shrine-standby.mp4';
 import mobileVideo from '../assets/access/shrine/shrine-standby-mobile.mp4';
 import nightfallVideo from '../assets/access/shrine/shrine-nightfall.mp4';
@@ -287,8 +285,7 @@ onBeforeUnmount(() => {
     </div>
     <div class="access-content" :inert="Boolean(nightfall)">
       <header class="access-brand">
-        <img :src="brandLogo" alt="" width="64" height="64" decoding="async">
-        <span>{{ t.brand }}</span>
+        <span class="site-wordmark">{{ t.brand }}</span>
       </header>
       <nav class="access-nav" :aria-label="t.navigation" :inert="entering">
         <RouterLink v-for="item in links" :key="item.path" :to="item.path">
@@ -298,8 +295,7 @@ onBeforeUnmount(() => {
       </nav>
       <section class="access-hero" aria-labelledby="access-title">
         <h1 id="access-title" class="access-title">
-          <img :src="wordmark" :alt="t.title" width="660" height="200">
-          <span>{{ t.title }}</span>
+          <span class="site-wordmark">{{ t.title }}</span>
         </h1>
         <p class="access-subtitle">{{ t.subtitle }}</p>
         <div class="access-actions" data-ui-tone="inverse">

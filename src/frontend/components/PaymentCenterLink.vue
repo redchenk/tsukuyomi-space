@@ -31,4 +31,9 @@ const copy = computed(() => navigationCopy(props.lang));
   .payment-center-link { --ui-action-inset: 6px; }
   .payment-center-link svg { display: none; }
 }
+/* At large text sizes allow room for the brand and, on desktop, the full nav. */
+@container site-header (max-width: 16rem) or ((min-width: 960px) and (max-width: 52rem)) {
+  .payment-center-link svg { display: block; }
+  .payment-short-label, .payment-full-label { display: none; }
+}
 </style>

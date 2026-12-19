@@ -205,7 +205,7 @@ onUnmounted(() => unreadRequest?.abort());
   <div class="app-shell" :class="{ 'content-shell': showChrome, 'site-background-shell': showChrome || ['login', 'register'].includes(routeName), 'room-shell': isRoom, 'chatroom-shell': routeName === 'chatroom', 'pixel-shell': routeName === 'pixel', 'drift-scene-shell': routeName === 'drift', 'hub-shell': routeName === 'hub', 'is-keyboard-open': keyboardOpen, 'has-mini-player': miniPlayer, 'reading-shell': readingPage }" :style="viewportStyle">
     <TsButtonLink v-if="showChrome" class="ts-skip-link" data-native-navigation href="#site-content">{{ tr('跳至主要内容', 'Skip to main content', 'メインコンテンツへ移動') }}</TsButtonLink>
     <header v-if="showChrome" class="site-header" :class="{ 'on-hero': onHero }">
-      <a href="/hub" class="site-brand" @click="navigate($event, { path: '/hub' })"><img :src="brandLogo" alt="" width="32" height="32"><span>{{ lang === 'en' ? 'Tsukuyomi' : t.brand }}</span></a>
+      <a href="/hub" class="site-brand" @click="navigate($event, { path: '/hub' })"><span class="site-wordmark">{{ t.brand }}</span></a>
       <nav class="desktop-nav" :aria-label="t.navigation">
         <a v-for="item in desktopItems" :key="item.key" :href="item.path" :aria-current="item.active ? 'page' : undefined" @pointerenter="warmRoutePath(item.path)" @click="navigate($event, item)">
           <span v-if="item.key === 'chatroom'" class="nav-chatroom-label"><TsIcon :name="item.icon" :size="16" />{{ item.label }}</span>
@@ -269,7 +269,7 @@ onUnmounted(() => unreadRequest?.abort());
     <slot />
     <footer v-if="showChrome && routeName !== 'pixel'" class="site-footer">
       <div class="footer-top">
-        <div class="footer-intro"><a href="/hub" class="footer-brand" @click="navigate($event, { path: '/hub' })">{{ t.brand }}</a><p>{{ tr('在月光下相遇，把喜欢的事慢慢写下来。', 'A little moonlight. A place to belong.') }}</p></div>
+        <div class="footer-intro"><a href="/hub" class="footer-brand" @click="navigate($event, { path: '/hub' })"><span class="site-wordmark">{{ t.brand }}</span></a><p>{{ tr('在月光下相遇，把喜欢的事慢慢写下来。', 'A little moonlight. A place to belong.') }}</p></div>
         <nav :aria-label="tr('页脚导航', 'Footer')">
           <details v-for="group in footerGroups" :key="group.title" class="footer-link-group" :open="!compactFooter">
             <summary :tabindex="compactFooter ? 0 : -1" @click="!compactFooter && $event.preventDefault()"><h3>{{ group.title }}</h3><TsIcon name="chevronDown" :size="14" /></summary>

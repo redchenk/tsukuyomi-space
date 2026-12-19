@@ -306,7 +306,7 @@
 :root .gallery-like-button.is-liked[aria-pressed="true"] { --ui-fg: var(--danger); color: var(--ui-fg); opacity: 1; }
 
 /* Keep header actions within the fixed mobile bar at enlarged text sizes. */
-@media (max-width: 680px) {
+@media (max-width: 1080px) {
   :root .site-header [data-ui]:not([data-ui-part]) {
     --ui-action-height: var(--tap);
     min-inline-size: var(--tap);

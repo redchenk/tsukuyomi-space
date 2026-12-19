@@ -17,21 +17,55 @@ test('the entry wordmark fits a narrow phone and keeps a localized heading in fo
   await page.goto('/');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   const title = page.getByRole('heading', { name: '月読空間', level: 1, exact: true });
-  const mark = title.locator('img');
+  const mark = title.locator('.site-wordmark');
   await expect(mark).toBeInViewport({ ratio: 1 });
-  // WebKit can report the rendered width for an SVG. Check the visible shape.
-  const ratio = await mark.evaluate(async img => {
-    await img.decode();
-    const rect = img.getBoundingClientRect();
+  // The same inline artwork colours the navigation and the large title.
+  const ratio = await mark.evaluate(async node => {
+    const style = getComputedStyle(node);
+    const image = new Image();
+    image.src = (style.maskImage || style.webkitMaskImage).slice(5, -2);
+    await image.decode();
+    const rect = node.getBoundingClientRect();
     return rect.width / rect.height;
   });
   expect(ratio).toBeCloseTo(660 / 200, 1);
   await expect(page.locator('.access-enter')).toBeInViewport();
   if (browserName === 'chromium') {
     await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
-    await expect(title.locator('span')).toBeVisible();
-    await expect(mark).toBeHidden();
+    await expect(mark).toHaveCSS('mask-image', 'none');
+    await expect(mark).toHaveText('月読空間');
+    await expect(mark).not.toHaveCSS('font-size', '0px');
   }
+});
+
+test('the navigation and footer retain the same named wordmark in both themes', async ({ page }) => {
+  await language(page, 'en');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/stage');
+  await expect(page.locator('#boot-splash')).toHaveCount(0);
+  const brand = page.locator('.site-brand');
+  const mark = brand.locator('.site-wordmark');
+  await expect(brand).toHaveAccessibleName('Tsukuyomi Space');
+  await expect(brand).toHaveAttribute('href', '/hub');
+  const mask = node => getComputedStyle(node).maskImage || getComputedStyle(node).webkitMaskImage;
+  const outline = await mark.evaluate(mask);
+  expect(outline).toContain('data:image/svg+xml');
+  expect(await page.locator('.footer-brand .site-wordmark').evaluate(mask)).toBe(outline);
+  await expect(mark).toHaveCSS('background-color', 'rgb(36, 30, 56)');
+  await page.locator('.header-theme').click();
+  await expect(mark).toHaveCSS('background-color', 'rgb(255, 250, 244)');
+  await expect(page.locator('main h1')).toHaveCSS('font-family', /Michroma/);
+  await page.setViewportSize({ width: 320, height: 568 });
+  for (const fontSize of ['100%', '200%']) {
+    await page.evaluate(size => { document.documentElement.style.fontSize = size; }, fontSize);
+    await expect(mark).toBeInViewport({ ratio: 1 });
+    const bounds = await mark.boundingBox();
+    expect(bounds.width).toBeGreaterThanOrEqual(72);
+    expect(bounds.x + bounds.width).toBeLessThan((await page.locator('.header-actions').boundingBox()).x);
+    await expect(page.locator('.site-header .payment-center-link')).toBeInViewport({ ratio: 1 });
+  }
+  await brand.click();
+  await expect(page).toHaveURL(/\/hub$/);
 });
 
 for (const size of [{width:390,height:844},{width:320,height:568},{width:844,height:390}]) {

@@ -87,12 +87,9 @@ body.vue-access-route { overflow-y: auto; }
 }
 .access-brand {
     justify-self: start;
-    gap: 12px;
-    font-size: var(--ui-prose);
-    font-weight: 600;
-    letter-spacing: .14em;
+    width: clamp(96px, 13vw, 124px);
+    color: var(--wordmark-light);
 }
-.access-brand img { width: 42px; height: 42px; object-fit: contain; }
 .access-nav {
     justify-self: center;
     gap: clamp(16px, 2.7vw, 54px);
@@ -129,17 +126,8 @@ body.vue-access-route { overflow-y: auto; }
 .access-title {
     font: 600 clamp(54px, 6.5vw, 116px)/1.14 var(--display);
     overflow-wrap: anywhere;
-}
-.access-title img {
-    display: block;
     width: min(4.65em, 100%);
-    height: auto;
-}
-.access-title span { display: none; }
-/* Let the OS choose the title colour on a forced-colour canvas. */
-@media (forced-colors: active) {
-    .access-title img { display: none; }
-    .access-title span { display: inline; }
+    color: var(--wordmark-light);
 }
 .access-subtitle {
     margin: 18px 0 36px;
@@ -238,8 +226,6 @@ body.vue-access-route { overflow-y: auto; }
 @media (max-width: 1000px) {
     .page.access-page { --edge: clamp(20px, 5.2vw, 52px); }
     .access-nav .ts-icon { display: none; }
-    .access-brand { gap: 8px; font-size: var(--ts-font-size-md); }
-    .access-brand img { width: 36px; height: 36px; }
     .access-hero { width: min(58vw, 490px); }
     .access-actions { --ui-control-type: var(--ts-font-size-sm); }
 }
@@ -247,8 +233,7 @@ body.vue-access-route { overflow-y: auto; }
     .page.access-page { --access-top: max(16px, env(safe-area-inset-top)); }
     .access-content { grid-template-rows: auto 1fr auto auto; padding-bottom: max(15px, env(safe-area-inset-bottom)); }
     .access-hero { align-self: end; width: 100%; padding: 16svh 0 max(30px, 5svh); }
-    .access-title { font-size: clamp(46px, 13.5vw, 82px); }
-    .access-title img { width: min(5.45em, 90%); }
+    .access-title { font-size: clamp(46px, 13.5vw, 82px); width: min(5.45em, 90%); }
     .access-subtitle { margin: 12px 0 24px; }
     .access-nav {
         grid-area: 3 / 1;
@@ -273,15 +258,11 @@ body.vue-access-route { overflow-y: auto; }
     }
 }
 @media (max-width: 480px) {
-    :lang(en) .access-brand { max-width: 43%; letter-spacing: normal; line-height: 1.2; }
-    :lang(en) .access-brand img { flex: none; }
     :lang(en) .access-hero { padding-top: 7svh; }
     :lang(en) .access-nav .ts-icon, :lang(ja) .access-nav .ts-icon { display: none; }
 }
 @media (max-width: 375px) {
     .page.access-page { --edge: 16px; }
-    .access-brand { letter-spacing: .06em; }
-    .access-brand img { width: 30px; height: 30px; }
     .access-hero { padding: 8svh 0 24px; }
     .access-actions { column-gap: 12px; }
     .access-room .ts-icon { display: none; }
@@ -289,14 +270,12 @@ body.vue-access-route { overflow-y: auto; }
     .access-nav .ts-icon { display: none; }
     .access-subtitle { margin: 8px 0 16px; }
     .access-copyright, .access-page .access-beian .beian-link { font-size: 10px; }
-    :lang(en) .access-brand { font-size: var(--ts-font-size-sm); }
     :lang(en) .access-controls, :lang(ja) .access-controls { flex-direction: column-reverse; align-items: end; }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
     .page.access-page { --access-top: max(10px, env(safe-area-inset-top)); }
     .access-hero { align-self: center; padding-block: 18px; width: 70%; }
-    .access-title { font-size: clamp(30px, 5vw, 42px); }
-    .access-title img { width: min(4.65em, 100%); }
+    .access-title { font-size: clamp(30px, 5vw, 42px); width: min(4.65em, 100%); }
     .access-subtitle { margin: 5px 0 12px; font-size: var(--ts-font-size-sm); }
     .access-page .access-beian { padding-top: 8px; }
     .access-content { padding-bottom: max(8px, env(safe-area-inset-bottom)); }

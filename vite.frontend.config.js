@@ -52,7 +52,7 @@ function englishSiteHtml(englishSite) {
       return html
         .replace(/<html\s+lang="[^"]*"/, '<html lang="en"')
         .replaceAll('https://yachiyo.hk', 'https://tsukuyomi-space.com')
-        .replace('<p class="boot-splash-name">月读空间</p>', '<p class="boot-splash-name">Tsukuyomi Space</p>')
+        .replace('<span class="site-wordmark">月读空间</span>', '<span class="site-wordmark">Tsukuyomi Space</span>')
         .replace('重新加载 · Reload', 'Reload')
         .replace(/<title>[\s\S]*?<\/title>/i, `<title>${title}</title>`)
         .replace(/<meta\s+name="description"[^>]*>/i, `<meta name="description" content="${description}">`)
