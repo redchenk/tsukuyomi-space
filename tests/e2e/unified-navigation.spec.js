@@ -126,6 +126,8 @@ test('an interrupted Drift import opens in a fresh tab without losing the Hub dr
   await expect(retry).toHaveAttribute('target', '_blank');
   await expect(retry).toHaveAttribute('rel', /noopener/);
   expect(await notice.evaluate(node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  // Bring the module back online before handing navigation to a new page.
+  await page.unroute('**/DriftPage-*.js');
   const [destination] = await Promise.all([context.waitForEvent('page'), retry.click()]);
   try {
     await expect(destination).toHaveURL(/\/drift$/);
