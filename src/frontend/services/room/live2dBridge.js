@@ -1,12 +1,10 @@
 import { dispatchRoomLive2D } from './live2dControl';
 import { alignLive2DIntentToStreamingSpeech } from './live2dStreamingSpeechSession';
 import { readJson } from './roomStorage';
+import { preloadRoomBinary, preloadRoomResource } from './roomModelPreload';
 import ROOM_SCRIPT from '../../runtime/live2d-room-neuro-live.20260925-mobile-r11.iife.js?url';
 
 const CORE_SCRIPT = '/lib/live2dcubismcore-v5.min.js';
-const MODEL_BASE = '/models-v4/tsukimi-yachiyo';
-const MODEL_MOC = `${MODEL_BASE}/tsukimi-yachiyo.moc3`;
-const MODEL_MOC_COMPRESSED = `${MODEL_MOC}.gzip-r1`;
 const LIVE2D_READY_EVENT = 'tsukuyomi:live2d-ready';
 const LIVE2D_ERROR_EVENT = 'tsukuyomi:live2d-error';
 const LIVE2D_READY_TIMEOUT = 210000;
@@ -222,30 +220,11 @@ function live2DModelJson() {
 }
 
 export function preloadLive2DResources() {
-  const modelJson = live2DModelJson();
-  const modelMoc = typeof window.DecompressionStream === 'function'
-    ? MODEL_MOC_COMPRESSED
-    : MODEL_MOC;
-  [
-    { href: CORE_SCRIPT, as: 'script' },
-    { href: ROOM_SCRIPT, as: 'script' },
-    { href: modelJson, as: 'fetch', type: 'application/json' },
-    { href: modelMoc, as: 'fetch', type: 'application/octet-stream' }
-  ].forEach((resource) => {
-    // WebKit downloads fetch preloads again when Cubism requests the model.
-    // Leave the JSON and 3 MB binary to the loader there. Keep both scripts warm.
-    if (resource.as === 'fetch' && navigator.vendor?.startsWith('Apple')) return;
-    if (resource.as === 'script' && failedScripts.has(resource.href)) return;
-    if (document.head.querySelector(`link[data-room-preload="${resource.href}"]`)) return;
-    const link = document.createElement('link');
-    link.rel = 'preload';
-    link.href = resource.href;
-    link.as = resource.as;
-    link.dataset.roomPreload = resource.href;
-    if (resource.type) link.type = resource.type;
-    if (resource.as === 'fetch') link.crossOrigin = 'anonymous';
-    document.head.appendChild(link);
-  });
+  for (const href of [CORE_SCRIPT, ROOM_SCRIPT]) {
+    if (!failedScripts.has(href)) preloadRoomResource({ href, as: 'script' });
+  }
+  preloadRoomResource({ href: live2DModelJson(), as: 'fetch', type: 'application/json' });
+  preloadRoomBinary();
 }
 
 export async function ensureLive2DScripts() {

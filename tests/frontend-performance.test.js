@@ -257,9 +257,57 @@ describe('constrained-device performance policy', () => {
         assert.match(loader, /loadScript\(CORE_SCRIPT\).*loadScript\(ROOM_SCRIPT\)/s);
         assert.doesNotMatch(loader, /loadScript\(assetUrl\(/);
         assert.doesNotMatch(loader, /assetUrl/);
-        assert.match(loader, /tsukimi-yachiyo\.moc3/);
-        assert.match(loader, /MODEL_MOC_COMPRESSED/);
-        assert.match(loader, /window\.DecompressionStream/);
+        const preload = source('src/frontend/services/room/roomModelPreload.js');
+        assert.match(loader, /preloadRoomBinary\(\)/);
+        assert.match(preload, /tsukimi-yachiyo\.moc3/);
+        assert.match(preload, /MODEL_MOC_COMPRESSED/);
+        assert.match(preload, /window\.DecompressionStream/);
+    });
+
+    it('hints the compressed Room binary only once and respects browser and traffic constraints', () => {
+        const code = source('src/frontend/services/room/roomModelPreload.js').replace(/^export /gm, '');
+        const links = [];
+        const document = {
+            hidden: false,
+            createElement: () => ({ dataset: {} }),
+            head: {
+                querySelector: selector => links.find(link => selector === 'link[data-room-preload="' + link.href + '"]'),
+                appendChild: link => links.push(link)
+            }
+        };
+        const navigator = { connection: { saveData: false }, vendor: 'Google Inc.' };
+        const window = {};
+        const { preloadRoomBinary, preloadRoomResource } = require('node:vm').runInNewContext(
+            code + '\n({ preloadRoomBinary, preloadRoomResource })', { document, navigator, window }
+        );
+        const hint = () => preloadRoomBinary({ early: true });
+        hint();
+        assert.equal(links.length, 0);
+        preloadRoomBinary();
+        assert.match(links.pop().href, /\.moc3$/);
+        window.DecompressionStream = class {};
+        document.hidden = true;
+        hint();
+        document.hidden = false;
+        navigator.connection.saveData = true;
+        hint();
+        navigator.connection.saveData = false;
+        navigator.vendor = 'Apple Computer, Inc.';
+        hint();
+        preloadRoomBinary();
+        preloadRoomResource({ as: 'fetch', href: '/model.json' });
+        assert.equal(links.length, 0);
+        preloadRoomResource({ as: 'script', href: '/renderer.js' });
+        assert.equal(links.pop().as, 'script');
+        navigator.vendor = 'Google Inc.';
+        hint();
+        hint();
+        preloadRoomBinary();
+        assert.equal(links.length, 1);
+        assert.match(links[0].href, /\.moc3\.gzip-r1$/);
+        assert.equal(links[0].as, 'fetch');
+        assert.equal(links[0].crossOrigin, 'anonymous');
+        assert.equal(links[0].fetchPriority, 'low');
     });
 
     it('reserves main-thread headroom based on render cost instead of capping capable phones at 24 fps', async () => {

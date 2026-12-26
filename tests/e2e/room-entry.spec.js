@@ -106,6 +106,99 @@ test('direct loads and reloads hand off to Room, and skipping still waits for re
   }
 });
 
+test('the direct English door can open or skip while the locale and Room route are still in flight', async ({ page }) => {
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  await page.addInitScript(() => localStorage.setItem('lang', 'en'));
+  let release;
+  const blocked = new Promise(resolve => { release = resolve; });
+  const pending = new Set();
+  for (const name of ['RoomPage', 'tsukuyomi-interface-en']) {
+    await page.route(`**/*${name}-*.js`, async route => {
+      pending.add(name);
+      await blocked;
+      await route.continue();
+    });
+  }
+  try {
+    await page.goto('/room', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => pending.size).toBe(2);
+    await expect(page.locator('#boot-splash')).toHaveCount(0);
+    await expect(page.locator('.app-shell')).toHaveAttribute('inert', '');
+    await expect(page.locator('.moon-entry-words')).toContainText('I saved you a seat.');
+    const eligible = await page.evaluate(() => typeof window.DecompressionStream === 'function'
+      && !navigator.vendor?.startsWith('Apple') && !navigator.connection?.saveData);
+    const hint = page.locator('link[data-room-preload*=".moc3"]');
+    await expect(hint).toHaveCount(eligible ? 1 : 0);
+    if (eligible) {
+      await expect(hint).toHaveAttribute('href', /\.moc3\.gzip-r1$/);
+      await expect(hint).toHaveAttribute('fetchpriority', 'low');
+    }
+    await page.getByRole('button', { name: 'Skip intro' }).press('Escape');
+    await expect(page.locator('.moonlight-entry')).toHaveCount(0);
+    await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'loading');
+  } finally {
+    release();
+  }
+  await completeRenderer(page);
+  await waitForRoom(page);
+  await expect(page.locator('#chatInput')).toBeEditable();
+});
+
+test('a portrait still decoding keeps the doors closed and Escape can skip it immediately', async ({ page }) => {
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  const now = Date.now();
+  await page.clock.install({ time: new Date(now - 60_000) });
+  await page.clock.pauseAt(new Date(now));
+  let release;
+  const blocked = new Promise(resolve => { release = resolve; });
+  let requested = false;
+  await page.route('**/*yachiyo-room-guide-*.webp', async route => {
+    requested = true;
+    await blocked;
+    await route.continue();
+  });
+  try {
+    await page.goto('/room', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => requested).toBe(true);
+    await expect.poll(() => page.locator('.moon-entry-corridor').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await page.clock.runFor(500);
+    expect(await page.locator('.moon-entry-door').first().evaluate(door => door.getAnimations().length)).toBe(0);
+    await page.getByRole('button', { name: '跳过开场' }).press('Escape');
+    await expect(page.locator('.moonlight-entry')).toHaveCount(0);
+    await page.clock.resume();
+    await completeRenderer(page);
+    await waitForRoom(page);
+    await expect(page.locator('#chatInput')).toBeEditable();
+  } finally {
+    release();
+  }
+});
+
+test('a stalled corridor times out without holding the live room or leaving focus behind', async ({ page }) => {
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  let release;
+  const blocked = new Promise(resolve => { release = resolve; });
+  let requested = false;
+  await page.route('**/*moonlight-corridor-*.webp', async route => {
+    requested = true;
+    await blocked;
+    await route.continue();
+  });
+  try {
+    await page.goto('/room', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => requested).toBe(true);
+    await completeRenderer(page);
+    await expect(page.locator('.room-entry-splash')).toHaveCount(0, { timeout: 6000 });
+    await expect(page.locator('.room-page')).toBeFocused();
+    await expect(page.locator('#chatInput')).toBeEditable();
+  } finally {
+    release();
+  }
+});
+
 test('background readiness also holds the splash after the renderer is ready', async ({ page }) => {
   await controlledRenderer(page);
   let releaseBackground;

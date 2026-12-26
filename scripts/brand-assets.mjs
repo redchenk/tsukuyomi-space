@@ -24,7 +24,8 @@ export function fingerprintedBrandAssets(englishSite = false) {
         manifest.description = 'Stories, community, fan art, pixel art and the Tsukimi Yachiyo Live2D room.';
         manifest.lang = 'en';
       }
-      const reference = this.emitFile({ type: 'asset', name: 'site.webmanifest', source: JSON.stringify(manifest, null, 2) });
+      // Both public asset origins serve .json as JSON but .webmanifest as octet-stream.
+      const reference = this.emitFile({ type: 'asset', name: 'site-manifest.json', source: JSON.stringify(manifest, null, 2) });
       replacements.set('/site.webmanifest', '/' + this.getFileName(reference));
       // Keep the tiny boot controller independent of the application module graph.
       const boot = this.emitFile({ type: 'asset', name: 'boot-splash.js', source: readFileSync(new URL('./src/frontend/boot-splash.js', projectRoot), 'utf8') });

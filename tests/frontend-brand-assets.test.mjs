@@ -28,12 +28,13 @@ test('HTML icons and manifest use content-addressed files even when CDN ignores 
   const { html, assets } = render();
   assert.equal(assets.length, 7);
   assert.doesNotMatch(html, /(?:favicon\.ico|assets\/icons\/icon-\d+\.png|site\.webmanifest)(?:\?v=|["<])/);
-  for (const name of ['favicon.ico', 'icon-32.png', 'icon-180.png', 'site.webmanifest', 'boot-splash.js']) {
+  for (const name of ['favicon.ico', 'icon-32.png', 'icon-180.png', 'site-manifest.json', 'boot-splash.js']) {
     assert.ok(html.includes('/' + assets.find(asset => asset.name === name).fileName));
   }
+  assert.match(html, /<link rel="manifest" href="\/assets\/site-manifest-[a-f0-9]+\.json"/);
   const boot = assets.find(asset => asset.name === 'boot-splash.js');
   assert.equal(boot.source, readFileSync(new URL('../src/frontend/boot-splash.js', import.meta.url), 'utf8'));
-  for (const asset of assets.filter(asset => asset.name !== 'site.webmanifest' && asset.name !== 'boot-splash.js')) {
+  for (const asset of assets.filter(asset => asset.name !== 'site-manifest.json' && asset.name !== 'boot-splash.js')) {
     const original = asset.name === 'favicon.ico' ? '../favicon.ico' : '../assets/icons/' + asset.name;
     assert.deepEqual(asset.source, readFileSync(new URL(original, import.meta.url)));
   }
@@ -41,7 +42,7 @@ test('HTML icons and manifest use content-addressed files even when CDN ignores 
 
 test('PWA icons resolve to emitted files and scope stays at the site root', () => {
   const { assets } = render();
-  const manifest = JSON.parse(assets.find(asset => asset.name === 'site.webmanifest').source);
+  const manifest = JSON.parse(assets.find(asset => asset.name === 'site-manifest.json').source);
   assert.equal(manifest.scope, '/');
   assert.equal(manifest.start_url, '/');
   for (const icon of manifest.icons) {
@@ -53,10 +54,10 @@ test('PWA icons resolve to emitted files and scope stays at the site root', () =
 test('overseas manifest is English while emitted icon bytes stay identical', () => {
   const domestic = render();
   const overseas = render(true);
-  const manifest = JSON.parse(overseas.assets.find(asset => asset.name === 'site.webmanifest').source);
+  const manifest = JSON.parse(overseas.assets.find(asset => asset.name === 'site-manifest.json').source);
   assert.equal(manifest.lang, 'en');
   assert.equal(manifest.name, 'Tsukuyomi Space');
-  assert.deepEqual(overseas.assets.filter(asset => asset.name !== 'site.webmanifest'), domestic.assets.filter(asset => asset.name !== 'site.webmanifest'));
+  assert.deepEqual(overseas.assets.filter(asset => asset.name !== 'site-manifest.json'), domestic.assets.filter(asset => asset.name !== 'site-manifest.json'));
 });
 
 test('the optional provider icon stays local, sharp at 3x, and falls back to the PNG without the resizer', async () => {

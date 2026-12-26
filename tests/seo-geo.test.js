@@ -79,6 +79,8 @@ test('native app downloads are public, usable without JavaScript and go directly
         assert.ok(downloads.includes(asset.browser_download_url), suffix);
     }
     assert.match(html, /未签名|自行签名|需自签/);
+    assert.match(html, /官方下载服务器/);
+    assert.doesNotMatch(html, /直接从 GitHub 下载|直接由 GitHub 提供/);
     assert.doesNotMatch(html, /href="[^\"]*\/(?:api|cdn)\/(?:download|installer)/);
     assert.match(await (await fetch(base + '/sitemap.xml')).text(), /<loc>https:\/\/yachiyo.hk\/download<\/loc>/);
 });

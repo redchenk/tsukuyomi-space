@@ -37,3 +37,32 @@ export async function loadAppReleases({ signal, force = false, fetchImpl = globa
     return cachedResult;
   } finally { controller.abort(); clearTimeout(timeout); signal?.removeEventListener('abort', cancel); }
 }
+
+// The distribution host keeps only the newest build. Before exposing a
+// bundled URL, try its public catalog if the site has no fresh information.
+export async function loadDownloadCatalog({ signal, force, fetchImpl = globalThis.fetch, now = Date.now } = {}) {
+  let result;
+  try {
+    result = await loadAppReleases({ signal, force, fetchImpl, now });
+    if (!result.stale) return result;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  }
+
+  try {
+    const catalog = await fetchDistributedAppReleases({
+      signal,
+      // Only the fixed, CORS-enabled catalog. No custom headers, referrer,
+      // cookies, redirects or installer requests are needed in the browser.
+      fetchImpl: (url, options) => fetchImpl(url, {
+        ...options, referrerPolicy: 'no-referrer', headers: { Accept: 'application/json' }
+      })
+    });
+    cachedResult = { catalog, source: 'distribution', stale: false };
+    cachedAt = now();
+    return cachedResult;
+  } catch (error) {
+    if (!result || signal?.aborted) throw error;
+    return result;
+  }
+}
