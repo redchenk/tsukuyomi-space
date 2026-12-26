@@ -18,6 +18,11 @@ test('phone canvas bounds GPU pixel work without changing desktop density or mod
   assert.equal(roomRenderPixelRatio({ ...phone, mobile: false }), 3);
   assert.equal(roomRenderPixelRatio({ ...phone, devicePixelRatio: 1 }), 1);
   assert.equal(roomRenderPixelRatio({ width: 390, height: 500, mobile: true, devicePixelRatio: 3 }), 2);
+  for (const screen of [phone, { width: 1780, height: 1072, devicePixelRatio: 2 }]) {
+    const recovered = roomRenderPixelRatio({ ...screen, recovering: true });
+    assert.ok(recovered > 0 && recovered <= 1.5);
+    assert.ok(screen.width * screen.height * recovered ** 2 <= 900001);
+  }
 });
 
 test('GPU buffers preserve deformed vertices while reusing UVs and indices across frames and mask passes', () => {
@@ -156,4 +161,86 @@ test('legacy runtimes still receive animation frames and cancel their RAF on unm
   assert.equal(mounted.raf.size, 1);
   mounted.cleanup();
   assert.equal(mounted.raf.size, 0);
+});
+
+test('the recovery atlases keep the original mesh, expressions, physics and animation', () => {
+  const fs = require('node:fs');
+  const model = require('../models/tsukimi-yachiyo/tsukimi-yachiyo.model3.json');
+  const recovery = require('../models/tsukimi-yachiyo/tsukimi-yachiyo-ios.model3.json');
+  const adapted = structuredClone(model);
+  adapted.FileReferences.Textures = model.FileReferences.Textures.map(file => file.replace('/desktop/', '/ios/'));
+  assert.deepEqual(adapted, recovery);
+  assert.equal(recovery.FileReferences.Textures.length, 2);
+  for (const file of recovery.FileReferences.Textures) {
+    assert.ok(fs.statSync(path.join(root, 'models/tsukimi-yachiyo', file)).size > 0);
+  }
+});
+
+test('Room releases full-resolution texture bitmaps after upload or cancellation, with an image fallback', async t => {
+  const code = esbuild.buildSync({
+    entryPoints: [path.join(root, 'src/live2d/lapptexturemanager.ts')],
+    alias: { '@framework': path.join(root, 'lib/Framework/src') },
+    bundle: true, write: false, platform: 'node', format: 'cjs'
+  }).outputFiles[0].text;
+  const atlas = '/models-v4/example/textures/desktop/texture_00.webp';
+  for (const mode of ['normal', 'left during decode', 'left during transfer', 'WebP fallback', 'no bitmap API']) {
+    await t.test(mode, async () => {
+      const events = [];
+      const flags = [];
+      const controller = {};
+      let complete;
+      const bytes = new Blob(['fixture'], { type: 'image/webp' });
+      class FakeImage extends EventTarget {
+        set src(url) { events.push(url); queueMicrotask(() => this.dispatchEvent(new Event('load'))); }
+        removeAttribute() {}
+      }
+      const env = {
+        module: { exports: {} }, AbortController, window: { setTimeout, clearTimeout }, Image: FakeImage,
+        URL: {
+          createObjectURL(blob) { assert.equal(blob, bytes); return 'blob:cached'; },
+          revokeObjectURL(url) { events.push('released ' + url); }
+        },
+        fetch: async (url, { signal }) => {
+          controller.signal = signal;
+          events.push('fetch ' + url);
+          if (mode === 'left during transfer') return new Promise(resolve => { complete = resolve; });
+          return { ok: true, blob: async () => bytes };
+        },
+        createImageBitmap: mode === 'no bitmap API' ? undefined : async (blob, options) => {
+          flags.push(blob === bytes, options.premultiplyAlpha);
+          if (mode === 'WebP fallback') throw new Error('Unsupported format');
+          if (mode === 'left during decode') await new Promise(resolve => { complete = resolve; });
+          return { width: 4096, height: 4096, close() { events.push('closed'); } };
+        }
+      };
+      vm.runInNewContext(code, env);
+      const manager = new env.module.exports.LAppTextureManager();
+      const gl = {
+        createTexture: () => ({}), texParameteri() {}, bindTexture() {}, pixelStorei() {},
+        texImage2D(...args) { events.push(args.at(-1) instanceof FakeImage ? 'image' : 'bitmap'); },
+        generateMipmap() { events.push('mipmaps'); }, deleteTexture() { events.push('deleted'); }
+      };
+      manager.setGlManager({ getGl: () => gl });
+      manager.createTextureFromPngFile(atlas, true, texture => {
+        if (mode === 'normal') assert.deepEqual([texture.width, texture.height], [4096, 4096]);
+        events.push('ready');
+      });
+      await new Promise(resolve => setImmediate(resolve));
+      manager.release();
+      if (complete) {
+        assert.equal(controller.signal.aborted, true);
+        complete({ ok: true, blob: async () => bytes });
+        await new Promise(resolve => setImmediate(resolve));
+      }
+      const request = 'fetch ' + atlas;
+      assert.deepEqual(flags, mode === 'no bitmap API' || mode === 'left during transfer' ? [] : [true, 'premultiply']);
+      assert.deepEqual(events, {
+        normal: [request, 'bitmap', 'mipmaps', 'ready', 'closed', 'deleted'],
+        'left during decode': [request, 'closed'],
+        'left during transfer': [request],
+        'WebP fallback': [request, 'blob:cached', 'released blob:cached', 'image', 'mipmaps', 'ready', 'deleted'],
+        'no bitmap API': [atlas, 'image', 'mipmaps', 'ready', 'deleted']
+      }[mode]);
+    });
+  }
 });

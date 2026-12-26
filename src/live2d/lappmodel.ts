@@ -161,32 +161,37 @@ export class LAppModel extends CubismUserModel {
   _behaviorParameterFrame: Map<string, BehaviorParameterFrameEntry>;
   _behaviorParameterIdCache: Map<string, CubismIdHandle>;
 
-  /**
-   * model3.jsonが置かれたディレクトリとファイルパスからモデルを生成する
-   * @param dir
-   * @param fileName
-   */
+  // A model can be replaced while its JSON, expressions or motions are still
+  // arriving. No late response may mutate a released SDK object or report a
+  // failure to the next room's global readiness listener.
+  private readonly assetLifetime = new AbortController();
+
+  public release(): void {
+    this.assetLifetime.abort();
+    super.release();
+  }
+
+  private async loadAsset(fileName: string, consume: (data: ArrayBuffer) => void): Promise<void> {
+    const { signal } = this.assetLifetime;
+    try {
+      const response = await LAppPal.fetchFile(this._modelHomeDir + fileName, signal);
+      if (!response.ok) throw new Error(`Live2D ${fileName}: HTTP ${response.status}`);
+      const data = await response.arrayBuffer();
+      if (!signal.aborted) consume(data);
+    } catch (error) {
+      if (signal.aborted) return;
+      this.assetLifetime.abort();
+      LAppPal.reportAssetError(error);
+    }
+  }
+
   public loadAssets(dir: string, fileName: string): void {
     this._modelHomeDir = dir;
-
-    LAppPal.fetchFile(`${this._modelHomeDir}${fileName}`)
-      .then(response => response.arrayBuffer())
-      .then(arrayBuffer => {
-        const setting: ICubismModelSetting = new CubismModelSettingJson(
-          arrayBuffer,
-          arrayBuffer.byteLength
-        );
-
-        // ステートを更新
-        this._state = LoadStep.LoadModel;
-
-        // 結果を保存
-        this.setupModel(setting);
-      })
-      .catch(error => {
-        // model3.json読み込みでエラーが発生した時点で描画は不可能なので、setupせずエラーをcatchして何もしない
-        CubismLogError(`Failed to load file ${this._modelHomeDir}${fileName}`);
-      });
+    this.loadAsset(fileName, data => {
+      const setting = new CubismModelSettingJson(data, data.byteLength);
+      this._state = LoadStep.LoadModel;
+      this.setupModel(setting);
+    });
   }
 
   /**
@@ -205,24 +210,13 @@ export class LAppModel extends CubismUserModel {
     if (this._modelSetting.getModelFileName() != '') {
       const modelFileName = this._modelSetting.getModelFileName();
 
-      LAppPal.fetchFile(`${this._modelHomeDir}${modelFileName}`)
-        .then(response => {
-          if (response.ok) {
-            return response.arrayBuffer();
-          } else if (response.status >= 400) {
-            CubismLogError(
-              `Failed to load file ${this._modelHomeDir}${modelFileName}`
-            );
-            return new ArrayBuffer(0);
-          }
-        })
-        .then(arrayBuffer => {
-          this.loadModel(arrayBuffer, this._mocConsistency);
-          this._state = LoadStep.LoadExpression;
+      this.loadAsset(modelFileName, arrayBuffer => {
+        this.loadModel(arrayBuffer, this._mocConsistency);
+        this._state = LoadStep.LoadExpression;
 
-          // callback
-          loadCubismExpression();
-        });
+        // callback
+        loadCubismExpression();
+      });
 
       this._state = LoadStep.WaitLoadModel;
     } else {
@@ -239,43 +233,31 @@ export class LAppModel extends CubismUserModel {
           const expressionFileName =
             this._modelSetting.getExpressionFileName(i);
 
-          LAppPal.fetchFile(`${this._modelHomeDir}${expressionFileName}`)
-            .then(response => {
-              if (response.ok) {
-                return response.arrayBuffer();
-              } else if (response.status >= 400) {
-                CubismLogError(
-                  `Failed to load file ${this._modelHomeDir}${expressionFileName}`
-                );
-                // ファイルが存在しなくてもresponseはnullを返却しないため、空のArrayBufferで対応する
-                return new ArrayBuffer(0);
-              }
-            })
-            .then(arrayBuffer => {
-              const motion: ACubismMotion = this.loadExpression(
-                arrayBuffer,
-                arrayBuffer.byteLength,
-                expressionName
+          this.loadAsset(expressionFileName, arrayBuffer => {
+            const motion: ACubismMotion = this.loadExpression(
+              arrayBuffer,
+              arrayBuffer.byteLength,
+              expressionName
+            );
+
+            if (this._expressions.getValue(expressionName) != null) {
+              ACubismMotion.delete(
+                this._expressions.getValue(expressionName)
               );
+              this._expressions.setValue(expressionName, null);
+            }
 
-              if (this._expressions.getValue(expressionName) != null) {
-                ACubismMotion.delete(
-                  this._expressions.getValue(expressionName)
-                );
-                this._expressions.setValue(expressionName, null);
-              }
+            this._expressions.setValue(expressionName, motion);
 
-              this._expressions.setValue(expressionName, motion);
+            this._expressionCount++;
 
-              this._expressionCount++;
+            if (this._expressionCount >= count) {
+              this._state = LoadStep.LoadPhysics;
 
-              if (this._expressionCount >= count) {
-                this._state = LoadStep.LoadPhysics;
-
-                // callback
-                loadCubismPhysics();
-              }
-            });
+              // callback
+              loadCubismPhysics();
+            }
+          });
         }
         this._state = LoadStep.WaitLoadExpression;
       } else {
@@ -291,25 +273,14 @@ export class LAppModel extends CubismUserModel {
       if (this._modelSetting.getPhysicsFileName() != '') {
         const physicsFileName = this._modelSetting.getPhysicsFileName();
 
-        LAppPal.fetchFile(`${this._modelHomeDir}${physicsFileName}`)
-          .then(response => {
-            if (response.ok) {
-              return response.arrayBuffer();
-            } else if (response.status >= 400) {
-              CubismLogError(
-                `Failed to load file ${this._modelHomeDir}${physicsFileName}`
-              );
-              return new ArrayBuffer(0);
-            }
-          })
-          .then(arrayBuffer => {
-            this.loadPhysics(arrayBuffer, arrayBuffer.byteLength);
+        this.loadAsset(physicsFileName, arrayBuffer => {
+          this.loadPhysics(arrayBuffer, arrayBuffer.byteLength);
 
-            this._state = LoadStep.LoadPose;
+          this._state = LoadStep.LoadPose;
 
-            // callback
-            loadCubismPose();
-          });
+          // callback
+          loadCubismPose();
+        });
         this._state = LoadStep.WaitLoadPhysics;
       } else {
         this._state = LoadStep.LoadPose;
@@ -324,25 +295,14 @@ export class LAppModel extends CubismUserModel {
       if (this._modelSetting.getPoseFileName() != '') {
         const poseFileName = this._modelSetting.getPoseFileName();
 
-        LAppPal.fetchFile(`${this._modelHomeDir}${poseFileName}`)
-          .then(response => {
-            if (response.ok) {
-              return response.arrayBuffer();
-            } else if (response.status >= 400) {
-              CubismLogError(
-                `Failed to load file ${this._modelHomeDir}${poseFileName}`
-              );
-              return new ArrayBuffer(0);
-            }
-          })
-          .then(arrayBuffer => {
-            this.loadPose(arrayBuffer, arrayBuffer.byteLength);
+        this.loadAsset(poseFileName, arrayBuffer => {
+          this.loadPose(arrayBuffer, arrayBuffer.byteLength);
 
-            this._state = LoadStep.SetupEyeBlink;
+          this._state = LoadStep.SetupEyeBlink;
 
-            // callback
-            setupEyeBlink();
-          });
+          // callback
+          setupEyeBlink();
+        });
         this._state = LoadStep.WaitLoadPose;
       } else {
         this._state = LoadStep.SetupEyeBlink;
@@ -411,25 +371,14 @@ export class LAppModel extends CubismUserModel {
       if (this._modelSetting.getUserDataFile() != '') {
         const userDataFile = this._modelSetting.getUserDataFile();
 
-        LAppPal.fetchFile(`${this._modelHomeDir}${userDataFile}`)
-          .then(response => {
-            if (response.ok) {
-              return response.arrayBuffer();
-            } else if (response.status >= 400) {
-              CubismLogError(
-                `Failed to load file ${this._modelHomeDir}${userDataFile}`
-              );
-              return new ArrayBuffer(0);
-            }
-          })
-          .then(arrayBuffer => {
-            this.loadUserData(arrayBuffer, arrayBuffer.byteLength);
+        this.loadAsset(userDataFile, arrayBuffer => {
+          this.loadUserData(arrayBuffer, arrayBuffer.byteLength);
 
-            this._state = LoadStep.SetupEyeBlinkIds;
+          this._state = LoadStep.SetupEyeBlinkIds;
 
-            // callback
-            setupEyeBlinkIds();
-          });
+          // callback
+          setupEyeBlinkIds();
+        });
 
         this._state = LoadStep.WaitLoadUserData;
       } else {
@@ -573,7 +522,7 @@ export class LAppModel extends CubismUserModel {
           usePremultiply,
           onLoad,
           (error): void => {
-            if (typeof window === 'undefined') return;
+            if (this.assetLifetime.signal.aborted || typeof window === 'undefined') return;
             window.dispatchEvent(new CustomEvent('tsukuyomi:live2d-error', {
               detail: {
                 message: 'Live2D 纹理加载失败，请检查网络后刷新页面重试',
@@ -978,30 +927,19 @@ export class LAppModel extends CubismUserModel {
     let autoDelete = false;
 
     if (motion == null) {
-      LAppPal.fetchFile(`${this._modelHomeDir}${motionFileName}`)
-        .then(response => {
-          if (response.ok) {
-            return response.arrayBuffer();
-          } else if (response.status >= 400) {
-            CubismLogError(
-              `Failed to load file ${this._modelHomeDir}${motionFileName}`
-            );
-            return new ArrayBuffer(0);
-          }
-        })
-        .then(arrayBuffer => {
-          motion = this.loadMotion(
-            arrayBuffer,
-            arrayBuffer.byteLength,
-            null,
-            onFinishedMotionHandler,
-            onBeganMotionHandler,
-            this._modelSetting,
-            group,
-            no,
-            this._motionConsistency
-          );
-        });
+      this.loadAsset(motionFileName, arrayBuffer => {
+        motion = this.loadMotion(
+          arrayBuffer,
+          arrayBuffer.byteLength,
+          null,
+          onFinishedMotionHandler,
+          onBeganMotionHandler,
+          this._modelSetting,
+          group,
+          no,
+          this._motionConsistency
+        );
+      });
 
       if (motion) {
         motion.setEffectIds(this._eyeBlinkIds, this._lipSyncIds);
@@ -1156,61 +1094,50 @@ export class LAppModel extends CubismUserModel {
         );
       }
 
-      LAppPal.fetchFile(`${this._modelHomeDir}${motionFileName}`)
-        .then(response => {
-          if (response.ok) {
-            return response.arrayBuffer();
-          } else if (response.status >= 400) {
-            CubismLogError(
-              `Failed to load file ${this._modelHomeDir}${motionFileName}`
-            );
-            return new ArrayBuffer(0);
+      this.loadAsset(motionFileName, arrayBuffer => {
+        const tmpMotion: CubismMotion = this.loadMotion(
+          arrayBuffer,
+          arrayBuffer.byteLength,
+          name,
+          null,
+          null,
+          this._modelSetting,
+          group,
+          i,
+          this._motionConsistency
+        );
+
+        if (tmpMotion != null) {
+          tmpMotion.setEffectIds(this._eyeBlinkIds, this._lipSyncIds);
+
+          if (this._motions.getValue(name) != null) {
+            ACubismMotion.delete(this._motions.getValue(name));
           }
-        })
-        .then(arrayBuffer => {
-          const tmpMotion: CubismMotion = this.loadMotion(
-            arrayBuffer,
-            arrayBuffer.byteLength,
-            name,
-            null,
-            null,
-            this._modelSetting,
-            group,
-            i,
-            this._motionConsistency
+
+          this._motions.setValue(name, tmpMotion);
+
+          this._motionCount++;
+        } else {
+          // loadMotionできなかった場合はモーションの総数がずれるので1つ減らす
+          this._allMotionCount--;
+        }
+
+        if (this._motionCount >= this._allMotionCount) {
+          this._state = LoadStep.LoadTexture;
+
+          // 全てのモーションを停止する
+          this._motionManager.stopAllMotions();
+
+          this._updating = false;
+          this._initialized = true;
+
+          this.createRenderer();
+          this.setupTextures();
+          this.getRenderer().startUp(
+            this._subdelegate.getGlManager().getGl()
           );
-
-          if (tmpMotion != null) {
-            tmpMotion.setEffectIds(this._eyeBlinkIds, this._lipSyncIds);
-
-            if (this._motions.getValue(name) != null) {
-              ACubismMotion.delete(this._motions.getValue(name));
-            }
-
-            this._motions.setValue(name, tmpMotion);
-
-            this._motionCount++;
-          } else {
-            // loadMotionできなかった場合はモーションの総数がずれるので1つ減らす
-            this._allMotionCount--;
-          }
-
-          if (this._motionCount >= this._allMotionCount) {
-            this._state = LoadStep.LoadTexture;
-
-            // 全てのモーションを停止する
-            this._motionManager.stopAllMotions();
-
-            this._updating = false;
-            this._initialized = true;
-
-            this.createRenderer();
-            this.setupTextures();
-            this.getRenderer().startUp(
-              this._subdelegate.getGlManager().getGl()
-            );
-          }
-        });
+        }
+      });
     }
   }
 

@@ -20,7 +20,10 @@ export class LAppSubdelegate {
   /**
    * コンストラクタ
    */
-  public constructor(private readonly exclusiveContext = false) {
+  public constructor(
+    private readonly exclusiveContext = false,
+    public readonly recovering = false
+  ) {
     this._canvas = null;
     this._glManager = new LAppGlManager();
     this._textureManager = new LAppTextureManager();
@@ -65,7 +68,9 @@ export class LAppSubdelegate {
    * APPに必要な物を初期化する。
    */
   public initialize(canvas: HTMLCanvasElement): boolean {
-    if (!this._glManager.initialize(canvas)) {
+    // The Room canvas only draws Cubism's ordered 2D meshes. Its renderer
+    // disables depth testing, so a separate depth buffer is unnecessary.
+    if (!this._glManager.initialize(canvas, !this.exclusiveContext)) {
       return false;
     }
 
@@ -150,15 +155,14 @@ export class LAppSubdelegate {
     }
     gl.clearColor(0.0, 0.0, 0.0, 0);
 
-    // 深度テストを有効化
-    gl.enable(gl.DEPTH_TEST);
-
-    // 近くにある物体は、遠くにある物体を覆い隠す
-    gl.depthFunc(gl.LEQUAL);
-
-    // カラーバッファや深度バッファをクリアする
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.clearDepth(1.0);
+    if (this.exclusiveContext) {
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    } else {
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.clearDepth(1.0);
+    }
 
     // 透過設定
     gl.enable(gl.BLEND);
@@ -263,7 +267,8 @@ export class LAppSubdelegate {
       width: this._canvas.clientWidth,
       height: this._canvas.clientHeight,
       devicePixelRatio: window.devicePixelRatio || 1,
-      mobile: this.exclusiveContext && window.matchMedia('(pointer: coarse)').matches
+      mobile: this.exclusiveContext && window.matchMedia('(pointer: coarse)').matches,
+      recovering: this.recovering
     });
     (window as any).TSUKUYOMI_LIVE2D_DPR = ratio;
     const width = Math.max(1, Math.round(this._canvas.clientWidth * ratio));

@@ -19,12 +19,15 @@ async function pauseReveal(page) {
 async function controlledRenderer(page) {
   await page.route('**/lib/live2dcubismcore-v5.min.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
   await page.route(/live2d-room-neuro-live[^/]*\.js(?:\?.*)?$/, route => route.fulfill({ contentType: 'application/javascript', body: `
-    window.initTsukuyomiLive2DRoom = () => { window.roomInitCount = (window.roomInitCount || 0) + 1; };
-    window.destroyTsukuyomiLive2DRoom = () => {};
+    window.initTsukuyomiLive2DRoom = () => {
+      window.roomInitCount = (window.roomInitCount || 0) + 1;
+      document.querySelector('#live2d-container').appendChild(document.createElement('canvas'));
+    };
+    window.destroyTsukuyomiLive2DRoom = () => document.querySelector('#live2d-container canvas')?.remove();
   ` }));
 }
-async function completeRenderer(page, fail = false) {
-  await expect.poll(() => page.evaluate(() => window.roomInitCount)).toBe(1);
+async function completeRenderer(page, fail = false, expectedStarts = 1) {
+  await expect.poll(() => page.evaluate(() => window.roomInitCount)).toBe(expectedStarts);
   await page.evaluate(fail => {
     window.TSUKUYOMI_LIVE2D_READY = !fail;
     window.dispatchEvent(new CustomEvent(fail ? 'tsukuyomi:live2d-error' : 'tsukuyomi:live2d-ready', { detail: { message: 'Fixture asset failure' } }));
@@ -163,6 +166,7 @@ test('translated room prompts remain usable after renderer failure on a short ph
   await waitForRoom(page);
   const failure = page.locator('.room-stage-error');
   await expect(failure).toBeVisible();
+  await expect(failure.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
   await expect(page.locator('.chat-message.system').filter({ hasText: /Live2D/ })).toHaveCount(0);
   const suggestion = page.locator('.room-chat-suggestions button').first();
   await expect(suggestion).toHaveText('How was your day?');
@@ -203,6 +207,8 @@ test('a stalled load remains retryable and returning to Hub clears the cover', a
 });
 
 test('a failed room chunk allows retry into a fresh document', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
   let fail = true;
   await controlledRenderer(page);
   await page.route('**/*RoomPage-*.js', route => fail ? route.fulfill({ status: 503, body: 'Fixture unavailable' }) : route.continue());
@@ -217,17 +223,50 @@ test('a failed room chunk allows retry into a fresh document', async ({ page }) 
   await expect(page).toHaveURL(/\/room$/);
   await completeRenderer(page);
   await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a failed direct Room import can leave through one recovery panel', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/RoomPage-*.js', route => route.fulfill({ status: 503, body: 'Unavailable' }));
+  await page.goto('/room');
+  await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'error');
+  await expect(page.locator('#boot-splash, .route-load-failure')).toHaveCount(0);
+  await page.getByRole('button', { name: '返回大厅', exact: true }).click();
+  await expect(page).toHaveURL(/\/hub$/);
+  await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('inert', '');
+  await page.locator('#home-chat').fill('重新开始');
+  await expect(page.locator('#home-chat')).toHaveValue('重新开始');
+  expect(errors).toEqual([]);
 });
 
 test('real renderer, seasonal background and live canvas reveal once', async ({ page }, info) => {
   await configureRoomFixture(page);
   test.setTimeout(60000);
+  const modelLoads = [];
+  const textures = [];
+  page.on('response', response => {
+    const path = new URL(response.url()).pathname;
+    if (response.ok() && path.startsWith('/models-v4/') && path.includes('/textures/')) textures.push(path);
+    if (response.ok() && /\.moc3(?:\.gzip-r1)?$/.test(path)) modelLoads.push(path);
+  });
   await pauseReveal(page);
   await page.goto('/room', { waitUntil: 'domcontentloaded' });
   const splash = page.locator('.room-entry-splash');
   await expect(splash).toHaveAttribute('data-captured', 'true', { timeout: 45000 });
   expect(await page.evaluate(() => window.TSUKUYOMI_LIVE2D_READY)).toBe(true);
   await expect(page.locator('#live2d-container canvas')).toHaveCount(1);
+  expect(modelLoads, 'One model transfer for a fresh Room document').toHaveLength(1);
+  expect(textures).toHaveLength(2);
+  expect(new Set(textures).size).toBe(2);
+  expect(textures.every(url => url.includes('/textures/desktop/'))).toBe(true);
+  const stage = await page.locator('#live2d-container canvas').evaluate(canvas => {
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    return { drawn: !gl.isContextLost(), depth: gl.getContextAttributes()?.depth };
+  });
+  expect(stage).toEqual({ drawn: true, depth: false });
   await page.screenshot({ path: `output/room-entry/${info.project.name}-circle.png` });
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: viewport.width + 1, height: viewport.height });
@@ -449,4 +488,142 @@ test('opt-in direct entry skips the film assets while still waiting for a ready 
   await page.locator('#chatInput').fill('直接进入');
   await expect(page.locator('#sendChatBtn')).toBeEnabled();
   expect(scenes).toEqual([]);
+});
+
+test('an interrupted direct Room import can retry from the door with the original URL', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await controlledRenderer(page);
+  await page.route('**/RoomPage-*.js', route => route.abort('failed'));
+  await page.goto('/room?source=hub', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'error');
+  await page.unroute('**/RoomPage-*.js');
+  await Promise.all([
+    page.waitForEvent('domcontentloaded'),
+    page.getByRole('button', { name: '重新加载', exact: true }).click()
+  ]);
+  await expect(page).toHaveURL(/\/room\?source=hub$/);
+  await completeRenderer(page);
+  await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('inert', '');
+  expect(errors).toEqual([]);
+});
+
+test('an interrupted model request cannot update the room after a WebGL reset', async ({ page }) => {
+  const errors = [];
+  const textures = [];
+  page.on('response', response => {
+    const path = new URL(response.url()).pathname;
+    if (response.ok() && path.startsWith('/models-v4/') && path.includes('/textures/')) textures.push(path);
+  });
+  page.on('pageerror', error => errors.push(error.message));
+  await configureRoomFixture(page);
+  await page.addInitScript(() => {
+    // Lose the context while the first real manifest is in flight. The old
+    // request can finish even when its AbortSignal has already fired.
+    const original = window.fetch.bind(window);
+    window.fetch = async (url, options) => {
+      const response = await original(url, options);
+      if (!window.firstModelSignal && String(url).endsWith('.model3.json')) {
+        window.firstModelSignal = options.signal;
+        document.querySelector('#live2d-container canvas').dispatchEvent(new Event('webglcontextlost'));
+      }
+      return response;
+    };
+  });
+  await page.goto('/room', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => page.evaluate(() => window.firstModelSignal?.aborted)).toBe(true);
+  await waitForRoom(page);
+  expect(textures.sort()).toEqual([0, 1].map(i => '/models-v4/tsukimi-yachiyo/textures/ios/texture_0' + i + '.webp'));
+  expect(await page.evaluate(() => window.TSUKUYOMI_LIVE2D_DPR)).toBeLessThanOrEqual(1.5);
+  await expect(page.locator('#live2d-container canvas')).toHaveCount(1);
+  expect(await page.evaluate(() => window.TSUKUYOMI_LIVE2D_READY)).toBe(true);
+  await expect(page.locator('.room-stage-error')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a live WebGL reset keeps the draft and a second loss leaves text chat usable', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  await page.goto('/room');
+  await completeRenderer(page);
+  await waitForRoom(page);
+  const draft = page.locator('#chatInput');
+  await draft.fill('留下这一条消息');
+  const canvas = page.locator('#live2d-container canvas');
+  await page.evaluate(() => {
+    const other = document.createElement('canvas');
+    document.body.appendChild(other);
+    other.dispatchEvent(new Event('webglcontextlost'));
+    other.remove();
+  });
+  await expect(canvas).toHaveCount(1);
+  await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
+  await completeRenderer(page, false, 2);
+  await expect(page.locator('.room-companion-identity')).toHaveClass(/is-ready/);
+  await expect(canvas).toHaveCount(1);
+  await expect(draft).toHaveValue('留下这一条消息');
+  await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
+  await expect(page.locator('.room-stage-error')).toBeVisible();
+  await expect(canvas).toHaveCount(0);
+  await expect(draft).toHaveValue('留下这一条消息');
+  await expect(page.locator('#sendChatBtn')).toBeEnabled();
+  expect(await page.evaluate(() => window.roomInitCount)).toBe(2);
+  const reconnect = page.getByRole('button', { name: '重连角色' });
+  await reconnect.click();
+  await expect(reconnect).toBeDisabled();
+  await completeRenderer(page, false, 3);
+  await expect(page.locator('.room-stage-error')).toHaveCount(0);
+  await expect(page.locator('.room-companion-identity')).toHaveClass(/is-ready/);
+  await expect(canvas).toHaveCount(1);
+  await expect(draft).toHaveValue('留下这一条消息');
+  expect(errors).toEqual([]);
+});
+
+test('leaving during WebGL recovery cancels the pending rebuild', async ({ page }) => {
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  await openHub(page);
+  await page.clock.install();
+  await enterRoom(page);
+  const canvas = page.locator('#live2d-container canvas');
+  await expect(canvas).toHaveCount(1);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 5000)));
+  await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
+  await expect(canvas).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/hub$/);
+  await page.clock.fastForward(2000);
+  expect(await page.evaluate(() => window.roomInitCount)).toBe(1);
+  await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+});
+
+test('no WebGL offers text entry immediately and reconnects when available', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await configureRoomFixture(page);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+      if (!window.allowRoomGPU && kind.includes('webgl') && this.matches('#live2d-container canvas')) return null;
+      return getContext.call(this, kind, ...args);
+    };
+  });
+  await page.goto('/room', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'error');
+  await expect(page.locator('#live2d-container canvas')).toHaveCount(0);
+  await waitForRoom(page);
+  const draft = page.locator('#chatInput');
+  await draft.fill('先聊一会儿，等你回来。');
+  await expect(page.locator('#sendChatBtn')).toBeEnabled();
+  await page.evaluate(() => { window.allowRoomGPU = true; });
+  await page.getByRole('button', { name: '重连角色' }).click();
+  await expect(page.locator('.room-stage-error')).toHaveCount(0, { timeout: 20000 });
+  await expect(page.locator('#live2d-container canvas')).toHaveCount(1);
+  expect(await page.evaluate(() => window.TSUKUYOMI_LIVE2D_READY)).toBe(true);
+  await expect(draft).toHaveValue('先聊一会儿，等你回来。');
+  expect(errors).toEqual([]);
 });

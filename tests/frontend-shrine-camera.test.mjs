@@ -74,3 +74,31 @@ test('the entire entrance gate stays inside the idle frame across screen shapes 
     }
   }
 });
+
+test('the live gate lands on the center-cropped poster at the cut', () => {
+  const project = (width, height) => {
+    const aspect = width / height;
+    const pose = shrinePose(0, 0, aspect, aspect <= 1);
+    const camera = new PerspectiveCamera(pose.fov, aspect, .016, 1400);
+    camera.position.set(pose.x, pose.y, pose.z);
+    camera.rotation.set(pose.pitch, pose.yaw, pose.roll, 'YXZ');
+    camera.updateMatrixWorld();
+    return [-4, 0, 4].map(x => {
+      const point = new Vector3(arrival.x + x, x ? 7.4 : 1, arrival.z).project(camera);
+      return [point.x * width / 2, point.y * height / 2];
+    });
+  };
+  for (const [width, height] of [[360,900], [390,844], [412,839], [320,568], [640,960],
+    [768,1024], [834,1112], [800,800], [808,800], [816,780], [1024,768], [1440,900],
+    [1440,810], [844,390], [2560,720]]) {
+    const aspect = width / height;
+    const [w, h] = aspect < 2/3 ? [576,1536] : aspect < 68/65 ? [864,1296] :
+      aspect <= 16/9 ? [1440,810] : [2560,720];
+    const scale = Math.max(width / w, height / h);
+    const poster = project(w, h);
+    project(width, height).forEach(([x, y], i) => {
+      const [u, v] = poster[i];
+      assert.ok(Math.hypot(x - u * scale, y - v * scale) < .05, `double image at ${width}x${height}`);
+    });
+  }
+});

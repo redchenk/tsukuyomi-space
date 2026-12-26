@@ -25,19 +25,30 @@ function textureAttemptUrl(fileName: string, attempt: number): string {
 
 function loadTextureImage(
   fileName: string,
-  onLoad: (img: HTMLImageElement) => void,
+  signal: AbortSignal,
+  usePremultiply: boolean,
+  onLoad: (img: HTMLImageElement | ImageBitmap) => void,
   onError?: (error: Error) => void
 ): void {
   const loadAttempt = (attempt: number): void => {
+    if (signal.aborted) return;
+    const url = textureAttemptUrl(fileName, attempt);
     const img = new Image();
+    const request = new AbortController();
+    let objectUrl: string | undefined;
     let settled = false;
     let timeoutId = 0;
     const finish = (callback: () => void): void => {
       if (settled) return;
       settled = true;
       window.clearTimeout(timeoutId);
+      signal.removeEventListener('abort', cancel);
+      request.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
       callback();
     };
+    const cancel = () => finish(() => img.removeAttribute('src'));
+    signal.addEventListener('abort', cancel, { once: true });
     const retryOrFail = (): void => finish(() => {
       if (attempt + 1 < textureLoadMaxAttempts) {
         window.setTimeout(
@@ -55,7 +66,38 @@ function loadTextureImage(
       passive: true
     });
     img.addEventListener('error', retryOrFail, { once: true, passive: true });
-    img.src = textureAttemptUrl(fileName, attempt);
+    // Decoding a pair of 4096px WebP atlases in texImage2D stalls the opening
+    // doors. A Blob lets the decoder work off the rendering thread. WebGL
+    // ignores UNPACK_PREMULTIPLY_ALPHA_WEBGL for bitmaps, so set it here.
+    if (!usePremultiply || typeof createImageBitmap !== 'function') {
+      img.src = url;
+      return;
+    }
+    const decode = async (): Promise<void> => {
+      let bitmap: ImageBitmap;
+      let blob: Blob | undefined;
+      try {
+        const response = await fetch(url, { signal: request.signal });
+        if (!response.ok) return retryOrFail();
+        blob = await response.blob();
+        if (settled) return;
+        bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'premultiply' });
+      } catch {
+        if (settled) return;
+        if (!blob) return retryOrFail();
+        // Some WebViews decode WebP only through <img>. Reuse these exact bytes.
+        objectUrl = URL.createObjectURL(blob);
+        img.src = objectUrl;
+        return;
+      }
+      try {
+        finish(() => onLoad(bitmap));
+      } finally {
+        // A decode can finish after navigation, a timeout or context loss.
+        bitmap.close();
+      }
+    };
+    void decode();
   };
 
   loadAttempt(0);
@@ -66,6 +108,8 @@ function loadTextureImage(
  * 画像読み込み、管理を行うクラス。
  */
 export class LAppTextureManager {
+  private readonly lifetime = new AbortController();
+
   /**
    * コンストラクタ
    */
@@ -77,6 +121,7 @@ export class LAppTextureManager {
    * 解放する。
    */
   public release(): void {
+    this.lifetime.abort();
     if (!this._textures || !this._glManager?.getGl()) return;
     for (
       let ite: iterator<TextureInfo> = this._textures.begin();
@@ -113,7 +158,9 @@ export class LAppTextureManager {
         ite.ptr().usePremultply == usePremultiply
       ) {
         const textureInfo = ite.ptr();
-        queueMicrotask(() => callback(textureInfo));
+        queueMicrotask(() => {
+          if (!this.lifetime.signal.aborted) callback(textureInfo);
+        });
         return;
       }
     }
@@ -121,6 +168,8 @@ export class LAppTextureManager {
     // データのオンロードをトリガーにする
     loadTextureImage(
       fileName,
+      this.lifetime.signal,
+      usePremultiply,
       (img): void => {
         // テクスチャオブジェクトの作成
         if (!this._textures || !this._glManager?.getGl()) return;

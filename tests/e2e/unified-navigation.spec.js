@@ -1,4 +1,5 @@
 const { test, expect } = require('../e2e-fixtures.cjs');
+
 async function hub(page, width = 1280) { await page.setViewportSize({ width, height: 900 }); await page.goto('/hub'); await expect(page.locator('#boot-splash')).toHaveCount(0); }
 test('shared search supports keyboard selection and preserves the homepage draft', async ({ page }) => {
   await hub(page);
@@ -110,4 +111,82 @@ test('the standalone Lantern Bay viewer opens from desktop, mobile and search wi
   await field.press('Enter');
   await expect(page).toHaveTitle('Lantern Bay fixture');
   expect(requests).toEqual(['document', 'document', 'document']);
+});
+
+test('an interrupted Drift import opens in a fresh tab without losing the Hub draft', async ({ page, context, browserName }, testInfo) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/DriftPage-*.js', route => route.fulfill({ status: 503, body: 'Unavailable' }));
+  await hub(page, 320);
+  const draft = page.locator('#home-chat');
+  await draft.fill('留在这里，稍后再写');
+  await page.locator('.home-letter').click();
+  const notice = page.locator('.route-load-failure');
+  await expect(notice).toBeVisible();
+  const retry = notice.getByRole('link', { name: '在新标签页重试' });
+  await expect(retry).toHaveAttribute('target', '_blank');
+  await expect(retry).toHaveAttribute('rel', /noopener/);
+  expect(await notice.evaluate(node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  // Bring the module back online before handing navigation to a new page.
+  await page.unroute('**/DriftPage-*.js');
+  const target = new URL('/drift', page.url()).href;
+  await expect(retry).toHaveAttribute('rel', /noreferrer/);
+  let destination;
+  if (browserName === 'webkit' && process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_OS === 'macOS') {
+    // The hosted macOS 26 WebKit driver exits on native noopener popups,
+    // including in headed mode. Check the trusted activation after all app
+    // handlers and follow its actual URL in a separate page. Native popups
+    // remain mandatory on local WebKit and in every Chromium run.
+    testInfo.annotations.push({ type: 'WebKit', description: 'Hosted runner verifies click and destination separately' });
+    await page.evaluate(() => {
+      window.addEventListener('click', event => {
+        const anchor = event.target.closest('a');
+        window.retryNavigation = {
+          href: anchor?.href, target: anchor?.target, isolated: anchor?.relList.contains('noopener'),
+          trusted: event.isTrusted, cancelled: event.defaultPrevented
+        };
+        event.preventDefault();
+      }, { once: true });
+    });
+    await retry.click();
+    const nav = await page.evaluate(() => window.retryNavigation);
+    expect(nav).toEqual({ href: target, target: '_blank', isolated: true, trusted: true, cancelled: false });
+    destination = await context.newPage();
+    await destination.goto(nav.href);
+  } else {
+    [destination] = await Promise.all([context.waitForEvent('page'), retry.click()]);
+  }
+  try {
+    await expect(destination).toHaveURL(target);
+    await expect(destination.locator('.drift-page')).toBeVisible();
+    expect(await destination.evaluate(() => window.opener === null)).toBe(true);
+  } finally {
+    await destination.close();
+  }
+  await notice.getByRole('button', { name: '关闭提示' }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(draft).toHaveValue('留在这里，稍后再写');
+  await expect(page).toHaveURL(/\/hub$/);
+  expect(errors).toEqual([]);
+});
+
+test('a failed direct Drift import exposes reload before the slow startup warning', async ({ page }) => {
+  const errors = [], checks = [];
+  page.on('request', request => {
+    if (request.method() === 'HEAD') checks.push(new URL(request.url()).pathname);
+  });
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/DriftPage-*.js', route => route.fulfill({ status: 503, body: 'Unavailable' }));
+  await page.goto('/drift?tab=sea', { waitUntil: 'domcontentloaded' });
+  const retry = page.locator('.boot-splash-retry');
+  await expect(retry).toBeVisible({ timeout: 6000 });
+  expect(checks).toEqual([]);
+  const apple = await page.evaluate(() => navigator.vendor?.startsWith('Apple'));
+  await page.unroute('**/DriftPage-*.js');
+  await Promise.all([page.waitForEvent('domcontentloaded'), retry.click()]);
+  await expect(page).toHaveURL(/\/drift\?tab=sea$/);
+  await expect(page.locator('.drift-page')).toHaveAttribute('data-tab', 'sea');
+  await expect(page.locator('#boot-splash')).toHaveCount(0);
+  expect(checks).toEqual(apple ? [expect.stringMatching(/^\/assets\/DriftPage-[\w-]+\.js$/)] : []);
+  expect(errors).toEqual([]);
 });

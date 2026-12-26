@@ -149,6 +149,10 @@ onBeforeUnmount(() => cancelCapture?.());
         </TsButton>
       </div>
     </div>
-    <div v-if="live2d.error.value" class="room-stage-error" role="alert">角色加载失败：{{ live2d.error.value }}。文字聊天仍可使用；请重新进入房间重试。</div>
+    <div v-if="live2d.error.value" class="room-stage-error" role="status">
+      <span v-if="live2d.loading.value">正在重新连接角色…</span>
+      <span v-else>角色暂未连接，仍可发送消息。</span>
+      <TsButton :loading="live2d.loading.value" @click="live2d.init()">重连角色</TsButton>
+    </div>
   </section>
 </template>

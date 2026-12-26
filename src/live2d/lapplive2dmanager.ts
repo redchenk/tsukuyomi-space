@@ -255,7 +255,11 @@ export class LAppLive2DManager {
     // ディレクトリ名とmodel3.jsonの名前を一致させておくこと。
     const model: string = LAppDefine.ModelDir[index];
     const modelPath: string = LAppDefine.ResourcesPath + model + '/';
-    const modelJsonName: string = live2dModelJsonName(index);
+    // Recovery only. The existing 2048px atlas set shares the same mesh,
+    // physics and motions. It uses a quarter of the 4096px texture memory.
+    const modelJsonName = this._subdelegate.recovering && model === 'tsukimi-yachiyo'
+      ? 'tsukimi-yachiyo-ios.model3.json'
+      : live2dModelJsonName(index);
 
     this.releaseAllModel();
     const instance = new LAppModel();

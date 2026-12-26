@@ -100,14 +100,53 @@ let timer;
 let watchdog;
 // Every new document gets a splash; SPA navigation never recreates this entry.
 document.getElementById('app')?.setAttribute('inert', '');
+// WebKit may retain a failed module preload even across a normal reload.
+// Revalidate only failed local build files, and only on a deliberate retry.
+if (navigator.vendor?.startsWith('Apple')) {
+  const failed = new Set();
+  let refreshing;
+  window.addEventListener('error', ({ target }) => {
+    if (target?.tagName !== 'LINK' || !['modulepreload', 'stylesheet'].includes(target.rel)) return;
+    if (!target.href.startsWith(location.origin + '/assets/')) return;
+    const path = target.href.slice(location.origin.length);
+    if (/^\/assets\/[\w.-]+-[\w-]{8}\.(js|css)$/.test(path)) failed.add(path);
+  }, true);
+
+  window.tsukuyomiRefreshFailedAssets = () => {
+    if (!failed.size) return;
+    if (refreshing) return refreshing;
+    const controller = new AbortController();
+    const limit = window.setTimeout(() => controller.abort(), 1600);
+    const check = path => fetch(path, { method: 'HEAD', cache: 'reload', redirect: 'error', signal: controller.signal });
+    refreshing = Promise.allSettled([...failed].slice(-6).map(check)).finally(() => {
+      window.clearTimeout(limit);
+      refreshing = null;
+    });
+    return refreshing;
+  };
+  splash?.querySelector('.boot-splash-retry')?.addEventListener('click', async event => {
+    if (!failed.size || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    const action = event.currentTarget;
+    if (action.hasAttribute('aria-busy')) return;
+    action.setAttribute('aria-busy', 'true');
+    await window.tsukuyomiRefreshFailedAssets();
+    if (!dismissed && action.isConnected) window.location.reload();
+  });
+}
+
 // If boot itself fails, expose a real reload action instead of an endless spinner.
-watchdog = window.setTimeout(() => {
-  if (!splash?.isConnected) return;
+function showBootRetry() {
+  if (dismissed || !splash?.isConnected) return;
+  window.clearTimeout(watchdog);
   splash.dataset.stalled = 'true';
   splash.querySelector('.boot-splash-retry').hidden = false;
-}, 10000);
+}
+watchdog = window.setTimeout(showBootRetry, 10000);
+window.addEventListener('tsukuyomi:entry-error', showBootRetry, { once: true });
 
 function removeBootCover() {
+  window.removeEventListener('tsukuyomi:entry-error', showBootRetry);
   splash?.remove();
   window.dispatchEvent(new Event('tsukuyomi:boot-dismissed'));
 }

@@ -220,13 +220,17 @@ function destroyRoomLive2D(): void {
   }
 }
 
-function initRoomLive2D(): void {
+function reportRoomInitError(message: string): void {
+  window.dispatchEvent(new CustomEvent('tsukuyomi:live2d-error', { detail: { message } }));
+}
+
+function initRoomLive2D({ recovering = false }: { recovering?: boolean } = {}): void {
   destroyRoomLive2D();
   (window as any).TSUKUYOMI_LIVE2D_READY = false;
 
   const container = document.getElementById('live2d-container');
   if (!container) {
-    console.error('#live2d-container not found');
+    reportRoomInitError('Live2D stage unavailable');
     return;
   }
 
@@ -240,10 +244,13 @@ function initRoomLive2D(): void {
   canvas.width = container.clientWidth || 600;
   canvas.height = container.clientHeight || 700;
 
-  const subdelegate = new LAppSubdelegate(true);
+  const subdelegate = new LAppSubdelegate(true, recovering);
   if (!subdelegate.initialize(canvas)) {
-    console.error('Failed to initialize LAppSubdelegate');
+    // No context means there can be no first frame. Release the entry screen
+    // immediately so the visitor can continue with text or reconnect later.
     canvas.remove();
+    subdelegate.release();
+    reportRoomInitError('Live2D (WebGL)');
     return;
   }
 
@@ -518,7 +525,7 @@ function initRoomLive2D(): void {
 
 if (!(window as any).TSUKUYOMI_EXTERNAL_LIVE2D) {
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initRoomLive2D, { once: true });
+    document.addEventListener('DOMContentLoaded', () => initRoomLive2D(), { once: true });
   } else {
     initRoomLive2D();
   }

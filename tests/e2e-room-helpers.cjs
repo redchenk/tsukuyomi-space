@@ -29,9 +29,16 @@ async function waitForRoom(page) {
 // fallback here. The product shows the slow-load control after 20 seconds.
 async function waitForLive2D(page) {
     const { expect } = require('./e2e-fixtures.cjs');
-    await expect(page.locator('.room-page')).toHaveAttribute('aria-busy', 'false', { timeout: 20000 });
-    expect(await page.evaluate(() => window.TSUKUYOMI_LIVE2D_READY)).toBe(true);
-    await expect(page.locator('#live2d-container canvas').first()).toBeVisible();
+    // The conversation can stay interactive while the GPU canvas is being
+    // rebuilt. Check the same frame's readiness, layout and actual context.
+    await expect.poll(() => page.evaluate(() => {
+        const canvas = document.querySelector('#live2d-container canvas');
+        if (!canvas || !window.TSUKUYOMI_LIVE2D_READY ||
+            !document.querySelector('.room-page[aria-busy="false"] .room-companion-identity.is-ready')) return false;
+        const gl = canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+        return !!gl && !gl.isContextLost() && canvas.clientWidth > 0 && canvas.clientHeight > 0;
+    }), { timeout: 20000, message: 'Room needs a live canvas and a rendered character' }).toBe(true);
+    await expect(page.locator('#live2d-container canvas')).toBeVisible();
 }
 
 // Time-of-day tests freeze the scene clock and only exercise the canvas.

@@ -232,6 +232,9 @@ export function preloadLive2DResources() {
     { href: modelJson, as: 'fetch', type: 'application/json' },
     { href: modelMoc, as: 'fetch', type: 'application/octet-stream' }
   ].forEach((resource) => {
+    // WebKit downloads fetch preloads again when Cubism requests the model.
+    // Leave the JSON and 3 MB binary to the loader there. Keep both scripts warm.
+    if (resource.as === 'fetch' && navigator.vendor?.startsWith('Apple')) return;
     if (resource.as === 'script' && failedScripts.has(resource.href)) return;
     if (document.head.querySelector(`link[data-room-preload="${resource.href}"]`)) return;
     const link = document.createElement('link');
@@ -259,6 +262,12 @@ export async function ensureLive2DScripts() {
   return loadingPromise;
 }
 
+export class RoomContextLost extends Error {
+  constructor() {
+    super('Live2D (WebGL)');
+  }
+}
+
 function waitForLive2DReady() {
   if (window.TSUKUYOMI_LIVE2D_READY) return Promise.resolve();
 
@@ -268,6 +277,7 @@ function waitForLive2DReady() {
       window.clearTimeout(timeoutId);
       window.removeEventListener(LIVE2D_READY_EVENT, onReady);
       window.removeEventListener(LIVE2D_ERROR_EVENT, onError);
+      window.removeEventListener('webglcontextlost', onContextLost, true);
     };
     const timeoutId = window.setTimeout(() => {
       cleanup();
@@ -284,13 +294,22 @@ function waitForLive2DReady() {
       reject(new Error(event?.detail?.message || 'Live2D texture loading failed'));
     }
 
+    // Context loss does not bubble. The canvas is created synchronously by
+    // initTsukuyomiLive2DRoom after we start waiting for its first frame.
+    function onContextLost(event) {
+      if (!event.target?.matches?.('#live2d-container canvas')) return;
+      cleanup();
+      reject(new RoomContextLost());
+    }
+
+    window.addEventListener('webglcontextlost', onContextLost, true);
     cancelPendingReady = () => { cleanup(); reject(new Error('Room entry cancelled')); };
     window.addEventListener(LIVE2D_READY_EVENT, onReady, { once: true });
     window.addEventListener(LIVE2D_ERROR_EVENT, onError, { once: true });
   });
 }
 
-export async function initLive2DRoom() {
+export async function initLive2DRoom({ recovering = false } = {}) {
   if (initPromise) return initPromise;
 
   const generation = roomGeneration;
@@ -304,7 +323,7 @@ export async function initLive2DRoom() {
     }
     const readyPromise = waitForLive2DReady();
     try {
-      window.initTsukuyomiLive2DRoom();
+      window.initTsukuyomiLive2DRoom({ recovering });
       initialized = true;
     } catch (error) {
       // Drop the listener and its deadline if the renderer failed synchronously.
@@ -333,6 +352,7 @@ export async function initLive2DRoom() {
 
 export function destroyLive2DRoom() {
   roomGeneration++;
+  window.TSUKUYOMI_LIVE2D_READY = false;
   cancelPendingReady?.();
   window.destroyTsukuyomiLive2DRoom?.();
   initialized = false;

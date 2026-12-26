@@ -1,5 +1,5 @@
 const { settingsCategory, saveSettingsAndReturn } = require('../e2e-settings-helpers.cjs');
-const { test, expect } = require('../e2e-fixtures.cjs');
+const { test: base, expect } = require('../e2e-fixtures.cjs');
 const defaults = require('../fixtures/oneclick-tts-defaults.json');
 
 const origin = 'https://yachiyo.hk';
@@ -17,21 +17,28 @@ function silentWave() {
     return data;
 }
 
-// The settings page preloads the Room bundle even after playback is done.
-// Finish intercepted fetches before Playwright disposes their response bodies.
-test.afterEach(async ({ page }) => {
-    await page.unrouteAll({ behavior: 'wait' });
+const test = base.extend({
+    page: async ({ page, baseURL }, use) => {
+        const pending = new Set();
+        await useOfficialOriginFixture(page, baseURL, pending);
+        await use(page);
+        // Stop the settings page from scheduling more Room imports. Removing
+        // handlers while a batch is still arriving can dispatch the same
+        // request twice. Keep interception active until the context closes.
+        if (!page.isClosed()) await page.goto('about:blank');
+        await Promise.all(pending);
+    }
 });
 
-async function useOfficialOriginFixture(page, baseURL) {
+async function useOfficialOriginFixture(page, baseURL, pending) {
     // Exercise the real production-origin guard with the local built app.
-    // Page routes take priority. The context guard remains in place while
-    // those routes drain, so late requests can never reach a real website.
+    // Page routes emulate the launcher. All other requests are denied or
+    // fulfilled by the isolated server, including during teardown.
     const local = new URL(baseURL);
     expect(['localhost', '127.0.0.1', '[::1]']).toContain(local.hostname);
-    await page.context().route('**/*', route => route.abort('blockedbyclient'));
-    await page.route(`${origin}/**`, async route => {
+    async function respond(route) {
         const url = new URL(route.request().url());
+        if (url.origin !== origin) return route.abort('blockedbyclient');
         if (url.pathname.endsWith('/live2dcubismcore-v5.min.js')) {
             return route.fulfill({ status: 404, body: '' });
         }
@@ -42,6 +49,11 @@ async function useOfficialOriginFixture(page, baseURL) {
         const response = await route.fetch({ url: target.href, maxRedirects: 0 });
         if (response.status() >= 300 && response.status() < 400) return route.abort();
         return route.fulfill({ response });
+    }
+    await page.context().route('**/*', route => {
+        const task = respond(route);
+        pending.add(task);
+        return task.finally(() => pending.delete(task));
     });
     await page.addInitScript(() => {
         if (!localStorage.getItem('oneclick-test-initialized')) {
@@ -61,8 +73,7 @@ async function openTtsSection(page) {
     return card;
 }
 
-test('fresh voice settings expose the complete one-click defaults without enabling audio', async ({ page, baseURL }) => {
-    await useOfficialOriginFixture(page, baseURL);
+test('fresh voice settings expose the complete one-click defaults without enabling audio', async ({ page }) => {
     await page.goto(origin + '/room/settings');
     await page.evaluate(() => localStorage.removeItem('roomTTSSettings'));
     await page.reload();
@@ -77,9 +88,8 @@ test('fresh voice settings expose the complete one-click defaults without enabli
 });
 
 for (const width of [1280, 390]) {
-    test(`launcher connects and refreshes credentials with authenticated playback at ${width}px`, async ({ page, baseURL }, testInfo) => {
+    test(`launcher connects and refreshes credentials with authenticated playback at ${width}px`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 960 });
-        await useOfficialOriginFixture(page, baseURL);
         const localRequests = [];
         let currentToken = tokenA;
         await page.route('http://localhost:9880/**', async route => {

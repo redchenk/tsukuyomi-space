@@ -17,6 +17,11 @@ function prefetchPlazaData(options = {}) {
     .catch(() => {});
 }
 
+// Identify a failed page import without relying on browser-specific error text.
+// The browser can cache a failed dynamic import for the life of this document.
+const importFailures = new WeakSet();
+export const isRouteImportFailure = error => importFailures.has(error);
+
 function loadRoute(componentLoader, styleLoader) {
   let routePromise = null;
   return () => {
@@ -25,6 +30,7 @@ function loadRoute(componentLoader, styleLoader) {
         .then(([component]) => component)
         .catch((error) => {
           routePromise = null;
+          if (error instanceof Error) importFailures.add(error);
           throw error;
         });
     }
@@ -392,6 +398,10 @@ export const router = createRouter({
   routes
 });
 
+// A direct visit may fail before the interface language and App have loaded.
+router.onError((_error, _to, from) => {
+  if (!from.name) window.dispatchEvent(new Event('tsukuyomi:entry-error'));
+});
 installMobileRouteTransitions(router);
 router.beforeEach(() => { cancelPendingRouteScroll(); });
 // Keep the renderer out of the reader. When continuing, surface chunk failures

@@ -60,9 +60,12 @@ function waitForRetry(attempt: number): Promise<void> {
 
 async function fetchLive2DAssetAttempt(
   filePath: string,
-  attempt: number
+  attempt: number,
+  signal?: AbortSignal
 ): Promise<Live2DAssetResponse> {
   const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal?.addEventListener('abort', cancel, { once: true });
   const timeoutId = window.setTimeout(
     () => controller.abort(),
     live2dAssetTimeoutMs(filePath)
@@ -96,17 +99,19 @@ async function fetchLive2DAssetAttempt(
 
     throw new Error(`Failed to load Live2D asset: ${filePath}`);
   } finally {
+    signal?.removeEventListener('abort', cancel);
     window.clearTimeout(timeoutId);
   }
 }
 
 export class LAppPal {
-  public static async fetchFile(filePath: string): Promise<Live2DAssetResponse> {
+  public static async fetchFile(filePath: string, signal?: AbortSignal): Promise<Live2DAssetResponse> {
     let lastError: Error = new Error(`Failed to load Live2D asset: ${filePath}`);
 
     for (let attempt = 0; attempt < live2dAssetMaxAttempts; attempt++) {
+      if (signal?.aborted) throw signal.reason;
       try {
-        const response = await fetchLive2DAssetAttempt(filePath, attempt);
+        const response = await fetchLive2DAssetAttempt(filePath, attempt, signal);
         const retryableStatus = response.status === 408 ||
           response.status === 425 ||
           response.status === 429 ||
@@ -118,21 +123,27 @@ export class LAppPal {
           `Live2D asset request returned ${response.status}: ${filePath}`
         );
       } catch (error) {
+        if (signal?.aborted) throw error;
         lastError = error instanceof Error
           ? error
           : new Error(`Failed to load Live2D asset: ${filePath}`);
       }
 
-      await waitForRetry(attempt);
+      if (attempt + 1 < live2dAssetMaxAttempts) await waitForRetry(attempt);
     }
 
+    // Scoped model requests report errors only while their owner is active.
+    if (!signal) LAppPal.reportAssetError(lastError);
+    throw lastError;
+  }
+
+  public static reportAssetError(error: unknown): void {
     window.dispatchEvent(new CustomEvent('tsukuyomi:live2d-error', {
       detail: {
         message: 'Live2D 资源加载失败，请检查网络后刷新页面重试',
-        cause: lastError.message
+        cause: error instanceof Error ? error.message : String(error)
       }
     }));
-    throw lastError;
   }
 
   /**
