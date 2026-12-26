@@ -232,6 +232,9 @@ export function preloadLive2DResources() {
     { href: modelJson, as: 'fetch', type: 'application/json' },
     { href: modelMoc, as: 'fetch', type: 'application/octet-stream' }
   ].forEach((resource) => {
+    // WebKit downloads fetch preloads again when Cubism requests the model.
+    // Leave the JSON and 3 MB binary to the loader there. Keep both scripts warm.
+    if (resource.as === 'fetch' && navigator.vendor?.startsWith('Apple')) return;
     if (resource.as === 'script' && failedScripts.has(resource.href)) return;
     if (document.head.querySelector(`link[data-room-preload="${resource.href}"]`)) return;
     const link = document.createElement('link');

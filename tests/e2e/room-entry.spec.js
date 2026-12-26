@@ -222,12 +222,18 @@ test('a failed room chunk allows retry into a fresh document', async ({ page }) 
 test('real renderer, seasonal background and live canvas reveal once', async ({ page }, info) => {
   await configureRoomFixture(page);
   test.setTimeout(60000);
+  const modelLoads = [];
+  page.on('response', response => {
+    const path = new URL(response.url()).pathname;
+    if (response.ok() && /\.moc3(?:\.gzip-r1)?$/.test(path)) modelLoads.push(path);
+  });
   await pauseReveal(page);
   await page.goto('/room', { waitUntil: 'domcontentloaded' });
   const splash = page.locator('.room-entry-splash');
   await expect(splash).toHaveAttribute('data-captured', 'true', { timeout: 45000 });
   expect(await page.evaluate(() => window.TSUKUYOMI_LIVE2D_READY)).toBe(true);
   await expect(page.locator('#live2d-container canvas')).toHaveCount(1);
+  expect(modelLoads, 'One model transfer for a fresh Room document').toHaveLength(1);
   await page.screenshot({ path: `output/room-entry/${info.project.name}-circle.png` });
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: viewport.width + 1, height: viewport.height });
