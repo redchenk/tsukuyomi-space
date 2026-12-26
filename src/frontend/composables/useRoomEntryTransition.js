@@ -168,8 +168,17 @@ export function useRoomEntryTransition({ route, router }) {
     skip();
     if (loaded.value && phase.value !== 'error') reveal();
   }
-  function retry() { window.location.assign(pendingKey || '/room'); }
-  function leave() { reset(); router.push('/hub'); }
+  async function retry() {
+    const run = revision;
+    await window.tsukuyomiRefreshFailedAssets?.();
+    if (active.value && run === revision) window.location.assign(pendingKey || '/room');
+  }
+  function leave() {
+    // There is no rendered page underneath a failed direct document.
+    if (!route.name) { revision++; window.location.replace('/hub'); return; }
+    reset();
+    return router.push('/hub');
+  }
   useEventListener(window, 'resize', resize);
   useEventListener(window, 'pageshow', restore);
   useEventListener(document, 'visibilitychange', visibility);

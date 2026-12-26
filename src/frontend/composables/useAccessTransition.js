@@ -41,7 +41,9 @@ export function useAccessTransition({ route, router, onEntered }) {
       // Browsers retain a failed dynamic import in the module map. A deliberate
       // retry uses a fresh document so it can actually recover after reconnecting.
       phase.value = 'loading';
-      window.location.reload();
+      const retryRun = revision;
+      await window.tsukuyomiRefreshFailedAssets?.();
+      if (retryRun === revision) window.location.reload();
       return;
     }
     const run = ++revision;

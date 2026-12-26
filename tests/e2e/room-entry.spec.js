@@ -203,6 +203,8 @@ test('a stalled load remains retryable and returning to Hub clears the cover', a
 });
 
 test('a failed room chunk allows retry into a fresh document', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
   let fail = true;
   await controlledRenderer(page);
   await page.route('**/*RoomPage-*.js', route => fail ? route.fulfill({ status: 503, body: 'Fixture unavailable' }) : route.continue());
@@ -217,6 +219,23 @@ test('a failed room chunk allows retry into a fresh document', async ({ page }) 
   await expect(page).toHaveURL(/\/room$/);
   await completeRenderer(page);
   await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a failed direct Room import can leave through one recovery panel', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/RoomPage-*.js', route => route.fulfill({ status: 503, body: 'Unavailable' }));
+  await page.goto('/room');
+  await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'error');
+  await expect(page.locator('#boot-splash, .route-load-failure')).toHaveCount(0);
+  await page.getByRole('button', { name: '返回大厅', exact: true }).click();
+  await expect(page).toHaveURL(/\/hub$/);
+  await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('inert', '');
+  await page.locator('#home-chat').fill('重新开始');
+  await expect(page.locator('#home-chat')).toHaveValue('重新开始');
+  expect(errors).toEqual([]);
 });
 
 test('real renderer, seasonal background and live canvas reveal once', async ({ page }, info) => {
@@ -455,4 +474,23 @@ test('opt-in direct entry skips the film assets while still waiting for a ready 
   await page.locator('#chatInput').fill('直接进入');
   await expect(page.locator('#sendChatBtn')).toBeEnabled();
   expect(scenes).toEqual([]);
+});
+
+test('an interrupted direct Room import can retry from the door with the original URL', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await controlledRenderer(page);
+  await page.route('**/RoomPage-*.js', route => route.abort('failed'));
+  await page.goto('/room?source=hub', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'error');
+  await page.unroute('**/RoomPage-*.js');
+  await Promise.all([
+    page.waitForEvent('domcontentloaded'),
+    page.getByRole('button', { name: '重新加载', exact: true }).click()
+  ]);
+  await expect(page).toHaveURL(/\/room\?source=hub$/);
+  await completeRenderer(page);
+  await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('inert', '');
+  expect(errors).toEqual([]);
 });

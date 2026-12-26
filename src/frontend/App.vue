@@ -15,7 +15,10 @@ import { setPublicAssetBaseUrl } from './utils/assetUrl';
 import { isAuthPath, withAuthRedirect } from './utils/authRedirect';
 import { animateRouteEnter, cancelRouteMotion } from './utils/motion';
 import { focusRouteHeading, installRouteLinks, routeViewKey } from './utils/routeNavigation';
-import { loadAccessPage, warmRoutePath } from './router';
+import { isRouteImportFailure, loadAccessPage, warmRoutePath } from './router';
+import TsButtonLink from './components/TsButtonLink.vue';
+import TsIconButton from './components/TsIconButton.vue';
+import TsIcon from './components/TsIcon.vue';
 import { readPreference, writePreference } from './services/preferences.mjs';
 import { useVisitNotice } from './composables/useVisitNotice';
 import { useAccessTransition } from './composables/useAccessTransition';
@@ -231,19 +234,41 @@ function resolveNavigationPath(path) {
   return withAuthRedirect(value, redirect);
 }
 
+const failedPage = ref('');
+const recoveryCopy = computed(() => ({
+  zh: ['页面加载中断', '在新标签页重试', '关闭提示'],
+  en: ['Page could not load', 'Retry in a new tab', 'Dismiss'],
+  ja: ['ページを読み込めません', '新しいタブで再試行', '閉じる']
+}[lang.value]));
+
+function handleRouteError(error, to, from) {
+  routeHistory.cancel();
+  finishRouteProgress();
+  // Boot, the water gate and the Room doors have their own recovery controls.
+  if (!from.name || from.fullPath !== route.fullPath || isRoom(to) || entryActive.value || !isRouteImportFailure(error)) return;
+  const url = new URL(to.fullPath, window.location.origin);
+  if (url.origin === window.location.origin) failedPage.value = url.href;
+}
+
+// RouterLink handles its own rejected promise. Programmatic links also reach
+// router.onError above. Keep unrelated programming errors observable.
+function followNavigation(navigation) {
+  navigation?.catch(error => { if (!isRouteImportFailure(error)) throw error; });
+}
+
 function go(path) {
   const target = resolveNavigationPath(path);
   if (isAccessRoute.value && path === '/hub') {
     queueNotice();
   }
-  if (target === '/hub' && !isAccessRoute.value) routeHistory.returnTo(target);
-  else router.push(target);
+  followNavigation(target === '/hub' && !isAccessRoute.value ? routeHistory.returnTo(target) : router.push(target));
 }
 
-function returnTo(path) { routeHistory.returnTo(resolveNavigationPath(path)); }
-function goBack(fallback = '/hub') { routeHistory.back(resolveNavigationPath(fallback)); }
+function returnTo(path) { followNavigation(routeHistory.returnTo(resolveNavigationPath(path))); }
+function goBack(fallback = '/hub') { followNavigation(routeHistory.back(resolveNavigationPath(fallback))); }
 
 function scheduleRouteProgress(to, from) {
+  failedPage.value = '';
   if (typeof window === 'undefined' || !from?.name || to.fullPath === from.fullPath) return;
   const routeOwnsLoading = isRoom(from) || isRoom(to)
     || ['access', 'accessAlias', 'live2d'].includes(String(from.name)) || to.name === 'live2d';
@@ -294,7 +319,7 @@ async function logout() {
   user.value = null;
   lastTrustedAuthAt = 0;
   refreshUser();
-  router.push('/');
+  followNavigation(router.push('/'));
 }
 
 async function applyPublicSettings() {
@@ -347,11 +372,19 @@ watch(() => route.fullPath, () => {
 watch(isRoomRoute, (next) => {
   document.body.classList.toggle('vue-room-route', next);
 }, { immediate: true });
-router.isReady().then(() => {
-  initialRouteReady = true;
-  routeHistory.remember(route);
-  refreshUser();
-});
+// Rejecting the initial import leaves Vue Router unready. Reattach to its
+// next readiness signal without starting another request or navigation.
+function awaitFirstRoute() {
+  router.isReady().then(() => {
+    initialRouteReady = true;
+    routeHistory.remember(route);
+    refreshUser();
+    nextTick(() => {
+      if (!isAccessRoute.value && !isRoomRoute.value) window.dispatchEvent(new Event('tsukuyomi:entry-ready'));
+    });
+  }, awaitFirstRoute);
+}
+awaitFirstRoute();
 watch(() => [route.path, user.value?.id], () => { if (route.name) reportSignal(['room','chatroom','login','register'].includes(route.name) ? route.name : ''); }, { flush: 'post', immediate: true });
 const resumeJourney = () => { if (route.name) reportSignal(); };
 let lastInputReport = Date.now();
@@ -370,12 +403,6 @@ onUnmounted(() => {
   for (const event of ['pointerdown','keydown','scroll']) window.removeEventListener(event,journeyActivity);
 });
 onMounted(() => {
-  // Access waits for its poster; Room hands boot off to its own asset splash.
-  // Other direct routes are ready once the initial route has rendered.
-  router.isReady().then(async () => {
-    await nextTick();
-    if (!isAccessRoute.value && !isRoomRoute.value) window.dispatchEvent(new Event('tsukuyomi:entry-ready'));
-  });
   stopSeasonTracking = startSeasonTracking();
   removeRouteLinks = installRouteLinks({ router, navigate: go, prefetch: warmRoutePath });
   removeRouteProgressGuard = router.beforeEach((to, from) => scheduleRouteProgress(to, from));
@@ -383,7 +410,7 @@ onMounted(() => {
     routeHistory.afterNavigation(to, failure);
     if (failure || routeViewKey(to) === routeViewKey(from)) finishRouteProgress();
   });
-  removeRouteErrorHook = router.onError(() => { routeHistory.cancel(); finishRouteProgress(); });
+  removeRouteErrorHook = router.onError(handleRouteError);
   applyPublicSettings();
   window.addEventListener('pageshow', handlePageShow);
   window.addEventListener(PERFORMANCE_PROFILE_EVENT, handlePerformanceProfile);
@@ -463,6 +490,14 @@ onUnmounted(() => {
       </RouterView>
     </div>
   </AppShell>
+
+  <div v-if="failedPage" class="route-load-failure ui-panel" role="alert" @keydown.esc="failedPage = ''">
+    <span>{{ recoveryCopy[0] }}</span>
+    <TsButtonLink :href="failedPage" variant="primary" target="_blank" rel="noopener noreferrer">
+      {{ recoveryCopy[1] }} <TsIcon name="external" :size="16" />
+    </TsButtonLink>
+    <TsIconButton icon="x" :label="recoveryCopy[2]" @click="failedPage = ''" />
+  </div>
 
   <div
     v-if="routeProgressVisible"
