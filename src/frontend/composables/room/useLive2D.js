@@ -7,6 +7,7 @@ import {
   destroyLive2DRoom,
   initLive2DRoom,
   preloadLive2DResources,
+  RoomContextLost,
   shouldDisableLive2DPointer,
   speakLive2D,
   stopLive2DSpeech
@@ -19,6 +20,8 @@ export function useLive2D() {
   const ready = ref(false);
   const error = ref('');
   let destroyed = false;
+  let rebuilt = false;
+  let canvas = null;
   let pendingIntentTimer;
   let destroyCubismBridge = null;
   let destroyStageBodyActuator = null;
@@ -36,28 +39,66 @@ export function useLive2D() {
     window.addEventListener('storage', onStorage);
   }
 
-  async function init() {
+  function releaseStage() {
+    canvas?.removeEventListener('webglcontextlost', onStageLoss);
+    canvas = null;
+    destroyCubismBridge?.();
+    destroyStageBodyActuator?.();
+    destroyCubismBridge = null;
+    destroyStageBodyActuator = null;
+  }
+
+  function onStageLoss() {
+    if (ready.value && !destroyed) void recoverStage(new RoomContextLost());
+  }
+
+  // The runtime stops drawing on a lost context and cannot restore its textures.
+  // Rebuild only the canvas, at most once per visit. Keep the chat mounted.
+  async function recoverStage(reason) {
+    ready.value = false;
+    releaseStage();
+    destroyLive2DRoom();
+    if (rebuilt) {
+      error.value = reason.message;
+      loading.value = false;
+      return false;
+    }
+    rebuilt = true;
     loading.value = true;
-    error.value = '';
-    window.TSUKUYOMI_LIVE2D_DISABLE_POINTER = shouldDisableLive2DPointer();
-    preloadLive2DResources();
+    await new Promise(resolve => window.setTimeout(resolve, 350));
+    if (destroyed) return false;
+    return mountStage();
+  }
+
+  async function init() {
+    if (destroyed || loading.value) return false;
+    return mountStage();
+  }
+
+  async function mountStage() {
+    loading.value = true;
     try {
+      window.TSUKUYOMI_LIVE2D_DISABLE_POINTER = shouldDisableLive2DPointer();
+      preloadLive2DResources();
       await initLive2DRoom();
       if (destroyed) return false;
-      destroyCubismBridge?.();
-      destroyStageBodyActuator?.();
+      releaseStage();
+      canvas = document.querySelector('#live2d-container canvas');
+      canvas?.addEventListener('webglcontextlost', onStageLoss, { once: true });
       destroyStageBodyActuator = mountLive2DStageBodyActuator('#live2d-container', {
         externallyDriven: true
       });
       destroyCubismBridge = mountLocalCubismBridge({
         onPerformanceFrame: destroyStageBodyActuator.renderFrame
       });
+      error.value = '';
       ready.value = true;
       loading.value = false;
       consumePendingSoon();
       return true;
     } catch (err) {
       if (destroyed) return false;
+      if (err instanceof RoomContextLost) return recoverStage(err);
       error.value = err?.message || 'Live2D init failed';
       ready.value = false;
       loading.value = false;
@@ -74,14 +115,12 @@ export function useLive2D() {
   }
 
   function destroy() {
+    if (destroyed) return;
     destroyed = true;
     window.clearTimeout(pendingIntentTimer);
     ready.value = false;
     loading.value = false;
-    destroyCubismBridge?.();
-    destroyStageBodyActuator?.();
-    destroyCubismBridge = null;
-    destroyStageBodyActuator = null;
+    releaseStage();
     stopSpeaking();
     destroyLive2DRoom();
   }

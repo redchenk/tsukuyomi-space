@@ -60,6 +60,8 @@
 .room-stage-track span { display: grid; min-width: 0; }
 .room-stage-track :is(strong, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .room-stage-feedback, .room-stage-error { position: relative; order: -1; justify-self: start; margin-left: 28px; max-width: min(460px, 80%); padding: 12px 16px; background: var(--room-glass); border-radius: 12px; font-size: 13px; z-index: 35; }
+.room-stage-error { display: flex; align-items: center; gap: 12px; padding: 8px 12px; color: var(--ink); }
+.room-stage-error .ts-button { flex: none; pointer-events: auto; }
 .room-conversation-surface { position: absolute; inset: 20px 20px 20px auto; width: 440px; display: flex; flex-direction: column; overflow: hidden; border: 1px solid color-mix(in srgb, var(--surface) 65%, transparent); border-radius: 26px; background: var(--room-glass); backdrop-filter: blur(18px); color: var(--ink); z-index: 20; }
 .room-companion-bar { padding: 24px 24px 18px; }
 .room-companion-identity { display: flex; align-items: center; gap: 12px; }

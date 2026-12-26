@@ -262,6 +262,12 @@ export async function ensureLive2DScripts() {
   return loadingPromise;
 }
 
+export class RoomContextLost extends Error {
+  constructor() {
+    super('Live2D (WebGL)');
+  }
+}
+
 function waitForLive2DReady() {
   if (window.TSUKUYOMI_LIVE2D_READY) return Promise.resolve();
 
@@ -271,6 +277,7 @@ function waitForLive2DReady() {
       window.clearTimeout(timeoutId);
       window.removeEventListener(LIVE2D_READY_EVENT, onReady);
       window.removeEventListener(LIVE2D_ERROR_EVENT, onError);
+      window.removeEventListener('webglcontextlost', onContextLost, true);
     };
     const timeoutId = window.setTimeout(() => {
       cleanup();
@@ -287,6 +294,15 @@ function waitForLive2DReady() {
       reject(new Error(event?.detail?.message || 'Live2D texture loading failed'));
     }
 
+    // Context loss does not bubble. The canvas is created synchronously by
+    // initTsukuyomiLive2DRoom after we start waiting for its first frame.
+    function onContextLost(event) {
+      if (!event.target?.matches?.('#live2d-container canvas')) return;
+      cleanup();
+      reject(new RoomContextLost());
+    }
+
+    window.addEventListener('webglcontextlost', onContextLost, true);
     cancelPendingReady = () => { cleanup(); reject(new Error('Room entry cancelled')); };
     window.addEventListener(LIVE2D_READY_EVENT, onReady, { once: true });
     window.addEventListener(LIVE2D_ERROR_EVENT, onError, { once: true });
@@ -336,6 +352,7 @@ export async function initLive2DRoom() {
 
 export function destroyLive2DRoom() {
   roomGeneration++;
+  window.TSUKUYOMI_LIVE2D_READY = false;
   cancelPendingReady?.();
   window.destroyTsukuyomiLive2DRoom?.();
   initialized = false;

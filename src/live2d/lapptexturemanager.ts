@@ -25,10 +25,12 @@ function textureAttemptUrl(fileName: string, attempt: number): string {
 
 function loadTextureImage(
   fileName: string,
+  signal: AbortSignal,
   onLoad: (img: HTMLImageElement) => void,
   onError?: (error: Error) => void
 ): void {
   const loadAttempt = (attempt: number): void => {
+    if (signal.aborted) return;
     const img = new Image();
     let settled = false;
     let timeoutId = 0;
@@ -36,8 +38,11 @@ function loadTextureImage(
       if (settled) return;
       settled = true;
       window.clearTimeout(timeoutId);
+      signal.removeEventListener('abort', cancel);
       callback();
     };
+    const cancel = () => finish(() => img.removeAttribute('src'));
+    signal.addEventListener('abort', cancel, { once: true });
     const retryOrFail = (): void => finish(() => {
       if (attempt + 1 < textureLoadMaxAttempts) {
         window.setTimeout(
@@ -66,6 +71,8 @@ function loadTextureImage(
  * 画像読み込み、管理を行うクラス。
  */
 export class LAppTextureManager {
+  private readonly lifetime = new AbortController();
+
   /**
    * コンストラクタ
    */
@@ -77,6 +84,7 @@ export class LAppTextureManager {
    * 解放する。
    */
   public release(): void {
+    this.lifetime.abort();
     if (!this._textures || !this._glManager?.getGl()) return;
     for (
       let ite: iterator<TextureInfo> = this._textures.begin();
@@ -113,7 +121,9 @@ export class LAppTextureManager {
         ite.ptr().usePremultply == usePremultiply
       ) {
         const textureInfo = ite.ptr();
-        queueMicrotask(() => callback(textureInfo));
+        queueMicrotask(() => {
+          if (!this.lifetime.signal.aborted) callback(textureInfo);
+        });
         return;
       }
     }
@@ -121,6 +131,7 @@ export class LAppTextureManager {
     // データのオンロードをトリガーにする
     loadTextureImage(
       fileName,
+      this.lifetime.signal,
       (img): void => {
         // テクスチャオブジェクトの作成
         if (!this._textures || !this._glManager?.getGl()) return;

@@ -2055,13 +2055,17 @@
     "en": "A little encouragement",
     "ja": "ちょっと励ましてほしい"
   },
-  "角色加载失败：": {
-    "en": "The character could not load. ",
-    "ja": "キャラクターの読み込みに失敗："
+  "角色暂未连接，仍可发送消息。": {
+    "en": "Character offline. Text chat is available.",
+    "ja": "キャラクターはオフラインです。チャットは使えます。"
   },
-  "。文字聊天仍可使用；请重新进入房间重试。": {
-    "en": ". Text chat is still available; re-enter the room to retry.",
-    "ja": "。テキストチャットは利用できます。部屋に入り直して再試行してください。"
+  "正在重新连接角色…": {
+    "en": "Reconnecting…",
+    "ja": "再接続中…"
+  },
+  "重连角色": {
+    "en": "Reconnect",
+    "ja": "再接続"
   },
   "角色尚未就绪，请等待加载完成。": {
     "en": "The character is not ready yet. Please wait for loading to finish.",

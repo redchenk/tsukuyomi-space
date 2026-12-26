@@ -19,12 +19,15 @@ async function pauseReveal(page) {
 async function controlledRenderer(page) {
   await page.route('**/lib/live2dcubismcore-v5.min.js', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
   await page.route(/live2d-room-neuro-live[^/]*\.js(?:\?.*)?$/, route => route.fulfill({ contentType: 'application/javascript', body: `
-    window.initTsukuyomiLive2DRoom = () => { window.roomInitCount = (window.roomInitCount || 0) + 1; };
-    window.destroyTsukuyomiLive2DRoom = () => {};
+    window.initTsukuyomiLive2DRoom = () => {
+      window.roomInitCount = (window.roomInitCount || 0) + 1;
+      document.querySelector('#live2d-container').appendChild(document.createElement('canvas'));
+    };
+    window.destroyTsukuyomiLive2DRoom = () => document.querySelector('#live2d-container canvas')?.remove();
   ` }));
 }
-async function completeRenderer(page, fail = false) {
-  await expect.poll(() => page.evaluate(() => window.roomInitCount)).toBe(1);
+async function completeRenderer(page, fail = false, expectedStarts = 1) {
+  await expect.poll(() => page.evaluate(() => window.roomInitCount)).toBe(expectedStarts);
   await page.evaluate(fail => {
     window.TSUKUYOMI_LIVE2D_READY = !fail;
     window.dispatchEvent(new CustomEvent(fail ? 'tsukuyomi:live2d-error' : 'tsukuyomi:live2d-ready', { detail: { message: 'Fixture asset failure' } }));
@@ -163,6 +166,7 @@ test('translated room prompts remain usable after renderer failure on a short ph
   await waitForRoom(page);
   const failure = page.locator('.room-stage-error');
   await expect(failure).toBeVisible();
+  await expect(failure.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
   await expect(page.locator('.chat-message.system').filter({ hasText: /Live2D/ })).toHaveCount(0);
   const suggestion = page.locator('.room-chat-suggestions button').first();
   await expect(suggestion).toHaveText('How was your day?');
@@ -493,4 +497,88 @@ test('an interrupted direct Room import can retry from the door with the origina
   await expect(page.locator('.room-entry-splash')).toHaveCount(0);
   await expect(page.locator('.app-shell')).not.toHaveAttribute('inert', '');
   expect(errors).toEqual([]);
+});
+
+test('an interrupted model request cannot update the room after a WebGL reset', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await configureRoomFixture(page);
+  await page.addInitScript(() => {
+    // Lose the context while the first real manifest is in flight. The old
+    // request can finish even when its AbortSignal has already fired.
+    const original = window.fetch.bind(window);
+    window.fetch = async (url, options) => {
+      const response = await original(url, options);
+      if (!window.firstModelSignal && String(url).endsWith('.model3.json')) {
+        window.firstModelSignal = options.signal;
+        document.querySelector('#live2d-container canvas').dispatchEvent(new Event('webglcontextlost'));
+      }
+      return response;
+    };
+  });
+  await page.goto('/room', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => page.evaluate(() => window.firstModelSignal?.aborted)).toBe(true);
+  await waitForRoom(page);
+  await expect(page.locator('#live2d-container canvas')).toHaveCount(1);
+  expect(await page.evaluate(() => window.TSUKUYOMI_LIVE2D_READY)).toBe(true);
+  await expect(page.locator('.room-stage-error')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a live WebGL reset keeps the draft and a second loss leaves text chat usable', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  await page.goto('/room');
+  await completeRenderer(page);
+  await waitForRoom(page);
+  const draft = page.locator('#chatInput');
+  await draft.fill('留下这一条消息');
+  const canvas = page.locator('#live2d-container canvas');
+  await page.evaluate(() => {
+    const other = document.createElement('canvas');
+    document.body.appendChild(other);
+    other.dispatchEvent(new Event('webglcontextlost'));
+    other.remove();
+  });
+  await expect(canvas).toHaveCount(1);
+  await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
+  await completeRenderer(page, false, 2);
+  await expect(page.locator('.room-companion-identity')).toHaveClass(/is-ready/);
+  await expect(canvas).toHaveCount(1);
+  await expect(draft).toHaveValue('留下这一条消息');
+  await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
+  await expect(page.locator('.room-stage-error')).toBeVisible();
+  await expect(canvas).toHaveCount(0);
+  await expect(draft).toHaveValue('留下这一条消息');
+  await expect(page.locator('#sendChatBtn')).toBeEnabled();
+  expect(await page.evaluate(() => window.roomInitCount)).toBe(2);
+  const reconnect = page.getByRole('button', { name: '重连角色' });
+  await reconnect.click();
+  await expect(reconnect).toBeDisabled();
+  await completeRenderer(page, false, 3);
+  await expect(page.locator('.room-stage-error')).toHaveCount(0);
+  await expect(page.locator('.room-companion-identity')).toHaveClass(/is-ready/);
+  await expect(canvas).toHaveCount(1);
+  await expect(draft).toHaveValue('留下这一条消息');
+  expect(errors).toEqual([]);
+});
+
+test('leaving during WebGL recovery cancels the pending rebuild', async ({ page }) => {
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  await openHub(page);
+  await page.clock.install();
+  await enterRoom(page);
+  const canvas = page.locator('#live2d-container canvas');
+  await expect(canvas).toHaveCount(1);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 5000)));
+  await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
+  await expect(canvas).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/hub$/);
+  await page.clock.fastForward(1000);
+  expect(await page.evaluate(() => window.roomInitCount)).toBe(1);
+  await expect(page.locator('.room-entry-splash')).toHaveCount(0);
 });

@@ -333,6 +333,8 @@ describe('constrained-device performance policy', () => {
         assert.match(buffers, /gl\.bufferSubData\(target, 0, data\)/);
         assert.match(model, /Math\.max\(LAppPal\.getDeltaTime\(\), 0\),\s*1 \/ 15/);
         assert.doesNotMatch(textures, /textureInfo\.img\s*=/);
-        assert.match(textures, /queueMicrotask\(\(\) => callback\(textureInfo\)\)/);
+        assert.match(textures, /queueMicrotask\(\(\) => \{\s*if \(!this\.lifetime\.signal\.aborted\) callback\(textureInfo\);/);
+        assert.match(textures, /public release\(\): void \{\s*this\.lifetime\.abort\(\);/);
+        assert.match(model, /this\.assetLifetime\.abort\(\);\s*super\.release\(\);/);
     });
 });
