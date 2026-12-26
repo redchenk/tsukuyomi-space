@@ -678,6 +678,39 @@ test('a live WebGL reset keeps the draft and a second loss leaves text chat usab
   expect(errors).toEqual([]);
 });
 
+test('a reset before the replacement canvas is ready retries once without taking focus from chat', async ({ page }) => {
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  await page.goto('/room');
+  await completeRenderer(page);
+  await waitForRoom(page);
+  const draft = page.locator('#chatInput');
+  const canvas = page.locator('#live2d-container canvas');
+  const indicator = page.locator('.room-companion-identity');
+  await draft.fill('等月亮出来');
+
+  // The GPU can reject the smaller replacement immediately, before it draws.
+  await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
+  await expect.poll(() => page.evaluate(() => window.roomInitCount)).toBe(2);
+  await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
+  await expect(canvas).toHaveCount(0);
+  await expect(draft).toBeFocused();
+  await draft.press('End');
+  await page.keyboard.insertText('再出发');
+  await expect(page.locator('#sendChatBtn')).toBeEnabled();
+  await completeRenderer(page, false, 3);
+  await expect(indicator).toHaveClass(/is-ready/);
+  await expect(canvas).toHaveCount(1);
+  await expect(draft).toHaveValue('等月亮出来再出发');
+  await expect(draft).toBeFocused();
+
+  // A new failure after a successful recovery still requires manual reconnect.
+  await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
+  await expect(page.getByRole('button', { name: '重连角色' })).toBeEnabled();
+  await expect(draft).toHaveValue('等月亮出来再出发');
+  expect(await page.evaluate(() => window.roomInitCount)).toBe(3);
+});
+
 test('leaving during WebGL recovery cancels the pending rebuild', async ({ page }) => {
   await configureRoomFixture(page);
   await controlledRenderer(page);

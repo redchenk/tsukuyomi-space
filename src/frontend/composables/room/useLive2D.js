@@ -21,6 +21,7 @@ export function useLive2D() {
   const error = ref('');
   let destroyed = false;
   let rebuilt = false;
+  let cancelRecovery = null;
   let canvas = null;
   let pendingIntentTimer;
   let destroyCubismBridge = null;
@@ -52,24 +53,29 @@ export function useLive2D() {
     if (ready.value && !destroyed) void recoverStage(new RoomContextLost());
   }
 
-  // The runtime stops drawing on a lost context and cannot restore its textures.
-  // Rebuild only the canvas, at most once per visit. Keep the chat mounted.
-  async function recoverStage(reason) {
+  // One recovery per visit. If the replacement loses its context before the
+  // first frame, let the GPU process settle and retry that startup once.
+  async function recoverStage(reason, retryStartup = false) {
     ready.value = false;
     releaseStage();
     destroyLive2DRoom();
-    if (rebuilt) {
+    if (rebuilt && !retryStartup) {
       error.value = reason.message;
       loading.value = false;
       return false;
     }
     rebuilt = true;
     loading.value = true;
-    // After a Metal allocation failure the GPU process can still be restarting
-    // when a new context is requested. Give it time to release the old buffers.
-    await new Promise(resolve => window.setTimeout(resolve, 1250));
+    await new Promise(resolve => {
+      const timer = window.setTimeout(resolve, retryStartup ? 2500 : 1250);
+      cancelRecovery = () => {
+        window.clearTimeout(timer);
+        resolve();
+      };
+    });
+    cancelRecovery = null;
     if (destroyed) return false;
-    return mountStage();
+    return mountStage({ firstRebuild: !retryStartup });
   }
 
   async function init() {
@@ -77,7 +83,7 @@ export function useLive2D() {
     return mountStage();
   }
 
-  async function mountStage() {
+  async function mountStage({ firstRebuild = false } = {}) {
     loading.value = true;
     try {
       window.TSUKUYOMI_LIVE2D_DISABLE_POINTER = shouldDisableLive2DPointer();
@@ -100,7 +106,7 @@ export function useLive2D() {
       return true;
     } catch (err) {
       if (destroyed) return false;
-      if (err instanceof RoomContextLost) return recoverStage(err);
+      if (err instanceof RoomContextLost) return recoverStage(err, firstRebuild);
       error.value = err?.message || 'Live2D init failed';
       ready.value = false;
       loading.value = false;
@@ -119,6 +125,7 @@ export function useLive2D() {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    cancelRecovery?.();
     window.clearTimeout(pendingIntentTimer);
     ready.value = false;
     loading.value = false;
