@@ -106,10 +106,27 @@ test('direct loads and reloads hand off to Room, and skipping still waits for re
   }
 });
 
+// Drive the optional import and its deadlines independently of Playwright's
+// tracing cost. Network responses for the room and locale remain independent.
+async function holdEntryScene(page) {
+  const now = Date.now();
+  await page.clock.install({ time: new Date(now - 60_000) });
+  await page.clock.pauseAt(new Date(now));
+  const { promise, resolve } = Promise.withResolvers();
+  let requested = false;
+  await page.route('**/MoonlightEntry-*.js', async route => {
+    requested = true;
+    await promise;
+    await route.continue();
+  });
+  return { wait: () => expect.poll(() => requested).toBe(true), release: resolve };
+}
+
 test('the direct English door can open or skip while the locale and Room route are still in flight', async ({ page }) => {
   await configureRoomFixture(page);
   await controlledRenderer(page);
   await page.addInitScript(() => localStorage.setItem('lang', 'en'));
+  const scene = await holdEntryScene(page);
   let release;
   const blocked = new Promise(resolve => { release = resolve; });
   const pending = new Set();
@@ -123,6 +140,9 @@ test('the direct English door can open or skip while the locale and Room route a
   try {
     await page.goto('/room', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => pending.size).toBe(2);
+    await scene.wait();
+    await page.clock.fastForward(1500);
+    scene.release();
     await expect(page.locator('#boot-splash')).toHaveCount(0);
     await expect(page.locator('.app-shell')).toHaveAttribute('inert', '');
     await expect(page.locator('.moon-entry-words')).toContainText('I saved you a seat.');
@@ -138,9 +158,32 @@ test('the direct English door can open or skip while the locale and Room route a
     await expect(page.locator('.moonlight-entry')).toHaveCount(0);
     await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'loading');
   } finally {
+    scene.release();
     release();
+    await page.clock.resume();
   }
   await completeRenderer(page);
+  await waitForRoom(page);
+  await expect(page.locator('#chatInput')).toBeEditable();
+});
+
+test('an overdue scene script cannot keep a ready Room waiting for artwork', async ({ page }) => {
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  const scene = await holdEntryScene(page);
+  try {
+    await page.goto('/room', { waitUntil: 'domcontentloaded' });
+    await scene.wait();
+    await completeRenderer(page);
+    await expect(page.locator('.room-page')).toHaveAttribute('aria-busy', 'false');
+    await page.clock.fastForward(1199);
+    await expect(page.locator('.moonlight-entry')).toHaveCount(1);
+    await page.clock.fastForward(1);
+    await expect(page.locator('.moonlight-entry')).toHaveCount(0);
+  } finally {
+    scene.release();
+    await page.clock.resume();
+  }
   await waitForRoom(page);
   await expect(page.locator('#chatInput')).toBeEditable();
 });
