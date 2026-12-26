@@ -57,6 +57,9 @@ export function useRoomEntryTransition({ route, router }) {
 
   function start(to) {
     const key = routeViewKey(to);
+    // Direct visits can start fetching alongside the route. In-app navigation
+    // must first resolve RoomPage, since a failed import retries in a new document.
+    if (!route.matched.length || key === routeViewKey(route)) preloadRoomBinary({ early: true });
     if (pendingKey === key) return;
     reset();
     const run = revision;
@@ -64,7 +67,6 @@ export function useRoomEntryTransition({ route, router }) {
     width = window.innerWidth;
     height = window.innerHeight;
     phase.value = 'loading';
-    preloadRoomBinary({ early: true });
     cinematic.value = motionAllowed() && !document.hidden
       && readJson('roomModelSettings', {}).skipIntro !== true;
     releaseScroll = lockPageScroll(() => false);
@@ -93,14 +95,13 @@ export function useRoomEntryTransition({ route, router }) {
         if (run !== revision || !cinematic.value) return;
         if (!modules) { stopFilm(); return; }
         // Never open onto a blank corridor or let a missing portrait block entry.
-        const pictures = [...element.querySelectorAll('.moon-entry-set img')];
+        const [motion] = modules;
         const painted = await Promise.race([
-          Promise.all(pictures.map(image => image.decode())).then(() => true),
+          motion.decodeMoonlightEntry(element).then(() => true),
           until(cinematic).toBe(false, { timeout: 1800 }).then(() => false)
         ]);
         if (run !== revision || !cinematic.value) return;
         if (!painted) { stopFilm(); return; }
-        const [motion] = modules;
         film = motion.playMoonlightEntry(element);
       } catch (_) {
         if (run === revision) stopFilm();

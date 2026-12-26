@@ -1,5 +1,5 @@
 const { test, expect } = require('../e2e-fixtures.cjs');
-const { configureRoomFixture, waitForRoom } = require('../e2e-room-helpers.cjs');
+const { configureRoomFixture, expectRoomWelcome, waitForRoom } = require('../e2e-room-helpers.cjs');
 
 async function pauseReveal(page) {
   await page.addInitScript(() => {
@@ -66,7 +66,7 @@ test('SPA entry covers route loading, then reveals the same live room and releas
   const portrait = film.locator('.moon-entry-portrait img');
   await expect(portrait).toHaveAttribute('src', /yachiyo-room-guide/);
   await expect.poll(() => portrait.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
-  await expect(film.locator('.moon-entry-slogan')).toHaveCSS('opacity', '1');
+  await expectRoomWelcome(film);
   await expect(portrait).toBeInViewport({ ratio: 1 });
   const figure = await portrait.boundingBox();
   const dialogue = await film.locator('.moon-entry-slogan').boundingBox();
@@ -308,6 +308,9 @@ test('a failed room chunk allows retry into a fresh document', async ({ page }) 
   await openHub(page);
   await enterRoom(page);
   await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'error');
+  // Retrying opens a new document. An unconfirmed in-app route must not
+  // have already downloaded the multi-megabyte model into the old one.
+  await expect(page.locator('link[data-room-preload*=".moc3"]')).toHaveCount(0);
   fail = false;
   await Promise.all([
     page.waitForEvent('domcontentloaded'),

@@ -1,4 +1,5 @@
 const { test, expect } = require('../e2e-fixtures.cjs');
+const { expectRoomWelcome } = require('../e2e-room-helpers.cjs');
 const { settingsCategory } = require('../e2e-settings-helpers.cjs');
 for(const width of [320,390,1280]) test(`settings hub exposes all categories and keeps drafts at ${width}`,async({page},info)=>{
  await page.setViewportSize({width,height:844});
@@ -156,14 +157,30 @@ test('the intro preview shares the room scene, keeps drafts, and never starts Li
   await scale.press('ArrowRight');
   await expect(scale).toHaveValue('101');
   await expect(page.locator('.settings-stage img')).toHaveCSS('transform', /^matrix\(1\.01,/);
-  await preview.click();
-  await expect(modal.locator('.moon-entry-doors')).toBeAttached();
-  await modal.getByRole('button').press('Escape');
+  let releasePortrait;
+  const portrait = new Promise(resolve => { releasePortrait = resolve; });
+  const guide = '**/*yachiyo-room-guide-*.webp';
+  let requested = false;
+  await page.route(guide, async route => {
+    requested = true;
+    await portrait;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await preview.click();
+    await expect(modal.locator('.moon-entry-doors')).toBeAttached();
+    await expect.poll(() => requested).toBe(true);
+    await expect.poll(() => modal.locator('.moon-entry-corridor').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    expect(await modal.locator('.moon-entry-door').first().evaluate(door => door.getAnimations().length)).toBe(0);
+    await modal.getByRole('button').press('Escape');
+  } finally {
+    releasePortrait();
+  }
   await expect(modal).toHaveCount(0);
   await expect(preview).toBeFocused();
   await expect(scale).toHaveValue('101');
   await preview.click();
-  await expect(modal.locator('.moon-entry-slogan')).toHaveCSS('opacity', '1');
+  await expectRoomWelcome(modal);
   await expect(modal).toHaveCount(0, { timeout: 6500 });
   await expect(preview).toBeFocused();
   expect(renderers).toHaveLength(0);

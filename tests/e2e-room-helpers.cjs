@@ -50,4 +50,21 @@ async function waitForRenderedRoom(page) {
     await expect(page.locator('.app-shell')).not.toHaveAttribute('inert', '');
 }
 
-module.exports = { configureRoomFixture, waitForRoom, waitForLive2D, waitForRenderedRoom };
+// The text can be visible to the DOM while closed doors still cover it.
+async function expectRoomWelcome(scene) {
+    const { expect } = require('./e2e-fixtures.cjs');
+    await expect(scene.locator('.moon-entry-slogan')).toHaveCSS('opacity', '1');
+    const view = await scene.locator('.moon-entry-set').evaluate(stage => {
+        const bounds = stage.getBoundingClientRect();
+        const [left, right] = [...stage.querySelectorAll('.moon-entry-door')].map(door => door.getBoundingClientRect());
+        const portrait = stage.querySelector('.moon-entry-portrait');
+        return {
+            doorsOpen: left.right <= bounds.left + 1 && right.left >= bounds.right - 1,
+            portraitVisible: getComputedStyle(portrait).opacity === '1' && portrait.querySelector('img').naturalWidth > 0,
+            dialogueVisible: getComputedStyle(stage.querySelector('.moon-entry-slogan')).opacity === '1'
+        };
+    });
+    expect(view).toEqual({ doorsOpen: true, portraitVisible: true, dialogueVisible: true });
+}
+
+module.exports = { expectRoomWelcome, configureRoomFixture, waitForRoom, waitForLive2D, waitForRenderedRoom };
