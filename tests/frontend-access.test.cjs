@@ -23,7 +23,7 @@ function setup({ mobile=false, reduced=false, saveData=false, bootCovered=false 
   window:{dispatchEvent:()=>{},addEventListener:(k,f)=>windowEvents.set(k,f),removeEventListener:k=>windowEvents.delete(k),matchMedia:s=>s.includes('reduced')?query:{matches:mobile},setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:n=>timers.delete(n)},
   performance:{now:()=>now},requestAnimationFrame:fn=>{frames.set(++id,fn);return id;},cancelAnimationFrame:n=>frames.delete(n)
  });
- vm.runInContext(script+'\nthis.access={videoEl,replay,stopOpening,standbyEnded,accessVideoSrc,motionAvailable,isMotionPaused,motionAllowed,userPaused,videoState,tryPlayAccessVideo,setMotionPaused,syncMotionPreference,startAccess,markVideoFailed,restoreEntry,preventVideoFullscreen};',context);
+ vm.runInContext(script+'\nthis.access={videoEl,replay,stopOpening,markVideoReady,standbyEnded,accessVideoSrc,motionAvailable,isMotionPaused,motionAllowed,userPaused,videoState,tryPlayAccessVideo,setMotionPaused,syncMotionPreference,startAccess,markVideoFailed,restoreEntry,preventVideoFullscreen};',context);
  const a=context.access;a.videoEl.value=video;
  const mount=async({play=false}={})=>{
     mounted.forEach(fn=>fn());await Promise.resolve();await Promise.resolve();
@@ -45,6 +45,12 @@ for (const preference of ['reduced','saveData']) test(`${preference} starts with
 test('an explicitly requested prologue waits for the boot cover',async()=>{
  const s=setup({bootCovered:true});await s.mount({play:true});assert.equal(s.counts().plays,0);
  s.windowEvents.get('tsukuyomi:boot-dismissed')();assert.equal(s.counts().plays,1);
+});
+test('pausing before playback still shows the decoded frame and ignores events from discarded videos', async () => {
+ const s=setup({mobile:true});await s.mount({play:true});s.a.setMotionPaused(true);
+ s.a.markVideoReady({currentTarget:{}});assert.equal(s.a.videoState.ready,false);
+ s.a.markVideoReady({currentTarget:s.video});assert.equal(s.a.videoState.ready,true);
+ s.a.stopOpening();s.a.markVideoReady({currentTarget:s.video});assert.equal(s.a.videoState.ready,false);
 });
 test('manual pause survives hiding and restoring the tab',async()=>{
  const s=setup();await s.mount({play:true});s.a.setMotionPaused(true);s.document.hidden=true;s.docEvents.get('visibilitychange')();s.document.hidden=false;s.docEvents.get('visibilitychange')();assert.equal(s.counts().plays,1);s.a.setMotionPaused(false);assert.equal(s.counts().plays,2);

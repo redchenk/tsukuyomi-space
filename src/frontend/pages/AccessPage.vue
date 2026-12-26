@@ -132,7 +132,9 @@ function tryPlayAccessVideo() {
   });
 }
 
-function markVideoReady() {
+function markVideoReady(event) {
+  // A paused prologue may have a decoded frame without a playing event.
+  if (event.currentTarget !== videoEl.value || disposed || standbyEnded.value || videoState.failed) return;
   videoState.ready = true;
   videoState.failed = false;
 }
@@ -316,10 +318,11 @@ onBeforeUnmount(() => {
       </picture>
       <AccessShrine v-if="bootDismissed && showMotion" ref="shrine" :holding="standbyEnded && !nightfall"
         :paused="userPaused || menu" :night="night" @available="liveFailed = !$event" />
-      <video v-if="showMotion && !standbyEnded" ref="videoEl" class="access-video" :src="accessVideoSrc"
+      <video v-if="showMotion && !standbyEnded" ref="videoEl" class="access-video" :class="{ 'is-paused': userPaused }" :src="accessVideoSrc"
         :autoplay="bootDismissed && !userPaused" muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback
         controlslist="nodownload noplaybackrate noremoteplayback" x-webkit-airplay="deny" tabindex="-1"
-        preload="auto" aria-hidden="true" @playing="markVideoReady" @canplay="tryPlayAccessVideo" @ended="stopOpening"
+        preload="auto" aria-hidden="true" @loadeddata="markVideoReady" @playing="markVideoReady" @seeked="markVideoReady"
+        @canplay="tryPlayAccessVideo" @ended="stopOpening"
         @error="markVideoFailed" @webkitbeginfullscreen="preventVideoFullscreen"></video>
       <video v-if="showMotion" ref="nightfallEl" class="access-nightfall" :src="accessNightfallSrc"
         preload="none" muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback

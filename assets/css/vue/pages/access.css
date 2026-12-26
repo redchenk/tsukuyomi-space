@@ -43,6 +43,8 @@ body.vue-access-route { overflow-y: auto; }
     touch-action: none;
 }
 .access-page.video-ready:not([data-nightfall]) .access-video { opacity: 1; }
+/* Pause holds the decoded frame, including during the opening dissolve. */
+.access-page .access-video.is-paused { transition-property: none; }
 .access-nightfall { opacity: 0; }
 .access-page[data-nightfall]:not(.uses-live-shrine) .access-nightfall { opacity: 1; }
 .access-page .access-overlay {
