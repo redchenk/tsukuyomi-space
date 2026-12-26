@@ -10,11 +10,11 @@ export class LAppGlManager {
     this._gl = null;
   }
 
-  public initialize(canvas: HTMLCanvasElement): boolean {
+  public initialize(canvas: HTMLCanvasElement, depth = true): boolean {
     const attributes: WebGLContextAttributes = {
       alpha: true,
       antialias: false,
-      depth: true,
+      depth,
       stencil: false,
       premultipliedAlpha: true,
       preserveDrawingBuffer: false,
@@ -35,7 +35,7 @@ export class LAppGlManager {
 
   public release(): void {
     if (!this._gl) return;
-    this._gl.getExtension('WEBGL_lose_context')?.loseContext();
+    if (!this._gl.isContextLost()) this._gl.getExtension('WEBGL_lose_context')?.loseContext();
     this._gl = null;
   }
 

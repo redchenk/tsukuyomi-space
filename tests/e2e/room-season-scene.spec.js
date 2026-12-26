@@ -72,7 +72,11 @@ for (const width of [1440, 390]) {
           await room.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => {}))));
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
           fs.mkdirSync(evidence, { recursive: true });
-          await page.screenshot({ path: path.join(evidence, testInfo.project.name + '-' + width + '-' + season + '-' + time + '-' + theme + '.png') });
+          // Keep the native display density for rendering. Export at CSS size
+          // to avoid allocating sixteen 4320 × 2700 readbacks on the GPU.
+          await page.screenshot({ scale: 'css', path: path.join(evidence, testInfo.project.name + '-' + width + '-' + season + '-' + time + '-' + theme + '.png') });
+          await expect(room.locator('.room-companion-identity')).toHaveClass(/is-ready/);
+          await expect(canvas).toBeVisible();
           records.push({ season, time, theme, width, artwork: image, overflow: false });
         }
       }

@@ -246,8 +246,10 @@ test('real renderer, seasonal background and live canvas reveal once', async ({ 
   await configureRoomFixture(page);
   test.setTimeout(60000);
   const modelLoads = [];
+  const textures = [];
   page.on('response', response => {
     const path = new URL(response.url()).pathname;
+    if (response.ok() && path.startsWith('/models-v4/') && path.includes('/textures/')) textures.push(path);
     if (response.ok() && /\.moc3(?:\.gzip-r1)?$/.test(path)) modelLoads.push(path);
   });
   await pauseReveal(page);
@@ -257,6 +259,13 @@ test('real renderer, seasonal background and live canvas reveal once', async ({ 
   expect(await page.evaluate(() => window.TSUKUYOMI_LIVE2D_READY)).toBe(true);
   await expect(page.locator('#live2d-container canvas')).toHaveCount(1);
   expect(modelLoads, 'One model transfer for a fresh Room document').toHaveLength(1);
+  expect(textures).toHaveLength(2);
+  expect(new Set(textures).size).toBe(2);
+  const stage = await page.locator('#live2d-container canvas').evaluate(canvas => {
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    return { drawn: !gl.isContextLost(), depth: gl.getContextAttributes()?.depth };
+  });
+  expect(stage).toEqual({ drawn: true, depth: false });
   await page.screenshot({ path: `output/room-entry/${info.project.name}-circle.png` });
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: viewport.width + 1, height: viewport.height });

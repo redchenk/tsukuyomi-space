@@ -1,4 +1,10 @@
 const { test, expect } = require('../e2e-fixtures.cjs');
+
+// The hosted macOS 26 headless WebKit process exits when opening a noopener
+// popup. Run navigation in a real window on that runner, keeping the click,
+// separate page, opener isolation and retained draft under test.
+if (process.env.RUNNER_OS === 'macOS') test.use({ headless: false });
+
 async function hub(page, width = 1280) { await page.setViewportSize({ width, height: 900 }); await page.goto('/hub'); await expect(page.locator('#boot-splash')).toHaveCount(0); }
 test('shared search supports keyboard selection and preserves the homepage draft', async ({ page }) => {
   await hub(page);
