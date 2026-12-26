@@ -11,8 +11,18 @@ test('the narrow room keeps scene selection and payment navigation reachable', a
     await page.goto('/room');
     await waitForRoom(page);
     const scene = page.locator('.room-scene-trigger');
+    await expect(scene).toHaveAccessibleName(/\S/);
+    await expect(scene.locator('svg').first()).toBeVisible();
+    for (const height of [740, 568]) {
+        await page.setViewportSize({ width: 320, height });
+        const box = await scene.boundingBox();
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.x + box.width).toBeLessThanOrEqual(320 / 2 - 44);
+    }
     await scene.click();
     await expect(scene).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.room-scene-info strong')).toHaveText(/\S/);
     await scene.click();
     await page.locator('.room-site-links a[href="/payments"]').click();
     await expect(page).toHaveURL(/\/payments$/);
@@ -44,6 +54,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 390, height: 667 }
         const scroll = await transcript.evaluate(node => node.scrollTop);
         const trigger = page.locator('.room-scene-trigger');
         const menu = page.locator('.room-scene-info');
+        await expect(trigger).toHaveAccessibleName(/\S/);
+        if (viewport.width > viewport.height) {
+            await expect(trigger.locator('span')).toBeVisible();
+        } else {
+            const box = await trigger.boundingBox();
+            expect(box.x + box.width).toBeLessThanOrEqual(viewport.width / 2 - 44);
+        }
         await trigger.click();
         await expect(trigger).toHaveAttribute('aria-expanded', 'true');
         await expect(menu).toBeVisible();

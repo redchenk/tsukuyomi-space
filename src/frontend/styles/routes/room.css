@@ -142,9 +142,6 @@
  .room-home-link { width: 44px; padding: 0; justify-content: center; }
  .room-home-link span { display: none; }
 }
-@media (max-width: 359px) {
- .room-scene-trigger > svg:first-child { display: none; }
-}
 @media (max-width: 860px) {
  body.vue-room-route { position: fixed; inset: 0; overscroll-behavior: none; }
  .room-conversation-layout { position: fixed; inset: var(--ts-visual-offset-top, 0px) 0 auto; height: var(--ts-visual-height, 100dvh); min-height: 0; }
@@ -155,6 +152,12 @@
  .room-stage-scene { top: max(12px, env(safe-area-inset-top)); left: 68px; right: auto; }
  /* Reserve both sides for the back, chat and settings controls. */
  .room-scene-trigger { padding-inline: 10px; gap: 6px; max-width: calc(100vw - 188px); }
+ /* Keep the face clear between the controls, even with a long scene name. */
+ @media (max-width: 540px) {
+   .room-scene-trigger { width: 44px; padding-inline: 0; justify-content: center; border-radius: var(--r-pill); }
+   .room-scene-trigger > svg:first-child { width: 20px; height: 20px; }
+   .room-scene-trigger > span, .room-scene-trigger > svg:last-child { display: none; }
+ }
  .room-scene-info { width: min(360px, calc(100vw - 32px)); }
  .room-mobile-header { position: absolute; display: flex; gap: 8px; top: max(12px, env(safe-area-inset-top)); right: 16px; z-index: 40; }
  .room-tools-disclosure summary, .room-mobile-settings { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--room-glass); list-style: none; }
