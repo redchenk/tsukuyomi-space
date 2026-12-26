@@ -56,8 +56,9 @@ test('successful metadata survives restart and an upstream outage; corrupt disk 
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'app-release-cache-'));
     t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
     const cachePath = path.join(directory, 'cache', 'release.json'); let time = 1000;
+    const newer = 'v0.9.1-beta.1';
     const first = createAppReleaseService({ cachePath, now: () => time,
-        fetchImpl: async () => response([release('v0.6.31-beta.1')]) });
+        fetchImpl: async () => response([release(newer)]) });
     await first.get();
     assert.equal(fs.statSync(cachePath).mode & 0o777, 0o600);
     time += CACHE_MS + 1;
@@ -65,7 +66,11 @@ test('successful metadata survives restart and an upstream outage; corrupt disk 
         fetchImpl: async () => { throw new Error('offline'); } });
     const result = await restarted.get();
     assert.equal(result.stale, true); assert.equal(result.source, 'cache');
-    assert.equal(selectAppReleases(result.releases).latest.tag, 'v0.6.31-beta.1');
+    assert.equal(selectAppReleases(result.releases).latest.tag, newer);
+    // An older persisted build was removed by the latest-only distribution server.
+    fs.writeFileSync(cachePath, JSON.stringify({ releases: [release('v0.6.27-beta.1')], checkedAt: time }));
+    const outdated = createAppReleaseService({ cachePath, now: () => time, offline: true });
+    assert.deepEqual((await outdated.get()).releases.map(r => r.tag_name), [snapshot.tag_name]);
     fs.writeFileSync(cachePath, 'broken');
     const corrupt = createAppReleaseService({ cachePath, now: () => time,
         fetchImpl: async () => { throw new Error('offline'); } });

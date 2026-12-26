@@ -26,7 +26,7 @@ test('verified release exposes the six main packages and the correctly labeled a
   assert.match(value.assets.android.href, /android-arm64-v8a\.apk$/);
   assert.match(value.assets.androidEmulator.href, /android-x86_64\.apk$/);
   assert.match(value.assets.ios.href, /ios-arm64-unsigned\.ipa$/);
-  assert.match(value.assets.ohos.href, /-34-ohos-arm64-unsigned\.hap$/);
+  assert.match(value.assets.ohos.href, /-48-ohos-arm64-unsigned\.hap$/);
   assert.match(value.assets.ohosInstall.href, /\/OHOS-INSTALL\.md$/);
   assert.match(value.assets.ohosChecksums.href, /\/OHOS-SHA256SUMS\.txt$/);
   assert.match(value.guideUrl, /\/releases\/v[^/]+\/INSTALL\.md$/);
@@ -169,7 +169,13 @@ test('OHOS requires a unique matching build, official link, checksum and signing
     value => { value.assets = value.assets.filter(a => a.name !== 'OHOS-INSTALL.md'); },
     value => { value.assets = value.assets.filter(a => a.name !== 'OHOS-SHA256SUMS.txt'); },
     value => { value.assets.push(structuredClone(value.assets.find(a => a.name.endsWith('.hap')))); },
-    value => { const second = structuredClone(value.assets.find(a => a.name.endsWith('.hap'))); second.name = second.name.replace('-28-', '-29-'); second.browser_download_url = second.browser_download_url.replace('-28-', '-29-'); value.assets.push(second); }
+    value => {
+      const second = structuredClone(value.assets.find(a => a.name.endsWith('.hap')));
+      const otherBuild = p => p.replace(/-(\d+)-ohos-/, (_, code) => `-${Number(code) + 1}-ohos-`);
+      second.name = otherBuild(second.name);
+      second.browser_download_url = otherBuild(second.browser_download_url);
+      value.assets.push(second);
+    }
   ];
   for (const mutate of cases) {
     const value = clone(); mutate(value);
@@ -198,4 +204,51 @@ test('a HarmonyOS visitor on a channel without a HAP gets the platform chooser w
   assert.equal(context.target.value, '');
   context.heroAsset.value = { size: 100 };
   assert.equal(context.target.value, 'HarmonyOS');
+});
+
+test('an unavailable or stale site catalog falls back to the official metadata only, then reuses it', async () => {
+  for (const stale of [false, true]) {
+    const { loadDownloadCatalog, APP_RELEASE_API, RELEASES_API } = await freshService();
+    const calls = [];
+    const fetchImpl = async (url, options) => {
+      calls.push(url);
+      if (url === APP_RELEASE_API) return stale
+        ? Response.json({ success: true, data: { releases: [snapshot], source: 'cache', stale } })
+        : new Response('', { status: 503 });
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.redirect, 'error');
+      assert.equal(options.referrerPolicy, 'no-referrer');
+      assert.deepEqual(options.headers, { Accept: 'application/json' });
+      return Response.json([release('v0.9.1')]);
+    };
+    const first = await loadDownloadCatalog({ fetchImpl });
+    assert.equal(first.catalog.latest.tag, 'v0.9.1');
+    assert.equal(first.stale, false);
+    assert.equal((await loadDownloadCatalog({ fetchImpl })).source, 'cache');
+    assert.deepEqual(calls, [APP_RELEASE_API, RELEASES_API]);
+  }
+});
+
+test('secondary catalog failures never validate stale or redirected packages', async () => {
+  const { loadDownloadCatalog, APP_RELEASE_API } = await freshService();
+  const tampered = release('v0.9.1');
+  tampered.assets[0].browser_download_url = 'https://example.com/windows.exe';
+  const result = await loadDownloadCatalog({ fetchImpl: async url => url === APP_RELEASE_API
+    ? Response.json({ success: true, data: { releases: [snapshot], source: 'cache', stale: true } })
+    : Response.json([tampered]) });
+  assert.equal(result.catalog.latest.tag, snapshot.tag_name);
+  assert.equal(result.stale, true);
+  await assert.rejects(loadDownloadCatalog({ force: true, fetchImpl: async () => new Response('', { status: 503 }) }));
+});
+
+test('leaving downloads cancels the initial check without starting a second request', async () => {
+  const { loadDownloadCatalog, APP_RELEASE_API } = await freshService();
+  const controller = new AbortController();
+  const calls = [];
+  await assert.rejects(loadDownloadCatalog({ signal: controller.signal, fetchImpl: async url => {
+    calls.push(url);
+    controller.abort();
+    throw new DOMException('Aborted', 'AbortError');
+  } }), { name: 'AbortError' });
+  assert.deepEqual(calls, [APP_RELEASE_API]);
 });

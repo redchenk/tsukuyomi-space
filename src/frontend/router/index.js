@@ -110,8 +110,8 @@ export const routes = [
     component: DownloadPage,
     meta: {
       title: '月读空间原生应用下载',
-      description: '下载月读空间 Flutter 原生应用，按设备选择 Windows、macOS、Android、Linux 或 iOS 安装包，文件直接由 GitHub 提供。',
-      keywords: ['月读空间下载', 'Flutter 原生应用', 'Windows', 'macOS', 'Android', 'Linux', 'iOS']
+      description: '从官方下载服务器获取月读空间最新安装包，支持 Windows、macOS、Android、鸿蒙、Linux 和 iOS。',
+      keywords: ['月读空间下载', 'Flutter 原生应用', 'Windows', 'macOS', 'Android', 'HarmonyOS', 'Linux', 'iOS']
     }
   },
   {

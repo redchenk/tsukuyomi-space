@@ -49,7 +49,7 @@ function renderPublicPage(path, appRelease = appReleaseFallback) {
             title, description, meta: release.tag, href: release.assets[key].href
         }));
         return renderSeoCollectionPage({ path, ...copy[path], items,
-            facts: [['当前版本', release.tag], ['下载来源', '安装包直接由 GitHub 提供，本站不转存或代理。']],
+            facts: [['当前版本', release.tag], ['下载来源', '最新安装包由官方下载服务器提供，历史版本可在 GitHub 查看。']],
             actions: [
                 { href: release.url, label: 'GitHub 版本说明' },
                 { href: release.guideUrl, label: '安装说明' },
