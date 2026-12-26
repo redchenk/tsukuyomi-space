@@ -56,7 +56,7 @@ const articleReadingTime = computed(() => readingTimeLabel(article.value, props.
 const readerCopy = computed(() => ({
   zh: { back: '返回主舞台', toc: '文章目录', tocButton: '目录', share: '分享', views: '次阅读', category: '未分类', bookmark: '收藏', saved: '已收藏', like: '点赞', liked: '已点赞', comments: '评论' },
   ja: { back: 'ステージに戻る', toc: '目次', tocButton: '目次', share: 'シェア', views: '回閲覧', category: '未分類', bookmark: '保存', saved: '保存済み', like: 'いいね', liked: 'いいね済み', comments: 'コメント' },
-  en: { back: 'Back to the Stage', toc: 'On this page', tocButton: 'TOC', share: 'Share', views: 'views', category: 'Uncategorized', bookmark: 'Bookmark', saved: 'Bookmarked', like: 'Like', liked: 'Liked', comments: 'Comments' }
+  en: { back: 'Back to the Stage', toc: 'On this page', tocButton: 'TOC', share: 'Share', views: 'views', category: 'Uncategorized', bookmark: 'Save', saved: 'Saved', like: 'Like', liked: 'Liked', comments: 'Comments' }
 }[props.lang]));
 const comments = ref([]);
 const commentsLoading = ref(false);

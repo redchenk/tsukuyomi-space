@@ -368,6 +368,19 @@
   :root .hero-suggestions [data-ui] { --ui-action-inset: .6rem; }
 }
 
+/* The five reader actions share one rail. Keep each label and icon together
+   when localized text or a large system font needs a second row. */
+@media (max-width: 1080px) {
+  :root .article-reading-tools > button[data-ui] {
+    --ui-action-inset: .125rem;
+    min-inline-size: max-content;
+    min-block-size: var(--tap);
+    padding-block: 2px;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
+
 /* Rounded standalone actions keep dense toolbars and segmented controls intact. */
 :is(.site-header, .ui-page-header, .ui-heading, .hub, .article-reading-tools, .auth-shell)
   :is([data-ui="primary"], [data-ui="secondary"], [data-ui="accent"], [data-ui="icon"]) {

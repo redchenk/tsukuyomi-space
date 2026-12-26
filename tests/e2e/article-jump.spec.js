@@ -141,3 +141,38 @@ test('phone readers keep the contents label and comment levels on one line', asy
     await contents.locator('a').first().click();
     await expect(page.locator('#article-section-1')).toBeFocused();
 });
+
+for (const lang of ['zh', 'en', 'ja']) {
+    test('reader actions keep complete labels with large text and leave the footer reachable in ' + lang, async ({ page }) => {
+        await page.addInitScript(value => localStorage.setItem('lang', value), lang);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.setViewportSize({ width: 320, height: 740 });
+        const story = { ...article, content: '## 第一节\n\n' + '夜风吹过湖面。'.repeat(100) };
+        await page.route(/\/articles\/3\/live\//, route => route.fulfill({ json: { success: true, data: story } }));
+        await page.goto('/article?id=3');
+        const bar = page.locator('.article-reading-tools');
+        await expect(bar.locator('button')).toHaveCount(5);
+        await expect(page.locator('html')).toHaveAttribute('lang', new RegExp('^' + lang));
+        await page.evaluate(() => document.fonts.ready);
+        for (const [width, scale] of [[390, 100], [320, 100], [320, 125], [320, 175]]) {
+            await page.setViewportSize({ width, height: 740 });
+            await page.evaluate(size => { document.documentElement.style.fontSize = size + '%'; }, scale);
+            await expect(bar).toBeInViewport({ ratio: .99 });
+            const issues = await bar.locator('button').evaluateAll(buttons => buttons.filter(button => {
+                const icon = button.querySelector('svg').getBoundingClientRect();
+                const label = button.querySelector('span');
+                const box = button.getBoundingClientRect();
+                const range = document.createRange();
+                range.selectNodeContents(label);
+                const lines = [...range.getClientRects()].filter(r => r.width && r.height);
+                return lines.length !== 1 || lines[0].top < icon.bottom - 1
+                    || lines[0].left < box.left - 1 || lines[0].right > box.right + 1
+                    || box.width < 44 || box.height < 44 || box.left < 0 || box.right > innerWidth;
+            }).map(button => button.textContent));
+            expect(issues, width + ' / ' + scale + '%').toEqual([]);
+        }
+        const privacy = page.locator('.site-footer a[href="/privacy"]').last();
+        await privacy.scrollIntoViewIfNeeded();
+        await privacy.click({ trial: true });
+    });
+}
