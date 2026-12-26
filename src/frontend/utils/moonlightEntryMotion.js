@@ -1,75 +1,80 @@
-import { animate, createTimeline } from 'animejs';
+import { waapi } from 'animejs';
 
-// One interruptible clock, independent of the Live2D stream. Both wooden
-// doors move in local coordinates, with the second leaf mirrored in CSS.
+// Use compositor-friendly transform and opacity keyframes. The room can be
+// compiling shaders or decoding the model when the two panels slide apart.
 export function playMoonlightEntry(gate) {
   const root = gate.querySelector('.moonlight-entry');
   const one = name => root.querySelector('.moon-entry-' + name);
   const all = name => [...root.querySelectorAll('.moon-entry-' + name)];
-  const handLight = one('hand-light');
+  const tracks = [];
   let resolve;
   const finished = new Promise(done => { resolve = done; });
-  const film = createTimeline({
-    autoplay: false,
-    defaults: { ease: 'outQuad' },
-    onComplete: resolve
-  });
+  const add = (element, delay, duration, properties) => {
+    tracks.push(waapi.animate(element, {
+      delay, duration, ease: 'cubic-bezier(.2,.6,.35,1)', ...properties
+    }));
+  };
+  const dispose = () => {
+    for (const track of tracks.splice(0)) track.revert();
+    resolve();
+  };
 
-  film.add(one('seam'), {
-    scaleY: [.08, 1],
-    opacity: [{ from: 0, to: 1, duration: 240 }, { to: 0, duration: 240 }],
-    duration: 480
-  }, 0)
-    .add(one('direct-copy'), { translateY: [0, 9], opacity: [1, 0], duration: 285 }, 170)
-    .add(all('door'), {
-      translateX: ['0%', '-103%'], translateZ: [0, 75], duration: 940, ease: 'inOutCubic'
-    }, 245)
-    .add(one('vignette'), { opacity: [0, 1], duration: 1050 }, 320)
-    .add(one('lightwell'), { opacity: [0, .9], duration: 810, ease: 'inOutSine' }, 310)
-    .add(one('portrait'), { opacity: [0, 1], duration: 440 }, 485)
-    .add(one('slogan'), { opacity: [0, 1], translateY: [8, 0], duration: 440 }, 893)
-    .add(handLight, { opacity: [0, 1], scale: [.7, 1], duration: 330 }, 1110)
-    .add(one('lantern'), { translateY: [4, -11], rotateZ: [-6, 4], duration: 950, ease: 'inOutSine' }, 1130)
-    .add(one('hand-ring'), { opacity: [.76, 0], scale: [.78, 2.45], duration: 770 }, 1310)
-    .add(handLight, { scale: [1, 1.08], duration: 750, ease: 'inOutSine' }, 1610);
+  try {
+    add(one('seam'), 0, 480, {
+      transform: ['scaleY(.08)', 'scaleY(1)'], opacity: [0, 1, 0], ease: 'ease-in-out'
+    });
+    add(one('direct-copy'), 170, 285, { transform: ['translateY(0)', 'translateY(9px)'], opacity: [1, 0] });
+    add(all('door'), 245, 940, {
+      transform: ['translate3d(0,0,0)', 'translate3d(-103%,0,75px)'],
+      ease: 'cubic-bezier(.65,0,.27,1)'
+    });
+    add(one('vignette'), 320, 1050, { opacity: [0, 1] });
+    add(one('lightwell'), 310, 810, { opacity: [0, .9], ease: 'ease-in-out' });
+    add(one('portrait'), 485, 440, { opacity: [0, 1] });
+    add(one('slogan'), 893, 440, { opacity: [0, 1], transform: ['translateY(8px)', 'translateY(0)'] });
+    add(one('lantern'), 1130, 950, {
+      transform: ['translateY(4px) rotate(-6deg)', 'translateY(-11px) rotate(4deg)'], ease: 'ease-in-out'
+    });
+    add(one('hand-ring'), 1310, 770, { opacity: [.76, 0], transform: ['scale(.78)', 'scale(2.45)'] });
+    add(one('hand-light'), 1110, 1250, {
+      opacity: { from: 0, to: 1, duration: 330 },
+      transform: ['scale(.7)', 'scale(.96)', 'scale(1)', 'scale(1.08)'],
+      onComplete: () => resolve()
+    });
 
-  // Petals farther down the corridor have less apparent travel. The paper
-  // lantern, rather than the portrait, is the moving focal point.
-  const petals = all('petals i');
-  petals.forEach((petal, i) => {
-    const depth = (i % 4) / 3;
-    const start = 440 + (i * 89) % 520;
-    const duration = 2320 - start;
-    film.add(petal, {
-      translateY: [-36, 46 + depth * 148],
-      translateX: [0, -42 - depth * 76],
-      translateZ: [-420 + depth * 700, -400 + depth * 740],
-      rotateZ: [i * 65, i * 65 + 210],
-      rotateX: [i * 8, i * 8 + 286],
-      rotateY: [-50, 160],
-      opacity: [{ from: 0, to: .43 + depth * .46, duration: 380 }, { to: 0, delay: duration - 860, duration: 480 }],
-      ease: 'linear', duration
-    }, start);
-  });
-  film.play();
+    // The nearer petals travel farther, each turning around its own axis.
+    all('petals i').forEach((petal, i) => {
+      const depth = (i % 4) / 3;
+      const start = 440 + (i * 89) % 520;
+      const alpha = .43 + depth * .46;
+      const pose = t => 'translate3d(' + ((-42 - depth * 76) * t) + 'px,'
+        + (-36 + (82 + depth * 148) * t) + 'px,' + (-420 + depth * 700 + (20 + depth * 40) * t)
+        + 'px) rotateZ(' + (i * 65 + 210 * t) + 'deg) rotateX(' + (i * 8 + 286 * t)
+        + 'deg) rotateY(' + (-50 + 210 * t) + 'deg)';
+      add(petal, start, 2320 - start, {
+        transform: [pose(0), pose(1)], opacity: [0, alpha, alpha, alpha, 0], ease: 'linear'
+      });
+    });
+  } catch (error) {
+    dispose();
+    throw error;
+  }
 
-  const centre = () => ({ x: gate.clientWidth / 2, y: gate.clientHeight / 2 });
   return {
     finished,
     origin() {
       const lamp = one('lantern').getBoundingClientRect();
-      if (!lamp.width) return centre();
+      if (!lamp.width) return { x: gate.clientWidth / 2, y: gate.clientHeight / 2 };
       return { x: lamp.left + lamp.width / 2, y: lamp.top + lamp.height / 2 };
     },
     reveal({ x, y }) {
       const glare = one('glare');
       glare.style.setProperty('--moonlight-x', x + 'px');
       glare.style.setProperty('--moonlight-y', y + 'px');
-      return animate(glare, {
-        opacity: [{ from: 0, to: .62, duration: 158 }, { to: 0, duration: 420 }],
-        ease: 'outSine'
+      return waapi.animate(glare, {
+        opacity: [0, .62, .37, .11, 0], duration: 578, ease: 'ease-out'
       });
     },
-    dispose() { film.revert(); resolve(); }
+    dispose
   };
 }

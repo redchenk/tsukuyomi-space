@@ -166,9 +166,15 @@
   .journal-cover, .stage-page .ts-skeleton-media { order: 1; margin-top: 24px; border-radius: var(--r-control); }
   .journal-row:first-child .journal-cover, .stage-page .ts-skeleton-item:first-child .ts-skeleton-media { order: -1; border-radius: var(--r-media); }
   .journal-title h2 { font-size: var(--ts-font-size-lg); }
-  .journal-row:first-child .journal-title h2 { font-size: var(--ts-font-size-xl); margin-block: 6px; }
+  /* Lead with the story on short screens. Keep the cover at its original
+     aspect ratio and preserve the reading and keyboard order. */
+  .journal-row:first-child .journal-copy { display: contents; }
+  .journal-row:first-child .journal-meta { order: -3; }
+  .journal-row:first-child .journal-title { order: -2; }
+  .journal-row:first-child .journal-title h2 { font-size: var(--ts-font-size-xl); margin-block: 0; }
   .journal-row:first-child .journal-excerpt { font-size: var(--ts-font-size-sm); -webkit-line-clamp: 2; }
-  .journal-byline, .journal-row:first-child .journal-byline { margin-top: 8px; }
+  .journal-byline { margin-top: 8px; }
+  .journal-row:first-child .journal-byline { margin-top: 0; }
   .journal-engagement { display: none; }
   .journal-meta { gap: var(--ui-gap); }
   .stage-page .ts-skeleton-body { padding-top: .25rem; width: 100%; }
