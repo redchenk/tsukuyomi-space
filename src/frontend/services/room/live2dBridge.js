@@ -309,7 +309,7 @@ function waitForLive2DReady() {
   });
 }
 
-export async function initLive2DRoom() {
+export async function initLive2DRoom({ recovering = false } = {}) {
   if (initPromise) return initPromise;
 
   const generation = roomGeneration;
@@ -323,7 +323,7 @@ export async function initLive2DRoom() {
     }
     const readyPromise = waitForLive2DReady();
     try {
-      window.initTsukuyomiLive2DRoom();
+      window.initTsukuyomiLive2DRoom({ recovering });
       initialized = true;
     } catch (error) {
       // Drop the listener and its deadline if the renderer failed synchronously.

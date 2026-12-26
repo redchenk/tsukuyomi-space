@@ -20,7 +20,10 @@ export class LAppSubdelegate {
   /**
    * コンストラクタ
    */
-  public constructor(private readonly exclusiveContext = false) {
+  public constructor(
+    private readonly exclusiveContext = false,
+    public readonly recovering = false
+  ) {
     this._canvas = null;
     this._glManager = new LAppGlManager();
     this._textureManager = new LAppTextureManager();
@@ -264,7 +267,8 @@ export class LAppSubdelegate {
       width: this._canvas.clientWidth,
       height: this._canvas.clientHeight,
       devicePixelRatio: window.devicePixelRatio || 1,
-      mobile: this.exclusiveContext && window.matchMedia('(pointer: coarse)').matches
+      mobile: this.exclusiveContext && window.matchMedia('(pointer: coarse)').matches,
+      recovering: this.recovering
     });
     (window as any).TSUKUYOMI_LIVE2D_DPR = ratio;
     const width = Math.max(1, Math.round(this._canvas.clientWidth * ratio));

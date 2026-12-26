@@ -65,7 +65,9 @@ export function useLive2D() {
     }
     rebuilt = true;
     loading.value = true;
-    await new Promise(resolve => window.setTimeout(resolve, 350));
+    // After a Metal allocation failure the GPU process can still be restarting
+    // when a new context is requested. Give it time to release the old buffers.
+    await new Promise(resolve => window.setTimeout(resolve, 1250));
     if (destroyed) return false;
     return mountStage();
   }
@@ -80,7 +82,7 @@ export function useLive2D() {
     try {
       window.TSUKUYOMI_LIVE2D_DISABLE_POINTER = shouldDisableLive2DPointer();
       preloadLive2DResources();
-      await initLive2DRoom();
+      await initLive2DRoom({ recovering: rebuilt });
       if (destroyed) return false;
       releaseStage();
       canvas = document.querySelector('#live2d-container canvas');

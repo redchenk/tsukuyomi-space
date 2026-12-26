@@ -18,6 +18,11 @@ test('phone canvas bounds GPU pixel work without changing desktop density or mod
   assert.equal(roomRenderPixelRatio({ ...phone, mobile: false }), 3);
   assert.equal(roomRenderPixelRatio({ ...phone, devicePixelRatio: 1 }), 1);
   assert.equal(roomRenderPixelRatio({ width: 390, height: 500, mobile: true, devicePixelRatio: 3 }), 2);
+  for (const screen of [phone, { width: 1780, height: 1072, devicePixelRatio: 2 }]) {
+    const recovered = roomRenderPixelRatio({ ...screen, recovering: true });
+    assert.ok(recovered > 0 && recovered <= 1.5);
+    assert.ok(screen.width * screen.height * recovered ** 2 <= 900001);
+  }
 });
 
 test('GPU buffers preserve deformed vertices while reusing UVs and indices across frames and mask passes', () => {
@@ -156,6 +161,19 @@ test('legacy runtimes still receive animation frames and cancel their RAF on unm
   assert.equal(mounted.raf.size, 1);
   mounted.cleanup();
   assert.equal(mounted.raf.size, 0);
+});
+
+test('the recovery atlases keep the original mesh, expressions, physics and animation', () => {
+  const fs = require('node:fs');
+  const model = require('../models/tsukimi-yachiyo/tsukimi-yachiyo.model3.json');
+  const recovery = require('../models/tsukimi-yachiyo/tsukimi-yachiyo-ios.model3.json');
+  const adapted = structuredClone(model);
+  adapted.FileReferences.Textures = model.FileReferences.Textures.map(file => file.replace('/desktop/', '/ios/'));
+  assert.deepEqual(adapted, recovery);
+  assert.equal(recovery.FileReferences.Textures.length, 2);
+  for (const file of recovery.FileReferences.Textures) {
+    assert.ok(fs.statSync(path.join(root, 'models/tsukimi-yachiyo', file)).size > 0);
+  }
 });
 
 test('Room releases full-resolution texture bitmaps after upload or cancellation, with an image fallback', async t => {

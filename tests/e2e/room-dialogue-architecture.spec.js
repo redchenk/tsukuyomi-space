@@ -56,7 +56,7 @@ for (const width of [390, 1440]) test(`character reference and continuity reach 
   expect(exported.data.scenario).toContain('电影结局');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await panel.locator(':scope > summary').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath(`dialogue-settings-${width}.png`) });
+  await page.screenshot({ scale: 'css', path: testInfo.outputPath(`dialogue-settings-${width}.png`) });
   await page.goto('/room');
   async function send(value) {
     // Covers both direct entry and the return from the settings route.
@@ -163,7 +163,7 @@ for (const useProxy of [false, true]) test(`independent card and world book acti
   for (const theme of ['light', 'dark']) {
     await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
     await panel.getByLabel('在聊天中参考这张卡', { exact: true }).evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
-    await page.screenshot({ path: testInfo.outputPath(`activation-${useProxy ? 'proxy' : 'direct'}-${theme}.png`) });
+    await page.screenshot({ scale: 'css', path: testInfo.outputPath(`activation-${useProxy ? 'proxy' : 'direct'}-${theme}.png`) });
   }
   await page.goto('/room');
   prompt = await send('再聊聊星灯');

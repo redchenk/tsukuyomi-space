@@ -261,6 +261,7 @@ test('real renderer, seasonal background and live canvas reveal once', async ({ 
   expect(modelLoads, 'One model transfer for a fresh Room document').toHaveLength(1);
   expect(textures).toHaveLength(2);
   expect(new Set(textures).size).toBe(2);
+  expect(textures.every(url => url.includes('/textures/desktop/'))).toBe(true);
   const stage = await page.locator('#live2d-container canvas').evaluate(canvas => {
     const gl = canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
     return { drawn: !gl.isContextLost(), depth: gl.getContextAttributes()?.depth };
@@ -510,6 +511,11 @@ test('an interrupted direct Room import can retry from the door with the origina
 
 test('an interrupted model request cannot update the room after a WebGL reset', async ({ page }) => {
   const errors = [];
+  const textures = [];
+  page.on('response', response => {
+    const path = new URL(response.url()).pathname;
+    if (response.ok() && path.startsWith('/models-v4/') && path.includes('/textures/')) textures.push(path);
+  });
   page.on('pageerror', error => errors.push(error.message));
   await configureRoomFixture(page);
   await page.addInitScript(() => {
@@ -528,6 +534,8 @@ test('an interrupted model request cannot update the room after a WebGL reset', 
   await page.goto('/room', { waitUntil: 'domcontentloaded' });
   await expect.poll(() => page.evaluate(() => window.firstModelSignal?.aborted)).toBe(true);
   await waitForRoom(page);
+  expect(textures.sort()).toEqual([0, 1].map(i => '/models-v4/tsukimi-yachiyo/textures/ios/texture_0' + i + '.webp'));
+  expect(await page.evaluate(() => window.TSUKUYOMI_LIVE2D_DPR)).toBeLessThanOrEqual(1.5);
   await expect(page.locator('#live2d-container canvas')).toHaveCount(1);
   expect(await page.evaluate(() => window.TSUKUYOMI_LIVE2D_READY)).toBe(true);
   await expect(page.locator('.room-stage-error')).toHaveCount(0);
@@ -587,7 +595,7 @@ test('leaving during WebGL recovery cancels the pending rebuild', async ({ page 
   await expect(canvas).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(/\/hub$/);
-  await page.clock.fastForward(1000);
+  await page.clock.fastForward(2000);
   expect(await page.evaluate(() => window.roomInitCount)).toBe(1);
   await expect(page.locator('.room-entry-splash')).toHaveCount(0);
 });
