@@ -7,11 +7,11 @@ const ENGLISH_SITE = isEnglishSite();
 const SITE_NAME = ENGLISH_SITE ? 'Tsukuyomi Space' : '月读空间';
 const SITE_URL = ENGLISH_SITE ? 'https://tsukuyomi-space.com' : 'https://yachiyo.hk';
 const DEFAULT_DESCRIPTION = ENGLISH_SITE
-  ? 'Explore the Cosmic Princess Kaguya fan wiki, Tsukimi Yachiyo Live2D AI room, translated articles, fan art, pixel art and community posts.'
+  ? englishPageCopy['/'].description
   : '月读空间是一个融合文章、留言广场、Live2D 房间与互动工具的二次元个人站。';
 const DEFAULT_IMAGE = `${SITE_URL}/assets/icons/icon-512.png`;
 const DEFAULT_KEYWORDS = ENGLISH_SITE
-  ? ['Tsukuyomi Space', 'Cosmic Princess Kaguya wiki', 'Tsukimi Yachiyo', 'Live2D AI', 'anime fan wiki', 'fan art gallery', 'pixel art community']
+  ? ['Tsukuyomi Space', 'Cosmic Princess Kaguya wiki', 'Yachiyo Runami', 'Live2D AI', 'anime fan wiki', 'fan art gallery', 'pixel art community']
   : ['月读空间', 'Tsukuyomi Space', '超时空辉夜姬', 'Live2D', '二次元个人站'];
 
 const ENGLISH_ROUTE_SEO = Object.freeze({
@@ -28,7 +28,7 @@ const ENGLISH_ROUTE_SEO = Object.freeze({
   wiki: ['Cosmic Princess Kaguya Wiki', 'Explore an unofficial fan archive of characters, music, releases and the world of Tsukuyomi.'],
   wikiCharacter: ['Character Entry', 'Read a character profile with history, relationships, music, images and sources.'],
   wikiTerm: ['World and Lore Entry', 'Explore terms, music and lore from the world of Tsukuyomi.'],
-  room: ['Tsukimi Yachiyo Live2D AI Room', 'Enter Yachiyo’s Live2D room for AI chat, voice, long-term memory and character knowledge.'],
+  room: ['Yachiyo Runami Live2D AI Room', 'Enter Yachiyo’s Live2D room for AI chat, voice, long-term memory and character knowledge.'],
   roomSettings: ['Room Settings', 'Configure the room’s LLM, TTS, MCP tools, knowledge base and long-term memory.'],
   live2d: ['Live2D Preview', 'Hidden Live2D preview page.'],
   plaza: ['Tsukuyomi Plaza', 'Browse public messages, join conversations and meet visitors and creators.'],
@@ -185,16 +185,14 @@ export function applySeo({
   upsertMeta('meta[name="twitter:description"]', { name: 'twitter:description', content: pageDescription });
   upsertMeta('meta[name="twitter:image"]', { name: 'twitter:image', content: imageUrl });
 
-  const pairedPage = !noindex && (Object.hasOwn(pageCopy, canonicalPath)
+  const pairedPage = !noindex && !['/privacy', '/delete-account'].includes(canonicalPath) && (Object.hasOwn(pageCopy, canonicalPath)
     || /^\/wiki\/(?:characters|terms)\/[a-z0-9-]+$/.test(canonicalPath));
   if (pairedPage) {
     upsertAlternate('zh-Hans', new URL(canonicalPath, 'https://yachiyo.hk').href);
     upsertAlternate('en', new URL(canonicalPath, 'https://tsukuyomi-space.com').href);
+    upsertAlternate('x-default', new URL(canonicalPath, 'https://tsukuyomi-space.com').href);
   } else {
     document.head.querySelectorAll('link[rel="alternate"][hreflang]').forEach(node => node.remove());
-  }
-  if (ENGLISH_SITE && pairedPage) {
-    upsertAlternate('x-default', absoluteUrl(canonicalPath));
   }
 
   upsertStructuredData('breadcrumb', noindex ? null : {
@@ -229,7 +227,8 @@ export function applyRouteSeo(route) {
     description: publicCopy?.description || english?.[1] || meta.description || DEFAULT_DESCRIPTION,
     keywords: ENGLISH_SITE ? DEFAULT_KEYWORDS : (meta.keywords || DEFAULT_KEYWORDS),
     path: route.fullPath || route.path || '/',
-    noindex: Boolean(meta.noindex || route.path === '/access' || (route.path === '/stage' && (route.query.q || route.query.category || (route.query.sort && route.query.sort !== 'featured'))))
+    noindex: Boolean(meta.noindex || route.path === '/access'
+      || (ENGLISH_SITE && ['/privacy', '/delete-account'].includes(route.path)) || (route.path === '/stage' && (route.query.q || route.query.category || (route.query.sort && route.query.sort !== 'featured'))))
   });
 }
 

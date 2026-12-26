@@ -11,6 +11,16 @@ import { decodeWikiHash, trustedWikiAssetPath, trustedWikiSourceUrl } from '../u
 import * as sourceWiki from '../data/cosmicKaguyaWiki';
 import { localizeWikiData } from '../services/wikiLocalization';
 import { interfaceLanguage } from '../i18n/runtime';
+import kaguya from '../assets/portraits/still-kaguya.webp?banner';
+import iroha from '../assets/portraits/still-iroha.webp?banner';
+import yachiyo from '../assets/portraits/still-yachiyo.webp?banner';
+import akira from '../assets/portraits/still-akira.webp?banner';
+
+const highlights = { kaguya, iroha, yachiyo, akira };
+const featured = computed(() => localizedWiki.value.characters.flatMap(({ id, name, cv }) => {
+  const slug = id.replace(/^entry-/, '');
+  return highlights[slug] ? [{ slug, name, cv, image: highlights[slug] }] : [];
+}));
 const localizedWiki = computed(() => localizeWikiData(sourceWiki));
 const { verifiedAt } = sourceWiki;
 const findTerm = id => localizeWikiData(sourceWiki.findTerm(id));
@@ -152,71 +162,99 @@ onBeforeUnmount(() => {
     <span ref="topSentinel" class="wiki-top-sentinel" aria-hidden="true"></span>
 
     <div class="wiki-shell" :inert="activeTerm ? true : undefined">
-      <header class="wiki-hero" data-material="content">
-        <img
-          class="wiki-hero-image"
-          :src="'/assets/images/wiki/wiki-hero-original.webp'"
-          width="1200"
-          height="630"
-          alt="原创月夜虚拟舞台插画：新月传送门与星空城市"
-          fetchpriority="high"
-          decoding="async"
-          data-image-bloom
-        >
-        <div class="wiki-hero-shade" aria-hidden="true"></div>
-        <div class="wiki-hero-content">
+      <header class="wiki-index-heading ui-page-header">
+        <div class="ui-heading">
+          <h1 class="ui-page-title">超辉夜姬！Wiki</h1>
           <p class="wiki-kicker">TSUKUYOMI ARCHIVE / FAN WIKI</p>
-          <div class="wiki-title-row">
-            <div>
-              <h1 class="ui-page-title">超辉夜姬！Wiki</h1>
-              <p class="wiki-original-title">超かぐや姫！ · Cosmic Princess Kaguya!</p>
+        </div>
+        <div class="wiki-quick-search wiki-mobile-search">
+          <label for="wiki-search"><TsIcon name="search" :size="16" /> 词条速查</label>
+          <input id="wiki-search" v-model="searchQuery" name="wiki-page-searchquery-query" type="search"
+            placeholder="角色、歌曲、术语…" autocomplete="off" autocapitalize="off" autocorrect="off"
+            spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true">
+          <div v-if="normalizedSearch" class="wiki-matches">
+            <span class="wiki-search-status" aria-live="polite">{{ `找到 ${searchResults.length} 个词条` }}</span>
+            <div class="wiki-search-results">
+              <RouterLink v-for="entry in searchResults" :key="entry.id" :to="entry.route">
+                <strong>{{ entry.label }}</strong>
+                <small>{{ entry.meta }}</small>
+              </RouterLink>
+              <p v-if="!searchResults.length" role="status">未找到匹配词条</p>
             </div>
-            <span class="wiki-unofficial-badge">非官方粉丝整理</span>
-          </div>
-          <p class="wiki-hero-lead">从虹色电线杆到虚拟空间“月读”，在歌声、直播与跨越时间的回应中，重新阅读一则属于网络时代的辉夜姬传说。</p>
-          <div class="wiki-hero-chips" role="group" aria-label="作品摘要">
-            <span>原创动画电影</span>
-            <span>2026</span>
-            <span>音乐 × 科幻 × 青春</span>
           </div>
         </div>
       </header>
+      <details v-menu-details ref="mobileToc" class="wiki-mobile-toc" data-material="content">
+        <summary>
+          <TsIcon name="list" :size="18" /><span>页面目录</span>
+          <span v-if="currentSection" class="wiki-current-section">{{ currentSection.index }} · {{ $ui(currentSection.label) }}</span>
+          <TsIcon name="chevronDown" :size="16" />
+        </summary>
+        <nav aria-label="超辉夜姬 Wiki 移动目录">
+          <a
+            v-for="entry in localizedWiki.tocEntries"
+            :key="`mobile-${entry.id}`"
+            :href="`#${entry.id}`"
+            :aria-current="activeSection === entry.id ? 'location' : undefined"
+            @click="setActiveSection(entry.id); mobileToc.open = false"
+          >{{ entry.index }} {{ $ui(entry.label) }}</a>
+        </nav>
+      </details>
+
+      <div class="wiki-atlas">
+        <div class="wiki-hero" data-material="content">
+          <img
+            class="wiki-hero-image"
+            :src="'/assets/images/wiki/wiki-hero-original.webp'"
+            width="1200"
+            height="630"
+            alt="原创月夜虚拟舞台插画：新月传送门与星空城市"
+            fetchpriority="high"
+            decoding="async"
+            data-image-bloom
+          >
+          <div class="wiki-hero-shade" aria-hidden="true"></div>
+          <div class="wiki-hero-content">
+            <p class="wiki-kicker">2026　/　COSMIC PRINCESS KAGUYA!</p>
+            <div class="wiki-title-row">
+              <div>
+                <h2>从东京到月读</h2>
+                <p class="wiki-original-title">超かぐや姫！</p>
+              </div>
+              <span class="wiki-unofficial-badge">非官方粉丝整理</span>
+            </div>
+            <p class="wiki-hero-lead">从虹色电线杆到虚拟空间“月读”，在歌声、直播与跨越时间的回应中，重新阅读一则属于网络时代的辉夜姬传说。</p>
+            <div class="wiki-hero-chips" role="group" aria-label="作品摘要">
+              <span>原创动画电影</span>
+              <span>2026</span>
+              <span>音乐 × 科幻 × 青春</span>
+            </div>
+          </div>
+        </div>
+        <nav class="wiki-chapters" aria-label="作品导览">
+          <a v-for="entry in localizedWiki.tocEntries" :key="entry.id" :href="'#' + entry.id" @click="setActiveSection(entry.id)">
+            <span>{{ entry.index }}</span>{{ $ui(entry.label) }}<TsIcon name="chevronRight" :size="16" />
+          </a>
+        </nav>
+      </div>
+      <section class="wiki-featured" aria-labelledby="wiki-featured-heading">
+        <div class="wiki-featured-heading">
+          <h2 id="wiki-featured-heading">人物速览</h2>
+          <a href="#characters" @click="setActiveSection('characters')">
+            查看全部人物<TsIcon name="arrowRight" :size="16" />
+          </a>
+        </div>
+        <div class="wiki-stills">
+          <RouterLink v-for="person in featured" :key="person.slug" :to="wikiEntryPath('character', person.slug)">
+            <img :src="person.image" alt="" width="832" height="468" decoding="async" loading="lazy">
+            <strong>{{ person.name }}</strong><TsIcon name="arrowUpRight" :size="17" />
+            <small>CV　{{ person.cv }}</small>
+          </RouterLink>
+        </div>
+      </section>
 
       <div class="wiki-layout">
         <aside class="wiki-left-column">
-          <div class="wiki-quick-search wiki-mobile-search">
-            <label for="wiki-search"><TsIcon name="search" :size="16" /> 词条速查</label>
-            <input id="wiki-search" v-model="searchQuery" name="wiki-page-searchquery-query" type="search"
-              placeholder="角色、歌曲、术语…" autocomplete="off" autocapitalize="off" autocorrect="off"
-              spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true">
-            <div v-if="normalizedSearch" class="wiki-matches">
-              <span class="wiki-search-status" aria-live="polite">{{ `找到 ${searchResults.length} 个词条` }}</span>
-              <div class="wiki-search-results">
-                <RouterLink v-for="entry in searchResults" :key="entry.id" :to="entry.route">
-                  <strong>{{ entry.label }}</strong>
-                  <small>{{ entry.meta }}</small>
-                </RouterLink>
-                <p v-if="!searchResults.length" role="status">未找到匹配词条</p>
-              </div>
-            </div>
-          </div>
-          <details v-menu-details ref="mobileToc" class="wiki-mobile-toc" data-material="content">
-            <summary>
-              <TsIcon name="list" :size="18" /><span>页面目录</span>
-              <span v-if="currentSection" class="wiki-current-section">{{ currentSection.index }} · {{ $ui(currentSection.label) }}</span>
-              <TsIcon name="chevronDown" :size="16" />
-            </summary>
-            <nav aria-label="超辉夜姬 Wiki 移动目录">
-              <a
-                v-for="entry in localizedWiki.tocEntries"
-                :key="`mobile-${entry.id}`"
-                :href="`#${entry.id}`"
-                :aria-current="activeSection === entry.id ? 'location' : undefined"
-                @click="setActiveSection(entry.id); mobileToc.open = false"
-              >{{ entry.index }} {{ $ui(entry.label) }}</a>
-            </nav>
-          </details>
-
           <div class="wiki-toc-panel" data-material="sidebar">
             <div class="wiki-panel-heading">
               <span>CONTENTS</span>

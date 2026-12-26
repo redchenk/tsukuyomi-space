@@ -74,7 +74,7 @@ export function useVoiceSettings({ props, showToast, persistSettings, rememberSa
     const textLang = normalizeGptSovitsLang(settings.textLang || settings.model, 'auto');
     const lang = textLang === 'auto' ? promptLang : textLang;
     if (lang === 'ja') return 'こんにちは、月見八千代です。今夜の月明かりも、とても優しいですね。';
-    if (lang === 'en') return 'Hello, I am Tsukimi Yachiyo. The moonlight feels gentle tonight.';
+    if (lang === 'en') return 'Hello, I am Yachiyo Runami. The moonlight feels gentle tonight.';
     if (lang === 'ko') return '안녕하세요, 저는 츠키미 야치요입니다. 오늘 밤 달빛도 참 부드럽네요.';
     return '你好，我是八千代辉夜姬。今晚的月光，也很温柔。';
   }

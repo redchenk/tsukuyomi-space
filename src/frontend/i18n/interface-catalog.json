@@ -3796,7 +3796,7 @@
     "ja": "例：八千代"
   },
   "例如：月见八千代的说话方式": {
-    "en": "For example: how Tsukimi Yachiyo speaks",
+    "en": "For example: how Yachiyo Runami speaks",
     "ja": "例：月見八千代の話し方"
   },
   "便签": {
@@ -7100,11 +7100,11 @@
     "ja": "月契成长"
   },
   "月见八千代": {
-    "en": "Tsukimi Yachiyo",
+    "en": "Yachiyo Runami",
     "ja": "月見八千代"
   },
   "月见八千代 Live2D AI 房间": {
-    "en": "Tsukimi Yachiyo Live2D AI Room",
+    "en": "Yachiyo Runami Live2D AI Room",
     "ja": "月見八千代 Live2D AI 房間"
   },
   "月読空間": {
@@ -9388,7 +9388,7 @@
     "ja": "萌娘百科：超かぐや姫！の元項目"
   },
   "萌娘百科：月见八千代": {
-    "en": "Moegirl: Tsukimi Yachiyo",
+    "en": "Moegirl: Yachiyo Runami",
     "ja": "萌娘百科：月見ヤチヨ"
   },
   "萌娘百科：谏山真实": {
@@ -10592,7 +10592,7 @@
     "ja": "房間の LLM・TTS・MCP・知識庫・長期記憶を設定します。"
   },
   "酒寄彩叶一边读书，一边打工负担自己的生活。她最放松的时刻，是进入月读观看月见八千代的直播，或在游戏中赚取一点收入。一次夜归，她遇见散发虹光的奇异电线杆，其中出现的婴儿转眼成长为与她年纪相仿的少女。": {
-    "en": "Iroha Sakayori studies and works to support herself. She relaxes by watching Yachiyo Tsukimi's streams in Tsukuyomi or earning a little through games. Returning home one night, she finds a rainbow-lit utility pole and a baby who rapidly grows into a girl her age.",
+    "en": "Iroha Sakayori studies and works to support herself. She relaxes by watching Yachiyo Runami's streams in Tsukuyomi or earning a little through games. Returning home one night, she finds a rainbow-lit utility pole and a baby who rapidly grows into a girl her age.",
     "ja": "酒寄いろはは学業とアルバイトで生活を支えています。ツクヨミで月見ヤチヨの配信を見たり、ゲームで少し稼いだりする時間が安らぎです。ある夜、虹色に光る電柱から現れた赤ん坊が、瞬く間に同年代の少女へ成長します。"
   },
   "重新加载": {
@@ -14534,5 +14534,69 @@
   "公开链接包含本轮问答和场景。分享前请检查标题与对话中的个人信息。": {
     "en": "The public link includes this exchange and the scene. Check the title and messages for personal details before sharing.",
     "ja": "公開リンクには今回のやりとりとシーンが含まれます。共有前にタイトルや会話に個人情報が含まれていないか確認してください。"
+  },
+  "参加 Google Play 封闭测试": {
+    "en": "Join the Google Play closed test",
+    "ja": "Google Play クローズド テストに参加"
+  },
+  "预览房间开场": {
+    "en": "Preview room intro",
+    "ja": "入室演出をプレビュー"
+  },
+  "关闭预览": {
+    "en": "Close preview",
+    "ja": "プレビューを閉じる"
+  },
+  "开场暂时无法加载，请稍后重试。": {
+    "en": "The intro could not load. Try again later.",
+    "ja": "入室演出を読み込めませんでした。しばらくしてからもう一度お試しください。"
+  },
+  "布局示意": {
+    "en": "Layout preview",
+    "ja": "配置イメージ"
+  },
+  "正在准备开场…": {
+    "en": "Preparing the intro…",
+    "ja": "入室演出を準備中…"
+  },
+  "角色位置仅供预览。保存后回到房间查看 Live2D 效果。": {
+    "en": "This is a placement guide. Save and return to the room to see the Live2D model.",
+    "ja": "キャラクターの位置は目安です。保存後にルームに戻って Live2D の表示を確認してください。"
+  },
+  "大字阅读": {
+    "en": "Larger text",
+    "ja": "文字を大きくする"
+  },
+  "复制文章链接": {
+    "en": "Copy article link",
+    "ja": "記事のリンクをコピー"
+  },
+  "已复制文章链接": {
+    "en": "Article link copied",
+    "ja": "記事のリンクをコピーしました"
+  },
+  "收起封面与摘要": {
+    "en": "Hide cover and summary",
+    "ja": "カバーと要約を閉じる"
+  },
+  "展开封面与摘要": {
+    "en": "Show cover and summary",
+    "ja": "カバーと要約を表示"
+  },
+  "人物速览": {
+    "en": "Meet the cast",
+    "ja": "キャラクター紹介"
+  },
+  "查看全部人物": {
+    "en": "All characters",
+    "ja": "すべての登場人物"
+  },
+  "从东京到月读": {
+    "en": "From Tokyo to Tsukuyomi",
+    "ja": "東京からツクヨミへ"
+  },
+  "作品导览": {
+    "en": "Explore the film",
+    "ja": "作品ガイド"
   }
 }

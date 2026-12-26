@@ -4,6 +4,8 @@
     inset: 0;
     pointer-events: none;
     color: #fff4e1;
+    overflow: hidden;
+    isolation: isolate;
     font-family: var(--ts-font-sans, system-ui);
     background: radial-gradient(ellipse at center, #33354d, #18192c 78%);
 }
@@ -14,106 +16,142 @@
     width: 100%;
     height: 100%;
 }
-.moon-entry-corridor { object-fit: cover; object-position: center 45%; opacity: .38; }
+.moon-entry-corridor { object-fit: cover; object-position: center 45%; opacity: .82; }
 .moon-entry-vignette {
     background: linear-gradient(90deg, #111729ad, transparent 75%),
         linear-gradient(0deg, #131629e6, transparent 36%),
         radial-gradient(ellipse at 66% 40%, transparent 22%, #171c3740 75%);
     opacity: 0;
 }
-.moon-entry-direct-copy {
+.moon-entry-lightwell {
     position: absolute;
-    z-index: 2;
-    top: 61%;
-    left: 8%;
-    right: 8%;
-    text-align: center;
-    text-shadow: 0 2px 18px #111124;
-    font-family: var(--ts-panel-serif, Georgia, serif);
+    inset: 0;
+    background: conic-gradient(from 108deg at 50% 44%, transparent 6%, #f8cda32b 15%, transparent 18%, #fff6dd25 23%, transparent 29%, #b5bde337 40%, transparent 50%),
+        radial-gradient(ellipse 40% 59% at 70% 36%, #f8cda32b, transparent);
+    mix-blend-mode: screen;
+    opacity: 0;
 }
-.moon-entry-direct-copy .moon-entry-kicker { margin: 0 0 8px; font: 500 .68rem/1.5 Georgia, serif; letter-spacing: .4em; color: #f8d9b1; }
-.moon-entry-direct-copy .moon-entry-title { margin: 0; font-size: clamp(2rem, 5.5vw, 4.75rem); line-height: 1.18; letter-spacing: .08em; }
-.moon-entry-direct-copy .moon-entry-subtitle { margin: 12px 0 0; font-size: clamp(.82rem, 1.6vw, 1.1rem); letter-spacing: .14em; }
-
-.moon-entry-frames { z-index: 3; perspective: 880px; display: grid; place-items: center; }
+.moon-entry-doors, .moon-entry-petals {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    perspective: 1180px;
+    overflow: hidden;
+}
+.moon-entry-door {
+    position: absolute;
+    inset-block: -3%;
+    width: calc(50% + 1px);
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    box-sizing: border-box;
+    border-inline-end: 5px solid #18192c;
+    background:
+        radial-gradient(ellipse at 100% 110%, #e6bcf45c, transparent 70%),
+        radial-gradient(ellipse at 100% 45%, #33354d, #18192c 89%);
+    box-shadow: inset -2px 0 #eed3a2, inset 0 -18vh 22vh #100a27ad, 0 0 48px #100a27ad;
+    transform-origin: 100% 50%;
+}
+.moon-entry-door[data-side="left"] { left: 0; }
+.moon-entry-door[data-side="right"] { right: 0; scale: -1 1; transform-origin: 50% 50%; }
 .moon-entry-frame {
     position: relative;
-    grid-area: 1 / 1;
-    width: clamp(142px, 18vw, 262px);
-    margin: 0;
-    padding: 7px;
-    border-radius: 13px;
-    border: 1px solid #fae6b28c;
-    background: linear-gradient(148deg, #8c75913d, #211f37dc);
-    box-shadow: 0 12px 40px #100a27ad, inset 0 1px #fff6dd25;
-    color: #fff0d7;
-    opacity: 0;
-    overflow: hidden;
-    will-change: transform, opacity;
+    margin-block: clamp(2rem, 9svh, 6.25rem);
+    border-inline-start: 5px solid #18192c;
+    border-block: 9px solid #18192c;
+    background: linear-gradient(110deg, #8c75913d 10%, #dca8db18 40%, transparent 77%);
+    box-shadow: inset 1px 1px #f8dfab58, inset 0 0 32px #100a27ad;
 }
-.moon-entry-frame:nth-child(odd) { transform-origin: right center; }
-.moon-entry-frame:nth-child(even) { transform-origin: left center; }
-.moon-entry-frame img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; object-fit: cover; object-position: center 32%; border-radius: 7px; }
-.moon-entry-frame-pixel img { image-rendering: pixelated; aspect-ratio: 16 / 9; }
-.moon-entry-frame figcaption { display: flex; align-items: center; gap: .5em; margin: 6px 3px 2px; font: 500 .67rem/1.25 var(--ts-font-sans, system-ui); white-space: nowrap; }
-.moon-entry-frame figcaption span { color: #f6ce94; font-family: Georgia, serif; letter-spacing: .11em; }
-
-.moon-entry-seal {
+.moon-entry-frame:nth-child(3) { margin-inline-end: 10px; }
+.moon-entry-lattice, .moon-entry-lattice::after {
     position: absolute;
-    z-index: 4;
     inset: 0;
-    width: clamp(150px, 22vmin, 230px);
-    height: clamp(150px, 22vmin, 230px);
+    content: "";
+}
+.moon-entry-lattice {
+    background-image:
+        linear-gradient(90deg, #18192c 1.5px, #8c75913d 2.5px, transparent 3px),
+        linear-gradient(#18192c 1.5px, #8c75913d 2.5px, transparent 3px);
+    background-size: 33.3333% 12.5%;
+    background-position: 0 0;
+}
+.moon-entry-lattice::after {
+    inset: 2.4% 10%;
+    border-block: 1px solid #fae6b28c;
+    mask-image: linear-gradient(90deg, transparent, currentColor 35%, currentColor 65%, transparent);
+}
+.moon-entry-moon {
+    position: absolute;
+    top: 44%;
+    left: 100%;
+    width: min(65vw, 51vh);
     aspect-ratio: 1;
-    margin: auto;
-    will-change: transform, opacity;
-}
-.moon-entry-seal::before {
-    content: '';
-    position: absolute;
-    inset: -75%;
-    background: radial-gradient(circle, #fff3c159, #dca8db18 31%, transparent 63%);
-}
-.moon-entry-badge {
-    position: absolute;
-    inset: 23%;
-    border: 1px solid #ffe7bc90;
+    translate: -50% -50%;
     border-radius: 50%;
-    background: #20223c;
+    border: 4px solid #28253b;
+    outline: 1px solid #fae6b28c;
+    outline-offset: 7px;
+    background: radial-gradient(circle at 45% 35%, #fffae3 2%, #f8d9b1, #eed3a2 68%, #ffe7bc90 88%);
+    box-shadow: 0 0 75px #f8cda32b, inset 0 0 44px #100a27ad;
     overflow: hidden;
-    box-shadow: 0 0 25px #fff4c750, inset 0 0 17px #e6bcf45c;
 }
-.moon-entry-badge img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.moon-entry-orbit {
+.moon-entry-moon::before, .moon-entry-moon::after {
+    content: "";
     position: absolute;
     inset: 0;
-    border: 1px solid #e9d8b772;
-    border-radius: 50%;
-    box-shadow: 0 0 40px #f8cda32b;
 }
-.moon-entry-ticks {
+.moon-entry-moon::before {
+    background: repeating-radial-gradient(circle at 50% 140%, transparent 0 7.5%, #fff4e1 7.7% 8%, transparent 8.2% 9.2%);
+    opacity: .5;
+}
+.moon-entry-moon::after {
+    background: #28253b;
+    clip-path: polygon(0 63%, 33% 63%, 34% 51%, 33% 50%, 33% 49%, 34% 49%, 34% 34%, 27% 33%, 24% 32%, 23% 28%, 27% 29%, 36% 30%, 50% 30%, 50% 34%, 36% 34%, 37% 40%, 50% 40%, 50% 42%, 37% 42%, 38% 61%, 50% 61%, 50% 63%, 41% 63%, 42% 64%, 34% 65%, 32% 66%, 24% 64%, 0 65%);
+}
+.moon-entry-moon i {
     position: absolute;
-    inset: 2%;
-    border-radius: 50%;
-    background: repeating-conic-gradient(from 0deg, #fff1ce86 0 .7deg, transparent .7deg 6deg);
-    mask-image: radial-gradient(circle closest-side, transparent 91%, #000 92% 97%, transparent 98%);
+    left: 33%;
+    top: 66%;
+    width: 3%;
+    height: 24%;
+    background: repeating-linear-gradient(#28253b 0 4%, transparent 6% 10%);
+    mask-image: linear-gradient(#18192c, transparent);
 }
-.moon-entry-orbit::after { content: ''; position: absolute; inset: 12%; border: 1px solid #f8dfab58; border-radius: 50%; }
-.moon-entry-orbit i {
+.moon-entry-seam {
     position: absolute;
-    top: 6%;
-    left: calc(50% - 3px);
-    width: 6px;
-    height: 6px;
-    border: 1px solid #ffedc2;
-    border-radius: 50%;
-    background: #eed3a2;
-    transform: rotate(var(--orbit-angle));
-    transform-origin: 50% calc(clamp(150px, 22vmin, 230px) * .44);
-    box-shadow: 0 0 10px #ffe9a6;
+    top: 0;
+    left: 50%;
+    height: 100%;
+    width: 3px;
+    z-index: 9;
+    opacity: 0;
+    background: #fffbea;
+    box-shadow: 0 0 20px 4px #fff4c750, 0 0 80px 26px #f8cda32b;
 }
-.moon-entry-orbit i:nth-of-type(2n) { background: #28253b; }
-
+.moon-entry-direct-copy {
+    position: absolute;
+    z-index: 10;
+    top: 76%;
+    left: 5%;
+    right: 5%;
+    text-align: center;
+    text-shadow: 0 2px 14px #111124;
+    font-family: var(--ts-panel-serif, Georgia, serif);
+}
+.moon-entry-direct-copy .moon-entry-title { margin: 0; font: 500 clamp(1.1rem, 3vh, 1.625rem)/1.3 var(--ts-panel-serif, Georgia, serif); letter-spacing: .2em; }
+.moon-entry-direct-copy .moon-entry-kicker { margin: 8px 0 0; font: 500 .65rem/1.5 var(--ts-font-sans, system-ui); letter-spacing: .35em; color: #f8d9b1; }
+.moon-entry-petals { z-index: 7; }
+.moon-entry-petals i {
+    position: absolute;
+    left: var(--leaf-x);
+    top: var(--leaf-y);
+    width: clamp(6px, .7vw, 12px);
+    aspect-ratio: .58;
+    clip-path: polygon(50% 100%, 15% 83%, 0 43%, 10% 13%, 36% 0, 50% 26%, 64% 0, 87% 13%, 100% 43%, 85% 83%);
+    background: linear-gradient(135deg, #ffedc2, #e6bcf45c);
+    opacity: 0;
+}
 .moon-entry-welcome {
     position: absolute;
     z-index: 6;
@@ -131,12 +169,13 @@
     grid-area: portrait;
     position: relative;
     justify-self: center;
-    width: min(100%, 60vh);
+    width: min(100%, 58svh);
     aspect-ratio: 1055 / 1490;
     opacity: 0;
     transform-origin: 50% 65%;
+    filter: drop-shadow(0 10px 24px #100a27ad);
 }
-.moon-entry-portrait img {
+.moon-entry-portrait img:not([hidden]) {
     display: block;
     width: 100%;
     height: auto;
@@ -153,6 +192,19 @@
     border-radius: 50%;
     opacity: 0;
     background: radial-gradient(circle, #fffbea 8%, #bff7ec 20%, #a5eee966 45%, transparent 72%);
+}
+.moon-entry-lantern {
+    position: absolute;
+    bottom: 90%;
+    left: 50%;
+    translate: -50%;
+    width: clamp(20px, 4.2vh, 47px);
+    aspect-ratio: .86;
+    border-block: 3px solid #eed3a2;
+    background: repeating-linear-gradient(90deg, transparent 0 29%, #fff4c750 30% 35%, transparent 36% 51%),
+        radial-gradient(ellipse at 50% 65%, #fffbea, #ffe9a6 50%, #f8cda32b 97%);
+    box-shadow: 0 0 14px 1px #ffe7bc90, 0 0 46px #fff3c159;
+    clip-path: polygon(0 0, 100% 0, 90% 96%, 50% 100%, 10% 96%);
 }
 .moon-entry-hand-ring {
     position: absolute;
@@ -213,10 +265,15 @@
         gap: 8px;
         padding: max(58px, env(safe-area-inset-top)) 6% max(54px, env(safe-area-inset-bottom));
     }
-    .moon-entry-portrait { width: min(100%, 48vh); }
+    .moon-entry-portrait { width: min(96%, 42svh, calc((100svh - 235px) * .7)); }
     .moon-entry-slogan { margin: 0; padding: 0; text-align: center; }
     .moon-entry-speaker { justify-content: center; }
     .moon-entry-speaker::after { content: ''; width: 2.2em; height: 1px; background: currentColor; }
     .moon-entry-slogan .moon-entry-words { font-size: clamp(1.45rem, 5.9vw, 2.5rem); }
     .moon-entry-words span { display: inline-block; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-intro-preview :is(.moon-entry-doors, .moon-entry-direct-copy, .moon-entry-petals, .moon-entry-seam) { display: none; }
+    .settings-intro-preview :is(.moon-entry-portrait, .moon-entry-slogan, .moon-entry-vignette, .moon-entry-hand-light) { opacity: 1; }
 }

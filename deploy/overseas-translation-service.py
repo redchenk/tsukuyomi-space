@@ -105,6 +105,9 @@ HTML_SKIP_TAGS = {"script", "style", "code", "pre", "noscript", "svg", "math"}
 IDENTITY_CLASS_RE = re.compile(r"(?:author|username|user-name|uploader|account-name|profile-name)", re.I)
 MANUAL_TRANSLATIONS = {
     "月读空间": "Tsukuyomi Space",
+    "超时空辉夜姬": "Cosmic Princess Kaguya!",
+    "超辉夜姬！": "Cosmic Princess Kaguya!",
+    "月见八千代角色形象": "Yachiyo Runami",
     "欢迎访问月读空间": "Welcome to Tsukuyomi Space",
     "欢迎来到月读空间": "Welcome to Tsukuyomi Space",
     "我知道了": "Got it",
@@ -122,7 +125,7 @@ MANUAL_TRANSLATIONS = {
     "图库": "Gallery",
     "留言": "Message",
     "的": "Image",
-    "帝アキラ": "Mikado Akira",
+    "帝アキラ": "Akira Mikado",
     "忠犬オタ公": "Chuken Otako",
     "忠犬宅公": "Chuken Otako",
     "ツクヨミ": "Tsukuyomi",
@@ -133,8 +136,8 @@ MANUAL_TRANSLATIONS = {
     "かぐや": "Kaguya",
     "酒寄彩叶": "Iroha Sakayori",
     "酒寄彩葉": "Iroha Sakayori",
-    "月见八千代": "Tsukimi Yachiyo",
-    "月見ヤチヨ": "Tsukimi Yachiyo",
+    "月见八千代": "Yachiyo Runami",
+    "月見ヤチヨ": "Yachiyo Runami",
     "驹泽雷": "Rai Komazawa",
     "駒沢雷": "Rai Komazawa",
     "驹泽乃依": "Noi Komazawa",
@@ -168,7 +171,7 @@ MANUAL_TRANSLATIONS = {
 }
 GLOSSARY = (
     ("超时空辉夜姬", "Cosmic Princess Kaguya"),
-    ("月见八千代", "Tsukimi Yachiyo"),
+    ("月见八千代", "Yachiyo Runami"),
     ("月读空间", "Tsukuyomi Space"),
     ("辉夜姬", "Kaguya"),
     ("八千代", "Yachiyo"),
@@ -184,7 +187,7 @@ SEO_ROUTE_COPY = {
     ),
     "/": (
         "Tsukuyomi Space | Live2D, Wiki and Creative Community",
-        "Explore the Cosmic Princess Kaguya fan wiki, Tsukimi Yachiyo Live2D AI room, translated articles, fan art, pixel art and community posts.",
+        "Explore the Cosmic Princess Kaguya fan wiki, Yachiyo Runami Live2D AI room, translated articles, fan art, pixel art and community posts.",
     ),
     "/hub": (
         "Central Hub | Tsukuyomi Space",
@@ -199,8 +202,8 @@ SEO_ROUTE_COPY = {
         "Explore an English fan wiki covering Cosmic Princess Kaguya characters, music, story, releases, creators and world lore.",
     ),
     "/room": (
-        "Tsukimi Yachiyo Live2D AI Room | Tsukuyomi Space",
-        "Chat with Tsukimi Yachiyo in an interactive Live2D AI room with voice, memory and configurable language models.",
+        "Yachiyo Runami Live2D AI Room | Tsukuyomi Space",
+        "Chat with Yachiyo Runami in an interactive Live2D AI room with voice, memory and configurable language models.",
     ),
     "/plaza": (
         "Community Plaza | Tsukuyomi Space",
@@ -248,15 +251,21 @@ SEO_ROUTE_COPY = {
 
 # Share truthful route copy with the frontend. Production installs this small
 # readonly document beside the service; repository tests use the source file.
+SEO_WIKI_COPY = {}
 seo_copy_path = Path(__file__).with_name("seo-pages-en.json")
 if not seo_copy_path.is_file():
     seo_copy_path = Path(__file__).resolve().parent.parent / "shared/seo-pages-en.json"
 if seo_copy_path.is_file():
     with seo_copy_path.open(encoding="utf-8") as source:
         seo_copy = json.loads(source.read(64000))
-    if set(seo_copy) != set(SEO_ROUTE_COPY) or not all(isinstance(v, dict) and isinstance(v.get("title"), str) and isinstance(v.get("description"), str) for v in seo_copy.values()):
+    wiki_keys = {p for p in PUBLIC_SEO_PATHS if p.startswith("/wiki/")}
+    if (not isinstance(seo_copy, dict) or set(seo_copy) != set(SEO_ROUTE_COPY) | wiki_keys
+            or not all(isinstance(v, dict) and isinstance(v.get("title"), str)
+                       and isinstance(v.get("description"), str) for v in seo_copy.values())
+            or not all(isinstance(seo_copy[p].get("name"), str) and seo_copy[p]["name"] for p in wiki_keys)):
         raise ValueError("Invalid public SEO copy")
-    SEO_ROUTE_COPY = {path: (value["title"], value["description"]) for path, value in seo_copy.items()}
+    SEO_WIKI_COPY = {p: seo_copy[p] for p in wiki_keys}
+    SEO_ROUTE_COPY = {p: (seo_copy[p]["title"], seo_copy[p]["description"]) for p in SEO_ROUTE_COPY}
 
 
 def safe_json_for_html(value):
@@ -759,7 +768,7 @@ class EnglishTranslator:
                 str(description_tag.get("content", "")).strip() if description_tag
                 else SEO_ROUTE_COPY["/"][1]
             )
-            keywords = f"{final_title}, Cosmic Princess Kaguya wiki, Tsukimi Yachiyo, Live2D AI, anime fan community, fan art, pixel art"
+            keywords = f"{final_title}, Cosmic Princess Kaguya wiki, Yachiyo Runami, Live2D AI, anime fan community, fan art, pixel art"
             for name, value in (("keywords", keywords), ("robots", "index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1")):
                 tag = soup.find("meta", attrs={"name": name})
                 if not tag:
@@ -884,6 +893,98 @@ def translated_api(path: str) -> tuple[int, str, bytes]:
         return (200, cached[0], cached[1]) if cached else translate_uncached()
 
 
+def linked_wiki_copy(href):
+    if not isinstance(href, str):
+        return None
+    if href.startswith(OVERSEAS + "/"):
+        href = href[len(OVERSEAS):]
+    if href == "/wiki":
+        title, description = SEO_ROUTE_COPY[href]
+        return {"name": title.removesuffix(" | Tsukuyomi Space"), "description": description}
+    return SEO_WIKI_COPY.get(href)
+
+
+def apply_editorial_copy(soup, canonical):
+    # Use the same copy for a cache hit, a cold shell and a translated document.
+    # A search, artwork, authored profile or article has its own text.
+    if not canonical:
+        return
+    parsed = urllib.parse.urlsplit(canonical.get("href", ""))
+    entry = SEO_WIKI_COPY.get(parsed.path)
+    if parsed.query or (not entry and parsed.path not in SEO_ROUTE_COPY):
+        return
+    hero = soup.select_one("[data-seo-fallback] header.hero")
+    # The gallery uses a section for its introduction above the artwork grid.
+    if not hero and parsed.path == "/gallery":
+        hero = soup.select_one("[data-seo-fallback] section.hero")
+    if not hero or not hero.h1:
+        return
+    if entry:
+        # Only the wiki template includes the public facts table. No generic
+        # document or imported source text may be rewritten as a profile.
+        if not hero.find("dl", recursive=False):
+            return
+        name, title, description = entry["name"], entry["title"], entry["description"]
+    else:
+        title, description = SEO_ROUTE_COPY[parsed.path]
+        name = title.removesuffix(" | Tsukuyomi Space")
+    if parsed.path == "/wiki":
+        for grid in soup.select("[data-seo-fallback] section.grid"):
+            grid["aria-label"] = name
+            for card in grid.select("a.card[href]"):
+                href = card["href"]
+                copy = linked_wiki_copy(href)
+                if not copy:
+                    continue
+                category = "Character" if "/characters/" in href else "Lore and music"
+                for tag, value in (("h2", copy["name"]), ("p", copy["description"]), ("span", category)):
+                    node = card.find(tag, recursive=False)
+                    if node and not node.find(True):
+                        node.string = value
+                for image in card.find_all("img", alt=True):
+                    image["alt"] = copy["name"]
+    keywords = ", ".join(dict.fromkeys([name, "Cosmic Princess Kaguya!", "Tsukuyomi Space"]))
+    hero.h1.string = name
+    lead = hero.h1.find_next_sibling("p")
+    if lead and not lead.find(True):
+        lead.string = description
+    if soup.title:
+        soup.title.string = title
+    for node in soup.head.find_all("meta"):
+        key = node.get("property") or node.get("name")
+        if key == "keywords":
+            node["content"] = keywords
+        elif key in ("og:title", "twitter:title"):
+            node["content"] = title
+        elif key in ("description", "og:description", "twitter:description"):
+            node["content"] = description
+    for script in soup.head.select('script[data-seo-json][type="application/ld+json"]'):
+        try:
+            data = json.loads(script.string)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        if data.get("@type") in ("WebPage", "CollectionPage", "AboutPage"):
+            data.update(name=name, description=description, inLanguage="en", url=OVERSEAS + parsed.path,
+                        keywords=keywords)
+            entity = data.get("mainEntity")
+            if (entry or parsed.path == "/wiki") and isinstance(entity, dict) and entity.get("@type") == "ItemList":
+                items = entity.get("itemListElement")
+                for item in items if isinstance(items, list) else ():
+                    copy = linked_wiki_copy(item.get("url")) if isinstance(item, dict) else None
+                    if copy:
+                        item.update(name=copy["name"], description=copy["description"])
+        elif data.get("@type") == "BreadcrumbList":
+            items = data.get("itemListElement")
+            if not isinstance(items, list) or not items or not isinstance(items[-1], dict):
+                continue
+            items[-1].update(name=name, item=OVERSEAS + parsed.path)
+        else:
+            continue
+        script.string = safe_json_for_html(data)
+
+
 def attach_frontend(rendered: bytes) -> bytes:
     soup = BeautifulSoup(rendered.decode("utf-8", "replace"), "html.parser")
     canonical = soup.find("link", attrs={"rel": "canonical"})
@@ -904,6 +1005,8 @@ def attach_frontend(rendered: bytes) -> bytes:
     if soup.html:
         shell_theme = base.html.get("data-theme") if base.html else None
         soup.html["data-theme"] = "dark" if shell_theme == "dark" else "light"
+    apply_editorial_copy(soup, canonical)
+
     def shell_asset(node):
         return ((node.name == "script" and node.get("type") != "application/ld+json")
             or (node.name == "link" and any(r in (node.get("rel") or []) for r in
@@ -978,12 +1081,14 @@ def untranslated_public_shell(body, path):
     identity = re.match(r"^/articles/([1-9]\d*)", path)
     canonical_path = f"/articles/{identity.group(1)}" if identity else path
     for tag in soup.find_all(["meta", "link"]):
+        if tag.name == "link" and tag.get("hreflang") == "zh-Hans":
+            continue
         for attr in ("href", "content"):
             if tag.has_attr(attr):
                 tag[attr] = str(tag[attr]).replace(UPSTREAM, OVERSEAS)
         if tag.name == "link" and tag.get("rel") == ["canonical"]:
             tag["href"] = OVERSEAS + canonical_path
-    title, description = SEO_ROUTE_COPY.get(path.split("?", 1)[0], (None, None))
+    title, description = SEO_ROUTE_COPY.get(path, (None, None))
     if title and soup.title:
         soup.title.string = title
     if description:
@@ -1060,6 +1165,11 @@ def translated_xml(path: str) -> tuple[int, str, bytes]:
                 ElementTree.register_namespace(prefix or "", namespace)
             root = ElementTree.fromstring(source)
             if path == "/sitemap.xml":
+                # The overseas server publishes legal routes as noindex shells.
+                for entry in list(root):
+                    location = entry.find("{*}loc")
+                    if location is not None and location.text in {OVERSEAS + "/privacy", OVERSEAS + "/delete-account"}:
+                        root.remove(entry)
                 for location in root.iter():
                     if str(location.tag).split("}")[-1].lower() == "loc" and location.text:
                         location.text = re.sub(re.escape(OVERSEAS) + r"/articles/([1-9]\d*)(?:/[^<]*)?$", lambda m: f"{OVERSEAS}/articles/{m.group(1)}", location.text)
@@ -1178,7 +1288,8 @@ class Handler(BaseHTTPRequestHandler):
             if parsed.path == "/robots.txt":
                 body = (
                     "User-agent: *\nAllow: /\n"
-                    "Disallow: /terminal\nDisallow: /admin\nDisallow: /editor\n"
+                    "Disallow: /terminal\nDisallow: /admin\nDisallow: /editor\nDisallow: /payments\n"
+                    "Disallow: /chatroom\nDisallow: /apply\nDisallow: /oauth/\n"
                     "Disallow: /room/settings\nDisallow: /room-settings\n"
                     "Disallow: /user-center\nDisallow: /notifications\n"
                     "Disallow: /login\nDisallow: /register\nDisallow: /gallery/manage\n"

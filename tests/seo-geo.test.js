@@ -83,7 +83,7 @@ test('native app downloads are public, usable without JavaScript and go directly
     assert.match(await (await fetch(base + '/sitemap.xml')).text(), /<loc>https:\/\/yachiyo.hk\/download<\/loc>/);
 });
 test('private pages stay noindex and missing public detail pages return 404', async () => {
-    for (const route of ['/user-center', '/terminal', '/room/settings', '/attachments', '/login', '/gallery/manage']) {
+    for (const route of ['/user-center', '/terminal', '/room/settings', '/attachments', '/login', '/gallery/manage', '/drift', '/editor', '/chatroom', '/payments']) {
         const response = await fetch(base + route);
         assert.match(response.headers.get('x-robots-tag'), /noindex/, route);
         assert.match(await response.text(), /name="robots" content="noindex,follow"/);
@@ -236,4 +236,31 @@ test('topic collections recommend matching articles and keep unrelated category 
     const text = await (await fetch(base + '/topics/ai-character-room')).text();
     assert.match(text, /八千代的语音合成笔记/);
     assert.doesNotMatch(text, /周末数学作业/);
+});
+
+test('the published reading guide only links stable public documents on each site', async () => {
+    const { publicGuide } = require('../shared/public-guide.cjs');
+    const response = await fetch(base + '/llms.txt', { headers: { 'X-Forwarded-Host': 'untrusted.invalid' } });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^text\/plain; charset=utf-8/i);
+    assert.equal(await response.text(), publicGuide('zh'));
+    const sitemap = await (await fetch(base + '/sitemap.xml')).text();
+    for (const [lang, host] of [['en', 'tsukuyomi-space.com'], ['zh', 'yachiyo.hk']]) {
+        const guide = publicGuide(lang);
+        assert.match(guide, /Cosmic Princess Kaguya!/);
+        assert.doesNotMatch(guide, /untrusted|PRIVATE|\/drift|\/api\/|\/login|\/room\/|\/chatroom|\/admin|\/editor|\/payments|\/user-center/);
+        const pages = [...guide.matchAll(/^- \[.+?\]\((https:\/\/[^)]+)\)/gm)].map(match => new URL(match[1]));
+        assert.equal(pages.length, 17);
+        for (const url of pages) {
+            assert.equal(url.host, host);
+            if (url.pathname.endsWith('.xml')) continue;
+            assert.ok(sitemap.includes('<loc>https://yachiyo.hk' + url.pathname + '</loc>'), url.pathname);
+            if (lang === 'zh') {
+                const html = await (await fetch(base + url.pathname)).text();
+                assert.match(html, /<h1[ >]/, url.pathname);
+                assert.doesNotMatch(html, /name="robots" content="noindex/i);
+                assert.ok(html.includes('hreflang="en" href="https://tsukuyomi-space.com' + url.pathname + '"'), url.pathname);
+            }
+        }
+    }
 });

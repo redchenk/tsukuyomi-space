@@ -3,7 +3,7 @@ const { test, expect } = require('../e2e-fixtures.cjs');
 const preview = /\/api\/(?:live\/[^/]+\/)?hub-preview(?:\?|$)/;
 const listing = /\/api\/(?:live\/[^/]+\/)?articles\?/;
 
-test('a direct visit requests the selected seasonal hero once and keeps it off other routes', async ({ page }) => {
+test('a direct visit preloads only the first portrait and fetches seasonal artwork on demand', async ({ page }) => {
   const images = [];
   page.on('request', request => {
     if (request.resourceType() === 'image') images.push(request.url());
@@ -17,11 +17,19 @@ test('a direct visit requests the selected seasonal hero once and keeps it off o
   expect(await page.locator('link[rel="preload"][as="image"]').evaluate(link => link.href)).toBe(src);
   expect(images.filter(url => url === src)).toHaveLength(1);
 
+  expect(src).toContain('still-yachiyo');
+  await page.locator('.hero-caption button').click();
+  await expect(hero).toHaveCount(1);
+  await expect(hero).not.toHaveAttribute('src', new RegExp('still-yachiyo'));
+  const seasonal = await hero.evaluate(img => img.currentSrc);
+  await expect.poll(() => hero.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  expect(images.filter(url => url === seasonal)).toHaveLength(1);
   images.length = 0;
   await page.goto('/login');
   await expect(page.locator('#loginAccount')).toBeVisible();
   await expect(page.locator('link[rel="preload"][as="image"]')).toHaveCount(0);
   expect(images).not.toContain(src);
+  expect(images).not.toContain(seasonal);
 });
 
 test('Hub distinguishes pending previews, empty stories and an empty plaza', async ({ page }) => {
@@ -96,3 +104,21 @@ for (const slow of ['preview', 'listing']) {
     await expect(page.locator('.home-message')).toContainText('独立的留言');
   });
 }
+
+test('four portraits link to the matching Wiki and switching never loses a draft', async ({ page }) => {
+  await page.goto('/hub');
+  await expect(page.locator('#boot-splash')).toHaveCount(0);
+  const cast = page.locator('.hero-faces button');
+  await expect(cast).toHaveCount(4);
+  await page.locator('#home-chat').fill('月夜的风');
+  for (const [index, slug] of ['yachiyo', 'kaguya', 'iroha', 'akira'].entries()) {
+    await cast.nth(index).click();
+    await expect(page.locator('.hero-profile')).toHaveAttribute('href', '/wiki/characters/' + slug);
+    const art = page.locator('.home-hero-art[src*="still-' + slug + '"]');
+    await expect.poll(() => art.evaluate(el => el.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.locator('#home-chat')).toHaveValue('月夜的风');
+  }
+  await page.locator('.hero-profile').click();
+  await expect(page).toHaveURL(/\/wiki\/characters\/akira$/);
+  await expect(page.locator('main h1')).toContainText('帝アキラ');
+});

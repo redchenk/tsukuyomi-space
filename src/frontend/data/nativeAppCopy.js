@@ -1,5 +1,5 @@
 const zh = {
-  eyebrow: '月读空间 · 原生应用', title: '把月读空间，\n带到你的设备上。',
+  eyebrow: '月读空间 · 原生应用', title: '下载应用', screens: '月读空间桌面端和手机端的房间界面',
   intro: '打开就是八千代的房间。聊天、阅读与创作，延续你熟悉的月读空间。',
   features: ['启动即 Room', '原生文章与预览', '桌面 Agent'], app: '月读空间', native: 'Flutter 原生应用',
   release: '当前发行版', stable: '正式版', preview: '测试版', previewNote: '目前提供测试版，功能仍在持续完善。',
@@ -29,7 +29,7 @@ const zh = {
   }
 };
 const en = {
-  eyebrow: 'Tsukuyomi Space · Native app', title: 'Bring Tsukuyomi Space\nto your device.',
+  eyebrow: 'Tsukuyomi Space · Native app', title: 'Get the app', screens: 'The Room on desktop and mobile',
   intro: 'Open straight into Yachiyo’s room. Chat, read and create in the space you already know.',
   features: ['Open into Room', 'Native articles & preview', 'Desktop Agent'], app: 'Tsukuyomi Space', native: 'Native Flutter app',
   release: 'Current release', stable: 'Stable', preview: 'Beta', previewNote: 'The app is currently in beta and continues to improve.',
@@ -59,7 +59,7 @@ const en = {
   }
 };
 const ja = {
-  eyebrow: '月読空間 · ネイティブアプリ', title: '月読空間を、\nあなたの手もとへ。',
+  eyebrow: '月読空間 · ネイティブアプリ', title: 'アプリを入手', screens: 'デスクトップとスマートフォンのルーム画面',
   intro: '起動すると、すぐ八千代の部屋へ。いつもの空間で会話・閲覧・創作を楽しめます。',
   features: ['起動してすぐ Room', '記事とプレビュー', 'デスクトップ Agent'], app: '月読空間', native: 'Flutter ネイティブアプリ',
   release: '現在のリリース', stable: '安定版', preview: 'ベータ版', previewNote: '現在はベータ版です。引き続き改善しています。',

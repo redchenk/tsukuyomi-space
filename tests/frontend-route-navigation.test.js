@@ -285,24 +285,34 @@ test('does not retain sensitive callback routes or cache heavy and private pages
 
 
 test('cached category consumers stop long polling while inactive and resume without duplicating listeners', async () => {
-    const hooks = {}, listeners = new Set(), requests = [], scheduled = new Set();
+    const hooks = {}, listeners = new Map(), requests = [], scheduled = new Set();
     const api = loadModule('src/frontend/composables/useArticleCategories.js', ['useArticleCategories'], {
         ref: value => ({ value }), computed: fn => ({ get value() { return fn(); } }),
         watch: (value, callback) => { callback(value.value); return () => {}; },
         onMounted: fn => { hooks.mount = fn; }, onActivated: fn => { hooks.activate = fn; },
         onDeactivated: fn => { hooks.deactivate = fn; }, onUnmounted: fn => { hooks.unmount = fn; },
-        document: { hidden: false, addEventListener: key => listeners.add(key), removeEventListener: key => listeners.delete(key) },
-        window: { addEventListener: key => listeners.add(key), removeEventListener: key => listeners.delete(key) },
+        document: { hidden: false, addEventListener: (key, fn) => listeners.set(key, fn), removeEventListener: key => listeners.delete(key) },
+        window: { addEventListener: (key, fn) => listeners.set(key, fn), removeEventListener: key => listeners.delete(key) },
         noStoreUrl: path => path,
         apiFetch: (path, options) => { requests.push(options.signal); return new Promise((resolve, reject) => options.signal.addEventListener('abort', () => reject(new Error('aborted')))); },
         setTimeout: fn => { scheduled.add(fn); return fn; }, clearTimeout: fn => scheduled.delete(fn)
     });
     api.useArticleCategories(); hooks.mount(); hooks.activate();
-    assert.equal(requests.length, 1); assert.equal(listeners.size, 2);
+    assert.equal(requests.length, 1);
+    const expected = ['online', 'pagehide', 'pageshow', 'visibilitychange'];
+    assert.deepEqual([...listeners.keys()].sort(), expected);
     hooks.deactivate(); await new Promise(resolve => setImmediate(resolve));
     assert.equal(requests[0].aborted, true); assert.equal(listeners.size, 0); assert.equal(scheduled.size, 0);
     hooks.activate(); hooks.activate();
-    assert.equal(requests.length, 2); assert.equal(listeners.size, 2);
+    assert.equal(requests.length, 2); assert.deepEqual([...listeners.keys()].sort(), expected);
+    listeners.get('pagehide')();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(requests[1].aborted, true); assert.equal(scheduled.size, 0);
+    listeners.get('pageshow')({ persisted: false });
+    assert.equal(requests.length, 2);
+    listeners.get('pageshow')({ persisted: true });
+    listeners.get('pageshow')({ persisted: true });
+    assert.equal(requests.length, 3); assert.equal(requests[2].aborted, false);
     hooks.unmount(); await new Promise(resolve => setImmediate(resolve));
-    assert.equal(requests[1].aborted, true); assert.equal(listeners.size, 0); assert.equal(scheduled.size, 0);
+    assert.equal(requests[2].aborted, true); assert.equal(listeners.size, 0); assert.equal(scheduled.size, 0);
 });

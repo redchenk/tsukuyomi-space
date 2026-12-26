@@ -4,6 +4,7 @@ Use the overseas service venv (beautifulsoup4 is its existing dependency), or
 an isolated local test venv. The security-only suite runs without this package.
 """
 import importlib.util
+import json
 import pathlib
 import sys
 import tempfile
@@ -129,6 +130,93 @@ class OverseasSeoTests(unittest.TestCase):
         for path in ("/users/../terminal", "/users/%2e%2e", "/users/x%2fy", "/users/x%00y", "/users/" + "x" * 33, "/articles/247/%2e%2e", "/articles/247/x%2f..%2fterminal"):
             with self.assertRaises(ValueError, msg=path):
                 normalize(path)
+
+    def test_public_route_headings_use_curated_copy_even_with_stale_translations(self):
+        self.write_shell('current')
+        source = """<html lang="en"><head><title>Old title</title>
+          <link rel="canonical" href="https://tsukuyomi-space.com/wiki">
+          <script data-seo-json="page" type="application/ld+json">{"@type":"CollectionPage","name":"Old title"}</script>
+          </head><body><div id="app"><div data-seo-fallback>
+          <header class="hero"><h1>Old title</h1><p>Bad translation</p></header><p>Visitor text</p>
+          </div></div></body></html>"""
+        result = self.service.attach_frontend(source.encode())
+        soup = BeautifulSoup(result, 'html.parser')
+        self.assertIn('Cosmic Princess Kaguya', soup.h1.get_text())
+        self.assertIn('Visitor text', soup.get_text())
+        self.assertNotIn('Bad translation', soup.get_text())
+        self.assertNotIn('Old title', result.decode())
+        for detail in ['/articles/3', '/pixel?art=17', '/wiki/characters/yachiyo', '/stage?page=2']:
+            rendered = self.service.attach_frontend(source.replace('/wiki"', detail + '"').encode())
+            self.assertEqual(BeautifulSoup(rendered, 'html.parser').h1.get_text(), 'Old title')
+
+    def test_gallery_introduction_and_metadata_match_without_rewriting_artwork(self):
+        self.write_shell('current')
+        title, description = self.service.SEO_ROUTE_COPY['/gallery']
+        source = """<html lang="en"><head><title>Gallery</title>
+          <link rel="canonical" href="https://tsukuyomi-space.com/gallery">
+          <script data-seo-json="page" type="application/ld+json">{"@type":"CollectionPage","name":"Old title",
+            "mainEntity":[{"@type":"ImageObject","name":"Artist title"}]}</script>
+          </head><body><div id="app"><div data-seo-fallback>
+          <section class="hero"><h1>Gallery</h1><p>Bad translation</p><a href="/gallery?spa=1">Open</a></section>
+          <figure><img alt="Artist title"><figcaption>Artist credit</figcaption></figure>
+          </div></div></body></html>"""
+        doc = BeautifulSoup(self.service.attach_frontend(source.encode()), 'html.parser')
+        page = json.loads(doc.select_one('script[data-seo-json="page"]').string)
+        self.assertEqual(doc.title.string, title)
+        self.assertEqual(doc.h1.string, title.removesuffix(' | Tsukuyomi Space'))
+        self.assertEqual(doc.h1.string, page['name'])
+        self.assertEqual(doc.p.string, description)
+        self.assertEqual(page['description'], description)
+        self.assertEqual(doc.a['href'], '/gallery?spa=1')
+        self.assertEqual(page['mainEntity'][0]['name'], doc.img['alt'])
+        self.assertEqual(doc.figcaption.string, 'Artist credit')
+        artwork = source.replace('/gallery"', '/gallery?art=12"')
+        detail = BeautifulSoup(self.service.attach_frontend(artwork.encode()), 'html.parser')
+        self.assertEqual(detail.h1.string, 'Gallery')
+
+    def test_wiki_cache_uses_the_bundled_dictionary_without_changing_credited_sources(self):
+        self.write_shell('current')
+        self.assertEqual(len(self.service.SEO_WIKI_COPY), 19)
+        for path, entry in self.service.SEO_WIKI_COPY.items():
+            with self.subTest(path=path):
+                source = f"""<html><head><title>Old title</title>
+                  <meta name="keywords" content="Stale"><meta property="og:title" content="Old title">
+                  <link rel="canonical" href="https://tsukuyomi-space.com{path}">
+                  <script data-seo-json="page" type="application/ld+json">{{"@type":"WebPage"}}</script>
+                  <script data-seo-json="breadcrumb" type="application/ld+json">{{"@type":"BreadcrumbList","itemListElement":[{{"name":"Stale"}}]}}</script>
+                  </head><body><div id="app"><main data-seo-fallback>
+                  <header class="hero"><h1>Stale</h1><p>Stale</p><dl><dt>Credit</dt><dd>Original</dd></dl></header>
+                  <section><p>Original wording</p><blockquote>Source credit</blockquote></section>
+                  </main></div></body></html>"""
+                soup = BeautifulSoup(self.service.attach_frontend(source.encode()).decode(), 'html.parser')
+                self.assertEqual(soup.title.string, entry['title'])
+                self.assertEqual(soup.find('meta', property='og:title')['content'], entry['title'])
+                self.assertEqual(soup.h1.string, entry['name'])
+                self.assertIn('Cosmic Princess Kaguya!', entry['title'])
+                self.assertEqual(soup.p.string, entry['description'])
+                self.assertEqual(soup.dd.string, 'Original')
+                self.assertEqual(soup.section.p.string, 'Original wording')
+                self.assertEqual(soup.blockquote.string, 'Source credit')
+                self.assertEqual(json.loads(soup.select_one('[data-seo-json="page"]').string)['name'], entry['name'])
+                crumbs = json.loads(soup.select_one('[data-seo-json="breadcrumb"]').string)
+                self.assertEqual(crumbs['itemListElement'][-1]['name'], entry['name'])
+
+    def test_english_wiki_cards_and_jsonld_match_without_changing_external_links(self):
+        self.write_shell('current')
+        source = """<html><head><title>Old</title><link rel="canonical" href="https://tsukuyomi-space.com/wiki">
+          <script data-seo-json="page" type="application/ld+json">{"@type":"CollectionPage","mainEntity":{"@type":"ItemList",
+          "itemListElement":[{"name":"Stale","url":"https://tsukuyomi-space.com/wiki/characters/yachiyo"},
+          {"name":"Reference","url":"https://example.org/wiki/characters/yachiyo"}]}}</script>
+          </head><body><div id="app"><main data-seo-fallback>
+          <header class="hero"><h1>Stale</h1><p>Stale</p></header>
+          <section class="grid"><a href="/wiki/characters/yachiyo" class="card"><h2>Stale</h2><p>Stale</p></a>
+          <a href="https://example.org/wiki/characters/yachiyo" class="card"><h2>External</h2></a></section>
+          </main></div></body></html>"""
+        soup = BeautifulSoup(self.service.attach_frontend(source.encode()).decode(), 'html.parser')
+        self.assertEqual([node.string for node in soup.select('h2')], ['Yachiyo Runami', 'External'])
+        items = json.loads(soup.select_one('[data-seo-json="page"]').string)['mainEntity']['itemListElement']
+        self.assertEqual([node['name'] for node in items], ['Yachiyo Runami', 'Reference'])
+        self.assertEqual(items[0]['description'], soup.section.p.string)
 
     def test_translated_jsonld_cannot_close_script_and_noindex_is_preserved(self):
         translator = self.service.EnglishTranslator.__new__(self.service.EnglishTranslator)

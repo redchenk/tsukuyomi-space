@@ -3,7 +3,7 @@ import { semanticExpressionManifestItems } from './yachiyoExpressionPresetRegist
 
 export const roomLive2DManifest = {
   id: 'tsukimi-yachiyo',
-  name: 'Tsukimi Yachiyo',
+  name: 'Yachiyo Runami',
   modelJson: '/models/tsukimi-yachiyo/tsukimi-yachiyo.model3.json',
   expressions: semanticExpressionManifestItems(),
   motions: behaviorBodyPoseManifestItems(),

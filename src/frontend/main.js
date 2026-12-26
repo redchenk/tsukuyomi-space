@@ -9,21 +9,20 @@ import { router } from './router';
 import './utils/assetUrl';
 import { initializePerformanceProfile } from './utils/performance';
 import { uiText, prepareInterfaceLanguage } from './i18n/runtime';
-import { activeSeason, initializeSeasonTheme } from './composables/useSeasonTheme';
-import { seasonBackgrounds } from './data/seasonBackgrounds';
+import { initializeSeasonTheme } from './composables/useSeasonTheme';
+import firstPortrait from './assets/portraits/still-yachiyo.webp';
 import './styles/global.css';
 
 initializePerformanceProfile();
 initializeSeasonTheme();
 
-// Start the selected artwork alongside the route chunk, after resolving the
-// visitor's season. Other direct links must not fetch a speculative hero.
+// Load the first portrait alongside the Hub chunk, only on direct Hub visits.
 if (/^\/hub\/?$/i.test(window.location.pathname)) {
   const hero = document.createElement('link');
   hero.rel = 'preload';
   hero.as = 'image';
   hero.fetchPriority = 'high';
-  hero.href = seasonBackgrounds[activeSeason.value].hero;
+  hero.href = firstPortrait;
   document.head.append(hero);
 }
 

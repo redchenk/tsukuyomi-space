@@ -1,10 +1,50 @@
 const { test, expect } = require('@playwright/test');
 
+// Desktop Chrome can report 3G on loopback. Cases that require automatic
+// playback specify a fast connection. Other visits keep the browser estimate.
+async function connection(page, effectiveType, saveData = false) {
+  await page.addInitScript(({ type, save }) => {
+    if (type === '4g' && !save && !navigator.connection) return;
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      value: Object.assign(new EventTarget(), { effectiveType: type, saveData: save })
+    });
+  }, { type: effectiveType, save: saveData });
+}
+
 async function entry(page) {
   await page.goto('/');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   await expect(page.locator('.access-enter')).toBeEnabled();
 }
+
+async function openPrologue(page) {
+  await page.locator('.access-explore').click();
+  await page.locator('.access-replay').click();
+  await expect(page.locator('.access-video')).toBeAttached();
+}
+
+test('the first visit goes straight to the lake and keeps the prologue optional', async ({ page }) => {
+  await connection(page, '4g');
+  const standby = [];
+  page.on('request', req => { if (req.url().includes('shrine-standby')) standby.push(req.url()); });
+  await entry(page);
+  await expect(page.locator('.access-shrine')).toHaveAttribute('data-shot', /^(hold|unavailable)$/);
+  await expect(page.locator('.access-video')).toHaveCount(0);
+  expect(standby).toHaveLength(0);
+  await page.locator('.access-night').click();
+  await expect(page.locator('.access-page')).toHaveAttribute('data-light', 'night');
+  await expect.poll(() => page.locator('.access-poster').evaluate(img => img.currentSrc)).toContain('shrine-moon');
+  await page.locator('.access-frame').click();
+  await expect(page.locator('.access-content')).toHaveAttribute('inert', '');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.access-frame')).toBeFocused();
+  await page.locator('.access-explore').click();
+  await expect(page.locator('.access-nav a[href="/drift"]')).toBeVisible();
+  await expect(page.locator('.access-nav a[href="/room"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.access-explore')).toBeFocused();
+});
 
 test('entering Tsukuyomi never starts background music', async ({ page }) => {
   await page.addInitScript(() => {
@@ -57,6 +97,7 @@ test('skip intro on a narrow screen waits only for Hub and returns to a usable e
 });
 
 test('skip intro interrupts the playing departure film and reaches Hub', async ({ page }) => {
+  await connection(page, '4g');
   await entry(page);
   const nightfall = await page.locator('.access-nightfall').elementHandle();
   // Inspect the short-lived state at the real click, before Vue handles it.
@@ -97,11 +138,13 @@ async function pauseReveal(page) {
 
 for (const timing of ['early', 'after the hold']) {
   test(`shrine entry ${timing} plays nightfall before navigating to Hub`, async ({ page }) => {
+    await connection(page, '4g');
     await page.goto('/access');
     const standby = page.locator('.access-video');
     const nightfall = page.locator('.access-nightfall');
     test.skip(!await nightfall.evaluate(video => video.canPlayType('video/mp4; codecs="avc1.4D4028"')), 'H.264 decoder unavailable');
     await expect(page.locator('#boot-splash')).toHaveCount(0);
+    await openPrologue(page);
     await expect.poll(() => standby.evaluate(video => video.currentTime)).toBeGreaterThan(0);
     expect(await standby.evaluate(video => [video.duration, video.loop])).toEqual([10, false]);
     if (timing === 'after the hold') {
@@ -140,8 +183,10 @@ for (const timing of ['early', 'after the hold']) {
 }
 
 test('rotation reframes the frontal hold without restarting the opening', async ({ page }) => {
+  await connection(page, '4g');
   await page.setViewportSize({ width: 390, height: 844 });
   await entry(page);
+  await openPrologue(page);
   const opening = page.locator('.access-video');
   const poster = page.locator('.access-poster');
   const ending = page.locator('.access-nightfall');
@@ -163,12 +208,7 @@ test('rotation reframes the frontal hold without restarting the opening', async 
 });
 
 test('a visitor on 3G can choose to play the film without an automatic download', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'connection', {
-      configurable: true,
-      value: Object.assign(new EventTarget(), { effectiveType: '3g', saveData: false })
-    });
-  });
+  await connection(page, '3g');
   const films = [];
   page.on('request', request => { if (/\.mp4(?:\?|$)/.test(request.url())) films.push(request.url()); });
   await entry(page);
@@ -183,13 +223,37 @@ test('a visitor on 3G can choose to play the film without an automatic download'
   await expect.poll(() => films.length).toBeGreaterThan(0);
 });
 
+for (const [type, saveData] of [['3g', false], ['4g', true]]) {
+  test('direct entry without optional downloads on ' + (saveData ? 'data saver' : type), async ({ page }) => {
+    await connection(page, type, saveData);
+    await pauseReveal(page);
+    const optional = [];
+    page.on('request', request => {
+      if (/\/renderer-[^/]+\.js|\.mp4(?:\?|$)/.test(request.url())) optional.push(request.url());
+    });
+    await entry(page);
+    await expect(page.locator('.access-shrine, .access-video, .access-nightfall')).toHaveCount(0);
+    if (saveData) await expect(page.locator('.access-motion-control')).toHaveCount(0);
+    await page.locator('.access-enter').click();
+    const gate = page.locator('.access-gate');
+    await expect(gate).toHaveAttribute('data-captured', 'true');
+    expect(await gate.evaluate(node => node.getAnimations()[0].effect.getTiming().duration)).toBe(140);
+    await gate.evaluate(node => node.getAnimations()[0].finish());
+    await expect(gate).toHaveCount(0);
+    await expect(page.locator('.hub h1')).toBeFocused();
+    expect(optional).toEqual([]);
+  });
+}
+
 test('the end of the side take cuts to the frontal still and live dusk camera', async ({ page }) => {
+  await connection(page, '4g');
   let releaseScene;
   const delayed = new Promise(resolve => { releaseScene = resolve; });
   await page.route('**/renderer-*.js', async route => { await delayed; await route.continue(); });
   try {
     await page.goto('/access', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#boot-splash')).toHaveCount(0);
+    await openPrologue(page);
     const film = page.locator('.access-video');
     test.skip(!await film.evaluate(v => v.canPlayType('video/mp4; codecs="avc1.4D4028"')), 'H.264 unavailable');
     const pause = page.locator('.access-motion-control');
@@ -255,11 +319,14 @@ test('a device without WebGL plays the matched nightfall film on entry', async (
       return get.call(this, kind, ...options);
     };
   });
+  await connection(page, '4g');
   await entry(page);
   const video = page.locator('.access-nightfall');
   test.skip(!await video.evaluate(node => node.canPlayType('video/mp4; codecs="avc1.4D4028"')), 'H.264 decoder unavailable');
   await expect(page.locator('.access-shrine')).toHaveAttribute('data-shot', 'unavailable');
+  await openPrologue(page);
   const opening = page.locator('.access-video');
+  await expect.poll(() => opening.evaluate(film => film.duration)).toBe(10);
   await opening.evaluate(film => { film.currentTime = film.duration - .25; });
   await expect(opening).toHaveCount(0);
   expect(await page.locator('.access-poster').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -322,6 +389,7 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
 }
 
 test('the shrine dissolves into a single live Hub that updates through the transition', async ({ page }) => {
+  await connection(page, '4g');
   await pauseReveal(page);
   let releaseData;
   const data = new Promise(resolve => { releaseData = resolve; });
@@ -336,17 +404,22 @@ test('the shrine dissolves into a single live Hub that updates through the trans
   });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await entry(page);
-  await page.locator('.access-enter').click();
   const gate = page.locator('.access-gate');
-  await expect(gate).toHaveAttribute('data-captured', 'true');
-  await expect(page.locator('.hub')).toHaveCount(1);
-  await expect(page.locator('.app-shell')).toHaveAttribute('inert', '');
-  await expect(gate).toHaveCSS('clip-path', 'none');
-  expect(await gate.evaluate(node => node.getAnimations()[0].effect.getKeyframes().map(frame => Number(frame.opacity)))).toEqual([1, 0]);
-  expect(await gate.evaluate(node => node.getAnimations()[0].effect.getTiming().duration)).toBe(720);
-  const hub = await page.locator('.hub').elementHandle();
-  releaseData();
+  let hub;
+  try {
+    await entry(page);
+    await page.locator('.access-enter').click();
+    await expect(gate).toHaveAttribute('data-captured', 'true');
+    await expect(page.locator('.hub')).toHaveCount(1);
+    await expect(page.locator('.app-shell')).toHaveAttribute('inert', '');
+    await expect(gate).toHaveCSS('clip-path', 'none');
+    expect(await gate.evaluate(node => node.getAnimations()[0].effect.getKeyframes().map(frame => Number(frame.opacity)))).toEqual([1, 0]);
+    expect(await gate.evaluate(node => node.getAnimations()[0].effect.getTiming().duration)).toBe(720);
+    hub = await page.locator('.hub').elementHandle();
+  } finally {
+    // A failed expectation must not strand the intercepted request in teardown.
+    releaseData();
+  }
   await expect(page.locator('.hub')).toContainText('星夜淡入时到达的文章');
   await page.screenshot({ path: `output/access-transition/${test.info().project.name}-dissolve.png` });
   await gate.evaluate(node => node.getAnimations()[0].finish());

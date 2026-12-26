@@ -5,6 +5,8 @@ import TsButton from '../components/TsButton.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import TsIcon from '../components/TsIcon.vue';
 import appIcon from '../../../assets/icons/icon-512.png?app-badge';
+import desktop from '../assets/download/room-desktop.webp';
+import mobile from '../assets/download/room-mobile.webp';
 import releaseSnapshot from '../../../shared/native-app-release.json';
 import { nativeAppCopy } from '../data/nativeAppCopy';
 import { APP_REPOSITORY, APP_RELEASE_REFRESH_MS, chooseAppRelease, detectDownloadPlatform, loadAppReleases, selectAppReleases } from '../services/nativeAppRelease.mjs';
@@ -67,23 +69,26 @@ onUnmounted(() => {
     <div class="download-container">
       <section class="download-hero" aria-labelledby="download-title">
         <div class="download-hero-copy ui-heading">
-          <p class="download-eyebrow">{{ copy.eyebrow }}</p>
+          <p class="download-eyebrow"><img :src="appIcon" alt="" width="38" height="38" />{{ copy.eyebrow }}</p>
           <h1 class="ui-page-title" id="download-title">{{ copy.title }}</h1>
+          <div class="download-version"><strong>{{ release.tag }}</strong><span class="download-badge">{{ release.preview ? copy.preview : copy.stable }}</span></div>
           <p class="download-lead">{{ copy.intro }}</p>
           <ul class="download-feature-list"><li v-for="feature in copy.features" :key="feature"><TsIcon name="check" :size="16" />{{ feature }}</li></ul>
-          <a href="/room" class="download-web-link" @click="enterRoom">{{ copy.web }}<TsIcon name="chevronRight" :size="16" /></a>
+          <div class="download-actions">
+            <TsButtonLink variant="primary" v-if="heroAsset" class="download-button" :href="heroAsset.href" rel="noopener noreferrer" referrerpolicy="no-referrer"><TsIcon name="download" :size="18" />{{ heroAction }}</TsButtonLink>
+            <TsButtonLink variant="primary" v-else class="download-button" href="#downloads"><TsIcon name="download" :size="18" />{{ copy.choose }}</TsButtonLink>
+            <TsButtonLink v-if="heroAsset" variant="secondary" href="#downloads">{{ copy.other }}</TsButtonLink>
+            <a href="/room" class="download-web-link" @click="enterRoom">{{ copy.web }}<TsIcon name="chevronRight" :size="16" /></a>
+          </div>
+          <p v-if="heroTarget" class="download-recommendation">{{ copy.recommended }} · {{ heroTarget }} · {{ size(heroAsset.size) }}</p>
         </div>
-        <div class="download-app-card">
-          <div class="download-app-identity"><img :src="appIcon" alt="" width="76" height="76" /><div><h2>{{ copy.app }}</h2><p>{{ copy.native }}</p></div></div>
-          <div class="download-version"><strong>{{ release.tag }}</strong><span class="download-badge">{{ release.preview ? copy.preview : copy.stable }}</span></div>
-          <p class="download-recommendation">{{ heroTarget ? `${copy.recommended} · ${heroTarget} · ${size(heroAsset.size)}` : copy.choose }}</p>
-          <TsButtonLink variant="primary" v-if="heroAsset" class="download-button" :href="heroAsset.href" rel="noopener noreferrer" referrerpolicy="no-referrer"><TsIcon name="download" :size="18" />{{ heroAction }}</TsButtonLink>
-          <TsButtonLink variant="primary" v-else class="download-button" href="#downloads"><TsIcon name="download" :size="18" />{{ copy.choose }}</TsButtonLink>
-          <a class="download-other" href="#downloads">{{ copy.other }}</a>
-        </div>
+        <figure class="download-screens" role="img" :aria-label="copy.screens">
+          <span class="download-desktop"><img :src="desktop" alt="" decoding="async" data-image-bloom="off"></span>
+          <span class="download-phone"><img :src="mobile" alt="" decoding="async" data-image-bloom="off"></span>
+        </figure>
       </section>
 
-      <p class="download-beta-note"><RouterLink to="/apply">{{ lang === 'zh' ? '参与 Google Play 封闭测试 · 报名与加入教程' : 'Join the Google Play closed test · Apply and read the guide' }}</RouterLink></p>
+      <p class="download-beta-note"><RouterLink to="/apply">参加 Google Play 封闭测试</RouterLink></p>
       <section class="download-release-bar" :aria-label="copy.release">
         <div><span class="download-source">{{ sourceLabel }}</span><span>{{ copy.published }} {{ publishedDate }}</span></div>
         <ToggleGroupRoot v-if="catalog.stable && catalog.preview" class="download-channels" :aria-label="copy.release" type="single" :model-value="release.preview ? 'preview' : 'stable'"

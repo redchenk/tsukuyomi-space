@@ -291,3 +291,25 @@ test('growth keeps recent activity without a separate article XP panel after mob
     await expect(page.locator('.growth-articles')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('reader remembers larger type and only copies the stable public article URL', async ({ page }) => {
+    await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+            writeText: async text => { window.lastCopiedUrl = text; }
+        } });
+    });
+    await readerFixture(page);
+    await page.goto('/article?id=3&from=%2Fstage%3Fpage%3D2');
+    const type = page.getByRole('button', { name: '大字阅读' });
+    const paragraph = page.locator('.article-content p').first();
+    const size = () => paragraph.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    const before = await size();
+    await type.click();
+    await expect.poll(size).toBeGreaterThan(before);
+    await page.getByRole('button', { name: '复制文章链接' }).click();
+    await expect.poll(() => page.evaluate(() => window.lastCopiedUrl)).toBe(new URL('/articles/3', page.url()).href);
+    await page.reload();
+    await expect(type).toHaveAttribute('aria-pressed', 'true');
+    await type.click();
+    await expect.poll(size).toBe(before);
+});

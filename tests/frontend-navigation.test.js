@@ -583,7 +583,8 @@ describe('frontend navigation routes', () => {
         const theme = source('src/frontend/composables/useSeasonTheme.js');
         const scene = source('src/frontend/components/HubHeroScene.vue');
         assert.match(hub, /<HubHeroScene\b[^>]*:art="siteArt\.hero"/);
-        assert.match(scene, /<img\b[^>]*:src="art"/);
+        assert.match(scene, /<img\b[^>]*:src="source"/);
+        assert.match(scene, /seasonal\.value \? props\.art : current\.value\.art/);
         assert.match(background, /var\(--site-background-image\)/);
         assert.match(theme, /--site-background-light/);
         assert.match(theme, /--site-background-dark/);

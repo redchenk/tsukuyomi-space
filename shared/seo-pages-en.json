@@ -1,7 +1,7 @@
 {
   "/": {
-    "title": "Tsukuyomi Space | Live2D, Wiki and Creative Community",
-    "description": "Explore the Cosmic Princess Kaguya fan wiki, Tsukimi Yachiyo Live2D AI room, translated articles, fan art, pixel art and community posts."
+    "title": "Tsukuyomi Space | Cosmic Princess Kaguya! Fan Community",
+    "description": "Explore Tsukuyomi Space, an unofficial Cosmic Princess Kaguya! fan community. Read the wiki and fan stories, discover artwork and visit Yachiyo Runami’s Live2D room."
   },
   "/hub": {
     "title": "Central Hub | Tsukuyomi Space",
@@ -16,8 +16,8 @@
     "description": "Explore an unofficial Cosmic Princess Kaguya fan archive covering characters, music and world lore, with sources, verified facts and links to related entries."
   },
   "/room": {
-    "title": "Tsukimi Yachiyo Live2D AI Room | Tsukuyomi Space",
-    "description": "Meet Tsukimi Yachiyo in the Live2D AI room with streaming chat, optional voice and long-term memory. Configure your model while keeping personal conversations private."
+    "title": "Yachiyo Runami Live2D AI Room | Tsukuyomi Space",
+    "description": "Meet Yachiyo Runami in the Live2D AI room with streaming chat, optional voice and long-term memory. Configure your model while keeping personal conversations private."
   },
   "/plaza": {
     "title": "Community Plaza | Tsukuyomi Space",
@@ -31,9 +31,18 @@
     "title": "Moonlit Pixel Workshop | Online Pixel Art and Community",
     "description": "Create pixel art with multiple canvas sizes, brushes, fill tools and palettes. Import images, save drafts, export PNG files and share your artwork with the community."
   },
-  "/game": {"title": "Game Center | Play with Yachiyo", "description": "Play Moonlit Gomoku with Yachiyo, or follow the rhythm and challenge your score in Kaguya Run."},
-  "/game/gomoku": {"title": "Moonlit Gomoku with Yachiyo | Tsukuyomi Space", "description": "Play freestyle Gomoku with Yachiyo. Choose your color and difficulty, undo a turn, get hints and resume in your browser."},
-  "/game/kaguya-run": {"title": "Kaguya Run Rhythm Game | Tsukuyomi Space", "description": "Play Kaguya Run with desktop keyboard and mobile touch controls. Challenge your best score."},
+  "/game": {
+    "title": "Game Center | Play with Yachiyo",
+    "description": "Play Moonlit Gomoku with Yachiyo, or follow the rhythm and challenge your score in Kaguya Run."
+  },
+  "/game/gomoku": {
+    "title": "Moonlit Gomoku with Yachiyo | Tsukuyomi Space",
+    "description": "Play freestyle Gomoku with Yachiyo. Choose your color and difficulty, undo a turn, get hints and resume in your browser."
+  },
+  "/game/kaguya-run": {
+    "title": "Kaguya Run Rhythm Game | Tsukuyomi Space",
+    "description": "Play Kaguya Run with desktop keyboard and mobile touch controls. Challenge your best score."
+  },
   "/reality": {
     "title": "Project, Privacy and Credits | Tsukuyomi Space",
     "description": "Learn about Tsukuyomi Space, its source code and open-source credits. Read resource and privacy notes, copyright boundaries and the limits of AI-generated replies."
@@ -42,7 +51,10 @@
     "title": "Partner Sites | Tsukuyomi Space",
     "description": "Discover approved independent blogs, websites and creative partners. Read their introductions, check link previews and visit the original sites from Tsukuyomi Space."
   },
-  "/download": {"title":"Native App Downloads | Windows, macOS, Android, Linux and iOS","description":"Get the native Flutter app for Tsukuyomi Space. Open directly into Yachiyo’s room, chat, read and create with desktop Agent support. Choose the package for your device and read the installation guide. Installers download directly from GitHub."},
+  "/download": {
+    "title": "Tsukuyomi Space App | Desktop and Mobile Downloads",
+    "description": "Download Tsukuyomi Space for Windows, macOS, Android, HarmonyOS, Linux or iOS. Find installation instructions and earlier releases on GitHub."
+  },
   "/privacy": {
     "title": "Privacy policy | Tsukuyomi Space",
     "description": "How Tsukuyomi Space handles account data, content, AI, payments and deletion requests."
@@ -50,5 +62,100 @@
   "/delete-account": {
     "title": "Account deletion | Tsukuyomi Space",
     "description": "Request account and associated data deletion online or by email, even after uninstalling the app."
+  },
+  "/wiki/characters/kaguya": {
+    "name": "Kaguya",
+    "title": "Kaguya – Character entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Kaguya in Cosmic Princess Kaguya! A mysterious girl from the moon, curious about all the fun things on Earth."
+  },
+  "/wiki/characters/iroha": {
+    "name": "Iroha Sakayori",
+    "title": "Iroha Sakayori – Character entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Iroha Sakayori in Cosmic Princess Kaguya! A 17-year-old student supporting herself through study and work."
+  },
+  "/wiki/characters/yachiyo": {
+    "name": "Yachiyo Runami",
+    "title": "Yachiyo Runami – Character entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Yachiyo Runami in Cosmic Princess Kaguya! Tsukuyomi's administrator and top streamer, known as an 8,000-year-old AI who sings, dances and makes copies."
+  },
+  "/wiki/characters/akira": {
+    "name": "Akira Mikado",
+    "title": "Akira Mikado – Character entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Akira Mikado in Cosmic Princess Kaguya! Black onyX's professional-gaming leader, confident and skilled at turning matches into audience-participation spectacles."
+  },
+  "/wiki/characters/rai": {
+    "name": "Rai Komazawa",
+    "title": "Rai Komazawa – Character entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Rai Komazawa in Cosmic Princess Kaguya! Black onyX member, Noi's older brother. Quiet and calm, with outstanding singing ability."
+  },
+  "/wiki/characters/noi": {
+    "name": "Noi Komazawa",
+    "title": "Noi Komazawa – Character entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Noi Komazawa in Cosmic Princess Kaguya! Black onyX member, Rai's younger brother. Uses a male avatar, likes cute clothing and connects warmly with fans."
+  },
+  "/wiki/characters/roka": {
+    "name": "Roka Ayatsumugi",
+    "title": "Roka Ayatsumugi – Character entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Roka Ayatsumugi in Cosmic Princess Kaguya! Iroha's friend and a beauty creator, attentive to her friend's struggles and everyday life."
+  },
+  "/wiki/characters/mami": {
+    "name": "Mami Isayama",
+    "title": "Mami Isayama – Character entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Mami Isayama in Cosmic Princess Kaguya! Iroha’s easygoing friend, a food creator and a fan of Akira Mikado. She is a dependable companion."
+  },
+  "/wiki/characters/fushi": {
+    "name": "FUSHI",
+    "title": "FUSHI – Character entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "FUSHI in Cosmic Princess Kaguya! A fluffy sea-slug-like guide and Yachiyo's partner, mysteriously wary of Kaguya and InuDOGE."
+  },
+  "/wiki/characters/doge": {
+    "name": "Doge",
+    "title": "Doge – Character entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Doge in Cosmic Princess Kaguya! A Tsukuyomi guide accompanying Kaguya. Its connection to FUSHI remains mysterious; unsupported theories are not presented here."
+  },
+  "/wiki/characters/otako": {
+    "name": "Chuken Otako",
+    "title": "Chuken Otako – Character entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Chuken Otako in Cosmic Princess Kaguya! A Tsukuyomi streamer hosting NEWS TSUKUYOMI!! and introducing new topics to viewers."
+  },
+  "/wiki/characters/terukoto": {
+    "name": "Terukoto Okkoto",
+    "title": "Terukoto Okkoto – Character entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Terukoto Okkoto in Cosmic Princess Kaguya! Former professional gamer and streamer, skilled at live commentary and hosting major events."
+  },
+  "/wiki/terms/tsukuyomi": {
+    "name": "Tsukuyomi / TSUKUYOMI",
+    "title": "Tsukuyomi / TSUKUYOMI – Setting entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Tsukuyomi / TSUKUYOMI in Cosmic Princess Kaguya! A virtual space on the internet in the near future. Users create avatars to make art, stream, play and socialize."
+  },
+  "/wiki/terms/yachiyo-cup": {
+    "name": "Yachiyo Cup",
+    "title": "Yachiyo Cup – Setting entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Yachiyo Cup in Cosmic Princess Kaguya! A competition offering a chance to share the stage with Yachiyo Runami. It brings Kaguya and Iroha into the public eye."
+  },
+  "/wiki/terms/kassen": {
+    "name": "KASSEN",
+    "title": "KASSEN – Setting entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "KASSEN in Cosmic Princess Kaguya! A competitive game in Tsukuyomi."
+  },
+  "/wiki/terms/black-onyx": {
+    "name": "Black onyX",
+    "title": "Black onyX – Setting entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Black onyX in Cosmic Princess Kaguya! A popular professional gaming and streaming team comprising Akira Mikado, Rai Komazawa and Noi Komazawa, and an important rival to…"
+  },
+  "/wiki/terms/remember": {
+    "name": "Remember",
+    "title": "Remember – Music entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Remember in Cosmic Princess Kaguya! A song performed by Yachiyo Runami, composed and arranged by yuigot, closely connected to waiting, memory and calls across time."
+  },
+  "/wiki/terms/reply": {
+    "name": "Reply",
+    "title": "Reply – Music entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "Reply in Cosmic Princess Kaguya! A song with lyrics by 真崎エリカ and composition and arrangement by kz (livetune)."
+  },
+  "/wiki/terms/taketori": {
+    "name": "The Tale of the Bamboo Cutter",
+    "title": "The Tale of the Bamboo Cutter – Setting entry | Cosmic Princess Kaguya! Wiki | Tsukuyomi Space",
+    "description": "The Tale of the Bamboo Cutter in Cosmic Princess Kaguya! The film’s classical inspiration."
   }
 }

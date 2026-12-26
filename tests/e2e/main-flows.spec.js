@@ -553,13 +553,16 @@ test('pixel artwork preview is body-level and closes from the visible button', a
             buttonWidthTotal: buttonRects.reduce((total, rect) => total + rect.width, 0),
             actionWidth: actionRect.width,
             aspectRatios: buttons.map((button) => getComputedStyle(button).aspectRatio),
-            justifyContent: getComputedStyle(actions).justifyContent,
+            // Compare the actual content edge. Engines serialize flex-end
+            // differently, and the button still has to align with the padding.
+            endGap: actionRect.right - parseFloat(getComputedStyle(actions).paddingRight)
+                - parseFloat(getComputedStyle(actions).borderRightWidth) - buttonRects.at(-1).right,
             horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
         };
     });
 
     const desktopActions = await galleryActionLayout();
-    expect(desktopActions.justifyContent).toBe('flex-end');
+    expect(Math.abs(desktopActions.endGap)).toBeLessThanOrEqual(1);
     expect(desktopActions.aspectRatios.every((ratio) => ratio === 'auto')).toBe(true);
     expect(desktopActions.actionHeight).toBeLessThanOrEqual(Math.max(...desktopActions.buttonHeights) + desktopActions.padding + 1);
     expect(desktopActions.buttonWidthTotal).toBeLessThan(desktopActions.actionWidth * 0.95);
@@ -571,6 +574,7 @@ test('pixel artwork preview is body-level and closes from the visible button', a
     expect(mobileActions.buttonHeights.every((height) => height >= 44)).toBe(true);
     expect(mobileActions.buttonWidthTotal).toBeLessThan(mobileActions.actionWidth * 0.95);
     expect(mobileActions.horizontalOverflow).toBe(false);
+    expect(Math.abs(mobileActions.endGap)).toBeLessThanOrEqual(1);
 
     await page.setViewportSize({ width: 1280, height: 720 });
     await card.locator('.pixel-art-preview').click();

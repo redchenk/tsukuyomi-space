@@ -1,4 +1,5 @@
 <script setup>
+import TsIcon from './TsIcon.vue';
 import TsButton from './TsButton.vue';
 import { computed } from 'vue';
 import { FocusScope } from 'reka-ui';
@@ -24,7 +25,7 @@ const copy = computed(() => labels[props.lang] || labels.zh);
         @keydown.esc.stop.prevent="$emit('skip')">
         <component v-if="intro" :is="intro" :lang="lang" :title="copy[0]" :subtitle="copy[1]" />
         <p v-if="!intro || waiting" :class="intro ? 'moon-entry-loading' : 'room-entry-detail'" role="status">{{ copy[1] }}</p>
-        <TsButton variant="secondary" class="moon-entry-skip" @click="$emit('skip')">{{ copy[8] }}</TsButton>
+        <TsButton variant="secondary" class="moon-entry-skip" @click="$emit('skip')">{{ copy[8] }} <TsIcon name="skipForward" :size="16" /></TsButton>
       </div>
     </FocusScope>
     <div v-else class="boot-splash-content">

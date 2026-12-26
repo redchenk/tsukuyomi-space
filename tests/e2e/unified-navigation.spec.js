@@ -87,3 +87,27 @@ test('search cycles through real links and lets an IME finish without navigating
   await expect(page).toHaveURL(url);
   await expect(dialog).not.toBeVisible();
 });
+
+test('the standalone Lantern Bay viewer opens from desktop, mobile and search without preloading the scene', async ({ page }) => {
+  const requests = [];
+  await page.route('**/roam/**', route => {
+    requests.push(route.request().resourceType());
+    return route.fulfill({ contentType: 'text/html', body: '<title>Lantern Bay fixture</title>' });
+  });
+  for (const width of [1280, 390]) {
+    await hub(page, width);
+    await page.locator(width === 390 ? '.mobile-dock > button' : '.desktop-nav button').click();
+    const link = page.locator('#site-navigation a[href="/roam/"]:visible');
+    await expect(link).toContainText('灯海漫游');
+    await link.click();
+    await expect(page).toHaveTitle('Lantern Bay fixture');
+  }
+  await hub(page);
+  await page.keyboard.press('Control+k');
+  const field = page.locator('#site-search').getByRole('combobox');
+  await field.fill('自由漫游');
+  await expect(page.locator('#site-search a[href="/roam/"]')).toBeVisible();
+  await field.press('Enter');
+  await expect(page).toHaveTitle('Lantern Bay fixture');
+  expect(requests).toEqual(['document', 'document', 'document']);
+});

@@ -1,4 +1,5 @@
 <script setup>
+import { copyShareText as copyToClipboard } from '../utils/copyShareText';
 import TsButton from './TsButton.vue';
 import TsButtonLink from './TsButtonLink.vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -91,26 +92,6 @@ function openComposer(platform, url) {
   window.open(url, '_blank', 'noopener,noreferrer,width=760,height=680');
 }
 
-function legacyCopy(value) {
-  const textarea = document.createElement('textarea');
-  textarea.value = value;
-  textarea.setAttribute('readonly', '');
-  textarea.style.position = 'fixed';
-  textarea.style.opacity = '0';
-  // A native modal makes document.body outside the dialog inert. Keep the
-  // fallback selection inside this component so it can receive focus.
-  (shareRoot.value || document.body).appendChild(textarea);
-  const previousFocus = document.activeElement;
-  try {
-    textarea.focus({ preventScroll: true });
-    textarea.select();
-    if (!document.execCommand('copy')) throw new Error('Copy failed');
-  } finally {
-    textarea.remove();
-    previousFocus?.focus({ preventScroll: true });
-  }
-}
-
 async function shareToQQ() {
   if (qqLoading.value) return;
   if (!payload.value.url) return showStatus(labels.value.qqFailed);
@@ -165,12 +146,7 @@ async function copyValue(value, copiedLabel, platform = 'copy') {
   cancelQQLaunch?.();
   qqAttempt++;
   try {
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
-      await navigator.clipboard.writeText(value);
-    } catch (_) {
-      legacyCopy(value);
-    }
+    await copyToClipboard(value, shareRoot.value);
     showStatus(copiedLabel, 5000);
     recordShareGrowth(platform).catch(() => {});
   } catch (_) {

@@ -665,3 +665,41 @@ test('a wrapped room toolbar leaves the character signature and music title legi
     expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   }
 });
+
+test('editor details stay attached to the live preview when collapsed', async ({ page, baseURL }) => {
+  await login(page, baseURL);
+  await open(page, '/editor');
+  await page.locator('#editorTitle').fill('水面上的月亮');
+  await page.locator('#editorExcerpt').fill('给远方的人');
+  await page.getByRole('button', { name: '收起封面与摘要' }).click();
+  await expect(page.locator('#editorExcerpt')).toBeHidden();
+  await page.locator('.editor-view-switch').getByRole('button', { name: '预览' }).click();
+  await expect(page.locator('.editor-preview-intro h2')).toHaveText('水面上的月亮');
+  await expect(page.locator('.editor-preview-intro p')).toHaveText('给远方的人');
+  await page.locator('.editor-jump').click();
+  await expect(page.locator('#editorContent')).toBeFocused();
+  await page.getByRole('button', { name: '展开封面与摘要' }).click();
+  await expect(page.locator('#editorExcerpt')).toHaveValue('给远方的人');
+});
+
+test('a cookie-only first visit recovers the editor after a delayed identity check', async ({ page, baseURL }) => {
+  test.skip(!['127.0.0.1', 'localhost'].includes(new URL(baseURL).hostname), 'Local fixture account only');
+  const response = await page.request.post('/api/auth/login', {
+    headers: { Origin: baseURL, 'X-Requested-With': 'XMLHttpRequest' },
+    data: { username: 'e2e-user', password: 'e2e-password' }
+  });
+  expect(response.ok()).toBeTruthy();
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/auth/me*', async route => {
+    await wait;
+    await route.continue();
+  });
+  try {
+    await page.goto('/editor', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.editor-page')).toBeVisible();
+    await expect(page.locator('.editor-login-notice')).toHaveCount(0);
+  } finally { release(); }
+  await expect(page.locator('#editorTitle')).toBeEditable();
+  await expect(page.locator('#editorContent')).toBeEditable();
+});

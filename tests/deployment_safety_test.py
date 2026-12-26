@@ -101,6 +101,107 @@ class DeploymentSafetyTest(unittest.TestCase):
         values.update(overrides)
         return argparse.Namespace(**values)
 
+    def renderer_fixture(self):
+        home = self.base.resolve() / 'renderer'
+        self.write(home / 'service.py', '# baseline')
+        self.write(home / 'seo-pages-en.json', '{}')
+        self.write(home / 'cache/translations.sqlite3', 'operator data')
+        os.chmod(home / 'service.py', 0o640)
+        files = {}
+        for name, (relative, _, expected) in release.TRANSLATION_FILES.items():
+            self.assertEqual(release.sha(PROJECT / relative), expected)
+            files[name] = (relative, release.sha(home / name), expected)
+        for name, value in [('TRANSLATION_HOME', home), ('TRANSLATION_FILES', files)]:
+            context = patch.object(release, name, value)
+            context.start()
+            self.addCleanup(context.stop)
+        for name, value in [('translation_unit', 'tsukuyomi-translation.service'), ('translation_health', None)]:
+            context = patch.object(release, name, return_value=value)
+            context.start()
+            self.addCleanup(context.stop)
+        return home, self.frontend_args(site='overseas', frontend_only=False, translation_source=PROJECT)
+
+    def test_renderer_upgrade_and_rollback_preserve_cache_and_permissions(self):
+        home, args = self.renderer_fixture()
+        state = release.prepare(args)
+        with patch.object(release.subprocess, 'check_call') as commands, patch.object(release, 'fetch', side_effect=self.mock_fetch):
+            release.activate(state)
+            self.assertEqual((home / 'service.py').read_bytes(), (PROJECT / 'deploy/overseas-translation-service.py').read_bytes())
+            self.assertEqual((home / 'service.py').stat().st_mode & 0o777, 0o640)
+            self.assertEqual((home / 'seo-pages-en.json').read_bytes(), (PROJECT / 'shared/seo-pages-en.json').read_bytes())
+            release.rollback(state)
+            self.assertEqual(commands.call_count, 2)
+            commands.assert_called_with(['systemctl', 'restart', 'tsukuyomi-translation.service'], timeout=60)
+        self.assertEqual((home / 'service.py').read_text(), '# baseline')
+        self.assertEqual((home / 'seo-pages-en.json').read_text(), '{}')
+        self.assertEqual((home / 'cache/translations.sqlite3').read_text(), 'operator data')
+
+    def test_renderer_is_not_restarted_when_already_current(self):
+        home, args = self.renderer_fixture()
+        for name, (relative, _, _) in release.TRANSLATION_FILES.items():
+            shutil.copy2(PROJECT / relative, home / name)
+        with patch.object(release.subprocess, 'check_call') as commands, patch.object(release, 'fetch', side_effect=self.mock_fetch):
+            state = release.prepare(args)
+            release.activate(state)
+            release.rollback(state)
+            commands.assert_not_called()
+
+    def test_renderer_partial_activation_and_failure_can_be_rolled_back(self):
+        home, args = self.renderer_fixture()
+        state = release.prepare(args)
+        with patch.object(release.subprocess, 'check_call') as commands, patch.object(release, 'fetch', side_effect=self.mock_fetch):
+            commands.side_effect = [subprocess.CalledProcessError(1, 'restart'), None]
+            with self.assertRaises(subprocess.CalledProcessError):
+                release.activate(state)
+            self.assertEqual(state['status'], 'activating')
+            # Also tolerate just one of the two atomic replacements.
+            self.write(home / 'seo-pages-en.json', '{}')
+            release.rollback(state)
+        self.assertEqual((home / 'service.py').read_text(), '# baseline')
+        self.assertEqual(state['status'], 'rolled_back')
+
+    def test_renderer_rejects_unrelated_targets_and_unknown_versions(self):
+        home, args = self.renderer_fixture()
+        for site in ('domestic', 'overseas'):
+            with self.assertRaisesRegex(RuntimeError, 'full overseas'):
+                release.prepare(self.frontend_args(site=site, translation_source=PROJECT))
+        self.write(home / 'service.py', '# manual edit')
+        with self.assertRaisesRegex(RuntimeError, 'Unrecognized renderer'):
+            release.prepare(args)
+        self.assertEqual((home / 'service.py').read_text(), '# manual edit')
+
+    def test_renderer_rejects_symlinks_or_concurrent_changes(self):
+        home, args = self.renderer_fixture()
+        state = release.prepare(args)
+        script = home / 'service.py'
+        self.write(script, '# changed')
+        with self.assertRaisesRegex(RuntimeError, 'outside release'):
+            release.activate(state)
+        script.unlink()
+        script.symlink_to(Path(state['state_dir']) / 'translation.before/service.py')
+        with self.assertRaisesRegex(RuntimeError, 'regular renderer'):
+            release.activate(state)
+        self.assertEqual(state['status'], 'prepared')
+
+    def test_renderer_checks_staged_files_before_replacing_either(self):
+        home, args = self.renderer_fixture()
+        state = release.prepare(args)
+        self.write(Path(args.state) / 'translation.after/seo-pages-en.json', '{}')
+        with self.assertRaisesRegex(RuntimeError, 'candidate changed'):
+            release.activate(state)
+        self.assertEqual((home / 'service.py').read_text(), '# baseline')
+        with patch.object(release.subprocess, 'check_call'), patch.object(release, 'fetch', side_effect=self.mock_fetch):
+            release.rollback(state)
+
+    def test_renderer_requires_one_matching_service(self):
+        units = b'tsukuyomi-api.service loaded active running\ntsukuyomi-translation.service loaded active running\n'
+        renderer = b'{ path=/opt/tsukuyomi-translation/venv/bin/python ; argv[]=/opt/tsukuyomi-translation/venv/bin/python /opt/tsukuyomi-translation/service.py ; }\n'
+        with patch.object(release, 'run', side_effect=[units, b'other', renderer]):
+            self.assertEqual(release.translation_unit(), 'tsukuyomi-translation.service')
+        with patch.object(release, 'run', side_effect=[units, renderer, renderer]):
+            with self.assertRaisesRegex(RuntimeError, 'unique English'):
+                release.translation_unit()
+
     def test_frontend_release_and_rollback_preserve_dirty_checkout_and_runtime(self):
         self.write(self.root / 'backend/server.js', 'staged production fix')
         self.git('add', 'backend/server.js')
@@ -164,6 +265,19 @@ class DeploymentSafetyTest(unittest.TestCase):
         (self.front / 'compat').symlink_to(self.base, target_is_directory=True)
         with self.assertRaisesRegex(RuntimeError, 'symlink'):
             release.frontend_files(self.artifact, self.front)
+
+    def test_reading_guide_is_atomic_and_rejects_html(self):
+        guide = self.artifact / 'llms.txt'
+        self.write(guide, '# Tsukuyomi Space\n\n<script>not a guide</script>')
+        with self.assertRaisesRegex(RuntimeError, 'plain text public guide'):
+            release.frontend_files(self.artifact, self.front)
+        self.write(guide, '# Tsukuyomi Space\n\n## Wiki\n')
+        with patch.object(release.subprocess, 'check_call'), patch.object(release, 'fetch', side_effect=self.mock_fetch):
+            state = release.prepare(self.frontend_args())
+            release.activate(state)
+            self.assertEqual((self.front / 'llms.txt').read_bytes(), guide.read_bytes())
+            release.rollback(state)
+        self.assertFalse((self.front / 'llms.txt').exists())
 
     def test_frontend_entry_allowlist_rejects_other_html(self):
         self.write(self.artifact / 'compat/other.html', 'not allowlisted')

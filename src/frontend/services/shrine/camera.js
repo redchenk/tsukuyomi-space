@@ -37,18 +37,19 @@ export function shrineFov(fov, aspect, portrait) {
   return 2 * Math.atan(Math.tan(fov * Math.PI / 360) * scale) * 180 / Math.PI;
 }
 
-export function shrinePose(heldSeconds, travelSeconds, aspect, portrait) {
+export function shrinePose(heldSeconds, travelSeconds, aspect, portrait, look={}) {
   const width = beamWidth(travelSeconds);
   const progress = (744 - width) / (744 - 288);
-  // Frame the roof tips and the feet at the waterline on the two master
-  // plates. A level lateral offset leaves space for the desktop title.
-  const distance = 16 + 8 * progress;
-  const lateral = portrait ? 0 : -2.35 * (1 - progress);
+  // Keep the central opening, horizon and the nearest lamps inside the same frame.
+  const wide = ease((aspect-.48)/.94);
+  const aim = 1-ease(travelSeconds/1.6);
+  const pan = (look.x || 0)*aim, tilt=(look.y||0)*aim;
+  const distance = 16 + 8.4 * progress;
+  const lateral = pan * .91;
   const center = atGate(-distance / arrival.scale, lateral / arrival.scale);
-  const eye = 1.55 - 1.10 * progress;
-  const pitch = portrait ? -.08 + .23 * progress : .135 + .095 * progress;
-  const masterAspect = portrait ? 9 / 16 : 16 / 9;
-  const halfHeight = (portrait ? 1.06 : .56) * Math.min(1, masterAspect / aspect);
+  const eye = 1.55 - 1.00 * progress - .24 * tilt;
+  const pitch = .009 + .052*wide + (.105+.045*wide)*progress;
+  const halfHeight = Math.max(.52, .544 / aspect) * (1+.12*progress);
 
   // Carry both the position and its derivative through the click. The two
   // envelopes have zero slope at their endpoints, even halfway through a glance.
@@ -60,8 +61,8 @@ export function shrinePose(heldSeconds, travelSeconds, aspect, portrait) {
     x: center.x + Math.cos(arrival.yaw) * side,
     y: eye + weight * .009 * nod,
     z: center.z - Math.sin(arrival.yaw) * side,
-    yaw: arrival.yaw + weight * (.0055 * Math.sin(clock * .79) + .0013 * Math.sin(clock * 1.37)),
-    pitch: pitch + weight * .0028 * nod,
+    yaw: arrival.yaw + .037*pan + weight * (.0055 * Math.sin(clock * .79) + .0013 * Math.sin(clock * 1.37)),
+    pitch: pitch - .005 * tilt + weight * .0028 * nod,
     roll: weight * .0014 * Math.sin(clock * .87 - .2),
     fov: 2 * Math.atan(halfHeight) * 180 / Math.PI
   };

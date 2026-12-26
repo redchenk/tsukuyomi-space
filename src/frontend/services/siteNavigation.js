@@ -8,7 +8,7 @@ const copy = {
     loading: '正在查找文章…', empty: '没有找到匹配内容，换个关键词试试。', failed: '文章暂时加载失败，页面入口仍可使用。',
     allArticles: '查看全部文章结果', retry: '重试', searchHelp: '搜索公开文章或快速前往页面',
     shortLabels: { hub: '中枢', room: '房间', plaza: '广场', stage: '舞台' },
-    descriptions: { payments: '充值余额、查看订单与 AI 用量', chatroom: '实时频道，与大家和八千代聊天', drift: '把一句心事交给潮汐，遇见另一端的某个人。', download: '手机与电脑原生应用', stage: '文章、故事与创作手记', plaza: '留言、回复与社区日常', growth: '签到、任务与成长记录', rss: '用 RSS 阅读器接收公开动态', wiki: '角色、音乐与月读世界', gallery: '收集与分享喜欢的创作', pixel: '把灵感画进小小像素', game: '和八千代一起，轻松玩一局', agentOs: '打开你的智能工作空间', reality: '关于本站与开源项目', friendLinks: '去看看同频的小站' }
+    descriptions: { payments: '充值余额、查看订单与 AI 用量', chatroom: '实时频道，与大家和八千代聊天', drift: '把一句心事交给潮汐，遇见另一端的某个人。', download: '手机与电脑原生应用', stage: '文章、故事与创作手记', plaza: '留言、回复与社区日常', growth: '签到、任务与成长记录', rss: '用 RSS 阅读器接收公开动态', wiki: '角色、音乐与月读世界', gallery: '收集与分享喜欢的创作', pixel: '把灵感画进小小像素', game: '和八千代一起，轻松玩一局', roam: '在月读的 53 个地点步行与飞行', agentOs: '打开你的智能工作空间', reality: '关于本站与开源项目', friendLinks: '去看看同频的小站' }
   },
   en: {
     payments: 'Payments', topUp: 'Top up',
@@ -19,7 +19,7 @@ const copy = {
     loading: 'Searching articles…', empty: 'No matches. Try another keyword.', failed: 'Articles could not be loaded. Page shortcuts are still available.',
     allArticles: 'View all article results', retry: 'Retry', searchHelp: 'Find public articles or jump to a page',
     shortLabels: { hub: 'Hub', room: 'Room', plaza: 'Plaza', stage: 'Stage' },
-    descriptions: { payments: 'Top up your balance and view orders and AI usage', chatroom: 'Live channels with Yachiyo', drift: 'Send a thought, meet a stranger', download: 'Native apps for phone and desktop', stage: 'Stories, articles and creative journals', plaza: 'Conversations and community moments', growth: 'Check-ins, tasks and your progress', rss: 'Follow public updates in your RSS reader', wiki: 'Characters, music and worlds', gallery: 'Discover and share artwork', pixel: 'Turn ideas into tiny pixels', game: 'Play a game with Yachiyo', agentOs: 'Your intelligent workspace', reality: 'About this site and its sources', friendLinks: 'Visit neighboring spaces' }
+    descriptions: { payments: 'Top up your balance and view orders and AI usage', chatroom: 'Live channels with Yachiyo', drift: 'Send a thought, meet a stranger', download: 'Native apps for phone and desktop', stage: 'Stories, articles and creative journals', plaza: 'Conversations and community moments', growth: 'Check-ins, tasks and your progress', rss: 'Follow public updates in your RSS reader', wiki: 'Characters, music and worlds', gallery: 'Discover and share artwork', pixel: 'Turn ideas into tiny pixels', game: 'Play a game with Yachiyo', roam: 'Walk or fly through 53 locations', agentOs: 'Your intelligent workspace', reality: 'About this site and its sources', friendLinks: 'Visit neighboring spaces' }
   },
   ja: {
     payments: 'お支払い', topUp: 'チャージ',
@@ -30,11 +30,12 @@ const copy = {
     loading: '記事を検索中…', empty: '見つかりませんでした。別の言葉で検索してください。', failed: '記事を読み込めません。ページへの移動は利用できます。',
     allArticles: '記事の検索結果をすべて見る', retry: '再試行', searchHelp: '公開記事を検索、またはページへ移動',
     shortLabels: { hub: 'ホーム', room: '部屋', plaza: '広場', stage: '舞台' },
-    descriptions: { payments: '残高のチャージ、注文履歴と AI 使用量の確認', chatroom: '八千代とみんなのライブチャット', drift: '想いを流して、誰かと出会う', download: 'スマートフォンと PC のアプリ', stage: '記事・物語・創作ノート', plaza: 'メッセージ・返信・日々の交流', growth: 'チェックイン・タスク・成長記録', rss: 'RSS リーダーで公開更新を読む', wiki: 'キャラクター・音楽・世界観', gallery: '好きな作品を見つけて共有', pixel: '小さなピクセルで描こう', game: 'ヤチヨと一緒に遊ぼう', agentOs: 'インテリジェントな作業空間', reality: 'このサイトとオープンソース', friendLinks: 'つながるサイトを訪ねよう' }
+    descriptions: { payments: '残高のチャージ、注文履歴と AI 使用量の確認', chatroom: '八千代とみんなのライブチャット', drift: '想いを流して、誰かと出会う', download: 'スマートフォンと PC のアプリ', stage: '記事・物語・創作ノート', plaza: 'メッセージ・返信・日々の交流', growth: 'チェックイン・タスク・成長記録', rss: 'RSS リーダーで公開更新を読む', wiki: 'キャラクター・音楽・世界観', gallery: '好きな作品を見つけて共有', pixel: '小さなピクセルで描こう', game: 'ヤチヨと一緒に遊ぼう', roam: '月読の53か所を歩いたり飛んだりして巡る', agentOs: 'インテリジェントな作業空間', reality: 'このサイトとオープンソース', friendLinks: 'つながるサイトを訪ねよう' }
   }
 };
 
 const aliases = {
+  roam: '灯海漫游 月读漫游 自由漫游 月读空间 3D 三维 WebGL 飞行 地图 lantern bay roam 散策',
   payments: '支付 充值 余额 订单 账单 钱包 payment payments top up top-up wallet balance billing credits orders チャージ 支払い 決済 残高',
   chatroom: '聊天室 实时 频道 八千代 chatroom channels discord コミュニティ',
   drift: '星海来信 漂流瓶 私信 回信 starlit letters bottle drift tide', rss: 'rss 订阅 订閱 フィード feed subscribe subscription', hub: '中枢 大厅 首页 home hub', room: '房间 私人居所 八千代 yachiyo chat room',

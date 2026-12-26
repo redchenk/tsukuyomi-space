@@ -54,6 +54,39 @@ before(async () => {
 after(async () => { if (server) await new Promise(resolve => server.close(resolve)); db.close(); fs.rmSync(directory, { recursive: true, force: true }); });
 
 describe('bounded Plaza reads', () => {
+    it('avoids repeating picture bytes in SQL rows while preserving public avatar links', t => {
+        const { INLINE_AVATAR_TEXT_LIMIT, publicAvatarUrl } = require('../backend/utils/avatar');
+        const prepare = db.prepare.bind(db);
+        const author = 'plaza-a';
+        const original = prepare('SELECT avatar, COALESCE(updated_at, created_at) AS version FROM users WHERE id=?').get(author);
+        const update = prepare('UPDATE users SET avatar=? WHERE id=?');
+        const sql = [];
+        t.mock.method(db, 'prepare', text => {
+            if (text.includes('AS avatar_updated_at')) sql.push(text);
+            return prepare(text);
+        });
+        const inline = 'data:image/png;base64,'.padEnd(INLINE_AVATAR_TEXT_LIMIT, 'A');
+        try {
+            update.run(inline, author);
+            const expected = publicAvatarUrl({ avatar: inline, username: author, updatedAt: original.version });
+            const wall = repository.listMessages().filter(row => row.user_id === author);
+            const own = repository.listUserMessages(author);
+            assert.ok(wall.length > 20 && own.length > 20);
+            assert.ok([...wall, ...own].every(row => row.avatar === expected));
+            assert.equal(sql.length, 2);
+            for (const [i, query] of sql.entries()) {
+                const rows = prepare(query).all(...(i ? [author, 100, 0] : []));
+                assert.ok(rows.filter(row => row.user_id === author).every(row => (row.avatar || '').length < 32));
+            }
+            for (const avatar of [inline + 'A', '', 'https://cdn.example.test/face.png', 'http://q.qlogo.cn/legacy/avatar']) {
+                update.run(avatar, author);
+                assert.equal(repository.findApprovedMessageById(roots[0]).avatar,
+                    publicAvatarUrl({ avatar, username: author, updatedAt: original.version }));
+            }
+        } finally {
+            update.run(original.avatar, author);
+        }
+    });
     it('returns eight roots and only the latest reply per thread, with stable totals and floors', async () => {
         const { status, body } = await feed();
         assert.equal(status, 200);

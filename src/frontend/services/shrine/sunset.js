@@ -51,8 +51,8 @@ export function lightShrine(renderer,scene,skyUniforms,skyFunctions){
   const dusk=new T.Color(0xffdbc3),moon=new T.Color(0xa7c9f9);
   const haze=new T.Color(0xbe8e9f),nightHaze=new T.Color(0x17243b);
   function illuminate(night){
-    sun.intensity=T.MathUtils.lerp(2.35,.28,night);sun.color.copy(dusk).lerp(moon,night);
-    skyFill.intensity=.60-.51*night;scene.environmentIntensity=1.18-1.10*night;
+    sun.intensity=T.MathUtils.lerp(2.35,.64,night);sun.color.copy(dusk).lerp(moon,night);
+    skyFill.intensity=.60-.35*night;scene.environmentIntensity=1.18-1.01*night;
     scene.fog.color.copy(haze).lerp(nightHaze,night);
     for(const lamp of localLights)lamp.intensity=2.1+7.6*night;
   }

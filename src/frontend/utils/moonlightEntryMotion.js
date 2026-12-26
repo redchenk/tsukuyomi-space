@@ -1,70 +1,80 @@
-import { animate, createTimeline } from 'animejs';
+import { waapi } from 'animejs';
 
-// The welcome holds briefly after Yachiyo opens her hand, even on a warm route.
-const WELCOME_END = 2500;
-
+// Use compositor-friendly transform and opacity keyframes. The room can be
+// compiling shaders or decoding the model when the two panels slide apart.
 export function playMoonlightEntry(gate) {
   const root = gate.querySelector('.moonlight-entry');
-  const select = name => root.querySelector(`.moon-entry-${name}`);
-  const seal = select('seal');
-  const handLight = select('hand-light');
+  const one = name => root.querySelector('.moon-entry-' + name);
+  const all = name => [...root.querySelectorAll('.moon-entry-' + name)];
+  const tracks = [];
   let resolve;
   const finished = new Promise(done => { resolve = done; });
-  const film = createTimeline({
-    autoplay: false,
-    defaults: { ease: 'outQuad' },
-    onComplete: () => resolve()
-  });
+  const add = (element, delay, duration, properties) => {
+    tracks.push(waapi.animate(element, {
+      delay, duration, ease: 'cubic-bezier(.2,.6,.35,1)', ...properties
+    }));
+  };
+  const dispose = () => {
+    for (const track of tracks.splice(0)) track.revert();
+    resolve();
+  };
 
-  film
-    .add(select('direct-copy'), { translateY: [0, -8], opacity: [1, 0], duration: 400 }, 100)
-    .add(select('corridor'), { opacity: [.4, 1], scale: [1, 1.06], duration: 1250, ease: 'inOutSine' }, 0)
-    .add(select('orbit'), { rotate: [-12, 22], duration: 920, ease: 'inOutSine' }, 0)
-    .add(seal, { scale: [.92, 1.08], opacity: [1, 0], duration: 520 }, 370);
+  try {
+    add(one('seam'), 0, 480, {
+      transform: ['scaleY(.08)', 'scaleY(1)'], opacity: [0, 1, 0], ease: 'ease-in-out'
+    });
+    add(one('direct-copy'), 170, 285, { transform: ['translateY(0)', 'translateY(9px)'], opacity: [1, 0] });
+    add(all('door'), 245, 940, {
+      transform: ['translate3d(0,0,0)', 'translate3d(-103%,0,75px)'],
+      ease: 'cubic-bezier(.65,0,.27,1)'
+    });
+    add(one('vignette'), 320, 1050, { opacity: [0, 1] });
+    add(one('lightwell'), 310, 810, { opacity: [0, .9], ease: 'ease-in-out' });
+    add(one('portrait'), 485, 440, { opacity: [0, 1] });
+    add(one('slogan'), 893, 440, { opacity: [0, 1], transform: ['translateY(8px)', 'translateY(0)'] });
+    add(one('lantern'), 1130, 950, {
+      transform: ['translateY(4px) rotate(-6deg)', 'translateY(-11px) rotate(4deg)'], ease: 'ease-in-out'
+    });
+    add(one('hand-ring'), 1310, 770, { opacity: [.76, 0], transform: ['scale(.78)', 'scale(2.45)'] });
+    add(one('hand-light'), 1110, 1250, {
+      opacity: { from: 0, to: 1, duration: 330 },
+      transform: ['scale(.7)', 'scale(.96)', 'scale(1)', 'scale(1.08)'],
+      onComplete: () => resolve()
+    });
 
-  [...root.querySelectorAll('.moon-entry-frame')].forEach((frame, index) => {
-    const side = index % 2 ? 1 : -1;
-    const row = Math.floor(index / 2);
-    const band = (row - 1) * Math.min(gate.clientHeight * .15, 108);
-    film.add(frame, {
-      translateX: [side * gate.clientWidth * .15, side * (gate.clientWidth / 2 + 140)],
-      translateY: [band, band * 1.25],
-      rotateY: [side * -8, side * -18],
-      scale: [.36, 1.02],
-      opacity: [{ to: .75, duration: 160 }, { to: 0, duration: 360 }],
-      duration: 520,
-      ease: 'inQuad'
-    }, 190 + row * 85);
-  });
-
-  film
-    .add(select('vignette'), { opacity: [0, 1], duration: 730 }, 360)
-    .add(select('portrait'), {
-      opacity: [0, 1], translateY: [10, 0], scale: [.985, 1], duration: 600, ease: 'outCubic'
-    }, 680)
-    .add(select('slogan'), { opacity: [0, 1], translateY: [6, 0], duration: 420 }, 1090)
-    .add(handLight, { opacity: [0, 1], scale: [.65, 1], duration: 430 }, 1330)
-    .add(select('hand-ring'), { opacity: [.57, 0], scale: [.55, 1.9], duration: 810 }, 1560)
-    .add(handLight, { scale: 1.12, duration: WELCOME_END - 1760, ease: 'inOutSine' }, 1760);
-  film.play();
-
-  function origin() {
-    const hand = handLight.getBoundingClientRect();
-    if (!hand.width) return { x: gate.clientWidth / 2, y: gate.clientHeight / 2 };
-    return { x: hand.left + hand.width / 2, y: hand.top + hand.height / 2 };
+    // The nearer petals travel farther, each turning around its own axis.
+    all('petals i').forEach((petal, i) => {
+      const depth = (i % 4) / 3;
+      const start = 440 + (i * 89) % 520;
+      const alpha = .43 + depth * .46;
+      const pose = t => 'translate3d(' + ((-42 - depth * 76) * t) + 'px,'
+        + (-36 + (82 + depth * 148) * t) + 'px,' + (-420 + depth * 700 + (20 + depth * 40) * t)
+        + 'px) rotateZ(' + (i * 65 + 210 * t) + 'deg) rotateX(' + (i * 8 + 286 * t)
+        + 'deg) rotateY(' + (-50 + 210 * t) + 'deg)';
+      add(petal, start, 2320 - start, {
+        transform: [pose(0), pose(1)], opacity: [0, alpha, alpha, alpha, 0], ease: 'linear'
+      });
+    });
+  } catch (error) {
+    dispose();
+    throw error;
   }
+
   return {
     finished,
-    origin,
+    origin() {
+      const lamp = one('lantern').getBoundingClientRect();
+      if (!lamp.width) return { x: gate.clientWidth / 2, y: gate.clientHeight / 2 };
+      return { x: lamp.left + lamp.width / 2, y: lamp.top + lamp.height / 2 };
+    },
     reveal({ x, y }) {
-      const glare = select('glare');
-      glare.style.setProperty('--moonlight-x', `${x}px`);
-      glare.style.setProperty('--moonlight-y', `${y}px`);
-      return animate(glare, {
-        opacity: [{ from: 0, to: .46, duration: 150 }, { to: 0, duration: 430 }],
-        ease: 'outSine'
+      const glare = one('glare');
+      glare.style.setProperty('--moonlight-x', x + 'px');
+      glare.style.setProperty('--moonlight-y', y + 'px');
+      return waapi.animate(glare, {
+        opacity: [0, .62, .37, .11, 0], duration: 578, ease: 'ease-out'
       });
     },
-    dispose() { film.revert(); resolve(); }
+    dispose
   };
 }

@@ -56,3 +56,54 @@
     .settings-heading-actions { flex-wrap: wrap; }
   }
 }
+
+@layer pages {
+  .settings-page-heading .ui-heading { gap: 0; }
+  .settings-appearance, .settings-intro-row { display: grid; align-items: start; gap: var(--ui-stack); }
+  .settings-stage {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: var(--ts-room-bg-image) center / cover, var(--art-indigo-light);
+    border-radius: var(--r-media);
+  }
+  .settings-stage img { position: absolute; height: 94%; max-width: none; width: auto; }
+  .settings-stage figcaption {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    padding: 2rem 1rem .8rem;
+    color: var(--art-moon);
+    background: linear-gradient(transparent, var(--media-scrim));
+    font-size: var(--ui-caption-type);
+  }
+  #room-model-settings .settings-appearance .form-grid { margin-block: 0; grid-template-columns: minmax(0, 1fr); }
+  .settings-intro-row { border-top: 1px solid var(--line); padding-top: var(--ui-stack); margin-top: var(--ui-stack); align-items: center; }
+  #room-model-settings .settings-intro-row label { padding: 0; border: 0; margin: 0; }
+  .settings-intro-preview {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    background: var(--art-indigo);
+    color: var(--art-moon);
+  }
+  .settings-intro-preview::backdrop { background: transparent; }
+  @media (min-width: 740px) {
+    .settings-appearance, .settings-intro-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .settings-stage { align-self: stretch; aspect-ratio: auto; min-height: 17rem; }
+  }
+  @media (max-width: 739px) {
+    .settings-intro-row { gap: var(--ui-stack); }
+  }
+}

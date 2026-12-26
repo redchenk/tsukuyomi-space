@@ -17,15 +17,30 @@ function silentWave() {
     return data;
 }
 
+// The settings page preloads the Room bundle even after playback is done.
+// Finish intercepted fetches before Playwright disposes their response bodies.
+test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'wait' });
+});
+
 async function useOfficialOriginFixture(page, baseURL) {
     // Exercise the real production-origin guard with the local built app.
-    // Every website request stays on the isolated E2E server.
+    // Page routes take priority. The context guard remains in place while
+    // those routes drain, so late requests can never reach a real website.
+    const local = new URL(baseURL);
+    expect(['localhost', '127.0.0.1', '[::1]']).toContain(local.hostname);
+    await page.context().route('**/*', route => route.abort('blockedbyclient'));
     await page.route(`${origin}/**`, async route => {
         const url = new URL(route.request().url());
         if (url.pathname.endsWith('/live2dcubismcore-v5.min.js')) {
             return route.fulfill({ status: 404, body: '' });
         }
-        const response = await route.fetch({ url: baseURL + url.pathname + url.search });
+        const target = new URL(url.href);
+        target.protocol = local.protocol;
+        target.host = local.host;
+        expect(target.origin).toBe(local.origin);
+        const response = await route.fetch({ url: target.href, maxRedirects: 0 });
+        if (response.status() >= 300 && response.status() < 400) return route.abort();
         return route.fulfill({ response });
     });
     await page.addInitScript(() => {

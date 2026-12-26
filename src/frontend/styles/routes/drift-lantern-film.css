@@ -1,4 +1,5 @@
 .drift-film {
+  border-radius: 0;
     position: fixed;
     width: 100%;
     height: 100%;
@@ -30,7 +31,7 @@
 
 /* The site assigns an 80ms default transition in reduced performance mode.
    These layers already share one animation clock, so they must never lag it. */
-.drift-film :is(.drift-film-backdrop, .drift-film-world, .drift-film-moon, .drift-film-moon-detail, .drift-film-lamp, .drift-film-reflection, .drift-film-veil) {
+.drift-film :is(.drift-film-backdrop, .drift-film-world, .drift-film-moon-detail, .drift-film-light, .drift-film-veil) {
     transition-property: none;
 }
 
@@ -50,18 +51,6 @@
     will-change: transform;
 }
 
-.drift-film-moon {
-    position: absolute;
-    left: 0;
-    top: 0;
-    opacity: 0;
-    border-radius: 50%;
-    background-repeat: no-repeat;
-    mask-image: radial-gradient(circle, #000 63%, #000 66%, transparent 73%);
-    pointer-events: none;
-    will-change: transform, opacity;
-}
-
 .drift-film-moon-detail {
     position: absolute;
     top: 0;
@@ -79,26 +68,6 @@
 
 .drift-film[data-act="zoom"] .drift-film-moon-detail { visibility: visible; }
 
-.drift-film-lamp,
-.drift-film-reflection {
-    position: absolute;
-    top: 0;
-    left: 0;
-    display: block;
-    height: auto;
-    pointer-events: none;
-    will-change: transform, opacity;
-}
-
-.drift-film-lamp { transform-origin: center bottom; }
-
-.drift-film-reflection {
-    transform-origin: center top;
-    filter: blur(3px) saturate(1.12);
-    mask-image: repeating-linear-gradient(to top, #000 0 3%, #0003 4% 6%, #0008 7% 9%), linear-gradient(to top, #000, transparent 84%);
-    mask-composite: intersect;
-}
-
 .drift-film-veil {
     opacity: 0;
     background: radial-gradient(ellipse at center, #fffdf4 16%, #fff7e3 59%, #ffe9c2);
@@ -109,7 +78,7 @@
 .drift-film-status {
     position: absolute;
     left: 50%;
-    bottom: max(var(--film-caption-bottom), calc(28px + env(safe-area-inset-bottom)));
+    bottom: max(9svh, calc(28px + env(safe-area-inset-bottom)));
     width: max-content;
     max-width: calc(100% - 36px);
     transform: translateX(-50%);
@@ -119,9 +88,11 @@
 
 .drift-film .drift-film-reply {
     margin: 0;
-    padding: 7px 18px 9px;
-    border-radius: 10px;
-    background: #0b172a83;
+    display: grid;
+    justify-items: center;
+    gap: .3em;
+    padding: 1em 2.4em;
+    background: radial-gradient(ellipse, #101c2de8, transparent 74%);
     color: #fff4e3;
     font: 500 clamp(15px, 1.25vw, 20px)/1.6 var(--display);
     letter-spacing: .05em;
@@ -129,7 +100,9 @@
 }
 
 .drift-film-reply span {
-    margin-inline-end: .7em;
+    display: inline-flex;
+    align-items: center;
+    gap: .52em;
     color: #f5d599;
     font-size: .86em;
 }
@@ -144,27 +117,14 @@
     transform: translate(0, 4px);
 }
 
-.drift-film .drift-film-skip {
+.drift-film-controls {
     position: absolute;
-    right: max(16px, env(safe-area-inset-right));
-    top: calc(6px + env(safe-area-inset-top));
-    min-height: 44px;
-    padding: 0 15px;
-    border: 1px solid #ffdfa369;
-    border-radius: 100px;
-    background: #101c2de8;
-    color: #fae9cd;
-    font: 500 13px/1.2 var(--ts-font-sans, system-ui);
-    animation: drift-film-controls-in 320ms ease-out both;
+    top: calc(18px + env(safe-area-inset-top));
+    right: max(20px, env(safe-area-inset-right));
+    animation: drift-film-controls-in 280ms ease-out both;
 }
 
-.drift-film .drift-film-skip:focus-visible {
-    animation: none;
-    outline: 2px solid #ffda9a;
-    outline-offset: 3px;
-}
-
-.drift-film[data-act="reveal"] :is(.drift-film-backdrop, .drift-film-world, .drift-film-moon, .drift-film-moon-detail, .drift-film-light, .drift-film-lamp, .drift-film-reflection, .drift-film-status, .drift-film-skip) {
+.drift-film[data-act="reveal"] > :not(.drift-film-veil) {
     visibility: hidden;
 }
 

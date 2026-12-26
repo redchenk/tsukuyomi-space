@@ -142,3 +142,42 @@ test('repeated failures offer a full refresh only once other drafts are safe', a
   await refresh.click();
   await expect(page.locator('#room-model-settings input').first()).toHaveValue('160');
 });
+
+test('the intro preview shares the room scene, keeps drafts, and never starts Live2D', async ({ page }) => {
+  const renderers = [];
+  page.on('request', request => {
+    if (/live2d-room-neuro-live|live2dcubismcore|\.moc3/.test(request.url())) renderers.push(request.url());
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/room/settings?section=model');
+  const scale = page.locator('#room-model-settings input[type="range"]').first();
+  const preview = page.getByRole('button', { name: '预览房间开场' });
+  const modal = page.getByRole('dialog', { name: '预览房间开场' });
+  await scale.press('ArrowRight');
+  await expect(scale).toHaveValue('101');
+  await expect(page.locator('.settings-stage img')).toHaveCSS('transform', /^matrix\(1\.01,/);
+  await preview.click();
+  await expect(modal.locator('.moon-entry-doors')).toBeAttached();
+  await modal.getByRole('button').press('Escape');
+  await expect(modal).toHaveCount(0);
+  await expect(preview).toBeFocused();
+  await expect(scale).toHaveValue('101');
+  await preview.click();
+  await expect(modal.locator('.moon-entry-slogan')).toHaveCSS('opacity', '1');
+  await expect(modal).toHaveCount(0, { timeout: 6500 });
+  await expect(preview).toBeFocused();
+  expect(renderers).toHaveLength(0);
+  await expect(page).toHaveURL(/\/room\/settings/);
+  expect(await page.evaluate(() => localStorage.getItem('roomModelSettings'))).toBeNull();
+});
+
+test('reduced motion shows a dismissible still in the room intro preview', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/room/settings?section=model');
+  await page.getByRole('button', { name: '预览房间开场' }).click();
+  const preview = page.getByRole('dialog', { name: '预览房间开场' });
+  await expect(preview.locator('.moon-entry-portrait')).toHaveCSS('opacity', '1');
+  await expect(preview.locator('.moon-entry-doors')).toBeHidden();
+  await preview.getByRole('button', { name: '关闭预览' }).click();
+  await expect(preview).toHaveCount(0);
+});

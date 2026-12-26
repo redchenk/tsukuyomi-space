@@ -71,33 +71,25 @@ function enterRoom(text = draft.value) {
 
 <template>
   <main data-ui-layout="scene" class="hub" :aria-busy="storiesLoading || messagesLoading">
-    <HubHeroScene :art="siteArt.hero" :season="activeSeason" :alt="tr('月光湖畔的八千代', 'Yachiyo by the moonlit lake', '月明かりの湖畔の八千代')">
+    <HubHeroScene :art="siteArt.hero" :season="activeSeason" :lang="lang" :season-name="season" :alt="tr('月光湖畔的八千代', 'Yachiyo by the moonlit lake', '月明かりの湖畔の八千代')">
       <div class="home-hero-content">
-        <p class="hero-eyebrow"><span></span> {{ season }}</p>
-        <h1 id="home-title">{{ tr('给日常', 'A little light,', '日々に、') }}<br>{{ tr('留一点月光。', 'a little closer.', '月明かりを。') }}</h1>
-        <p class="hero-description">{{ tr('和八千代聊聊今天，或读一篇新的故事。', 'Tell Yachiyo about your day, or find a story to read.', '八千代と今日の話をしたり、新しい物語を読んだり。') }}</p>
-        <form class="hero-composer" data-ui-tone="inverse" @submit.prevent="enterRoom()">
+        <h1 id="home-title"><span>{{ t.title }}</span></h1>
+        <p class="hero-description">{{ tr('《超时空辉夜姬！》非官方同人社区', 'An unofficial Cosmic Princess Kaguya fan community', '『超かぐや姫！』非公式ファンコミュニティ') }}</p>
+        <form class="hero-composer" @submit.prevent="enterRoom()">
           <TsIcon name="message" :size="21" />
           <label class="sr-only" for="home-chat">{{ tr('和八千代说点什么', 'Say something to Yachiyo', '八千代に話しかける') }}</label>
           <input id="home-chat" v-model="draft" maxlength="2000" autocomplete="off" enterkeyhint="go" :aria-describedby="draftError ? 'home-chat-error' : undefined" @input="draftError = false" :placeholder="tr('和八千代说点什么…', 'Say something to Yachiyo…', '八千代に話しかけて…')">
-          <TsButton variant="icon" type="submit" :aria-label="tr('带着这句话进入房间', 'Enter the room with your message', 'メッセージを持って部屋へ')"><TsIcon name="arrowRight" :size="22" /></TsButton>
+          <TsButton variant="primary" type="submit" :aria-label="tr('带着这句话进入房间', 'Enter the room with your message', 'メッセージを持って部屋へ')"><TsIcon name="arrowRight" :size="22" /></TsButton>
         </form>
         <p v-if="draftError" id="home-chat-error" class="hero-draft-error" role="alert">
           {{ tr('浏览器暂时无法保存草稿，请进入房间后输入。', 'Draft storage is unavailable. Please type in the room.', '下書きを保存できません。部屋に入ってから入力してください。') }}
           <RouterLink to="/room">{{ tr('进入房间', 'Enter the room', '部屋に入る') }} <TsIcon name="arrowRight" :size="16" /></RouterLink>
         </p>
-        <div class="hero-suggestions" data-ui-tone="inverse">
+        <div class="hero-suggestions">
           <TsButton v-for="text in suggestions" :key="text" variant="secondary" size="sm" @click="enterRoom(text)">
             {{ text }}<TsIcon name="arrowUpRight" :size="13" />
           </TsButton>
         </div>
-      </div>
-      <div class="hero-footnote">
-        <span><i></i> {{ tr('月见八千代', 'TSUKIMI YACHIYO', '月見ヤチヨ') }}</span>
-        <a href="#under-the-moon">
-          {{ tr('读一篇故事', 'Read a story', '物語を読む') }}
-          <TsIcon name="chevronDown" :size="17" />
-        </a>
       </div>
     </HubHeroScene>
 

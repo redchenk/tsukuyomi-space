@@ -1,5 +1,13 @@
 const db = require('../db');
-const { publicAvatarUrl } = require('../utils/avatar');
+const { INLINE_AVATAR_TEXT_LIMIT, publicAvatarUrl } = require('../utils/avatar');
+
+// The public URL only needs the presence of an inline image, the author's
+// username and the version. Avoid copying the same image into the DB result
+// for every reply. Keep remote URLs and the existing oversize rejection.
+// Valid data URLs contain only ASCII, so the byte and JS length limits agree.
+const MESSAGE_AVATAR = `CASE WHEN substr(u.avatar, 1, 5) = 'data:' THEN
+    CASE WHEN octet_length(u.avatar) <= ${INLINE_AVATAR_TEXT_LIMIT} THEN 'data:' ELSE '' END
+    ELSE u.avatar END AS avatar`;
 
 function compactMessageRow(row) {
     const { avatar_updated_at: avatarUpdatedAt, ...message } = row;
@@ -28,7 +36,7 @@ const MESSAGE_SELECT_FIELDS = `
            m.status,
            m.created_at,
            m.updated_at,
-           u.avatar,
+           ${MESSAGE_AVATAR},
            COALESCE(u.updated_at, u.created_at) AS avatar_updated_at
     FROM messages m
     LEFT JOIN users u ON m.user_id = u.id
@@ -224,7 +232,7 @@ function listUserMessages(userId, { limit = 100, offset = 0 } = {}) {
                m.status,
                m.created_at,
                m.updated_at,
-               u.avatar,
+               ${MESSAGE_AVATAR},
                COALESCE(u.updated_at, u.created_at) AS avatar_updated_at,
                a.title AS article_title,
                a.slug AS article_slug,

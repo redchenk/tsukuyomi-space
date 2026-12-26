@@ -104,3 +104,34 @@
     .drift-lantern-ripples::before { height: 19px; }
     .drift-lantern-ripples::after { height: 28px; }
 }
+
+/* The flame catches before the stationery settles. Keep the measured shore
+   and the focus targets still even while a letter is already being edited. */
+@media (prefers-reduced-motion: no-preference) {
+    .drift-lake-scene:not([data-playing]) .drift-lantern-art {
+        animation: drift-lake-lighting 1300ms ease-out both;
+    }
+    .drift-lake-scene:not([data-playing]) .drift-lantern-ripples::after {
+        animation: drift-ring 2.6s ease-out both;
+    }
+    .drift-lake-scene::before { animation: drift-night 880ms ease-out both; }
+    .drift-page:not([data-playing]) .drift-identity {
+        animation: drift-paper 480ms var(--ts-ease, ease-out);
+    }
+    /* A transform here would anchor the fixed mobile composer to the shore
+       instead of the visual viewport, including after the animation. */
+    .drift-page:not([data-playing]) .drift-workspace {
+        animation: drift-stationery 440ms ease-out 90ms backwards;
+    }
+}
+@keyframes drift-night { from { background-color: var(--media-scrim); } }
+@keyframes drift-stationery { from { opacity: 0; } }
+@keyframes drift-paper { from { opacity: 0; translate: 0 8px; } }
+@keyframes drift-lake-lighting {
+    0% { filter: brightness(.54); }
+    43% { filter: brightness(1.28) drop-shadow(0 0 39px #f6aa6c7a); }
+}
+@keyframes drift-ring {
+    from { scale: .35; opacity: .92; }
+    to { scale: 1; opacity: .42; }
+}

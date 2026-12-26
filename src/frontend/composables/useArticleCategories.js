@@ -52,6 +52,9 @@ async function listen() {
     if (!response.ok) throw new Error(payload.message || `HTTP ${response.status}`);
     if (controller !== request) return;
     applyArticleCategories(payload);
+    // The snapshot is already visible. Let a short visit finish before opening
+    // a long poll. The revision covers changes made during this interval.
+    if (path === '/api/article-categories') delay = 800;
     needsSnapshot = false;
     retryDelay = 1000;
   } catch (cause) {
@@ -76,6 +79,10 @@ function resume() {
   if (!document.hidden) void listen();
 }
 
+function restore(event) {
+  if (event.persisted && !document.hidden && !controller) resume();
+}
+
 export function useArticleCategories({ enabled = ref(true) } = {}) {
   let active = false;
   let pageActive = true;
@@ -87,11 +94,15 @@ export function useArticleCategories({ enabled = ref(true) } = {}) {
     if (consumers === 1 && active) {
       document.addEventListener('visibilitychange', resume);
       window.addEventListener('online', resume);
+      window.addEventListener('pagehide', stop);
+      window.addEventListener('pageshow', restore);
       void listen();
     } else if (!consumers) {
       stop();
       document.removeEventListener('visibilitychange', resume);
       window.removeEventListener('online', resume);
+      window.removeEventListener('pagehide', stop);
+      window.removeEventListener('pageshow', restore);
     }
   }
   onMounted(() => { unwatch = watch(enabled, value => toggle(pageActive && value), { immediate: true }); });
