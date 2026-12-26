@@ -57,6 +57,7 @@ function publicAvatarUrl({ avatar, username, updatedAt } = {}) {
 }
 
 module.exports = {
+    INLINE_AVATAR_TEXT_LIMIT,
     compactAvatar,
     publicAvatarUrl,
     validateAvatar
