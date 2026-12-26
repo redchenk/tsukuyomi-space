@@ -37,7 +37,10 @@ onMounted(async () => {
     intro.value = scene.default;
     if (still) { deadline.stop(); return; }
     await nextTick();
-    if (disposed) return;
+    if (disposed || failed.value) return;
+    await timeline.decodeMoonlightEntry(modal.value);
+    if (disposed || failed.value) return;
+    deadline.start();
     film = timeline.playMoonlightEntry(modal.value);
     await film.finished;
     if (disposed) return;

@@ -1,5 +1,10 @@
 import { waapi } from 'animejs';
 
+export function decodeMoonlightEntry(gate) {
+  const images = gate.querySelectorAll('.moon-entry-set img');
+  return Promise.all([...images].map(image => image.decode()));
+}
+
 // Use compositor-friendly transform and opacity keyframes. The room can be
 // compiling shaders or decoding the model when the two panels slide apart.
 export function playMoonlightEntry(gate) {
@@ -7,16 +12,18 @@ export function playMoonlightEntry(gate) {
   const one = name => root.querySelector('.moon-entry-' + name);
   const all = name => [...root.querySelectorAll('.moon-entry-' + name)];
   const tracks = [];
-  let resolve;
-  const finished = new Promise(done => { resolve = done; });
+  let finished;
   const add = (element, delay, duration, properties) => {
-    tracks.push(waapi.animate(element, {
-      delay, duration, ease: 'cubic-bezier(.2,.6,.35,1)', ...properties
-    }));
+    // Keep each finished pose until the scene is dismissed. WebKit may drop
+    // the final styles when a completed Web Animation is committed and cancelled.
+    const track = waapi.animate(element, {
+      delay, duration, ease: 'cubic-bezier(.2,.6,.35,1)', persist: true, ...properties
+    });
+    tracks.push(track);
+    return track;
   };
   const dispose = () => {
     for (const track of tracks.splice(0)) track.revert();
-    resolve();
   };
 
   try {
@@ -36,10 +43,14 @@ export function playMoonlightEntry(gate) {
       transform: ['translateY(4px) rotate(-6deg)', 'translateY(-11px) rotate(4deg)'], ease: 'ease-in-out'
     });
     add(one('hand-ring'), 1310, 770, { opacity: [.76, 0], transform: ['scale(.78)', 'scale(2.45)'] });
-    add(one('hand-light'), 1110, 1250, {
+    const light = add(one('hand-light'), 1110, 1250, {
       opacity: { from: 0, to: 1, duration: 330 },
-      transform: ['scale(.7)', 'scale(.96)', 'scale(1)', 'scale(1.08)'],
-      onComplete: () => resolve()
+      transform: ['scale(.7)', 'scale(.96)', 'scale(1)', 'scale(1.08)']
+    });
+    // Persistent tracks keep their fill. Follow the last keyframe directly,
+    // and let a skip or route change cancel it without a rejected promise.
+    finished = light.controlAnimation.finished.catch(error => {
+      if (error.name !== 'AbortError') throw error;
     });
 
     // The nearer petals travel farther, each turning around its own axis.
