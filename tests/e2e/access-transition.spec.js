@@ -226,6 +226,7 @@ test('a visitor on 3G can choose to play the film without an automatic download'
 for (const [type, saveData] of [['3g', false], ['4g', true]]) {
   test('direct entry without optional downloads on ' + (saveData ? 'data saver' : type), async ({ page }) => {
     await connection(page, type, saveData);
+    await pauseReveal(page);
     const optional = [];
     page.on('request', request => {
       if (/\/renderer-[^/]+\.js|\.mp4(?:\?|$)/.test(request.url())) optional.push(request.url());
@@ -234,7 +235,12 @@ for (const [type, saveData] of [['3g', false], ['4g', true]]) {
     await expect(page.locator('.access-shrine, .access-video, .access-nightfall')).toHaveCount(0);
     if (saveData) await expect(page.locator('.access-motion-control')).toHaveCount(0);
     await page.locator('.access-enter').click();
-    await expect(page.locator('.hub h1')).toBeVisible();
+    const gate = page.locator('.access-gate');
+    await expect(gate).toHaveAttribute('data-captured', 'true');
+    expect(await gate.evaluate(node => node.getAnimations()[0].effect.getTiming().duration)).toBe(140);
+    await gate.evaluate(node => node.getAnimations()[0].finish());
+    await expect(gate).toHaveCount(0);
+    await expect(page.locator('.hub h1')).toBeFocused();
     expect(optional).toEqual([]);
   });
 }
@@ -383,6 +389,7 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
 }
 
 test('the shrine dissolves into a single live Hub that updates through the transition', async ({ page }) => {
+  await connection(page, '4g');
   await pauseReveal(page);
   let releaseData;
   const data = new Promise(resolve => { releaseData = resolve; });
@@ -397,17 +404,22 @@ test('the shrine dissolves into a single live Hub that updates through the trans
   });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await entry(page);
-  await page.locator('.access-enter').click();
   const gate = page.locator('.access-gate');
-  await expect(gate).toHaveAttribute('data-captured', 'true');
-  await expect(page.locator('.hub')).toHaveCount(1);
-  await expect(page.locator('.app-shell')).toHaveAttribute('inert', '');
-  await expect(gate).toHaveCSS('clip-path', 'none');
-  expect(await gate.evaluate(node => node.getAnimations()[0].effect.getKeyframes().map(frame => Number(frame.opacity)))).toEqual([1, 0]);
-  expect(await gate.evaluate(node => node.getAnimations()[0].effect.getTiming().duration)).toBe(720);
-  const hub = await page.locator('.hub').elementHandle();
-  releaseData();
+  let hub;
+  try {
+    await entry(page);
+    await page.locator('.access-enter').click();
+    await expect(gate).toHaveAttribute('data-captured', 'true');
+    await expect(page.locator('.hub')).toHaveCount(1);
+    await expect(page.locator('.app-shell')).toHaveAttribute('inert', '');
+    await expect(gate).toHaveCSS('clip-path', 'none');
+    expect(await gate.evaluate(node => node.getAnimations()[0].effect.getKeyframes().map(frame => Number(frame.opacity)))).toEqual([1, 0]);
+    expect(await gate.evaluate(node => node.getAnimations()[0].effect.getTiming().duration)).toBe(720);
+    hub = await page.locator('.hub').elementHandle();
+  } finally {
+    // A failed expectation must not strand the intercepted request in teardown.
+    releaseData();
+  }
   await expect(page.locator('.hub')).toContainText('星夜淡入时到达的文章');
   await page.screenshot({ path: `output/access-transition/${test.info().project.name}-dissolve.png` });
   await gate.evaluate(node => node.getAnimations()[0].finish());
