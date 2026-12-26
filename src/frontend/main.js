@@ -58,9 +58,9 @@ app.config.warnHandler = (msg, vm, info) => {
 
 app.use(router);
 if (import.meta.hot) import.meta.hot.dispose(stopMenuTracking);
-// The immersive entry has no catalog-dependent labels. Never wait for a
-// secondary locale download before exposing its navigation controls.
-if (/^\/(?:(?:access|chatroom)\/?)?$/.test(window.location.pathname)) {
+// The entrance, Room doors and chat shell carry their own initial labels.
+// Install their guards before the first navigation, even with a slow locale.
+if (/^\/(?:(?:access|chatroom|room)\/?)?$/.test(window.location.pathname)) {
   app.mount('#app');
   prepareInterfaceLanguage().catch(() => {});
 } else {
