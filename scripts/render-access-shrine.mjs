@@ -1,4 +1,4 @@
-// Usage: node scripts/render-access-shrine.mjs /path/to/tsukuyomi-shrine
+// Run with --posters for just the responsive stills, or pass the shrine artwork directory to include the movies.
 import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile, copyFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -7,12 +7,13 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
 if (!process.argv[2]) throw new Error('Supply the shrine artwork directory');
+const postersOnly = process.argv[2] === '--posters';
 const source = path.resolve(process.argv[2]);
 const output = path.resolve('src/frontend/assets/access/shrine');
 const tmp = await mkdtemp(path.join(tmpdir(), 'tsukuyomi-shrine-frames-'));
 const ffmpeg = process.env.FFMPEG || 'ffmpeg';
-const film = await readFile(path.join(source, 'assets/entry-tunnel.mp4'));
-const crossing = (await readFile(path.join(source, 'src/crossing.js'), 'utf8'))
+const film = !postersOnly && await readFile(path.join(source, 'assets/entry-tunnel.mp4'));
+const crossing = !postersOnly && (await readFile(path.join(source, 'src/crossing.js'), 'utf8'))
   .replace("'./landmarks.js'", "'/services/shrine/landmarks.js'");
 const server = await createServer({
   configFile: false, root: path.resolve('src/frontend'), publicDir: false, logLevel: 'error',
@@ -30,9 +31,7 @@ try {
   await server.listen();
   const base = server.resolvedUrls.local[0];
   browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' });
-  for (const [suffix, width, height] of [['', 1440, 810], ['-mobile', 576, 1024]]) {
-    const dir = path.join(tmp, suffix || 'desktop');
-    await mkdir(dir);
+  async function createSurface(width, height) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
@@ -40,6 +39,41 @@ try {
     await page.route('**/shrine-bake', route => route.fulfill({
       contentType: 'text/html', body: '<style>*{margin:0}canvas{width:100vw;height:100vh;display:block}</style><canvas></canvas>'
     }));
+    return { page, errors };
+  }
+
+  // Leave vertical space above and below the gate on portrait screens and
+  // extra water on both sides in landscape. Cover cropping matches shrinePose.
+  const frames = [['-mobile', 576, 1536], ['-tablet', 864, 1296], ['', 1440, 810], ['-wide', 2560, 720]];
+  for (const [suffix, width, height] of frames) {
+    const { page, errors } = await createSurface(width, height);
+    await page.goto(base + 'shrine-bake');
+    const images = await page.evaluate(async () => {
+      const { createShrineRenderer } = await import('/services/shrine/renderer.js');
+      const canvas = document.querySelector('canvas');
+      const scene = await createShrineRenderer(canvas, new AbortController().signal);
+      const quality = Math.max(1, Math.sqrt(innerWidth * innerHeight / 1100000));
+      const render = night => {
+        scene.draw(0, 0, 0, quality, {}, night);
+        if (canvas.width !== innerWidth || canvas.height !== innerHeight) throw new Error('Wrong poster dimensions');
+        return canvas.toDataURL('image/webp', .9).split(',')[1];
+      };
+      return { poster: render(0), moon: render(1) };
+    });
+    if (errors.length) throw new Error(errors.join('\n'));
+    for (const [kind, data] of Object.entries(images)) {
+      const name = 'shrine-' + kind + suffix + '.webp';
+      await writeFile(path.join(tmp, name), Buffer.from(data, 'base64'));
+      filenames.push(name);
+    }
+    await page.close();
+  }
+
+  const movies = postersOnly ? [] : [['', 1440, 810], ['-mobile', 576, 1024]];
+  for (const [suffix, width, height] of movies) {
+    const dir = path.join(tmp, suffix || 'desktop');
+    await mkdir(dir);
+    const { page, errors } = await createSurface(width, height);
     await page.route('**/optical-tunnel.mp4', route => {
       const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || '');
       const start = range ? Number(range[1]) : 0;
@@ -92,10 +126,6 @@ try {
       await writeFile(path.join(dir, String(i).padStart(3, '0') + '.png'), Buffer.from(data, 'base64'));
       if (i % 75 === 0) console.log(`${width}×${height} frame ${i}/369`);
     }
-    const poster = 'shrine-poster' + suffix + '.webp';
-    const still = await page.evaluate(() => window.bake(300, 'image/webp'));
-    await writeFile(path.join(tmp, poster), Buffer.from(still, 'base64'));
-    filenames.push(poster);
     await page.close();
     for (const [name, start, count] of [['standby', 0, 300], ['nightfall', 300, 69]]) {
       const filename = 'shrine-' + name + suffix + '.mp4';

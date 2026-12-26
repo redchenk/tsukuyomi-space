@@ -41,7 +41,12 @@ export function shrinePose(heldSeconds, travelSeconds, aspect, portrait, look={}
   const width = beamWidth(travelSeconds);
   const progress = (744 - width) / (744 - 288);
   // Keep the central opening, horizon and the nearest lamps inside the same frame.
-  const wide = ease((aspect-.48)/.94);
+  const clock = heldSeconds + travelSeconds;
+  // The stills cover by width until .544 / .52 (68:65), then by height.
+  // Use their pitch during the 220 ms dissolve, then settle into the exact
+  // viewport framing. The same clock runs through an early click.
+  const opening = aspect < 2/3 ? 0 : aspect < 68/65 ? .36 : 1;
+  const wide = opening + (ease((aspect-.48)/.94) - opening) * ease((clock - .22) / 1.9);
   const aim = 1-ease(travelSeconds/1.6);
   const pan = (look.x || 0)*aim, tilt=(look.y||0)*aim;
   const distance = 16 + 8.4 * progress;
@@ -53,7 +58,6 @@ export function shrinePose(heldSeconds, travelSeconds, aspect, portrait, look={}
 
   // Carry both the position and its derivative through the click. The two
   // envelopes have zero slope at their endpoints, even halfway through a glance.
-  const clock = heldSeconds + travelSeconds;
   const weight = ease(heldSeconds ? clock / 1.2 : 0) * (1 - ease(travelSeconds / 1.35));
   const side = weight * (.052 * Math.sin(clock * .91) + .017 * Math.sin(clock * 1.49));
   const nod = Math.sin(clock * 1.13 + .38);

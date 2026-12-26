@@ -6,6 +6,8 @@ import TsToggle from '../components/TsToggle.vue';
 import MobileSheet from '../components/MobileSheet.vue';
 import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
 import tabletPoster from '../assets/access/shrine/shrine-poster-tablet.webp';
+import widePoster from '../assets/access/shrine/shrine-poster-wide.webp';
+import wideMoon from '../assets/access/shrine/shrine-moon-wide.webp';
 import desktopMoon from '../assets/access/shrine/shrine-moon.webp';
 import tabletMoon from '../assets/access/shrine/shrine-moon-tablet.webp';
 import mobileMoon from '../assets/access/shrine/shrine-moon-mobile.webp';
@@ -311,9 +313,10 @@ onBeforeUnmount(() => {
     :data-nightfall="nightfall || undefined" :data-light="night ? 'night' : 'sunset'" :aria-busy="entering">
     <div class="access-media" aria-hidden="true">
       <picture>
-        <source media="(max-aspect-ratio: 2/3)" :srcset="night ? mobileMoon : mobilePoster">
-        <source media="(max-aspect-ratio: 1/1)" :srcset="night ? tabletMoon : tabletPoster">
-        <img class="access-poster" :src="night ? desktopMoon : desktopPoster" alt="" fetchpriority="high" decoding="async"
+        <source media="(aspect-ratio > 16/9)" :srcset="night ? wideMoon : widePoster">
+        <source media="(min-aspect-ratio: 68/65)" :srcset="night ? desktopMoon : desktopPoster">
+        <source media="(min-aspect-ratio: 2/3)" :srcset="night ? tabletMoon : tabletPoster">
+        <img class="access-poster" :src="night ? mobileMoon : mobilePoster" alt="" fetchpriority="high" decoding="async"
           data-image-bloom="off" @load="entryReady" @error="entryReady">
       </picture>
       <AccessShrine v-if="bootDismissed && showMotion" ref="shrine" :holding="standbyEnded && !nightfall"
