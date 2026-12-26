@@ -7,7 +7,7 @@ function wikiSearch(entry, language = 'zh-CN') {
         ? `${entry.title} – ${entry.kindLabel} | ${work} Wiki`
         : `${entry.title} - ${entry.kindLabel}｜${work} Wiki`;
     const introduction = english
-        ? `${entry.title} in ${work}. `
+        ? `${entry.title} in ${work} `
         : japanese ? `『${work}』の${entry.title}。` : `《${work}！》${entry.kindLabel}「${entry.title}」。`;
     const summary = entry.summary || entry.headline;
     const firstParagraph = entry.sections?.[0]?.[1]?.[0];

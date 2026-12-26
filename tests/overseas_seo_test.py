@@ -4,6 +4,7 @@ Use the overseas service venv (beautifulsoup4 is its existing dependency), or
 an isolated local test venv. The security-only suite runs without this package.
 """
 import importlib.util
+import json
 import pathlib
 import sys
 import tempfile
@@ -147,6 +148,50 @@ class OverseasSeoTests(unittest.TestCase):
         for detail in ['/articles/3', '/pixel?art=17', '/wiki/characters/yachiyo', '/stage?page=2']:
             rendered = self.service.attach_frontend(source.replace('/wiki"', detail + '"').encode())
             self.assertEqual(BeautifulSoup(rendered, 'html.parser').h1.get_text(), 'Old title')
+
+    def test_wiki_cache_uses_the_bundled_dictionary_without_changing_credited_sources(self):
+        self.write_shell('current')
+        self.assertEqual(len(self.service.SEO_WIKI_COPY), 19)
+        for path, entry in self.service.SEO_WIKI_COPY.items():
+            with self.subTest(path=path):
+                source = f"""<html><head><title>Old title</title>
+                  <meta name="keywords" content="Stale"><meta property="og:title" content="Old title">
+                  <link rel="canonical" href="https://tsukuyomi-space.com{path}">
+                  <script data-seo-json="page" type="application/ld+json">{{"@type":"WebPage"}}</script>
+                  <script data-seo-json="breadcrumb" type="application/ld+json">{{"@type":"BreadcrumbList","itemListElement":[{{"name":"Stale"}}]}}</script>
+                  </head><body><div id="app"><main data-seo-fallback>
+                  <header class="hero"><h1>Stale</h1><p>Stale</p><dl><dt>Credit</dt><dd>Original</dd></dl></header>
+                  <section><p>Original wording</p><blockquote>Source credit</blockquote></section>
+                  </main></div></body></html>"""
+                soup = BeautifulSoup(self.service.attach_frontend(source.encode()).decode(), 'html.parser')
+                self.assertEqual(soup.title.string, entry['title'])
+                self.assertEqual(soup.find('meta', property='og:title')['content'], entry['title'])
+                self.assertEqual(soup.h1.string, entry['name'])
+                self.assertIn('Cosmic Princess Kaguya!', entry['title'])
+                self.assertEqual(soup.p.string, entry['description'])
+                self.assertEqual(soup.dd.string, 'Original')
+                self.assertEqual(soup.section.p.string, 'Original wording')
+                self.assertEqual(soup.blockquote.string, 'Source credit')
+                self.assertEqual(json.loads(soup.select_one('[data-seo-json="page"]').string)['name'], entry['name'])
+                crumbs = json.loads(soup.select_one('[data-seo-json="breadcrumb"]').string)
+                self.assertEqual(crumbs['itemListElement'][-1]['name'], entry['name'])
+
+    def test_english_wiki_cards_and_jsonld_match_without_changing_external_links(self):
+        self.write_shell('current')
+        source = """<html><head><title>Old</title><link rel="canonical" href="https://tsukuyomi-space.com/wiki">
+          <script data-seo-json="page" type="application/ld+json">{"@type":"CollectionPage","mainEntity":{"@type":"ItemList",
+          "itemListElement":[{"name":"Stale","url":"https://tsukuyomi-space.com/wiki/characters/yachiyo"},
+          {"name":"Reference","url":"https://example.org/wiki/characters/yachiyo"}]}}</script>
+          </head><body><div id="app"><main data-seo-fallback>
+          <header class="hero"><h1>Stale</h1><p>Stale</p></header>
+          <section class="grid"><a href="/wiki/characters/yachiyo" class="card"><h2>Stale</h2><p>Stale</p></a>
+          <a href="https://example.org/wiki/characters/yachiyo" class="card"><h2>External</h2></a></section>
+          </main></div></body></html>"""
+        soup = BeautifulSoup(self.service.attach_frontend(source.encode()).decode(), 'html.parser')
+        self.assertEqual([node.string for node in soup.select('h2')], ['Yachiyo Runami', 'External'])
+        items = json.loads(soup.select_one('[data-seo-json="page"]').string)['mainEntity']['itemListElement']
+        self.assertEqual([node['name'] for node in items], ['Yachiyo Runami', 'Reference'])
+        self.assertEqual(items[0]['description'], soup.section.p.string)
 
     def test_translated_jsonld_cannot_close_script_and_noindex_is_preserved(self):
         translator = self.service.EnglishTranslator.__new__(self.service.EnglishTranslator)

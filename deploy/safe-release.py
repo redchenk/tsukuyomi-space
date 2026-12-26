@@ -715,10 +715,10 @@ TRANSLATION_HOME = Path('/opt/tsukuyomi-translation')
 TRANSLATION_FILES = {
     'service.py': ('deploy/overseas-translation-service.py',
                    '77d6df41ad30c25654ae16a7a3b2024324f4a1ab890857917ee3471c03049863',
-                   '2d3262b15d5ef58285c8bf48773830931d9203c0dae67d09fa5773bb82bf315e'),
+                   'c04b7c0e8bd4f0b658253d3352f7ad6a76d060ac526391debd227715ee3c0194'),
     'seo-pages-en.json': ('shared/seo-pages-en.json',
                           'c3c29101918488f018b1bd588bbd32a94abb43eb649643be171e742676a29e3c',
-                          '542467a54038b3c38154d3dd9527ad1a27d4f33a5a590a002d81cff2b9b371fb'),
+                          'f7822f37815fa25b7162e26b4ca92f8c4abb60141a7d1570cbb34860962eefc5'),
 }
 
 

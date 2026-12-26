@@ -251,15 +251,21 @@ SEO_ROUTE_COPY = {
 
 # Share truthful route copy with the frontend. Production installs this small
 # readonly document beside the service; repository tests use the source file.
+SEO_WIKI_COPY = {}
 seo_copy_path = Path(__file__).with_name("seo-pages-en.json")
 if not seo_copy_path.is_file():
     seo_copy_path = Path(__file__).resolve().parent.parent / "shared/seo-pages-en.json"
 if seo_copy_path.is_file():
     with seo_copy_path.open(encoding="utf-8") as source:
         seo_copy = json.loads(source.read(64000))
-    if set(seo_copy) != set(SEO_ROUTE_COPY) or not all(isinstance(v, dict) and isinstance(v.get("title"), str) and isinstance(v.get("description"), str) for v in seo_copy.values()):
+    wiki_keys = {p for p in PUBLIC_SEO_PATHS if p.startswith("/wiki/")}
+    if (not isinstance(seo_copy, dict) or set(seo_copy) != set(SEO_ROUTE_COPY) | wiki_keys
+            or not all(isinstance(v, dict) and isinstance(v.get("title"), str)
+                       and isinstance(v.get("description"), str) for v in seo_copy.values())
+            or not all(isinstance(seo_copy[p].get("name"), str) and seo_copy[p]["name"] for p in wiki_keys)):
         raise ValueError("Invalid public SEO copy")
-    SEO_ROUTE_COPY = {path: (value["title"], value["description"]) for path, value in seo_copy.items()}
+    SEO_WIKI_COPY = {p: seo_copy[p] for p in wiki_keys}
+    SEO_ROUTE_COPY = {p: (seo_copy[p]["title"], seo_copy[p]["description"]) for p in SEO_ROUTE_COPY}
 
 
 def safe_json_for_html(value):
@@ -887,19 +893,54 @@ def translated_api(path: str) -> tuple[int, str, bytes]:
         return (200, cached[0], cached[1]) if cached else translate_uncached()
 
 
+def linked_wiki_copy(href):
+    if not isinstance(href, str):
+        return None
+    if href.startswith(OVERSEAS + "/"):
+        href = href[len(OVERSEAS):]
+    if href == "/wiki":
+        title, description = SEO_ROUTE_COPY[href]
+        return {"name": title.removesuffix(" | Tsukuyomi Space"), "description": description}
+    return SEO_WIKI_COPY.get(href)
+
+
 def apply_editorial_copy(soup, canonical):
     # Use the same copy for a cache hit, a cold shell and a translated document.
     # A search, artwork, authored profile or article has its own text.
     if not canonical:
         return
     parsed = urllib.parse.urlsplit(canonical.get("href", ""))
-    if parsed.query or parsed.path not in SEO_ROUTE_COPY:
+    entry = SEO_WIKI_COPY.get(parsed.path)
+    if parsed.query or (not entry and parsed.path not in SEO_ROUTE_COPY):
         return
     hero = soup.select_one("[data-seo-fallback] header.hero")
     if not hero or not hero.h1:
         return
-    title, description = SEO_ROUTE_COPY[parsed.path]
-    name = title.removesuffix(" | Tsukuyomi Space")
+    if entry:
+        # Only the wiki template includes the public facts table. No generic
+        # document or imported source text may be rewritten as a profile.
+        if not hero.find("dl", recursive=False):
+            return
+        name, title, description = entry["name"], entry["title"], entry["description"]
+    else:
+        title, description = SEO_ROUTE_COPY[parsed.path]
+        name = title.removesuffix(" | Tsukuyomi Space")
+    if parsed.path == "/wiki":
+        for grid in soup.select("[data-seo-fallback] section.grid"):
+            grid["aria-label"] = name
+            for card in grid.select("a.card[href]"):
+                href = card["href"]
+                copy = linked_wiki_copy(href)
+                if not copy:
+                    continue
+                category = "Character" if "/characters/" in href else "Lore and music"
+                for tag, value in (("h2", copy["name"]), ("p", copy["description"]), ("span", category)):
+                    node = card.find(tag, recursive=False)
+                    if node and not node.find(True):
+                        node.string = value
+                for image in card.find_all("img", alt=True):
+                    image["alt"] = copy["name"]
+    keywords = ", ".join(dict.fromkeys([name, "Cosmic Princess Kaguya!", "Tsukuyomi Space"]))
     hero.h1.string = name
     lead = hero.h1.find_next_sibling("p")
     if lead and not lead.find(True):
@@ -908,7 +949,9 @@ def apply_editorial_copy(soup, canonical):
         soup.title.string = title
     for node in soup.head.find_all("meta"):
         key = node.get("property") or node.get("name")
-        if key in ("og:title", "twitter:title"):
+        if key == "keywords":
+            node["content"] = keywords
+        elif key in ("og:title", "twitter:title"):
             node["content"] = title
         elif key in ("description", "og:description", "twitter:description"):
             node["content"] = description
@@ -920,7 +963,15 @@ def apply_editorial_copy(soup, canonical):
         if not isinstance(data, dict):
             continue
         if data.get("@type") in ("WebPage", "CollectionPage", "AboutPage"):
-            data.update(name=name, description=description, inLanguage="en", url=OVERSEAS + parsed.path)
+            data.update(name=name, description=description, inLanguage="en", url=OVERSEAS + parsed.path,
+                        keywords=keywords)
+            entity = data.get("mainEntity")
+            if (entry or parsed.path == "/wiki") and isinstance(entity, dict) and entity.get("@type") == "ItemList":
+                items = entity.get("itemListElement")
+                for item in items if isinstance(items, list) else ():
+                    copy = linked_wiki_copy(item.get("url")) if isinstance(item, dict) else None
+                    if copy:
+                        item.update(name=copy["name"], description=copy["description"])
         elif data.get("@type") == "BreadcrumbList":
             items = data.get("itemListElement")
             if not isinstance(items, list) or not items or not isinstance(items[-1], dict):

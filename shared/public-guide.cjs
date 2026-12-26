@@ -6,7 +6,7 @@ const destinations = [
         ['/wiki/characters/kaguya', '辉夜', 'Kaguya'],
         ['/wiki/characters/iroha', '酒寄彩叶', 'Iroha Sakayori'],
         ['/wiki/characters/yachiyo', '月见八千代', 'Yachiyo Runami'],
-        ['/wiki/characters/akira', '帝明', 'Akira Mikado'],
+        ['/wiki/characters/akira', '帝アキラ', 'Akira Mikado'],
         ['/wiki/terms/tsukuyomi', '原作中的虚拟空间「月读」', 'Tsukuyomi, the virtual world in the film'],
         ['/wiki/terms/yachiyo-cup', '八千代杯', 'Yachiyo Cup']
     ]],
