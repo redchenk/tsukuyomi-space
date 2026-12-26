@@ -582,3 +582,31 @@ test('leaving during WebGL recovery cancels the pending rebuild', async ({ page 
   expect(await page.evaluate(() => window.roomInitCount)).toBe(1);
   await expect(page.locator('.room-entry-splash')).toHaveCount(0);
 });
+
+test('no WebGL offers text entry immediately and reconnects when available', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await configureRoomFixture(page);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+      if (!window.allowRoomGPU && kind.includes('webgl') && this.matches('#live2d-container canvas')) return null;
+      return getContext.call(this, kind, ...args);
+    };
+  });
+  await page.goto('/room', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'error');
+  await expect(page.locator('#live2d-container canvas')).toHaveCount(0);
+  await waitForRoom(page);
+  const draft = page.locator('#chatInput');
+  await draft.fill('先聊一会儿，等你回来。');
+  await expect(page.locator('#sendChatBtn')).toBeEnabled();
+  await page.evaluate(() => { window.allowRoomGPU = true; });
+  await page.getByRole('button', { name: '重连角色' }).click();
+  await expect(page.locator('.room-stage-error')).toHaveCount(0, { timeout: 20000 });
+  await expect(page.locator('#live2d-container canvas')).toHaveCount(1);
+  expect(await page.evaluate(() => window.TSUKUYOMI_LIVE2D_READY)).toBe(true);
+  await expect(draft).toHaveValue('先聊一会儿，等你回来。');
+  expect(errors).toEqual([]);
+});
