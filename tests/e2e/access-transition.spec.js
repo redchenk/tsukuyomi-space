@@ -1,5 +1,17 @@
 const { test, expect } = require('@playwright/test');
 
+// Desktop Chrome can report 3G on loopback. Cases that require automatic
+// playback specify a fast connection. Other visits keep the browser estimate.
+async function connection(page, effectiveType, saveData = false) {
+  await page.addInitScript(({ type, save }) => {
+    if (type === '4g' && !save && !navigator.connection) return;
+    Object.defineProperty(navigator, 'connection', {
+      configurable: true,
+      value: Object.assign(new EventTarget(), { effectiveType: type, saveData: save })
+    });
+  }, { type: effectiveType, save: saveData });
+}
+
 async function entry(page) {
   await page.goto('/');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
@@ -13,6 +25,7 @@ async function openPrologue(page) {
 }
 
 test('the first visit goes straight to the lake and keeps the prologue optional', async ({ page }) => {
+  await connection(page, '4g');
   const standby = [];
   page.on('request', req => { if (req.url().includes('shrine-standby')) standby.push(req.url()); });
   await entry(page);
@@ -84,6 +97,7 @@ test('skip intro on a narrow screen waits only for Hub and returns to a usable e
 });
 
 test('skip intro interrupts the playing departure film and reaches Hub', async ({ page }) => {
+  await connection(page, '4g');
   await entry(page);
   const nightfall = await page.locator('.access-nightfall').elementHandle();
   // Inspect the short-lived state at the real click, before Vue handles it.
@@ -124,6 +138,7 @@ async function pauseReveal(page) {
 
 for (const timing of ['early', 'after the hold']) {
   test(`shrine entry ${timing} plays nightfall before navigating to Hub`, async ({ page }) => {
+    await connection(page, '4g');
     await page.goto('/access');
     const standby = page.locator('.access-video');
     const nightfall = page.locator('.access-nightfall');
@@ -168,6 +183,7 @@ for (const timing of ['early', 'after the hold']) {
 }
 
 test('rotation reframes the frontal hold without restarting the opening', async ({ page }) => {
+  await connection(page, '4g');
   await page.setViewportSize({ width: 390, height: 844 });
   await entry(page);
   await openPrologue(page);
@@ -192,12 +208,7 @@ test('rotation reframes the frontal hold without restarting the opening', async 
 });
 
 test('a visitor on 3G can choose to play the film without an automatic download', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'connection', {
-      configurable: true,
-      value: Object.assign(new EventTarget(), { effectiveType: '3g', saveData: false })
-    });
-  });
+  await connection(page, '3g');
   const films = [];
   page.on('request', request => { if (/\.mp4(?:\?|$)/.test(request.url())) films.push(request.url()); });
   await entry(page);
@@ -212,7 +223,24 @@ test('a visitor on 3G can choose to play the film without an automatic download'
   await expect.poll(() => films.length).toBeGreaterThan(0);
 });
 
+for (const [type, saveData] of [['3g', false], ['4g', true]]) {
+  test('direct entry without optional downloads on ' + (saveData ? 'data saver' : type), async ({ page }) => {
+    await connection(page, type, saveData);
+    const optional = [];
+    page.on('request', request => {
+      if (/\/renderer-[^/]+\.js|\.mp4(?:\?|$)/.test(request.url())) optional.push(request.url());
+    });
+    await entry(page);
+    await expect(page.locator('.access-shrine, .access-video, .access-nightfall')).toHaveCount(0);
+    if (saveData) await expect(page.locator('.access-motion-control')).toHaveCount(0);
+    await page.locator('.access-enter').click();
+    await expect(page.locator('.hub h1')).toBeVisible();
+    expect(optional).toEqual([]);
+  });
+}
+
 test('the end of the side take cuts to the frontal still and live dusk camera', async ({ page }) => {
+  await connection(page, '4g');
   let releaseScene;
   const delayed = new Promise(resolve => { releaseScene = resolve; });
   await page.route('**/renderer-*.js', async route => { await delayed; await route.continue(); });
@@ -285,6 +313,7 @@ test('a device without WebGL plays the matched nightfall film on entry', async (
       return get.call(this, kind, ...options);
     };
   });
+  await connection(page, '4g');
   await entry(page);
   const video = page.locator('.access-nightfall');
   test.skip(!await video.evaluate(node => node.canPlayType('video/mp4; codecs="avc1.4D4028"')), 'H.264 decoder unavailable');
