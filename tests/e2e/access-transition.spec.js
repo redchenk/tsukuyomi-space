@@ -6,6 +6,33 @@ async function entry(page) {
   await expect(page.locator('.access-enter')).toBeEnabled();
 }
 
+async function openPrologue(page) {
+  await page.locator('.access-explore').click();
+  await page.locator('.access-replay').click();
+  await expect(page.locator('.access-video')).toBeAttached();
+}
+
+test('the first visit goes straight to the lake and keeps the prologue optional', async ({ page }) => {
+  const standby = [];
+  page.on('request', req => { if (req.url().includes('shrine-standby')) standby.push(req.url()); });
+  await entry(page);
+  await expect(page.locator('.access-shrine')).toHaveAttribute('data-shot', /^(hold|unavailable)$/);
+  await expect(page.locator('.access-video')).toHaveCount(0);
+  expect(standby).toHaveLength(0);
+  await page.locator('.access-night').click();
+  await expect(page.locator('.access-page')).toHaveAttribute('data-light', 'night');
+  await expect.poll(() => page.locator('.access-poster').evaluate(img => img.currentSrc)).toContain('shrine-moon');
+  await page.locator('.access-frame').click();
+  await expect(page.locator('.access-content')).toHaveAttribute('inert', '');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.access-frame')).toBeFocused();
+  await page.locator('.access-explore').click();
+  await expect(page.locator('.access-nav a[href="/drift"]')).toBeVisible();
+  await expect(page.locator('.access-nav a[href="/room"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.access-explore')).toBeFocused();
+});
+
 test('entering Tsukuyomi never starts background music', async ({ page }) => {
   await page.addInitScript(() => {
     const play = HTMLMediaElement.prototype.play;
@@ -102,6 +129,7 @@ for (const timing of ['early', 'after the hold']) {
     const nightfall = page.locator('.access-nightfall');
     test.skip(!await nightfall.evaluate(video => video.canPlayType('video/mp4; codecs="avc1.4D4028"')), 'H.264 decoder unavailable');
     await expect(page.locator('#boot-splash')).toHaveCount(0);
+    await openPrologue(page);
     await expect.poll(() => standby.evaluate(video => video.currentTime)).toBeGreaterThan(0);
     expect(await standby.evaluate(video => [video.duration, video.loop])).toEqual([10, false]);
     if (timing === 'after the hold') {
@@ -142,6 +170,7 @@ for (const timing of ['early', 'after the hold']) {
 test('rotation reframes the frontal hold without restarting the opening', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await entry(page);
+  await openPrologue(page);
   const opening = page.locator('.access-video');
   const poster = page.locator('.access-poster');
   const ending = page.locator('.access-nightfall');
@@ -190,6 +219,7 @@ test('the end of the side take cuts to the frontal still and live dusk camera', 
   try {
     await page.goto('/access', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#boot-splash')).toHaveCount(0);
+    await openPrologue(page);
     const film = page.locator('.access-video');
     test.skip(!await film.evaluate(v => v.canPlayType('video/mp4; codecs="avc1.4D4028"')), 'H.264 unavailable');
     const pause = page.locator('.access-motion-control');
@@ -259,7 +289,9 @@ test('a device without WebGL plays the matched nightfall film on entry', async (
   const video = page.locator('.access-nightfall');
   test.skip(!await video.evaluate(node => node.canPlayType('video/mp4; codecs="avc1.4D4028"')), 'H.264 decoder unavailable');
   await expect(page.locator('.access-shrine')).toHaveAttribute('data-shot', 'unavailable');
+  await openPrologue(page);
   const opening = page.locator('.access-video');
+  await expect.poll(() => opening.evaluate(film => film.duration)).toBe(10);
   await opening.evaluate(film => { film.currentTime = film.duration - .25; });
   await expect(opening).toHaveCount(0);
   expect(await page.locator('.access-poster').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);

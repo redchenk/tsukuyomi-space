@@ -30,7 +30,19 @@ export function createOcean(renderer, camera, scene, clouds, panorama, frontClou
         post.z+spread*arrival.across.z-run*arrival.normal.z,radius*.72));
     }
   }
+  // Ray-plane intersections are stored in the world so waves stay attached to the water during a pan.
+  const drops=Array.from({length:4},()=>new T.Vector4(0,0,-80,0));
+  let cursor=0;
+  function touch(x,y,weight=1){
+    const ray=new T.Vector3(x,y,.2).unproject(camera).sub(camera.position).normalize();
+    if(ray.y>-.025)return false;
+    const p=ray.multiplyScalar(-camera.position.y/ray.y).add(camera.position);
+    drops[cursor].set(p.x,p.z,uniforms.seconds.value,weight);
+    cursor=(cursor+1)%drops.length;
+    return true;
+  }
   const uniforms={
+    drops:{value:drops},
     feet:{value:feet},depthRange:{value:new T.Vector2()},sunlightMap:{value:null},sunMatrix:{value:new T.Matrix4()},
     sunDir:{value:sunDirection},sideSky:{value:sideClouds},sideBasis:{value:sideBasis},
     gateAxis:{value:new T.Vector2(arrival.normal.x,arrival.normal.z)},
@@ -53,6 +65,12 @@ export function createOcean(renderer, camera, scene, clouds, panorama, frontClou
       uniform float seconds;
 
       float rand(vec2 p){return fract(sin(dot(p,vec2(41.7,289.1)))*4375.357);}
+      float grain(vec2 uv){
+        vec2 ij=floor(uv),f=fract(uv);
+        f=f*f*(3.-2.*f);
+        return mix(mix(rand(ij),rand(ij+vec2(1.,0.)),f.x),
+                   mix(rand(ij+vec2(0.,1.)),rand(ij+vec2(1.,1.)),f.x),f.y);
+      }
       // Latitude stays fixed during the celestial rotation. Varying exposure
       // along longitude makes the stars trace concentric arcs about one pole.
       vec3 stars(vec3 dir){
@@ -64,7 +82,7 @@ export function createOcean(renderer, camera, scene, clouds, panorama, frontClou
         for(int i=0;i<2;i++){
           float j=float(i);
           vec2 grid=vec2(49.+j*17.,155.+j*54.);
-          vec2 coord=vec2(lng+seconds*.00004+.009*max(0.,seconds-11.22),lat)*grid;
+          vec2 coord=vec2(lng+seconds*.00004+.005*trails*max(0.,seconds-11.22),lat)*grid;
           vec2 id=floor(coord),local=fract(coord);
           float seed=rand(id+19.7*j),lineY=.10+.8*rand(id+4.31);
           float width=max(.028,fwidth(coord.y)*.62);
@@ -125,6 +143,10 @@ export function createOcean(renderer, camera, scene, clouds, panorama, frontClou
           vec4 plate=texture2D(sideSky,clamp(1.-abs(mod(uv,2.)-1.),.001,.999));
           wide=mix(wide,plate.rgb,edge.x*edge.y*(1.-smoothstep(385.,402.,pixel.y)));
         }
+        float setDist=length(d-normalize(vec3(gateAxis.x,.049,gateAxis.y)));
+        wide=mix(wide,vec3(1.,.62,.27),.37*exp(-5.*setDist));
+        wide+=vec3(.51,.42,.20)*exp(-16.*setDist)+vec3(.18,.084,.03)*exp(-32.*abs(d.y-.044))*exp(-5.*setDist);
+        wide=mix(wide,vec3(1.35,1.19,.95),1.-smoothstep(.025,.027,setDist));
         if(night>.0001){
           float l=dot(wide,vec3(.27,.60,.13));
           float cloud=smoothstep(-.065,.13,wide.r-wide.b)*(1.-smoothstep(.33,.59,d.y));
@@ -132,6 +154,25 @@ export function createOcean(renderer, camera, scene, clouds, panorama, frontClou
           vec3 cumulus=mix(vec3(.033,.057,.103),vec3(.151,.223,.331),pow(l,1.6));
           vec3 dark=mix(clear,cumulus,cloud);
           dark+=stars(vec3(ahead,d.y,lateral))*(1.-cloud)*smoothstep(.014,.14,d.y);
+          float arc=.38+.21*lateral+.08*sin(3.*lateral+.4);
+          float milky=exp(-(d.y-arc)*(d.y-arc)*37.)*smoothstep(.05,.26,d.y);
+          vec2 dust=vec2(lateral,d.y)*13.;
+          float mist=.6*grain(dust)+.25*grain(dust*2.7)+.15*grain(dust*6.1);
+          dark+=vec3(.105,.082,.21)*milky*mist;
+          dark+=vec3(.19,.11,.20)*exp(-6.*max(0.,d.y));
+          dark+=.69*stars(vec3(ahead,d.y,lateral))*(.36+milky);
+          // A small rising moon in the same celestial field as the reflected sky.
+          float radius=length(d-normalize(vec3(gateAxis.x,.069,gateAxis.y)));
+          float rim=1.-smoothstep(.036,.038,radius);
+          vec3 moon=mix(vec3(1.,.91,.74),vec3(.84,.90,.98),smoothstep(.036,.094,d.y));
+          dark+=vec3(.27,.36,.55)*exp(-7.*radius)+vec3(.20,.21,.19)*exp(-17.*radius);
+          if(rim>0.){
+            vec2 disk=vec2(lateral,d.y)*116.;
+            float sea=.54*grain(disk)+.28*grain(disk*1.68)+.18*grain(disk*5.);
+            moon*=.97-.104*smoothstep(.30,.67,sea)-.035*radius/.038;
+          }
+          dark=mix(dark,moon,rim);
+          dark+=vec3(.09,.095,.064)*exp(-radius*radius*350.)*(1.-rim);
           wide=mix(wide,dark,night);
         }
         return wide;
@@ -147,6 +188,7 @@ export function createOcean(renderer, camera, scene, clouds, panorama, frontClou
     fragmentShader:`
       varying vec2 screenUv;
       ${skyFunctions}
+      uniform vec4 drops[4];
       uniform vec3 feet[6];uniform vec2 depthRange;
       uniform highp sampler2DShadow sunlightMap;uniform mat4 sunMatrix;
       float visibilityAt(vec3 p){
@@ -185,6 +227,23 @@ export function createOcean(renderer, camera, scene, clouds, panorama, frontClou
                         sin(dot(surface,vec2(-9.4,17.1))-t*1.37)*.24+
                         sin(dot(surface,vec2(2.2,28.1))+t*.7)*.14);
           ripple*=fade*smoothstep(.001,.022,-ray.y);
+          float moonWave=0.;
+          vec2 tapNormal=vec2(0.);
+          for(int i=0;i<4;i++){
+            float age=seconds-drops[i].z;
+            if(age>=0. && age<3.7){
+              vec2 p=surface-drops[i].xy;
+              float r=length(p);
+              float w=r-1.36*age;
+              float aa=1.-smoothstep(.05,.32,fwidth(r));
+              float energy=drops[i].w*smoothstep(0.,.1,age)*exp(-.98*age)*aa;
+              float lead=exp(-w*w*13.);
+              float tail=exp(-pow((w+.35)*2.25,2.));
+              float slope=(lead*sin(15.*w)+.48*tail*sin(22.*w+.36))*energy;
+              tapNormal+=slope*p/max(.03,r);
+              moonWave+=max(0.,slope)*.68+lead*energy*.17;
+            }
+          }
           float ring=0.;
           float foam=0.;
           if(impactTime>=0. && impactTime<4.2){
@@ -200,6 +259,7 @@ export function createOcean(renderer, camera, scene, clouds, panorama, frontClou
             ripple+=ring*2.8;
           }
           vec2 offset=vec2(ripple*.0010,ripple*.0019);
+          offset+=vec2(dot(tapNormal,vec2(-gateAxis.y,gateAxis.x)),dot(tapNormal,gateAxis))*vec2(.018,.031);
           float grazing=1.-smoothstep(.035,.26,eye.y);
           float elevation=asin(clamp(-ray.y,0.,1.)),az=atan(ray.x,-ray.z);
           float bands=sin(elevation*435.+1.7*sin(elevation*197.+az*2.7+t*.91)+t*.83);
@@ -250,9 +310,14 @@ export function createOcean(renderer, camera, scene, clouds, panorama, frontClou
           vec3 environment=sky(normalize(mix(bounce,reflectedDir,.44*fade)));
           vec3 tidal=mix(depthColour,environment,.25+.70*fresnel);
           color=mix(color,tidal,.54*max(.28,fade));
+          float line=dot(normalize(ray.xz),vec2(-gateAxis.y,gateAxis.x));
+          float reflection=exp(-abs(line+swellX*gust+ripple*.017)*mix(41.,9.,depth));
+          float glints=pow(max(0.,.5+.5*sin(353.*elevation+1.2*chop+3.*swellX+ripple*2.+t)),7.)*(.45+.55*abs(chop));
+          color+=reflection*exp(-elevation*3.8)*(.13+.53*glints)*mix(vec3(1.,.64,.25),vec3(.39,.64,1.),night);
           float glitter=pow(max(0.,dot(reflectedDir,sunDir)),155.);
           color+=vec3(.30,.18,.082)*glitter*(1.-night);
           offset+=vec2(swellX*.25,swellZ*.23)*fade*gust;
+          offset+=vec2(bands*.0014+chop*.00155,bands*.00155)*smoothstep(.046,.21,elevation);
           float shadow=1.-visibilityAt(vec3(surface.x,height+.006,surface.y));
           color*=1.-shadow*(.19+.10*(1.-fresnel))*(1.-.70*night);
           vec4 object=texture2D(mirrored,clamp(vec2(screenUv.x+offset.x,1.-screenUv.y-offset.y),vec2(.0005),vec2(.9995)));
@@ -267,6 +332,7 @@ export function createOcean(renderer, camera, scene, clouds, panorama, frontClou
           color*=1.-.23*meniscus;
           color+=vec3(.046,.036,.031)*max(0.,contactWave)*(1.-night);
           color+=ripple*.008*depth;
+          color+=moonWave*mix(vec3(.68,.47,.23),vec3(.64,.87,1.),night);
         }
         // Integrate a low, patchy layer over the actual ray segment. Flying
         // above it opens the view, while a grazing ray crosses several banks.
@@ -313,5 +379,5 @@ export function createOcean(renderer, camera, scene, clouds, panorama, frontClou
     renderer.setRenderTarget(target);renderer.clear(true,true,false);
     renderer.render(backdrop,flatCamera);renderer.render(scene,camera);
   }
-  return {resize,draw,dispose(){reflection.dispose();screen.geometry.dispose();skyWater.dispose();disposeLighting();}};
+  return {resize,draw,touch,dispose(){reflection.dispose();screen.geometry.dispose();skyWater.dispose();disposeLighting();}};
 }

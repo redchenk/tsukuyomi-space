@@ -215,9 +215,9 @@ describe('constrained-device performance policy', () => {
         assert.match(pet, /spritesheet-perf-r2\.webp/);
         assert.doesNotMatch(runtime, /(?:tsukuyomi|room)-bg\.png/);
         const authFrame = source('src/frontend/components/AuthFrame.vue');
-        assert.match(authFrame, /tsukuyomi-bg\.webp\?auth-cover/);
-        assert.match(authFrame, /'--auth-island'/);
-        assert.match(productPolish, /\.auth-visual\s*\{[^}]*var\(--auth-island\)/);
+        assert.match(authFrame, /still-yachiyo\.webp\?auth-cover/);
+        assert.match(authFrame, /'--auth-portrait'/);
+        assert.match(productPolish, /\.auth-visual\s*\{[^}]*var\(--auth-portrait\)/);
         assert.doesNotMatch(runtime, /room-night-apartment/);
         assert.doesNotMatch(baseThemes, /tsukuyomi-bg\.webp/);
         assert.doesNotMatch(productPolish, /body,\s*html\[data-theme="dark"\] body,\s*body\.vue-global-bg-route\s*\{[^}]*tsukuyomi-bg/s);

@@ -157,3 +157,12 @@ body .page.privacy-page[data-ui-layout="content"] { padding-block-start: max(2.5
   .reality-hero .ui-actions { gap: .25rem 1rem; }
   .friend-link-hero .friend-link-hero-icon { display: none; }
 }
+
+.article-reader.article-large-type .article-content {
+  --ui-prose: clamp(1.1875rem, 1.125rem + .32vw, 1.375rem);
+  font-size: var(--ui-prose);
+  line-height: 2;
+}
+.article-large-type .article-content :where(li, blockquote, p) { font-size: inherit; line-height: 2; }
+.article-large-type .article-content :is(h2, h3) { font-size: 1.5em; }
+.article-large-type .article-content h3 { font-size: 1.25em; }

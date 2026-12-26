@@ -45,7 +45,7 @@ CODE_FILES = ('.node-version', 'package.json', 'package-lock.json', 'Dockerfile'
               'vite.config.js', 'vite.frontend.config.js', 'playwright.config.js',
               'README.md', 'README_EN.md', 'LICENSE', 'design.md', 'design-qa.md')
 ASSET_NAME = re.compile(r'^[^/\\]+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9.]+$')
-FRONTEND_ENTRIES = ('index.html', 'compat/index.html')
+FRONTEND_ENTRIES = ('index.html', 'compat/index.html', 'llms.txt')
 DEPENDENCY_FIELDS = ('dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies',
                      'peerDependenciesMeta', 'overrides', 'workspaces', 'config', 'os', 'cpu', 'libc', 'packageManager')
 INSTALL_SCRIPTS = ('preinstall', 'install', 'postinstall', 'prepublish', 'preprepare', 'prepare', 'postprepare')
@@ -651,7 +651,12 @@ def frontend_files(source, destination):
             continue
         require(path.is_file(), 'Unexpected artifact entry: ' + name)
         require(name in FRONTEND_ENTRIES or (len(relative.parts) == 2 and relative.parts[0] == 'assets' and ASSET_NAME.fullmatch(relative.name)),
-                'Only allowlisted HTML entries and flat hashed assets can be published: ' + name)
+                'Only allowlisted HTML, llms.txt and flat hashed assets can be published: ' + name)
+        if name == 'llms.txt':
+            require(path.stat().st_size <= 16384, 'Public guide is too large')
+            text = path.read_text(encoding='utf-8')
+            require(text.startswith('# Tsukuyomi Space\n') and not any(c in text for c in ('<', '\x00')),
+                    'Expected a plain text public guide')
         target = destination / relative
         require(not target.is_symlink() and not (destination / 'assets').is_symlink(), 'Refusing to overwrite a frontend symlink: ' + name)
         require(target.parent == destination or not target.parent.is_symlink(), 'Refusing to publish through a frontend symlink: ' + name)
@@ -664,13 +669,16 @@ def frontend_files(source, destination):
     return files
 
 
-def copy_atomic(source, target):
+def copy_atomic(source, target, owner=None):
     target = Path(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, temp = tempfile.mkstemp(prefix='.tsukuyomi-', dir=target.parent)
     os.close(fd)
     try:
         shutil.copy2(source, temp)
+        if owner:
+            os.chown(temp, owner['uid'], owner['gid'])
+            os.chmod(temp, owner['mode'])
         os.replace(temp, target)
     finally:
         if os.path.exists(temp):
@@ -701,6 +709,123 @@ def publishes_code(state):
     return state['site'] == 'domestic' and not state.get('frontend_only', False)
 
 
+# The English renderer lives outside the document root. Only this reviewed
+# transition is allowed. Models, translations, unit files and nginx stay put.
+TRANSLATION_HOME = Path('/opt/tsukuyomi-translation')
+TRANSLATION_FILES = {
+    'service.py': ('deploy/overseas-translation-service.py',
+                   '77d6df41ad30c25654ae16a7a3b2024324f4a1ab890857917ee3471c03049863',
+                   '2d3262b15d5ef58285c8bf48773830931d9203c0dae67d09fa5773bb82bf315e'),
+    'seo-pages-en.json': ('shared/seo-pages-en.json',
+                          'c3c29101918488f018b1bd588bbd32a94abb43eb649643be171e742676a29e3c',
+                          '542467a54038b3c38154d3dd9527ad1a27d4f33a5a590a002d81cff2b9b371fb'),
+}
+
+
+def translation_unit():
+    units = run(['systemctl', 'list-units', '--type=service', '--all', '--no-legend',
+                 '--no-pager', '--plain', '*tsukuyomi*']).decode().splitlines()
+    matches = []
+    for row in units:
+        name = row.split()[0] if row.split() else ''
+        if re.fullmatch(r'[a-zA-Z0-9_.@-]*tsukuyomi[a-zA-Z0-9_.@-]*\.service', name) and not name.startswith('-'):
+            start = run(['systemctl', 'show', '--property=ExecStart', '--value', name]).decode()
+            if re.search(r'(?<!\S)/opt/tsukuyomi-translation/service\.py(?:\s|;|$)', start):
+                matches.append(name)
+    require(len(matches) == 1, 'Could not identify a unique English renderer unit')
+    return matches[0]
+
+
+def translation_health(unit, attempts=20):
+    from urllib.request import build_opener, ProxyHandler
+    opener = build_opener(ProxyHandler({}))
+    for attempt in range(attempts):
+        try:
+            run(['systemctl', 'is-active', '--quiet', unit])
+            with opener.open('http://127.0.0.1:8790/health', timeout=2) as response:
+                result = json.loads(response.read(4096))
+            if (isinstance(result, dict) and result.get('ok') is True
+                    and result.get('languages') == ['zh', 'ja', 'en']):
+                return
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            pass
+        if attempt + 1 < attempts:
+            time.sleep(1)
+    raise RuntimeError('English renderer is not ready')
+
+
+def translation_path(name):
+    path = TRANSLATION_HOME / name
+    require(name in TRANSLATION_FILES and path.resolve() == path and path.is_file()
+            and not path.is_symlink() and path.stat().st_nlink == 1,
+            'Expected a regular renderer file: ' + name)
+    return path
+
+
+def prepare_translation(state, source):
+    unit = translation_unit()
+    translation_health(unit)
+    directory = Path(state['state_dir'])
+    files = {}
+    for name, (relative, baseline, expected) in TRANSLATION_FILES.items():
+        current, candidate = translation_path(name), Path(source) / relative
+        before = sha(current)
+        require(before in (baseline, expected), 'Unrecognized renderer file: ' + name + ' ' + before)
+        require(candidate.is_file() and not candidate.is_symlink() and candidate.resolve() == candidate.absolute()
+                and sha(candidate) == expected, 'Unexpected renderer artifact: ' + name)
+        if name == 'service.py':
+            compile(candidate.read_bytes(), name, 'exec')
+        else:
+            pages = json.loads(candidate.read_bytes())
+            require(isinstance(pages, dict) and '/wiki' in pages and '/' in pages,
+                    'Missing English public route copy')
+        info = current.stat()
+        files[name] = dict(before=before, after=expected, uid=info.st_uid, gid=info.st_gid,
+                           mode=stat.S_IMODE(info.st_mode))
+        for phase, src in [('before', current), ('after', candidate)]:
+            saved = directory / ('translation.' + phase) / name
+            copy_atomic(src, saved)
+            require(sha(saved) == files[name][phase], 'Renderer changed during backup: ' + name)
+    state['translation'] = dict(unit=unit, files=files)
+
+
+def check_translation(state, phase, mixed=False):
+    spec = state.get('translation')
+    if not spec:
+        return
+    require(state['site'] == 'overseas' and not state.get('frontend_only')
+            and set(spec['files']) == set(TRANSLATION_FILES) and translation_unit() == spec['unit'],
+            'English renderer target changed')
+    for name, item in spec['files'].items():
+        path = translation_path(name)
+        info = path.stat()
+        expected = (item['before'], item['after']) if mixed else (item[phase],)
+        require(sha(path) in expected and info.st_uid == item['uid'] and info.st_gid == item['gid']
+                and stat.S_IMODE(info.st_mode) == item['mode'],
+                'English renderer changed outside release: ' + name)
+
+
+def publish_translation(state, rollback=False):
+    spec = state.get('translation')
+    if not spec or all(item['before'] == item['after'] for item in spec['files'].values()):
+        return
+    phase = 'before' if rollback else 'after'
+    check_translation(state, 'before', mixed=rollback)
+    source = Path(state['state_dir']) / ('translation.' + phase)
+    for name, item in spec['files'].items():
+        entry = source / name
+        require(entry.is_file() and not entry.is_symlink() and sha(entry) == item[phase],
+                'English renderer backup or candidate changed: ' + name)
+    for name, item in spec['files'].items():
+        path = translation_path(name)
+        if sha(path) != item[phase]:
+            copy_atomic(source / name, path, owner=item)
+    check_translation(state, phase)
+    subprocess.check_call(['systemctl', 'restart', spec['unit']], timeout=60)
+    translation_health(spec['unit'])
+    print('English renderer and language support verified:', phase)
+
+
 def prepare(args):
     state_dir = Path(args.state).absolute()
     require(not state_dir.exists(), 'Release state already exists; use a new release id')
@@ -713,6 +838,9 @@ def prepare(args):
                                          getattr(args, 'brand_artifact', None),
                                          getattr(args, 'retire_room_artwork', False))),
             'Frontend-only releases cannot change dependencies or protected resources')
+    translation_source = getattr(args, 'translation_source', None)
+    require(not translation_source or (args.site == 'overseas' and not frontend_only),
+            'Renderer updates require a full overseas release')
     archive = getattr(args, 'runtime_archive', None)
     digest = getattr(args, 'runtime_sha256', None)
     require(not (archive or digest) or (archive and digest and args.site == 'domestic'
@@ -777,6 +905,8 @@ def prepare(args):
     state_dir.mkdir(parents=True, mode=0o700)
     os.chmod(state_dir, 0o700)
     shutil.copy2(__file__, state_dir / 'release.py')
+    if translation_source:
+        prepare_translation(state, translation_source)
     shutil.copy2(frontend / 'index.html', state_dir / 'index.before.html')
     for name, hashes in state['extra_entries'].items():
         if hashes['before'] is not None:
@@ -837,6 +967,7 @@ def activate(state):
     check_frontend_target(state)
     require(sha(Path(state['frontend_real']) / 'index.html') == state['index_before'], 'Frontend changed after preparation')
     check_extra_entries(state, 'before')
+    check_translation(state, 'before')
     verify_resources(state)
     verify_brand(state, 'before')
     verify_retired_artwork(state, 'before')
@@ -883,6 +1014,7 @@ def activate(state):
         copy_atomic(Path(state['artifact']) / name, Path(state['frontend_real']) / name)
     # Publish the entry only after every immutable asset is available.
     copy_atomic(Path(state['artifact']) / 'index.html', Path(state['frontend_real']) / 'index.html')
+    publish_translation(state)
     if publishes_code(state):
         env = dict(os.environ, APP_DIR=state['root'], BUILD_ON_SERVER='false', INSTALL_NGINX_CONFIG='false',
                    HARDEN_OPENRESTY_ORIGIN='false', INSTALL_SERVER_MAINTENANCE='false')
@@ -948,6 +1080,9 @@ def verify(state, attempts=15):
     verify_resources(state)
     verify_brand(state)
     verify_retired_artwork(state)
+    check_translation(state, 'before' if state['status'] == 'rolled_back' else 'after')
+    if state.get('translation'):
+        translation_health(state['translation']['unit'])
     for attempt in range(attempts):
         try:
             if state.get('runtime_sha256'):
@@ -1016,6 +1151,7 @@ def rollback(state):
     check_extra_entries(state, 'before', mixed=True)
     verify_brand(state, mixed=True)
     verify_retired_artwork(state, mixed=True)
+    check_translation(state, 'before', mixed=True)
     if publishes_code(state):
         head = git(state['root'], 'rev-parse', 'HEAD').decode().strip()
         require(head in (state['before'], state['target']), 'Refusing rollback over a newer server commit')
@@ -1040,6 +1176,7 @@ def rollback(state):
             require(sha(backup) == hashes['before'], 'Frontend entry backup changed: ' + name)
             copy_atomic(backup, Path(state['frontend_real']) / name)
     copy_atomic(Path(state['state_dir']) / 'index.before.html', Path(state['frontend_real']) / 'index.html')
+    publish_translation(state, rollback=True)
     restart(state)
     state['status'] = 'rolled_back'
     save(state)
@@ -1056,6 +1193,7 @@ def main():
     parser.add_argument('--frontend')
     parser.add_argument('--artifact')
     parser.add_argument('--bundle')
+    parser.add_argument('--translation-source', help='Publish the reviewed English renderer and its public copy')
     parser.add_argument('--commit')
     parser.add_argument('--before', default='HEAD~1')
     parser.add_argument('--base-url')

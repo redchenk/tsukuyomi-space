@@ -289,10 +289,16 @@ CI 从通过冒烟测试的 Linux x64 镜像提取生产依赖和同版本 Node�
 
 国内旧工作区还保留了一份单独维护的 `shared/room-chat-runtime.cjs`。它只供前端构建使用，API 不加载该文件，线上使用 CI 构建的产物。仅当仓库中该文件仍为 `53d73f5` 对应的普通文件对象 `7ec032a`，且首次校准时原索引中没有该路径，才允许保留这份本地差异。校准只更新索引，在 `source.before` 留存原件，并在切换和验收时比对 SHA-256。后续不涉及该路径的发布继续保留差异。上游更改该文件时须先在服务器核对本地版本，再决定如何合并。
 
+### 海外英文渲染和公开索引
+
+完整发布使用 `--translation-source` 同步英文渲染脚本与 `seo-pages-en.json`。只允许 `deploy/safe-release.py` 的 `TRANSLATION_FILES` 中已审阅的旧版或目标文件。更新二者时同时审核基准和目标 SHA-256，并运行 `python3 -B -m unittest discover -s tests -p "deployment_safety_test.py"` 及 `overseas*_test.py`。未知内容、软链接和目标变更都会中止发布。仅更新前端的手动发布保持英文服务原样。
+
+预检会确认运行单元和语言健康状态，保存新旧文件。文件发生变动时按原权限原子替换，仅重启对应的英文渲染服务。回滚使用同一版本目录内的 `translation.before`。模型、翻译缓存、服务单元、代理配置和密钥不参与切换。发布后检查两个域名的 `/llms.txt`、站点地图、`/wiki`、`/room` 与角色详情，确认 `/drift` 和账号操作页面仍然禁止索引。
+
 ### 两站发布顺序
 
 1. CI 完成应用测试、部署安全测试、Docker 构建和容器冒烟测试，以及 Playwright E2E；分别构建国内和海外前端。
-2. 先上传海外前端。若传输失败，等候后最多再试两次，任何一次成功即停止重试。三次都失败就终止发布。再上传国内前端、Git bundle、`safe-release.py` 和轻量预检脚本至 `/tmp/tsukuyomi-prebuilt-<run>-<attempt>/`。
+2. 先上传海外前端。若传输失败，等候后最多再试两次，任何一次成功即停止重试。三次都失败就终止发布。普通推送携带最近 8 个第一父提交范围内的增量，手动发布保留 100 个提交的恢复范围。再上传国内前端、Git bundle、`safe-release.py` 和轻量预检脚本至 `/tmp/tsukuyomi-prebuilt-<run>-<attempt>/`。
 3. 两站都先运行 `prepare`，备份首页、记录资源校验清单，国内额外校验 Git 快进和服务器差异。任何预检失败都不激活站点。
 4. 国内更新代码并重载 PM2，海外更新英文前端。先写入新的哈希文件，最后原子替换首页；同名哈希文件内容不一致时拒绝发布，旧资源不删除。
 5. 校验两站 API 的 `status=ok`、HTTP 首页内容及入口引用的 JS/CSS 文件哈希，并复核受保护资源。HTTPS 检查通过 `--resolve` 直达本机 OpenResty，仍验证真实域名的 TLS 证书。
@@ -304,7 +310,7 @@ GitHub Actions 并非跨服务器的原子事务，两站更新之间存在短�
 
 国内保护整个 `assets/`、`lib/`、`models/`、`models-v3/`、`models-v4/`、`live2d-core.js`、`dist/live2d-studio/`、游戏资源目录，以及独立的 `/var/www/tsukuyomi-game-assets/`。只有脚本白名单中的代码、测试、文档和示例配置允许通过 Git 更新。重命名或删除保护路径同样会被拦截。
 
-海外保留当前 `frontend` 软链接，保护其音乐、视频、音频、上传、模型、Live2D 和 `game-assets/` 路径。只接受 `index.html` 与 `assets/` 下一层带哈希的文件；不接受目录链接或资源子目录作为前端发布产物。
+海外保留当前 `frontend` 软链接，保护其音乐、视频、音频、上传、模型、Live2D 和 `game-assets/` 路径。只接受 `index.html`、`compat/index.html`、经过校验的 `llms.txt` 与 `assets/` 下一层带哈希的文件；不接受目录链接或资源子目录作为前端发布产物。
 
 静态资源清单检查 SHA-256、大小、权限、UID/GID、修改时间和软链接目标。上传目录仍由业务服务实时写入，因此发布程序通过禁止代码覆盖和权限改写保护它，不对用户上传内容做静态一致性判定。生产 `.env`、数据库及用户数据不在代码更新白名单中。
 

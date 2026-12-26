@@ -47,8 +47,9 @@ function addDiscovery(html) {
     const pageName = DomUtils.textContent(parseDocument(title)).replace(/ \| 月读空间$/, '');
     const breadcrumb = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: '月读空间', item: `${origin}/` }, ...(pathname === '/' ? [] : [{ '@type': 'ListItem', position: 2, name: pageName || '公开内容', item: parsed.href }])] };
     const scripts = [website, breadcrumb].map((value, i) => `<script type="application/ld+json" data-seo-json="${i ? 'breadcrumb' : 'website'}">${safeJsonForHtml(value)}</script>`).join('\n');
-    const alternates = ['zh-Hans', 'en'].map((lang, i) => `<link rel="alternate" hreflang="${lang}" href="${i ? 'https://tsukuyomi-space.com' : origin}${pathname.replace(/&/g, '&amp;')}">`).join('\n');
-    const paired = Object.hasOwn(require('../../shared/seo-pages.json'), pathname) || /^\/(?:topics\/[a-z0-9-]+|wiki\/(?:characters|terms)\/[a-z0-9-]+)$/.test(pathname);
+    const alternates = ['zh-Hans', 'en', 'x-default'].map((lang, i) => `<link rel="alternate" hreflang="${lang}" href="${i ? 'https://tsukuyomi-space.com' : origin}${pathname.replace(/&/g, '&amp;')}">`).join('\n');
+    const paired = (Object.hasOwn(require('../../shared/seo-pages.json'), pathname)
+        && !['/privacy', '/delete-account'].includes(pathname)) || /^\/(?:topics\/[a-z0-9-]+|wiki\/(?:characters|terms)\/[a-z0-9-]+)$/.test(pathname);
     return html.replace('</head>', () => `${scripts}\n${paired ? alternates : ''}\n<link rel="alternate" type="application/rss+xml" title="月读空间公开动态" href="${origin}/rss.xml"></head>`);
 }
 module.exports = { composePage, addDiscovery };

@@ -1,4 +1,7 @@
 <script setup>
+import { copyShareText } from '../utils/copyShareText';
+import { recordShareGrowth } from '../services/userGrowth';
+import { useTimeoutFn, useStorage } from '@vueuse/core';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
 import TsToggle from '../components/TsToggle.vue';
@@ -91,6 +94,23 @@ const articlePath = computed(() => {
 });
 // Sharing uses the stable ID entry; the full slug remains the SEO canonical.
 const articleSharePath = computed(() => article.value?.id ? `/articles/${encodeURIComponent(article.value.id)}` : articlePath.value);
+const largerText = useStorage('tsukuyomi_reading_large_v1', false, undefined, { writeDefaults: false });
+const copiedLink = ref('');
+const clearCopy = useTimeoutFn(() => { copiedLink.value = ''; }, 2400, { immediate: false });
+async function copyArticleLink(event) {
+  const trigger = event.currentTarget;
+  const path = articleSharePath.value;
+  const url = absoluteUrl(path);
+  try {
+    await copyShareText(url);
+    if (!trigger.isConnected || articleSharePath.value !== path) return;
+    copiedLink.value = url;
+    clearCopy.start();
+    recordShareGrowth('copy').catch(() => {});
+  } catch {
+    if (trigger.isConnected && articleSharePath.value === path) openArticleShare({ currentTarget: trigger });
+  }
+}
 const articleBackPath = computed(() => normalizeStageReturnPath(route.query.from));
 const threads = computed(() => messageThreads(comments.value));
 const topComments = computed(() => threads.value.top);
@@ -603,16 +623,27 @@ watch(() => route.hash, revealCommentHash);
   <main data-ui-layout="content" id="article-top" tabindex="-1" class="page article-page" :aria-busy="loading">
     <div class="article-progress" :style="{ transform: `scaleX(${progress})` }" aria-hidden="true"></div>
     <div class="article-shell">
-      <TsButtonLink variant="secondary" class="ghost-btn article-back" :href="articleBackPath" @click.prevent="goBackToStage">
-        <TsIcon name="arrowLeft" :size="17" />
-        <span>{{ readerCopy.back }}</span>
-      </TsButtonLink>
+      <div class="article-topline">
+        <TsButtonLink variant="secondary" class="ghost-btn article-back" :href="articleBackPath" @click.prevent="goBackToStage">
+          <TsIcon name="arrowLeft" :size="17" />
+          <span>{{ readerCopy.back }}</span>
+        </TsButtonLink>
+        <div v-if="article && !loading" class="ui-actions">
+          <TsToggle variant="icon" v-model:pressed="largerText" aria-label="大字阅读" :title="$ui('大字阅读')">
+            <TsIcon name="type" :size="19" />
+          </TsToggle>
+          <TsButton variant="icon" aria-label="复制文章链接" :title="$ui('复制文章链接')" @click="copyArticleLink">
+            <TsIcon :name="copiedLink === absoluteUrl(articleSharePath) ? 'check' : 'link'" :size="18" />
+          </TsButton>
+          <span role="status" class="ts-visually-hidden">{{ copiedLink === absoluteUrl(articleSharePath) ? $ui('已复制文章链接') : '' }}</span>
+        </div>
+      </div>
 
       <ContentTranslationControl compact />
       <LoadingSkeleton v-if="loading" variant="article" :count="1" :label="t.loading" />
       <div v-else-if="message && !article" class="article-status error" role="alert">{{ message }}</div>
 
-      <article v-else-if="article" class="article-reader">
+      <article v-else-if="article" class="article-reader" :class="{ 'article-large-type': largerText }">
         <header class="article-hero ui-heading">
           <div class="article-kicker">{{ article.category || readerCopy.category }}</div>
           <h1 class="ui-page-title">{{ article.title }}</h1>
@@ -637,6 +668,9 @@ watch(() => route.hash, revealCommentHash);
             <LikeButton data-ui="ghost" class="article-bookmark-btn article-like-btn" :class="{ liked: articleLike.liked }" type="button" :disabled="articleLike.loading" :aria-busy="articleLike.loading" :pressed="articleLike.liked" :icon-size="17" :toggle="toggleArticleLike">
               <span>{{ articleLike.liked ? readerCopy.liked : readerCopy.like }} {{ articleLike.count.toLocaleString(lang) }}</span>
             </LikeButton>
+            <TsButton variant="ghost" type="button" @click="jumpToArticleTarget('article-comments')">
+              <TsIcon name="message" :size="17" />{{ replyLabels.comments }} {{ comments.length }}
+            </TsButton>
             <TsButton variant="ghost" class="article-bookmark-btn" type="button" @click="openArticleShare">
               <TsIcon name="external" :size="17" />
               <span>{{ readerCopy.share }}</span>

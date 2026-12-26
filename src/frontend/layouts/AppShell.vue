@@ -65,6 +65,9 @@ const navItems = computed(() => [
   { path: '/download', key: 'download', label: copy.value.download, icon: 'download', active: props.routeName === 'download', spa: true },
   { path: '/reality', key: 'reality', label: props.t.reality, icon: 'compass', active: props.routeName === 'reality', spa: true },
   { path: '/', key: 'opening', label: tr('重看开场', 'Revisit the entrance', 'オープニングを見る'), icon: 'play', active: false, spa: true },
+  ...(import.meta.env.VITE_SITE_LANGUAGE === 'en' ? [] : [
+    { path: '/roam/', key: 'roam', label: tr('灯海漫游', 'Lantern Bay', '灯りの海を巡る'), icon: 'compass', active: false, spa: false }
+  ]),
   { path: '/agent-os', key: 'agentOs', label: props.t.agentOs, icon: 'bot', active: false, spa: false },
   { path: '/rss.xml', key: 'rss', label: copy.value.rss, icon: 'rss', active: false, spa: false }
 ]);
@@ -99,7 +102,7 @@ const searchItems = computed(() => [...navItems.value, ...accountItems.value.fil
 const exploreGroups = computed(() => [
   { title: tr('阅读与发现', 'Discover'), keys: ['stage', 'gallery', 'wiki', 'plaza'] },
   { title: tr('创作与陪伴', 'Create & connect'), keys: ['room', 'chatroom', 'drift', 'pixel', 'game'] },
-  { title: tr('更多空间', 'More spaces'), keys: ['opening', 'download', 'agentOs', 'friendLinks', 'reality', 'rss'] }
+  { title: tr('更多空间', 'More spaces'), keys: ['roam', 'opening', 'download', 'agentOs', 'friendLinks', 'reality', 'rss'] }
 ].map(group => ({ ...group, items: group.keys.map(key => navItems.value.find(item => item.key === key)).filter(Boolean) })));
 function navigate(event, item) {
   if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0)) return;
@@ -205,7 +208,7 @@ onUnmounted(() => unreadRequest?.abort());
   <div class="app-shell" :class="{ 'content-shell': showChrome, 'site-background-shell': showChrome || ['login', 'register'].includes(routeName), 'room-shell': isRoom, 'chatroom-shell': routeName === 'chatroom', 'pixel-shell': routeName === 'pixel', 'drift-scene-shell': routeName === 'drift', 'hub-shell': routeName === 'hub', 'is-keyboard-open': keyboardOpen, 'has-mini-player': miniPlayer, 'reading-shell': readingPage }" :style="viewportStyle">
     <TsButtonLink v-if="showChrome" class="ts-skip-link" data-native-navigation href="#site-content">{{ tr('跳至主要内容', 'Skip to main content', 'メインコンテンツへ移動') }}</TsButtonLink>
     <header v-if="showChrome" class="site-header" :class="{ 'on-hero': onHero }">
-      <a href="/hub" class="site-brand" @click="navigate($event, { path: '/hub' })"><span class="site-wordmark">{{ t.brand }}</span></a>
+      <a href="/hub" class="site-brand" @click="navigate($event, { path: '/hub' })"><img :src="brandLogo" width="36" height="36" alt="" data-image-bloom="off"><span class="site-wordmark">{{ t.brand }}</span></a>
       <nav class="desktop-nav" :aria-label="t.navigation">
         <a v-for="item in desktopItems" :key="item.key" :href="item.path" :aria-current="item.active ? 'page' : undefined" @pointerenter="warmRoutePath(item.path)" @click="navigate($event, item)">
           <span v-if="item.key === 'chatroom'" class="nav-chatroom-label"><TsIcon :name="item.icon" :size="16" />{{ item.label }}</span>
@@ -215,8 +218,8 @@ onUnmounted(() => unreadRequest?.abort());
           :aria-controls="navOpen && menuMode === 'explore' ? 'site-navigation' : undefined" @click="openNavigation('explore', $event)">{{ tr('更多', 'More', 'もっと') }}<TsIcon name="chevronDown" :size="13" /></button>
       </nav>
       <div class="header-actions">
-        <div :data-ui-tone="onHero ? 'inverse' : undefined">
-          <PaymentCenterLink :lang="lang" :variant="onHero ? 'secondary' : 'ghost'" />
+        <div class="header-payment">
+          <PaymentCenterLink :lang="lang" variant="ghost" />
         </div>
         <a class="site-tool-button header-download" href="/download" :aria-label="copy.download" :title="copy.download" :aria-current="routeName === 'download' ? 'page' : undefined" @pointerenter="warmRoutePath('/download')" @click="navigate($event, { path: '/download' })"><TsIcon name="download" :size="19" /></a>
         <button data-ui-part="navigation" class="header-search" aria-haspopup="dialog" :aria-controls="searchOpen ? 'site-search' : undefined" :aria-expanded="searchOpen" :aria-label="copy.search" @click="openSearch"><TsIcon name="search" :size="19" /><span>{{ tr('搜索', 'Search', '検索') }}</span><kbd>⌘ K</kbd></button>
@@ -269,7 +272,7 @@ onUnmounted(() => unreadRequest?.abort());
     <slot />
     <footer v-if="showChrome && routeName !== 'pixel'" class="site-footer">
       <div class="footer-top">
-        <div class="footer-intro"><a href="/hub" class="footer-brand" @click="navigate($event, { path: '/hub' })"><span class="site-wordmark">{{ t.brand }}</span></a><p>{{ tr('在月光下相遇，把喜欢的事慢慢写下来。', 'A little moonlight. A place to belong.') }}</p></div>
+        <div class="footer-intro"><a href="/hub" class="footer-brand" @click="navigate($event, { path: '/hub' })"><img :src="brandLogo" width="36" height="36" alt="" data-image-bloom="off"><span class="site-wordmark">{{ t.brand }}</span></a><p>{{ tr('在月光下相遇，把喜欢的事慢慢写下来。', 'A little moonlight. A place to belong.') }}</p></div>
         <nav :aria-label="tr('页脚导航', 'Footer')">
           <details v-for="group in footerGroups" :key="group.title" class="footer-link-group" :open="!compactFooter">
             <summary :tabindex="compactFooter ? 0 : -1" @click="!compactFooter && $event.preventDefault()"><h3>{{ group.title }}</h3><TsIcon name="chevronDown" :size="14" /></summary>

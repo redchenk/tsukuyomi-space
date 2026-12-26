@@ -23,7 +23,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   :root .site-header:not(.on-hero) .header-search:hover { background: var(--soft); }
-  :root .site-header.on-hero .header-search:hover { background: rgb(255 255 255 / 16%); }
+  :root .site-header.on-hero .header-search:hover { background: var(--soft); }
 }
 :root .site-header .header-search kbd {
   padding: 2px 4px;

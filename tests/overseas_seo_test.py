@@ -130,6 +130,24 @@ class OverseasSeoTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=path):
                 normalize(path)
 
+    def test_public_route_headings_use_curated_copy_even_with_stale_translations(self):
+        self.write_shell('current')
+        source = """<html lang="en"><head><title>Old title</title>
+          <link rel="canonical" href="https://tsukuyomi-space.com/wiki">
+          <script data-seo-json="page" type="application/ld+json">{"@type":"CollectionPage","name":"Old title"}</script>
+          </head><body><div id="app"><div data-seo-fallback>
+          <header class="hero"><h1>Old title</h1><p>Bad translation</p></header><p>Visitor text</p>
+          </div></div></body></html>"""
+        result = self.service.attach_frontend(source.encode())
+        soup = BeautifulSoup(result, 'html.parser')
+        self.assertIn('Cosmic Princess Kaguya', soup.h1.get_text())
+        self.assertIn('Visitor text', soup.get_text())
+        self.assertNotIn('Bad translation', soup.get_text())
+        self.assertNotIn('Old title', result.decode())
+        for detail in ['/articles/3', '/pixel?art=17', '/wiki/characters/yachiyo', '/stage?page=2']:
+            rendered = self.service.attach_frontend(source.replace('/wiki"', detail + '"').encode())
+            self.assertEqual(BeautifulSoup(rendered, 'html.parser').h1.get_text(), 'Old title')
+
     def test_translated_jsonld_cannot_close_script_and_noindex_is_preserved(self):
         translator = self.service.EnglishTranslator.__new__(self.service.EnglishTranslator)
         payload = self.service.safe_json_for_html({"@type": "Article", "headline": "</script><script>attack()</script>", "inLanguage": "zh-CN"})

@@ -1,5 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import englishPageCopy from './shared/seo-pages-en.json';
+import guide from './shared/public-guide.cjs';
 import { fingerprintedBrandAssets } from './scripts/brand-assets.mjs';
 import { settingsPanels } from './scripts/settings-panels.mjs';
 import { artworkSizes } from './scripts/artwork-sizes.mjs';
@@ -15,11 +17,15 @@ const frontendRoot = fileURLToPath(new URL('./src/frontend', import.meta.url));
 function englishSiteHtml(englishSite) {
   return {
     name: 'tsukuyomi-english-site-html',
+    generateBundle() {
+      // Public HTML comes from the English rendering service. Static discovery
+      // files need to live alongside the shell on the overseas host.
+      if (englishSite) this.emitFile({ type: 'asset', fileName: 'llms.txt', source: guide.publicGuide('en') });
+    },
     transformIndexHtml(html) {
       if (!englishSite) return html;
-      const description = 'Explore the Cosmic Princess Kaguya fan wiki, Tsukimi Yachiyo Live2D AI room, translated articles, fan art, pixel art and community posts.';
-      const title = 'Tsukuyomi Space | Live2D, Wiki and Creative Community';
-      const keywords = 'Tsukuyomi Space, Cosmic Princess Kaguya wiki, Tsukimi Yachiyo, Live2D AI, anime fan wiki, fan art gallery, pixel art community';
+      const { title, description } = englishPageCopy['/'];
+      const keywords = 'Tsukuyomi Space, Cosmic Princess Kaguya wiki, Yachiyo Runami, Live2D AI, anime fan wiki, fan art gallery, pixel art community';
       const structuredData = JSON.stringify({
         '@context': 'https://schema.org',
         '@graph': [
@@ -43,7 +49,6 @@ function englishSiteHtml(englishSite) {
       });
       const additions = [
         '<meta http-equiv="content-language" content="en">',
-        '<meta name="googlebot" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">',
         '<meta property="og:locale" content="en_US">',
         '<link rel="alternate" hreflang="en" href="https://tsukuyomi-space.com/">',
         '<link rel="alternate" hreflang="zh-Hans" href="https://yachiyo.hk/">',
@@ -57,7 +62,7 @@ function englishSiteHtml(englishSite) {
         .replace(/<title>[\s\S]*?<\/title>/i, `<title>${title}</title>`)
         .replace(/<meta\s+name="description"[^>]*>/i, `<meta name="description" content="${description}">`)
         .replace(/<meta\s+name="keywords"[^>]*>/i, `<meta name="keywords" content="${keywords}">`)
-        .replace(/<meta\s+name="robots"[^>]*>/i, '<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">')
+        .replace(/<meta\s+name="robots"[^>]*>/i, '<meta name="robots" content="noindex,follow">')
         .replace(/<link\s+rel="canonical"[^>]*>/i, '<link rel="canonical" href="https://tsukuyomi-space.com/">')
         .replace(/<meta\s+property="og:site_name"[^>]*>/i, '<meta property="og:site_name" content="Tsukuyomi Space">')
         .replace(/<meta\s+property="og:title"[^>]*>/i, `<meta property="og:title" content="${title}">`)

@@ -55,7 +55,7 @@ export async function createShrineRenderer(canvas, signal, context = canvas.getC
     water = createOcean(renderer, camera, scene, maps.clouds, maps.panorama, maps['arrival-clouds'], maps['side-clouds'], light);
     finish = createFinish(renderer, camera);
 
-    function drawPose(pose, shotTime, waterTime, quality) {
+    function drawPose(pose, shotTime, waterTime, quality, dusk = 0) {
       const width = Math.max(1, canvas.clientWidth), height = Math.max(1, canvas.clientHeight);
       const ratio = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(1100000 / (width * height))) * quality;
       const w = Math.max(1, Math.round(width * ratio)), h = Math.max(1, Math.round(height * ratio));
@@ -70,17 +70,20 @@ export async function createShrineRenderer(canvas, signal, context = canvas.getC
       camera.fov = pose.fov;
       camera.updateProjectionMatrix();
       setLighting(shotTime, light, true);
+      light.night.value = Math.max(dusk, light.night.value);
+      light.trails.value = Math.max(.014 * dusk, light.trails.value);
+      light.filmLook.value *= 1 - dusk;
       const age = light.impact.value;
       const flash = age < 0 ? 0 : 1 - THREE.MathUtils.smoothstep(age, .17, .65);
       water.draw(waterTime, finish.frame);
-      finish.draw(flash, .12 + .61 * light.night.value + .85 * flash, age, light.filmLook.value);
+      finish.draw(flash, .13 + .38 * light.night.value + .85 * flash, age, light.filmLook.value);
     }
-    function draw(held, travel, ambient, quality) {
+    function draw(held, travel, ambient, quality, look = {}, dusk = 0) {
       const aspect = Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight);
-      drawPose(shrinePose(held, travel, aspect, aspect <= 1), 10 + travel, 10 + ambient, quality);
+      drawPose(shrinePose(held, travel, aspect, aspect <= 1, look), 10 + travel, 10 + ambient, quality, dusk);
     }
     draw(0, 0, 0, 1); // Compile and paint under the opening before the cut.
-    return { draw, drawPose, dispose };
+    return { draw, drawPose, touch: water.touch, dispose };
   } catch (error) {
     dispose();
     throw error;

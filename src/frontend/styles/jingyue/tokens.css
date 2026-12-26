@@ -35,6 +35,8 @@
   --lens-orb: #fff8df;
   --lens-border: rgb(81 51 75 / .27);
   --lens-star: #f4edf6;
+  --spectrum: linear-gradient(115deg, #ee7473 0%, #ffb59d 24%, #eedc83 44%, #92d9af 70%, #39bfc8 100%);
+  --brand-night: #211f30;
   --media-scrim: #0a1526b3;
   --r-media: 16px;
   --r-panel: 20px;

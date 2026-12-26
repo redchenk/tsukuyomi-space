@@ -10,7 +10,7 @@ const variants = new Map([
   ['share-cover', { width: 1200, quality: 85 }],
   ['app-badge', { width: 320, quality: 90 }],
   ['room-guide', { width: 800, quality: 86 }],
-  ['auth-cover', { height: 1100, quality: 82 }],
+  ['auth-cover', { width: 880, height: 1080, quality: 84 }],
   // Provider buttons use 18–20 CSS pixels. Bundle the 3x icon with that
   // optional module, without adding a separate image request on sign-in.
   ['provider-icon', { width: 60, lossless: true, inline: true }],

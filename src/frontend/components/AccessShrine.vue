@@ -1,15 +1,58 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useResizeObserver } from '@vueuse/core';
+import { useEventListener, usePointerSwipe, useResizeObserver } from '@vueuse/core';
 import { nightfallDuration } from '../services/shrine/camera.js';
 
-const props = defineProps({ holding: Boolean, paused: Boolean });
+const props = defineProps({ holding: Boolean, paused: Boolean, night: Boolean });
 const emit = defineEmits(['available', 'hold-painted']);
 const canvas = ref(null);
 const shot = ref('preparing');
 const lifetime = new AbortController();
 let scene, frame = 0, last = null, held = 0, travel = 0, ambient = 0;
 let quality = 1, slowFrames = 0, resolveEntry;
+
+const focus = { x: 0, y: 0 };
+const aim = { x: 0, y: 0 };
+let dusk = Number(props.night);
+let lastRipple = 0;
+let dragged = false;
+const clamp = value => Math.max(-1.65, Math.min(1.65, value));
+const active = () => scene && props.holding && !props.paused && shot.value === 'hold';
+function surfacePoint(event) {
+  const box = canvas.value.getBoundingClientRect();
+  return { x: (event.clientX - box.left) / box.width * 2 - 1, y: 1 - (event.clientY - box.top) / box.height * 2 };
+}
+function glance(event) {
+  if (!active()) return;
+  const point = surfacePoint(event);
+  aim.x = event.pointerType === 'mouse' ? point.x * .66 : 0;
+  aim.y = event.pointerType === 'mouse' ? -point.y * .79 : 0;
+}
+const { distanceX, distanceY } = usePointerSwipe(canvas, {
+  threshold: 5,
+  onSwipeStart() { dragged = false; lastRipple = performance.now(); },
+  onSwipe(event) {
+    if (!active() || !event.isPrimary) return;
+    dragged = true;
+    const point = surfacePoint(event);
+    aim.x = clamp(-distanceX.value * 3.4 / canvas.value.clientWidth);
+    aim.y = clamp(-distanceY.value * 3.4 / canvas.value.clientHeight);
+    if (performance.now() - lastRipple > 245) {
+      scene.touch(point.x, point.y, .46);
+      lastRipple = performance.now();
+    }
+  },
+  onSwipeEnd: glance
+});
+useEventListener(canvas, 'pointermove', event => {
+  if (event.pointerType === 'mouse' && !event.buttons) glance(event);
+});
+useEventListener(canvas, 'pointerleave', () => { aim.x = aim.y = 0; });
+useEventListener(canvas, 'click', event => {
+  if (dragged || !active()) return;
+  const point = surfacePoint(event);
+  scene.touch(point.x, point.y);
+});
 
 function stopClock() {
   cancelAnimationFrame(frame);
@@ -29,7 +72,7 @@ function loseScene() {
   emit('available', false);
 }
 function paint() {
-  try { scene.draw(held, travel, ambient, quality); }
+  try { scene.draw(held, travel, ambient, quality, focus, dusk ** 2 * (3 - 2 * dusk)); }
   catch (_) { loseScene(); }
 }
 function tick(now) {
@@ -37,7 +80,8 @@ function tick(now) {
   if (document.hidden || !scene) return;
   const dt = last === null ? 0 : Math.max(0, now - last) / 1000;
   // Render the gentle idle at 30 fps. Let the outgoing dolly use the display clock.
-  if (shot.value === 'hold' && last !== null && dt < .031) {
+  const moving = Math.abs(aim.x - focus.x) + Math.abs(aim.y - focus.y) > .008 || dusk !== Number(props.night);
+  if (shot.value === 'hold' && last !== null && dt < (moving ? .015 : .031)) {
     frame = requestAnimationFrame(tick);
     return;
   }
@@ -47,8 +91,15 @@ function tick(now) {
     quality = Math.max(.65, quality * .84);
     slowFrames = 0;
   }
-  ambient += dt;
-  if (shot.value === 'hold') held += dt;
+  const capped = Math.min(.09, dt);
+  ambient += capped;
+  if (shot.value === 'hold') {
+    held += capped;
+    const ease = 1 - Math.exp(-capped * 4.8);
+    focus.x += (aim.x - focus.x) * ease;
+    focus.y += (aim.y - focus.y) * ease;
+    dusk = Math.max(0, Math.min(1, dusk + (props.night ? 1 : -1) * capped));
+  }
   if (shot.value === 'entering') travel = Math.min(nightfallDuration, travel + dt);
   paint();
   if (!scene) return;
@@ -61,13 +112,17 @@ function tick(now) {
 function sync() {
   if (!scene) return;
   if (shot.value === 'ready' && props.holding && !document.hidden) {
-    // Present the dusk pose at the current viewport size before releasing the film.
+    dusk = Number(props.night);
     paint();
     if (!scene) return;
     shot.value = 'hold';
     emit('hold-painted');
   }
-  if (document.hidden || shot.value === 'ready' || (shot.value === 'hold' && props.paused)) {
+  if (document.hidden || shot.value === 'ready' || (shot.value === 'hold' && (props.paused || !props.holding))) {
+    if (props.paused && !document.hidden && dusk !== Number(props.night)) {
+      dusk = Number(props.night);
+      paint();
+    }
     stopClock();
     if (document.hidden && shot.value === 'entering') settle(false);
     return;
@@ -98,7 +153,7 @@ function enter(signal) {
 }
 defineExpose({ enter });
 
-watch(() => [props.holding, props.paused], sync, { flush: 'post' });
+watch(() => [props.holding, props.paused, props.night], sync, { flush: 'post' });
 useResizeObserver(canvas, () => {
   if (scene && !frame && !document.hidden) paint();
 });

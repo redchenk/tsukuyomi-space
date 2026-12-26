@@ -12,9 +12,9 @@ import TsIcon from '../components/TsIcon.vue';
 import UploadProgress from '../components/UploadProgress.vue';
 import { useUploadProgress } from '../composables/useUploadProgress';
 
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { apiUrl, authFetch, authHeaders, getSession, noStoreUrl, parseResponse } from '../api/client';
+import { apiUrl, authFetch, authHeaders, getSession, loadCurrentSession, noStoreUrl, parseResponse } from '../api/client';
 import { uploadAttachment, ATTACHMENT_ACCEPT, hasUnlimitedAttachmentSize } from '../api/attachments';
 import { uploadJson } from '../api/upload-json.mjs';
 import { compressImage } from '../utils/image';
@@ -37,6 +37,7 @@ const route = useRoute();
 const editorCoverInput = ref(null);
 const editorContentInput = ref(null);
 const session = ref(getSession());
+let editorRun = 0;
 const selectAsset = useUploadPicker('editorAssetUploadInput', ATTACHMENT_ACCEPT, uploadEditorAsset);
 const unlimitedAttachmentSize = computed(() => hasUnlimitedAttachmentSize(session.value?.user?.role));
 let assetUploadController = null;
@@ -90,6 +91,12 @@ const submitLabel = computed(() => {
 const previewSource = ref('');
 const stacked = useMediaQuery('(max-width: 760px)');
 const editorView = ref(stacked.value ? 'write' : 'split');
+const detailsOpen = ref(true);
+async function focusEditor() {
+  if (editorView.value === 'preview') editorView.value = stacked.value ? 'write' : 'split';
+  await nextTick();
+  editorContentInput.value?.focus();
+}
 const english = computed(() => props.lang === 'en');
 const snippets = computed(() => markdownTemplates(english.value));
 const copy = computed(() => english.value ? {
@@ -128,7 +135,7 @@ function updatePreview() { previewSource.value = serializeEditorContent(editor.f
 const schedulePreview = useDebounceFn(updatePreview, 180);
 watch(() => editor.form.content, () => { if (editorView.value !== 'write') schedulePreview(); });
 watch(editorView, () => { schedulePreview.cancel(); updatePreview(); });
-onBeforeUnmount(() => { schedulePreview.cancel(); assetUploadController?.abort(); });
+onBeforeUnmount(() => { ++editorRun; schedulePreview.cancel(); assetUploadController?.abort(); });
 
 function maskEditorContentImages(content) {
   return String(content || '');
@@ -521,12 +528,16 @@ async function generateExcerpt() {
 }
 
 async function initEditor() {
+  const run = ++editorRun;
   editor.loading = true;
   editor.loadError = '';
   editor.message = '';
   editor.messageType = 'error';
-  session.value = getSession();
-
+  // Direct bookmarks can arrive with only the HttpOnly session cookie.
+  // Share the shell's in-flight identity request before offering sign-in.
+  const identity = getSession() || await loadCurrentSession();
+  if (run !== editorRun) return;
+  session.value = identity;
   if (!session.value) {
     editor.loading = false;
     resetEditorForm();
@@ -535,10 +546,12 @@ async function initEditor() {
 
   try { await refreshCategories(); }
   catch (error) {
+    if (run !== editorRun) return;
     editor.loadError = props.t.editorLoadFailed + (error.message || props.t.editorNetworkFailed);
     editor.loading = false;
     return;
   }
+  if (run !== editorRun) return;
   const id = currentArticleId.value;
   if (id) {
     try {
@@ -550,6 +563,7 @@ async function initEditor() {
         cache: 'no-store'
       });
       const result = await parseResponse(response);
+      if (run !== editorRun) return;
       if (!result.success) throw new Error(result.message || props.t.unknown);
       const validCategories = categories.value.map((item) => item.name);
       resetEditorForm({
@@ -557,6 +571,7 @@ async function initEditor() {
         category: validCategories.includes(result.data.category) ? result.data.category : '\u5176\u4ed6'
       });
     } catch (error) {
+      if (run !== editorRun) return;
       editor.loadError = props.t.editorLoadFailed + (error.message || props.t.editorNetworkFailed);
     }
   } else {
@@ -592,95 +607,103 @@ watch(currentArticleId, initEditor);
         <p class="section-subtitle">{{ t.editorSubtitle }}</p>
       </header>
 
-      <div v-if="!isAuthed" class="panel editor-login-notice">
+      <LoadingSkeleton v-if="editor.loading" variant="editor" :count="1" :label="t.loading" />
+      <div v-else-if="!isAuthed" class="panel editor-login-notice">
         <p>{{ t.editorNeedLogin }}</p>
         <TsButtonLink variant="primary" class="primary-btn" href="/login" @click.prevent="go('/login')">{{ t.editorLogin }}</TsButtonLink>
       </div>
-
-      <LoadingSkeleton v-else-if="editor.loading" variant="editor" :count="1" :label="t.loading" />
 
       <div v-else-if="editor.loadError" class="editor-status error" role="alert">{{ editor.loadError }}</div>
 
       <form v-field-validation v-else class="editor-form" :aria-busy="editor.submitting" @submit.prevent="handleEditorSubmit">
         <div v-if="editor.message" class="form-message" :class="editor.messageType" role="status">{{ editor.message }}</div>
 
-        <div class="form-group ui-field-group">
-          <TsButtonLink variant="secondary" class="editor-jump ghost-btn" href="#editorContent" @click.prevent="editorContentInput?.focus()">{{ $ui('直接写正文') }}</TsButtonLink>
-          <div class="editor-cover-heading">
-            <label for="editorCover">{{ t.editorFieldCover }}</label>
-            <TsButton class="editor-asset-library-btn" variant="quiet" type="button" :disabled="coverPreparation.state.active || editor.submitting" @click="openAssetPicker('cover')"><TsIcon name="image" :size="17" />从附件库选择封面</TsButton>
+        <div class="editor-title-row">
+          <div class="form-group ui-field-group">
+            <label for="editorTitle">{{ t.editorFieldTitle }}</label>
+            <input class="ui-field" id="editorTitle" v-model="editor.form.title" type="text" required :placeholder="t.editorTitlePh">
           </div>
-          <UploadProgress :state="coverPreparation.state" @dismiss="coverPreparation.clear" />
-          <div class="editor-cover-upload" :class="{ 'has-image': editor.coverImageBase64 }">
-            <input
-              ref="editorCoverInput"
-              id="editorCover"
-              aria-describedby="editorCoverHint"
-              type="file"
-              accept="image/*"
-              :disabled="coverPreparation.state.active || editor.submitting"
-              @change="handleEditorCoverUpload"
-            >
-            <div>
-              <TsIcon v-if="!editor.coverImageBase64" name="upload" :size="24" />
-              <strong>{{ t.editorCoverPick }}</strong>
-              <div id="editorCoverHint" class="help-text">{{ t.editorCoverHint }}</div>
+
+          <div class="form-row">
+            <div class="form-group ui-field-group">
+              <label for="editorCategory">{{ t.editorFieldCategory }}</label>
+              <select class="ui-field" id="editorCategory" v-model="editor.form.category" required>
+                <option value="">{{ t.editorCategorySelect }}</option>
+                <option v-for="category in availableCategories" :key="category.id" :value="category.name">
+                  {{ t[categoryLabelKeys[category.name]] || category.name }}
+                </option>
+              </select>
             </div>
-            <img
-              v-if="editor.coverImageBase64"
-              class="editor-cover-preview show"
-              :src="editor.coverImageBase64"
-              alt=""
-              data-image-bloom
-            >
-            <TsButton variant="quiet"
-              v-if="editor.coverImageBase64"
-              type="button"
-              class="editor-cover-remove"
-              @click="removeEditorCover"
-            >
-              {{ t.editorRemove }}
-            </TsButton>
+            <div class="form-group ui-field-group">
+              <label for="editorReadTime">{{ t.editorFieldReadTime }}</label>
+              <input class="ui-field" id="editorReadTime" v-model="editor.form.readTime" type="text" required :placeholder="t.editorReadTimePh">
+            </div>
           </div>
         </div>
-
-        <div class="form-group ui-field-group">
-          <label for="editorTitle">{{ t.editorFieldTitle }}</label>
-          <input class="ui-field" id="editorTitle" v-model="editor.form.title" type="text" required :placeholder="t.editorTitlePh">
+        <div class="editor-meta-actions">
+          <TsButton variant="quiet" type="button" aria-controls="editor-details" :aria-expanded="detailsOpen" @click="detailsOpen = !detailsOpen">
+            <TsIcon :name="detailsOpen ? 'chevronUp' : 'chevronDown'" :size="16" />
+            {{ detailsOpen ? $ui('收起封面与摘要') : $ui('展开封面与摘要') }}
+          </TsButton>
+          <TsButtonLink variant="secondary" class="editor-jump ghost-btn" href="#editorContent" @click.prevent="focusEditor">{{ $ui('直接写正文') }}</TsButtonLink>
         </div>
-
-        <div class="form-row">
+        <div id="editor-details" class="editor-details" v-show="detailsOpen">
           <div class="form-group ui-field-group">
-            <label for="editorCategory">{{ t.editorFieldCategory }}</label>
-            <select class="ui-field" id="editorCategory" v-model="editor.form.category" required>
-              <option value="">{{ t.editorCategorySelect }}</option>
-              <option v-for="category in availableCategories" :key="category.id" :value="category.name">
-                {{ t[categoryLabelKeys[category.name]] || category.name }}
-              </option>
-            </select>
+            <div class="editor-cover-heading">
+              <label for="editorCover">{{ t.editorFieldCover }}</label>
+              <TsButton class="editor-asset-library-btn" variant="quiet" type="button" :disabled="coverPreparation.state.active || editor.submitting" @click="openAssetPicker('cover')"><TsIcon name="image" :size="17" />从附件库选择封面</TsButton>
+            </div>
+            <UploadProgress :state="coverPreparation.state" @dismiss="coverPreparation.clear" />
+            <div class="editor-cover-upload" :class="{ 'has-image': editor.coverImageBase64 }">
+              <input
+                ref="editorCoverInput"
+                id="editorCover"
+                aria-describedby="editorCoverHint"
+                type="file"
+                accept="image/*"
+                :disabled="coverPreparation.state.active || editor.submitting"
+                @change="handleEditorCoverUpload"
+              >
+              <div>
+                <TsIcon v-if="!editor.coverImageBase64" name="upload" :size="24" />
+                <strong>{{ t.editorCoverPick }}</strong>
+                <div id="editorCoverHint" class="help-text">{{ t.editorCoverHint }}</div>
+              </div>
+              <img
+                v-if="editor.coverImageBase64"
+                class="editor-cover-preview show"
+                :src="editor.coverImageBase64"
+                alt=""
+                data-image-bloom
+              >
+              <TsButton variant="quiet"
+                v-if="editor.coverImageBase64"
+                type="button"
+                class="editor-cover-remove"
+                @click="removeEditorCover"
+              >
+                {{ t.editorRemove }}
+              </TsButton>
+            </div>
           </div>
-          <div class="form-group ui-field-group">
-            <label for="editorReadTime">{{ t.editorFieldReadTime }}</label>
-            <input class="ui-field" id="editorReadTime" v-model="editor.form.readTime" type="text" required :placeholder="t.editorReadTimePh">
-          </div>
-        </div>
 
-        <div class="form-group ui-field-group">
-          <div class="editor-excerpt-heading">
-            <label for="editorExcerpt">{{ t.editorFieldExcerpt }}</label>
-            <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="editor.summarizing || editor.submitting" :aria-busy="editor.summarizing" @click="generateExcerpt">
-              {{ editor.summarizing ? t.editorSummaryGenerating : t.editorSummaryGenerate }}
-            </TsButton>
+          <div class="form-group ui-field-group">
+            <div class="editor-excerpt-heading">
+              <label for="editorExcerpt">{{ t.editorFieldExcerpt }}</label>
+              <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="editor.summarizing || editor.submitting" :aria-busy="editor.summarizing" @click="generateExcerpt">
+                {{ editor.summarizing ? t.editorSummaryGenerating : t.editorSummaryGenerate }}
+              </TsButton>
+            </div>
+            <textarea class="ui-field"
+              id="editorExcerpt"
+              v-model="editor.form.excerpt"
+              maxlength="200"
+              aria-describedby="editorExcerptHint editorSummaryStatus"
+              :placeholder="t.editorExcerptPh"
+            ></textarea>
+            <div id="editorExcerptHint" class="help-text">{{ t.editorExcerptHint }}</div>
+            <div id="editorSummaryStatus" class="help-text" role="status" aria-live="polite">{{ editor.summaryMessage }}</div>
           </div>
-          <textarea class="ui-field"
-            id="editorExcerpt"
-            v-model="editor.form.excerpt"
-            maxlength="200"
-            aria-describedby="editorExcerptHint editorSummaryStatus"
-            :placeholder="t.editorExcerptPh"
-          ></textarea>
-          <div id="editorExcerptHint" class="help-text">{{ t.editorExcerptHint }}</div>
-          <div id="editorSummaryStatus" class="help-text" role="status" aria-live="polite">{{ editor.summaryMessage }}</div>
         </div>
 
         <section class="editor-workbench" :data-view="editorView" :aria-label="copy.body">
@@ -718,6 +741,11 @@ watch(currentArticleId, initEditor);
             </SplitterResizeHandle>
             <SplitterPanel class="editor-preview-pane" :min-size="30" :default-size="50">
               <div class="editor-preview-head"><strong>{{ copy.preview }}</strong><span>{{ copy.sync }}</span></div>
+              <div v-if="editor.form.title || editor.form.excerpt || editor.coverImageBase64" class="editor-preview-intro">
+                <h2 v-if="editor.form.title">{{ editor.form.title }}</h2>
+                <p v-if="editor.form.excerpt">{{ editor.form.excerpt }}</p>
+                <img v-if="editor.coverImageBase64" :src="editor.coverImageBase64" alt="">
+              </div>
               <section class="article-content editor-markdown-preview" :aria-label="copy.preview" @click="handleMarkdownClick" v-html="contentPreview" v-markdown-extras="contentPreview"></section>
               <p v-if="!previewSource.trim()" class="editor-preview-empty">{{ copy.empty }}</p>
             </SplitterPanel>

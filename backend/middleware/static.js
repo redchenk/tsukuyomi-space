@@ -23,6 +23,7 @@ const {
 } = require('../seo/render-pages');
 
 const { articleSearch } = require('../seo/article-search');
+const { publicGuide } = require('../../shared/public-guide.cjs');
 const { composePage, addDiscovery } = require('../seo/compose-page');
 const { renderPublicPage, renderStagePage, renderProfilePage } = require('../seo/render-public');
 const seoRepository = require('../repositories/seo-repository');
@@ -220,6 +221,9 @@ function sendRobots(req, res) {
         'User-agent: *',
         'Allow: /',
         'Disallow: /terminal',
+        'Disallow: /chatroom',
+        'Disallow: /apply',
+        'Disallow: /oauth/',
         'Disallow: /admin',
         'Disallow: /drift',
         'Disallow: /editor',
@@ -362,6 +366,10 @@ function serveStaticFiles(app) {
     app.get('/editorial/document.css', (req, res) => res.sendFile(path.resolve(__dirname, '../seo/editorial-document.css')));
     app.get('/editorial/theme.js', (req, res) => res.sendFile(path.resolve(__dirname, '../seo/editorial-theme.js')));
     app.get('/robots.txt', sendRobots);
+    app.get('/llms.txt', (_req, res) => {
+        res.set({ 'Content-Language': 'zh-Hans', 'Cache-Control': 'public, max-age=600' });
+        res.type('text/plain; charset=utf-8').send(publicGuide('zh'));
+    });
     app.get('/sitemap.xml', sendSitemap);
     app.get('/sitemap-images.xml', sendImageSitemap);
     app.get('/room/shared/:shareKey', (req, res) => {

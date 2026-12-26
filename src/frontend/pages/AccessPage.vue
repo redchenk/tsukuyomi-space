@@ -1,6 +1,14 @@
 <script setup>
-import { editorialLinks } from '../services/siteNavigation';
-import { Toggle } from 'reka-ui';
+import { editorialLinks, navigationCopy } from '../services/siteNavigation';
+import { useEventListener, unrefElement } from '@vueuse/core';
+import TsButtonLink from '../components/TsButtonLink.vue';
+import TsToggle from '../components/TsToggle.vue';
+import MobileSheet from '../components/MobileSheet.vue';
+import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
+import tabletPoster from '../assets/access/shrine/shrine-poster-tablet.webp';
+import desktopMoon from '../assets/access/shrine/shrine-moon.webp';
+import tabletMoon from '../assets/access/shrine/shrine-moon-tablet.webp';
+import mobileMoon from '../assets/access/shrine/shrine-moon-mobile.webp';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import BeianLink from '../components/BeianLink.vue';
 import TsButton from '../components/TsButton.vue';
@@ -21,18 +29,48 @@ const props = defineProps({
   entryFailed: { type: Boolean, default: false }
 });
 const emit = defineEmits(['enter', 'warm', 'skip']);
-const links = computed(() => editorialLinks(props.lang, props.t));
+const tr = (zh, en, ja) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
+const controls = computed(() => ({
+  explore: tr('探索', 'Explore', '探す'), close: tr('关闭', 'Close', '閉じる'),
+  play: tr('播放序章', 'Play prologue', '序章を見る'), stop: tr('回到水面', 'Back to the lake', '湖に戻る'),
+  night: tr('切换到月夜', 'Moonlit night', '月夜にする'), day: tr('切换到夕暮', 'Switch to sunset', '夕暮れにする'),
+  clear: tr('隐藏界面', 'Hide controls', '画面を隠す'), reset: tr('显示界面', 'Show controls', '画面を表示')
+}));
+const links = computed(() => [
+  { path: '/room', label: roomLabel.value, icon: 'moon' },
+  { path: '/drift', label: tr('星海来信', 'Starlit Letters', '星の海からの手紙'), icon: 'mail' },
+  ...editorialLinks(props.lang, props.t),
+  { path: '/pixel', label: props.t.arena, icon: 'palette' },
+  { path: '/chatroom', label: tr('月读聊天室', 'Moon Chat', '月読チャット'), icon: 'message' },
+  { path: '/editor', label: tr('写文章', 'New article', '記事を書く'), icon: 'penLine' },
+  { path: '/room/settings', label: tr('房间设置', 'Room settings', '部屋の設定'), icon: 'settings' },
+  { path: '/download', label: navigationCopy(props.lang).download, icon: 'download' },
+  { path: '/login', label: props.t.login, icon: 'user' }
+]);
+const menu = ref(false);
+const clear = ref(false);
+const night = ref(false);
+const explore = ref(null);
+const frameButton = ref(null);
+const restoreButton = ref(null);
+async function toggleFrame(hidden) {
+  clear.value = hidden;
+  await nextTick();
+  unrefElement(hidden ? restoreButton : frameButton)?.focus({ preventScroll: true });
+}
+useEventListener('keydown', event => {
+  if (event.key === 'Escape' && clear.value) toggleFrame(false);
+});
 const roomLabel = computed(() => props.lang === 'en' ? 'Chat with Yachiyo' : props.lang === 'ja' ? 'ヤチヨと話す' : '与八千代聊天');
 const videoEl = ref(null);
 const nightfallEl = ref(null);
 const shrine = ref(null);
-const liveAvailable = ref(false);
 const liveEntering = ref(false);
 const nightfall = ref('');
 // Keep the opening's playback position when the device rotates. Prepare the
 // matching ending for the current orientation while the visitor is waiting.
 const orientation = window.matchMedia('(orientation: portrait)');
-const accessVideoSrc = orientation.matches ? mobileVideo : desktopVideo;
+const accessVideoSrc = ref(orientation.matches ? mobileVideo : desktopVideo);
 const endingPortrait = ref(orientation.matches);
 const accessNightfallSrc = computed(() => endingPortrait.value ? mobileNightfall : nightfallVideo);
 
@@ -47,9 +85,8 @@ let requestedFilm = false;
 const showMotion = computed(() => motionAllowed.value && !props.skipping);
 const bootDismissed = ref(!document.getElementById('boot-splash'));
 const userPaused = ref(false);
-const standbyEnded = ref(false);
-const holdPainted = ref(false);
-const posterReady = ref(false);
+const standbyEnded = ref(true);
+const liveFailed = ref(false);
 const videoState = reactive({ ready: false, failed: false });
 const isMotionPaused = computed(() => userPaused.value || !motionAllowed.value);
 let splashTimer = 0;
@@ -59,14 +96,33 @@ let reducedMotionQuery;
 let connection;
 let finishNightfall;
 
+// The lake is immediately interactive. The ten-second film is optional,
+// including on a fast connection. Its orientation is fixed until it ends.
+function stopOpening() {
+  standbyEnded.value = true;
+  videoState.ready = false;
+  userPaused.value = false;
+}
+function replay() {
+  menu.value = false;
+  night.value = false;
+  requestedFilm = true;
+  videoState.failed = false;
+  videoState.ready = false;
+  userPaused.value = false;
+  accessVideoSrc.value = orientation.matches ? mobileVideo : desktopVideo;
+  standbyEnded.value = false;
+  return syncMotionPreference();
+}
 function markVideoFailed() {
   videoState.ready = false;
   videoState.failed = true;
+  stopOpening();
 }
 
 function tryPlayAccessVideo() {
   const video = videoEl.value;
-  if (!video || props.skipping || !bootDismissed.value || standbyEnded.value || nightfall.value || isMotionPaused.value || videoState.failed || document.hidden || disposed) return;
+  if (!video || video.paused === false || props.skipping || !bootDismissed.value || standbyEnded.value || nightfall.value || isMotionPaused.value || videoState.failed || document.hidden || disposed) return;
   video.muted = true;
   video.playsInline = true;
   const attempt = ++playVersion;
@@ -84,8 +140,7 @@ function markVideoReady() {
 function setMotionPaused(paused) {
   userPaused.value = paused;
   if (!paused && !motionAllowed.value && motionAvailable.value) {
-    requestedFilm = true;
-    return syncMotionPreference();
+    return replay();
   }
   if (userPaused.value) { playVersion++; videoEl.value?.pause(); }
   else tryPlayAccessVideo();
@@ -97,7 +152,7 @@ async function syncMotionPreference() {
   const slowLink = ['slow-2g', '2g', '3g'].includes(connection?.effectiveType);
   motionAllowed.value = motionAvailable.value && (requestedFilm || !slowLink);
   if (!motionAllowed.value) {
-    liveAvailable.value = false;
+    liveFailed.value = false;
     finishNightfall?.();
     playVersion++;
     videoEl.value?.pause();
@@ -105,6 +160,7 @@ async function syncMotionPreference() {
     return;
   }
   videoState.failed = false;
+  if (standbyEnded.value) return;
   await nextTick();
   if (!disposed) tryPlayAccessVideo();
 }
@@ -132,6 +188,7 @@ function preventVideoFullscreen() {
 // film can start immediately inside the same pointer or keyboard activation.
 function playNightfall(signal) {
   if (!motionAllowed.value || document.hidden) return;
+  if (userPaused.value) return;
   const live = shrine.value?.enter(signal);
   if (live) {
     liveEntering.value = true;
@@ -150,7 +207,7 @@ function playNightfall(signal) {
     });
   }
   const video = nightfallEl.value;
-  if (!video || video.error) return;
+  if (!video || video.error || night.value) return;
   return new Promise(resolve => {
     let timer;
     function renewDeadline() {
@@ -248,75 +305,85 @@ onBeforeUnmount(() => {
 
 <template>
   <main data-ui-layout="scene" class="page center-page access-page"
-    :class="{ 'video-ready': videoState.ready, 'video-failed': videoState.failed, 'uses-live-shrine': liveEntering }"
-    :data-nightfall="nightfall || undefined" :aria-busy="entering">
+    :class="{ 'video-ready': videoState.ready, 'uses-live-shrine': liveEntering, 'frame-only': clear }"
+    :data-nightfall="nightfall || undefined" :data-light="night ? 'night' : 'sunset'" :aria-busy="entering">
     <div class="access-media" aria-hidden="true">
       <picture>
-        <source media="(orientation: portrait)" :srcset="mobilePoster">
-        <img class="access-poster" :src="desktopPoster" alt="" fetchpriority="high" decoding="async" data-image-bloom="off"
-          @load="posterReady = true; entryReady()" @error="entryReady">
+        <source media="(max-aspect-ratio: 2/3)" :srcset="night ? mobileMoon : mobilePoster">
+        <source media="(max-aspect-ratio: 1/1)" :srcset="night ? tabletMoon : tabletPoster">
+        <img class="access-poster" :src="night ? desktopMoon : desktopPoster" alt="" fetchpriority="high" decoding="async"
+          data-image-bloom="off" @load="entryReady" @error="entryReady">
       </picture>
-      <video v-if="showMotion && !(standbyEnded && (posterReady || holdPainted))" ref="videoEl" class="access-video" :src="accessVideoSrc"
-        :autoplay="bootDismissed && !standbyEnded && !userPaused" muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback
+      <AccessShrine v-if="bootDismissed && showMotion" ref="shrine" :holding="standbyEnded && !nightfall"
+        :paused="userPaused || menu" :night="night" @available="liveFailed = !$event" />
+      <video v-if="showMotion && !standbyEnded" ref="videoEl" class="access-video" :src="accessVideoSrc"
+        :autoplay="bootDismissed && !userPaused" muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback
         controlslist="nodownload noplaybackrate noremoteplayback" x-webkit-airplay="deny" tabindex="-1"
-        preload="auto" aria-hidden="true" @loadeddata="!bootDismissed && !videoState.failed && markVideoReady()"
-        @playing="markVideoReady" @canplay="tryPlayAccessVideo" @ended="standbyEnded = true"
+        preload="auto" aria-hidden="true" @playing="markVideoReady" @canplay="tryPlayAccessVideo" @ended="stopOpening"
         @error="markVideoFailed" @webkitbeginfullscreen="preventVideoFullscreen"></video>
-      <AccessShrine v-if="bootDismissed && showMotion && (videoState.ready || videoState.failed || standbyEnded)"
-        ref="shrine" :holding="(standbyEnded || videoState.failed) && !nightfall"
-        :paused="userPaused" @available="liveAvailable = $event" @hold-painted="holdPainted = true" />
       <video v-if="showMotion" ref="nightfallEl" class="access-nightfall" :src="accessNightfallSrc"
         preload="none" muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback
         tabindex="-1" @webkitbeginfullscreen="nightfallEl?.webkitExitFullscreen?.(); finishNightfall?.()"></video>
-      <div class="access-overlay" aria-hidden="true"></div>
+      <div class="access-overlay"></div>
     </div>
-    <div class="access-controls" data-ui-tone="inverse">
-      <div v-if="!entering" class="access-playback-controls">
-        <Toggle v-if="motionAvailable && (liveAvailable || (!standbyEnded && !videoState.failed))" class="access-motion-control" data-ui-part="media" type="button"
-          :aria-label="isMotionPaused ? t.accessPlay : t.accessPause" :title="isMotionPaused ? t.accessPlay : t.accessPause"
-          :model-value="isMotionPaused" @update:model-value="setMotionPaused">
-          <TsIcon :name="isMotionPaused ? 'play' : 'pause'" :size="18" />
-        </Toggle>
+    <div class="access-content" :inert="!!nightfall || clear">
+      <header class="access-brand">
+        <img :src="brandLogo" alt="" data-image-bloom="off" width="44" height="44">
+        <h1 class="access-title"><span class="site-wordmark">{{ t.title }}</span></h1>
+      </header>
+      <div class="access-actions" data-ui-tone="inverse">
+        <TsButton variant="primary" size="lg" class="access-enter" :disabled="entering"
+          :aria-busy="entering" @pointerenter="emit('warm')" @focus="emit('warm')" @click="startAccess">
+          <span v-if="entering" class="access-enter-spinner" aria-hidden="true"></span>
+          <TsIcon v-else class="access-enter-moon" name="moon" :size="19" />
+          <span>{{ entering ? t.accessOpening : entryFailed ? t.accessReload : t.accessEnter }}</span>
+          <TsIcon name="arrowRight" :size="20" :stroke-width="1.7" />
+        </TsButton>
+        <p v-if="entryFailed" class="access-entry-error" role="alert">{{ t.accessRetry }}</p>
       </div>
-      <TsButton v-if="!entryFailed" class="access-skip" :busy="skipping" @click="emit('skip')">
-        <span>{{ t.accessSkip }}</span>
-        <TsIcon name="skipForward" :size="15" />
+      <footer class="access-beian"><BeianLink /></footer>
+    </div>
+    <div v-if="!clear" class="access-controls" data-ui-tone="inverse">
+      <TsButton v-if="!entering" ref="explore" class="access-explore" :aria-expanded="menu" aria-haspopup="dialog"
+        @click="menu = true">{{ controls.explore }} <TsIcon name="menu" :size="16" /></TsButton>
+      <TsButton v-if="!entryFailed" class="access-skip" :busy="skipping" :title="t.accessSkip" :aria-label="t.accessSkip"
+        @click="emit('skip')">
+        <span v-if="entering">{{ t.accessSkip }}</span>
+        <TsIcon name="skipForward" :size="16" />
       </TsButton>
     </div>
-    <div class="access-content" :inert="Boolean(nightfall)">
-      <header class="access-brand">
-        <span class="site-wordmark">{{ t.brand }}</span>
-      </header>
-      <nav class="access-nav" :aria-label="t.navigation" :inert="entering">
-        <RouterLink v-for="item in links" :key="item.path" :to="item.path">
-          <TsIcon :name="item.icon" :size="17" :stroke-width="1.65" />
-          {{ item.label }}
-        </RouterLink>
-      </nav>
-      <section class="access-hero" aria-labelledby="access-title">
-        <h1 id="access-title" class="access-title">
-          <span class="site-wordmark">{{ t.title }}</span>
-        </h1>
-        <p class="access-subtitle">{{ t.subtitle }}</p>
-        <div class="access-actions" data-ui-tone="inverse">
-          <TsButton variant="primary" size="lg" class="access-enter" type="button" :disabled="entering"
-            :aria-busy="entering" @pointerenter="emit('warm')" @focus="emit('warm')" @click="startAccess">
-            <span v-if="entering" class="access-enter-spinner" aria-hidden="true"></span>
-            <TsIcon v-else class="access-enter-moon" name="moon" :size="19" />
-            <span>{{ entering ? t.accessOpening : entryFailed ? t.accessReload : t.accessEnter }}</span>
-            <TsIcon name="arrowRight" :size="20" :stroke-width="1.7" />
-          </TsButton>
-          <RouterLink to="/room" class="access-room" :inert="entering">
-            {{ roomLabel }} <TsIcon name="arrowUpRight" :size="17" />
-          </RouterLink>
-        </div>
-        <p v-if="entryFailed" class="access-entry-error" role="alert">{{ t.accessRetry }}</p>
-      </section>
-      <footer class="access-beian">
-        <p class="access-copyright">{{ t.accessCopyright }}</p>
-        <BeianLink />
-      </footer>
+    <div v-if="!entering" class="access-tools" data-ui-tone="inverse">
+      <TsButton v-if="clear" ref="restoreButton" :title="controls.reset" :aria-label="controls.reset"
+        @click="toggleFrame(false)"><TsIcon name="minimize" :size="18" /></TsButton>
+      <template v-else>
+        <TsButton v-if="!standbyEnded" class="access-stop-opening" :title="controls.stop" :aria-label="controls.stop"
+          @click="stopOpening"><TsIcon name="x" :size="18" /></TsButton>
+        <TsToggle v-else v-model:pressed="night" class="access-night" :title="night ? controls.day : controls.night"
+          :aria-label="night ? controls.day : controls.night">
+          <TsIcon :name="night ? 'sun' : 'moonStar'" :size="18" />
+        </TsToggle>
+        <TsToggle v-if="motionAvailable && (!liveFailed || !standbyEnded || !motionAllowed)" class="access-motion-control"
+          :aria-label="isMotionPaused ? t.accessPlay : t.accessPause" :title="isMotionPaused ? t.accessPlay : t.accessPause"
+          :pressed="isMotionPaused" @update:pressed="setMotionPaused">
+          <TsIcon :name="isMotionPaused ? 'play' : 'pause'" :size="18" />
+        </TsToggle>
+        <TsButton ref="frameButton" class="access-frame" :title="controls.clear" :aria-label="controls.clear"
+          @click="toggleFrame(true)"><TsIcon name="maximize" :size="18" /></TsButton>
+      </template>
     </div>
+    <MobileSheet v-if="menu" open class="access-sheet" :title="controls.explore" :close-label="controls.close"
+      :return-focus="explore" @close="menu = false">
+      <nav class="access-nav" :aria-label="t.navigation">
+        <TsButtonLink v-for="item in links" :key="item.path" variant="ghost" :to="item.path" data-menu-item
+          :class="{ 'access-room': item.path === '/room' }" @click="menu = false">
+          <TsIcon :name="item.icon" :size="18" :stroke-width="1.75" />{{ item.label }}
+        </TsButtonLink>
+      </nav>
+      <TsButton v-if="motionAvailable && standbyEnded" class="access-replay" data-menu-item @click="replay">
+        <TsIcon name="play" :size="16" />{{ controls.play }}
+      </TsButton>
+      <p class="access-copyright">{{ t.accessCopyright }}</p>
+    </MobileSheet>
     <span class="access-entry-status" :class="{ 'is-waiting': nightfall === 'finished' }"
       role="status" aria-live="polite">{{ entering ? t.accessOpening : '' }}</span>
   </main>

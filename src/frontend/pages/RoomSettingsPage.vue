@@ -335,7 +335,7 @@ onBeforeUnmount(() => {
 <template>
   <main data-ui-layout="workspace" class="page room-settings-page" :class="{ 'settings-overview': activeSection === 'overview', 'has-savebar': activeSection !== 'overview' || hasUnsavedSettings }">
     <header class="settings-page-heading ui-page-header">
-      <div>
+      <div class="ui-heading">
         <nav class="settings-breadcrumb" aria-label="当前位置">
           <a href="/room" @click.prevent="emit('go', '/room')">私人居所</a
           ><TsIcon name="chevronRight" :size="14" /><span>房间设置</span>

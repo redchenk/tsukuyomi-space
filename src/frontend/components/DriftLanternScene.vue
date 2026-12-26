@@ -11,7 +11,7 @@ const painting = ref(null);
 const anchor = ref(null);
 
 onMounted(() => {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) return;
   const image = new Image();
   image.fetchPriority = 'low';
   image.src = moonCloseup;

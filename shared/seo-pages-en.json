@@ -1,7 +1,7 @@
 {
   "/": {
-    "title": "Tsukuyomi Space | Live2D, Wiki and Creative Community",
-    "description": "Explore the Cosmic Princess Kaguya fan wiki, Tsukimi Yachiyo Live2D AI room, translated articles, fan art, pixel art and community posts."
+    "title": "Tsukuyomi Space | Cosmic Princess Kaguya! Fan Community",
+    "description": "Explore Tsukuyomi Space, an unofficial Cosmic Princess Kaguya! fan community. Read the wiki and fan stories, discover artwork and visit Yachiyo Runami’s Live2D room."
   },
   "/hub": {
     "title": "Central Hub | Tsukuyomi Space",
@@ -16,8 +16,8 @@
     "description": "Explore an unofficial Cosmic Princess Kaguya fan archive covering characters, music and world lore, with sources, verified facts and links to related entries."
   },
   "/room": {
-    "title": "Tsukimi Yachiyo Live2D AI Room | Tsukuyomi Space",
-    "description": "Meet Tsukimi Yachiyo in the Live2D AI room with streaming chat, optional voice and long-term memory. Configure your model while keeping personal conversations private."
+    "title": "Yachiyo Runami Live2D AI Room | Tsukuyomi Space",
+    "description": "Meet Yachiyo Runami in the Live2D AI room with streaming chat, optional voice and long-term memory. Configure your model while keeping personal conversations private."
   },
   "/plaza": {
     "title": "Community Plaza | Tsukuyomi Space",
@@ -42,7 +42,7 @@
     "title": "Partner Sites | Tsukuyomi Space",
     "description": "Discover approved independent blogs, websites and creative partners. Read their introductions, check link previews and visit the original sites from Tsukuyomi Space."
   },
-  "/download": {"title":"Native App Downloads | Windows, macOS, Android, Linux and iOS","description":"Get the native Flutter app for Tsukuyomi Space. Open directly into Yachiyo’s room, chat, read and create with desktop Agent support. Choose the package for your device and read the installation guide. Installers download directly from GitHub."},
+  "/download": {"title":"Tsukuyomi Space App | Desktop and Mobile Downloads","description":"Download Tsukuyomi Space for Windows, macOS, Android, HarmonyOS, Linux or iOS. Find installation instructions and earlier releases on GitHub."},
   "/privacy": {
     "title": "Privacy policy | Tsukuyomi Space",
     "description": "How Tsukuyomi Space handles account data, content, AI, payments and deletion requests."

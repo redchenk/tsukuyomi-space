@@ -1,199 +1,149 @@
-.access-gate .access-page { min-height: 100%; }
-.entry-destination-preparing .hub img[data-image-state="loaded"] { animation: none; }
-.access-enter-spinner { width: 22px; height: 22px; flex: 0 0 22px; border: 1px solid #fff5ed55; border-top-color: #fff5ed; border-radius: 50%; animation: access-pending 1s linear infinite; }
-.access-entry-error { color: #fff5ed; font-size: 14px; line-height: 1.6; text-shadow: 0 1px 8px #15213e; }
-.access-entry-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.access-page .access-enter:disabled { opacity: 1; cursor: wait; }
-@keyframes access-pending { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .access-enter-spinner { animation: none; } }
-
-/* The portal keeps the optical core and the gate clear in the center of the shot. */
+/* Let the actual water and sky occupy the optical centre. Only media is
+   absolutely positioned. The action and legal links stay in normal flow. */
 body.vue-access-route { overflow-y: auto; }
 .page.access-page {
-    --edge: clamp(24px, 6.25vw, 128px);
     --access-ink: #fff6e9;
-    --access-rule: color-mix(in srgb, var(--access-ink) 26%, transparent);
-    --access-top: max(26px, env(safe-area-inset-top));
+    --edge: clamp(20px, 4vw, 88px);
+    --access-top: max(clamp(18px, 3.7svh, 48px), env(safe-area-inset-top));
     --access-left: max(var(--edge), env(safe-area-inset-left));
     --access-right: max(var(--edge), env(safe-area-inset-right));
+    --access-foot: max(clamp(22px, 5dvh, 78px), env(safe-area-inset-bottom));
+    --r-button: 999px;
     position: relative;
-    display: block;
     isolation: isolate;
+    display: grid;
     width: 100%;
-    min-height: 100svh;
+    min-height: 100%;
     padding: 0;
     overflow: hidden;
-    background: #151321;
+    background: linear-gradient(171deg, #413b64, #f7cc95 57%, #282342 94%);
     color: var(--access-ink);
     animation: none;
 }
-.access-media, .access-page :is(.access-poster, .access-video, .access-nightfall, .access-overlay) {
+.entry-destination-preparing .hub img[data-image-state="loaded"] { animation: none; }
+.access-media, .access-page :is(.access-poster, .access-video, .access-nightfall, .access-overlay, .access-shrine) {
     position: absolute;
     inset: 0;
-}
-.access-media { z-index: 0; overflow: hidden; pointer-events: none; }
-.access-page :is(.access-poster, .access-video, .access-nightfall) {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center;
+    object-position: 50% 50%;
+    pointer-events: none;
     user-select: none;
+    transition: opacity 220ms ease;
 }
+.access-media { overflow: hidden; }
+.access-page .access-shrine { opacity: 0; }
+.access-page .access-shrine[data-shot="hold"] { pointer-events: auto; touch-action: pinch-zoom !important; }
+.access-page .access-shrine:is([data-shot="hold"], [data-shot="entering"], [data-shot="arrived"]) { opacity: 1; }
+.access-page.video-ready:not([data-nightfall]) .access-shrine { pointer-events: none; }
 .access-video {
     opacity: 0;
     pointer-events: none;
     touch-action: none;
-    transition: opacity 220ms ease;
 }
-.access-page.video-ready .access-video { opacity: 1; }
-.access-page.video-failed .access-video { opacity: 0; }
-.access-nightfall { opacity: 0; transition: opacity 200ms ease-out; }
-.access-shrine {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    opacity: 0;
-    transition: opacity 220ms ease-in-out;
-}
-.access-shrine:is([data-shot="hold"], [data-shot="entering"], [data-shot="arrived"]) { opacity: 1; }
-.access-shrine[data-shot="hold"] { transition: none; }
-.access-overlay {
-    background: linear-gradient(90deg, #171120bf, #17112094 29%, transparent 65%),
-        linear-gradient(0deg, #151222d9, transparent 36%),
-        linear-gradient(180deg, #151222d9, transparent max(146px, 21%));
-    transition: opacity 280ms ease;
+.access-page.video-ready:not([data-nightfall]) .access-video { opacity: 1; }
+.access-nightfall { opacity: 0; }
+.access-page[data-nightfall]:not(.uses-live-shrine) .access-nightfall { opacity: 1; }
+.access-page .access-overlay {
+    background: linear-gradient(0deg, #15122299, transparent 25%, transparent 78%, #17112050);
 }
 .access-content {
     position: relative;
     z-index: 1;
     display: grid;
-    grid-template: auto minmax(min-content, 1fr) auto / minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    align-items: start;
     min-height: 100svh;
-    padding: var(--access-top) var(--access-right) max(23px, env(safe-area-inset-bottom)) var(--access-left);
-    font-family: var(--display);
-    text-shadow: 0 2px 14px #17132099;
+    padding: var(--access-top) var(--access-right) var(--access-foot) var(--access-left);
+    font-family: var(--sans);
+    pointer-events: none;
     transition: opacity 190ms ease-out;
 }
-.access-page[data-nightfall]:not(.uses-live-shrine) .access-nightfall { opacity: 1; }
-.access-page[data-nightfall] :is(.access-overlay, .access-content) { opacity: 0; pointer-events: none; }
-
-.access-brand,
-.access-nav {
-    grid-area: 1 / 1;
-    display: flex;
-    align-items: center;
-    min-height: var(--ui-touch);
-}
+.access-content :is(button, a) { pointer-events: auto; }
+.access-page:is([data-nightfall], .frame-only) :is(.access-overlay, .access-content) { opacity: 0; }
+.access-content[inert] * { pointer-events: none; }
 .access-brand {
-    justify-self: start;
-    width: clamp(96px, 13vw, 124px);
-    color: var(--wordmark-light);
-}
-.access-nav {
-    justify-self: center;
-    gap: clamp(16px, 2.7vw, 54px);
-    font: 500 var(--ui-control-type)/1.5 var(--sans);
-    letter-spacing: .08em;
-}
-.access-nav a, .access-room {
-    position: relative;
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    justify-content: center;
-    gap: var(--ui-gap);
-    min-height: var(--ui-touch);
-    min-width: var(--ui-touch);
-}
-.access-nav a::after, .access-room::after {
-    position: absolute;
-    inset: auto 0 4px;
-    content: '';
-    height: 1px;
-    background: currentColor;
-    transform-origin: 0 50%;
-    transform: scaleX(0);
-    transition: transform var(--fast);
-}
-.access-nav .ts-icon { color: var(--art-lantern); }
-.access-hero {
-    grid-area: 2 / 1;
-    align-self: center;
     justify-self: start;
-    width: min(47vw, 760px);
-    padding-block: clamp(90px, 17svh, 200px) 5svh;
-}
-.access-title {
-    font: 600 clamp(54px, 6.5vw, 116px)/1.14 var(--display);
-    overflow-wrap: anywhere;
-    width: min(4.65em, 100%);
+    gap: 10px;
+    min-height: var(--tap);
     color: var(--wordmark-light);
+    filter: drop-shadow(0 2px 7px #17132099);
 }
-.access-subtitle {
-    margin: 18px 0 36px;
-    font-size: clamp(16px, 1.5vw, 24px);
-    line-height: 1.55;
-    letter-spacing: .22em;
-}
+.access-brand img { width: clamp(33px, 3.2vw, 50px); height: auto; }
+.access-brand .access-title { width: clamp(91px, 7.6vw, 132px); margin: 0; color: inherit; font: 600 1rem/1.2 var(--sans); }
 .access-actions {
-    --ui-control-type: var(--ui-prose);
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--ui-gap) clamp(22px, 2.5vw, 44px);
-    font: 500 var(--ui-control-type)/1.5 var(--sans);
-    text-shadow: none;
-    letter-spacing: .035em;
-}
-.access-enter { width: max-content; }
-.access-enter-moon { fill: currentColor; stroke: none; }
-.access-enter > .ts-icon:last-child { margin-inline-start: var(--ui-gap); }
-.access-room { font-size: var(--ts-font-size-sm); text-shadow: 0 1px 8px var(--art-indigo); }
-.access-room::after { transform: scaleX(1); opacity: .5; }
-.access-entry-error { margin-block-start: var(--ui-gap); }
-
-/* Stay above the film when the title and primary entry action fade away. */
-.access-controls {
-    position: absolute;
-    z-index: 2;
-    top: var(--access-top);
-    right: var(--access-right);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.access-playback-controls { display: flex; gap: 4px; }
-.access-page .access-motion-control {
+    align-self: end;
+    justify-self: center;
     display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid #ffe4c65c;
-    border-radius: 50%;
-    background: #1e1929a6;
-    color: var(--access-ink);
-    cursor: pointer;
+    justify-items: center;
+    gap: var(--ui-gap);
+    padding: 1rem 0 clamp(46px, 6.8dvh, 82px);
+    width: max-content;
+    max-width: 100%;
 }
-.access-page :is(.access-enter, .access-skip, .access-motion-control):focus-visible { outline: 3px solid #fff4e1; outline-offset: 4px; }
-.access-page .access-beian {
-    grid-area: 3 / 1;
-    align-items: center;
-    flex-wrap: wrap;
-    display: flex;
-    justify-content: space-between;
-    gap: 6px 20px;
-    border-top: 1px solid var(--access-rule);
-    padding-block-start: 18px;
-    color: var(--access-ink);
+:root .access-actions .access-enter[data-ui="primary"] {
+    --ui-bg: #fffaf2;
+    --ui-over: #fff;
+    --ui-fg: #211d31;
+    --ui-action-height: max(52px, 3.3rem);
+    --ui-action-inset: clamp(1.3rem, 2.1vw, 2rem);
+    gap: .8rem;
+    font: 600 1rem/1.35 var(--sans);
+    box-shadow: 0 7px 30px #21172c52, 0 0 0 6px #fffbf222, 0 0 0 7px #fffbf240;
+    transition: box-shadow .3s ease, transform .23s var(--ease-sheet);
 }
-.access-copyright, .access-page .access-beian .beian-link { margin: 0; font: 12px/1.5 var(--ts-font-sans, sans-serif); }
-.access-page .access-beian .beian-links { flex-flow: row wrap; gap: 4px 18px; }
-.access-page .access-beian .mps-beian-icon { width: 14px; height: 14px; }
-.access-page .access-entry-status.is-waiting {
+.access-page .access-enter:disabled { opacity: 1; cursor: wait; }
+.access-enter-moon { fill: currentColor; stroke: none; }
+.access-enter > .ts-icon:last-child { margin-inline-start: var(--ui-gap); transition: transform .26s ease; }
+.access-enter-spinner { width: 1.25rem; aspect-ratio: 1; border: 1px solid #28234038; border-top-color: currentColor; border-radius: 50%; animation: access-pending 1s linear infinite; }
+@keyframes access-pending { to { transform: rotate(360deg); } }
+.access-controls, .access-tools {
     position: absolute;
+    right: var(--access-right);
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: var(--ui-gap);
+}
+.access-controls { top: var(--access-top); }
+.access-tools { bottom: var(--access-foot); }
+:root .access-page :is(.access-tools, .access-controls) [data-ui] {
+    --ui-action-height: var(--tap);
+    --ui-bg: rgb(24 21 49 / 40%);
+    --ui-over: rgb(24 21 49 / 68%);
+    --ui-edge: rgb(255 251 241 / 33%);
+    --ui-fg: var(--wordmark-light);
+    backdrop-filter: blur(14px);
+    padding: 0;
+    min-width: var(--tap);
+    border-radius: 999px;
+}
+:root .access-page :is(.access-controls .access-explore, [data-nightfall] .access-skip) {
+    padding: .5rem 1.05rem;
+}
+:root .access-page .access-skip:has(span) { padding-inline: 1rem; }
+.access-page .access-beian {
+    align-self: end;
+    width: min(47%, 620px);
+    text-shadow: 0 1px 6px #151321;
+}
+.access-page .access-beian .beian-links { flex-flow: row wrap; gap: 2px 16px; }
+.access-page .access-beian .beian-link { font: 12px/1.6 var(--sans); }
+.access-page .access-beian .mps-beian-icon { width: 14px; height: 14px; }
+.access-sheet.ts-sheet { width: min(522px, 100%); max-height: calc(100dvh - var(--safe-t) - 1rem); }
+.access-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+:root .access-sheet .access-nav [data-ui] { justify-content: start; gap: .78em; text-align: start; padding-inline: .52rem; }
+.access-nav svg { color: var(--accent-ink); }
+.access-sheet .access-replay { width: 100%; margin: var(--ui-stack) auto 0; }
+.access-copyright { margin: 16px 0 0; color: var(--muted); font: 12px/1.55 var(--sans); text-align: center; }
+.access-entry-error { padding: .4em 1em; color: var(--access-ink); background: #181424cc; border-radius: var(--r-panel); font-size: var(--ui-control-type); text-align: center; }
+.access-entry-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.access-page .access-entry-status.is-waiting {
     z-index: 2;
-    bottom: 7%;
+    bottom: max(7%, var(--safe-b));
     left: 50%;
     transform: translateX(-50%);
     width: max-content;
@@ -201,87 +151,52 @@ body.vue-access-route { overflow-y: auto; }
     clip-path: none;
     padding: 6px 14px;
     border-radius: 20px;
-    color: #fff6e9;
+    color: var(--access-ink);
     background: #181424cc;
-    font-size: 13px;
-    animation: access-wait 200ms 250ms backwards;
+    font-size: var(--ui-control-type);
+    animation: access-wait 200ms 260ms backwards;
 }
 @keyframes access-wait { from { opacity: 0; } }
-:lang(en) .access-hero { position: relative; }
-:lang(en) .access-hero::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: -15% -36%;
-    pointer-events: none;
-    background: radial-gradient(ellipse closest-side, #17112070 53%, transparent);
-}
-:lang(en) .access-subtitle { letter-spacing: .025em; }
-:lang(en) .access-nav { letter-spacing: .015em; }
 @media (hover: hover) and (pointer: fine) {
-    .access-nav a:hover::after { transform: scaleX(1); }
-    .access-room:hover::after { opacity: 1; }
-    .access-page .access-motion-control:hover { background: #1e1929d9; }
-}
-@media (max-width: 1000px) {
-    .page.access-page { --edge: clamp(20px, 5.2vw, 52px); }
-    .access-nav .ts-icon { display: none; }
-    .access-hero { width: min(58vw, 490px); }
-    .access-actions { --ui-control-type: var(--ts-font-size-sm); }
-}
-@media (max-width: 760px), (orientation: portrait) {
-    .page.access-page { --access-top: max(16px, env(safe-area-inset-top)); }
-    .access-content { grid-template-rows: auto 1fr auto auto; padding-bottom: max(15px, env(safe-area-inset-bottom)); }
-    .access-hero { align-self: end; width: 100%; padding: 16svh 0 max(30px, 5svh); }
-    .access-title { font-size: clamp(46px, 13.5vw, 82px); width: min(5.45em, 90%); }
-    .access-subtitle { margin: 12px 0 24px; }
-    .access-nav {
-        grid-area: 3 / 1;
-        justify-content: space-between;
-        justify-self: stretch;
-        border-top: 1px solid var(--access-rule);
-        padding: 8px 0;
-        gap: 4px;
-        flex-wrap: wrap;
+    :root .access-actions .access-enter:hover:enabled {
+        transform: translateY(-2px);
+        box-shadow: 0 7px 40px #21172c52, 0 0 0 7px #fffbf222, 0 0 0 8px #fffbf260;
     }
-    .access-nav .ts-icon { display: inline-block; }
-    .access-nav a { gap: 6px; }
-    .access-page .access-beian { grid-area: 4 / 1; padding-top: 10px; justify-content: start; }
-    .access-copyright, .access-page .access-beian .beian-link { font-size: 11px; }
-    .access-page .access-beian .beian-links { gap: 0 10px; }
-    .access-actions { column-gap: 18px; }
+    .access-enter:hover > .ts-icon:last-child { transform: translateX(4px); }
 }
-@media (orientation: portrait) {
-    .access-overlay {
-        background: linear-gradient(0deg, #161221ee 10%, #1d172aac 45%, transparent 70%),
-            linear-gradient(180deg, #171421ad, transparent max(152px, 24%));
+@media (max-width: 640px) {
+    .page.access-page { --access-foot: max(15px, var(--safe-b)); }
+    .access-actions { padding-bottom: max(62px, 7dvh); }
+    .access-page .access-beian { width: 100%; }
+    .access-page .access-beian .beian-links { justify-content: center; padding-top: 3px; }
+    .access-tools {
+        right: 50%;
+        transform: translateX(50%);
+        bottom: calc(var(--access-foot) + 46px);
     }
+    .access-page:not(:has(.beian-links.visible)) .access-tools { bottom: var(--access-foot); }
+    .access-page:has(.beian-links.visible) .access-actions { padding-bottom: 88px; }
+    .access-brand { gap: 6px; }
 }
-@media (max-width: 480px) {
-    :lang(en) .access-hero { padding-top: 7svh; }
-    :lang(en) .access-nav .ts-icon, :lang(ja) .access-nav .ts-icon { display: none; }
+@media (max-width: 410px) {
+    .page.access-page { --edge: 14px; }
+    .access-page .access-title { width: 78px; }
+    .access-page .access-controls { gap: 4px; }
+    :root .access-page .access-controls .access-explore { padding-inline: .65rem; }
+    :root .access-page .access-controls :is(.access-skip,.access-explore) { font-size: 14px; }
 }
-@media (max-width: 375px) {
-    .page.access-page { --edge: 16px; }
-    .access-hero { padding: 8svh 0 24px; }
-    .access-actions { column-gap: 12px; }
-    .access-room .ts-icon { display: none; }
-    .access-enter > .ts-icon:last-child { margin-inline-start: 0; }
-    .access-nav .ts-icon { display: none; }
-    .access-subtitle { margin: 8px 0 16px; }
-    .access-copyright, .access-page .access-beian .beian-link { font-size: 10px; }
-    :lang(en) .access-controls, :lang(ja) .access-controls { flex-direction: column-reverse; align-items: end; }
-}
-@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
-    .page.access-page { --access-top: max(10px, env(safe-area-inset-top)); }
-    .access-hero { align-self: center; padding-block: 18px; width: 70%; }
-    .access-title { font-size: clamp(30px, 5vw, 42px); width: min(4.65em, 100%); }
-    .access-subtitle { margin: 5px 0 12px; font-size: var(--ts-font-size-sm); }
-    .access-page .access-beian { padding-top: 8px; }
-    .access-content { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
-    .access-nav { padding-block: 0; }
+@media (max-height: 485px) and (min-aspect-ratio: 1/1) {
+    .page.access-page { --access-top: max(8px, var(--safe-t)); --access-foot: max(10px, var(--safe-b)); }
+    .access-tools { inset: auto var(--access-right) var(--access-foot) auto; transform: none; }
+    .access-page .access-beian { width: min(35%, 22rem); }
+    .access-actions, .access-page:has(.beian-links.visible) .access-actions { padding-bottom: 12px; }
+    :root .access-page .access-actions .access-enter { --ui-action-height: var(--tap); }
 }
 @media (prefers-reduced-motion: reduce) {
-    .access-page :is(.access-video, .access-nightfall) { display: none; }
-    .access-page :is(.access-overlay, .access-content), .access-nav a::after { transition: none; }
+    .access-enter-spinner, .access-entry-status { animation: none; }
+    .access-page :is(.access-overlay, .access-content, .access-shrine, .access-poster) { transition: none; }
+}
+@media (forced-colors: active) {
+    .access-brand .access-title { width: 8em; }
+    .access-content :is(.access-title, .beian-link) { background: Canvas; color: CanvasText; }
 }

@@ -93,3 +93,41 @@
   }
 }
 .editor-jump { justify-self: start; align-self: start; }
+
+@layer pages {
+  .editor-page .editor-container { min-width: 0; }
+  .editor-title-row, .editor-details { display: grid; gap: var(--ui-stack); align-items: start; grid-template-columns: minmax(0, 1fr); }
+  .editor-form .editor-title-row .form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ui-stack); }
+  .editor-form :is(.editor-title-row, .editor-details) .form-group { margin: 0; min-width: 0; }
+  .editor-title-row .ui-field { min-height: var(--ui-large); }
+  .editor-form #editorTitle { font: 600 var(--ui-subheading)/1.25 var(--sans); }
+  .editor-meta-actions {
+    margin-block-start: var(--ui-stack);
+    padding-block: var(--ui-gap);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--ui-gap);
+    border-top: 1px solid var(--line);
+    --r-button: var(--r-pill);
+  }
+  .editor-details .editor-cover-upload { min-height: 8rem; padding: var(--ui-gap); }
+  .editor-details .editor-cover-upload.has-image { padding: 0; overflow: hidden; }
+  .editor-cover-upload.has-image > div { display: none; }
+  .editor-details .editor-cover-preview { object-fit: contain; height: 9rem; margin: 0; }
+  .editor-details #editorExcerpt { min-height: 6rem; }
+  .editor-preview-intro { display: grid; min-width: 0; gap: var(--ui-stack); margin: var(--ui-stack) 0; overflow-wrap: anywhere; }
+  .editor-preview-intro h2 { margin: 0; color: var(--ink); font-size: var(--ui-subheading); }
+  .editor-preview-intro p { border-left: 2px solid var(--accent); padding-left: 1rem; color: var(--muted); }
+  .editor-preview-intro img { width: 100%; aspect-ratio: var(--article-cover-ratio); object-fit: contain; border-radius: var(--r-media); background: var(--paper); }
+  @media (min-width: 861px) {
+    .editor-header { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--ui-stack); }
+    .editor-title-row, .editor-details { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  }
+  @media (max-width: 440px) {
+    .editor-form .editor-title-row .form-row { gap: var(--ui-gap); }
+    .editor-form { padding: .875rem; }
+    .editor-form .editor-jump { margin-inline-start: auto; }
+  }
+}

@@ -8,6 +8,8 @@
   --ui-compact: 2.25rem;
   --ui-large: 3rem;
   --ui-control-type: .875rem;
+  --ui-caption-type: .8125rem;
+  --ui-feature-title: clamp(2.375rem, 4.8vw, 4.125rem);
   --ui-heading: clamp(1.875rem, 1.42rem + 1.55vw, 2.75rem);
   --ui-subheading: clamp(1.375rem, 1.15rem + .68vw, 1.75rem);
   --ui-prose: clamp(1rem, .95rem + .14vw, 1.0625rem);
@@ -187,7 +189,7 @@
   padding: 0;
   border: 0;
 }
-:root .site-header.on-hero .site-tool-button { --ui-over: rgb(255 255 255 / 12%); }
+:root .site-header.on-hero .site-tool-button { --ui-over: var(--soft); }
 :root .site-header:not(.on-hero) .header-music.active { --ui-fg: var(--accent); }
 [role="tab"] { border-radius: var(--r-button); }
 [data-slot="button"] > .ts-icon { flex: none; pointer-events: none; }
@@ -318,10 +320,10 @@
    uses an internal content slot, leaving child computed styles visible. */
 :root dialog details:not([open]) > :not(summary) { display: none; }
 
-:root :is(.site-header.on-hero, .access-page, .home-hero, .live2d-control-panel) {
+:root :is(.access-page, .hero-caption, .live2d-control-panel) {
   --ui-focus: var(--art-moon);
 }
-:root :is(.home-hero, .live2d-control-panel, .access-page) :is(button, a, summary):focus-visible {
+:root :is(.hero-caption, .live2d-control-panel, .access-page) :is(button, a, summary):focus-visible {
   outline-color: var(--art-moon);
 }
 :root [data-ui-shape="card"]:focus-visible { outline-offset: 3px; }
@@ -334,5 +336,57 @@
 @media (forced-colors: active) {
   :root :is(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
     outline-color: Highlight;
+  }
+}
+
+/* Use the shared round action sizes for the gallery and the inline chat field. */
+:root :is(.hero-caption, .hero-composer) button[data-ui] {
+  --ui-action-height: var(--tap);
+  --ui-action-inset: 0;
+  width: var(--tap);
+  height: var(--tap);
+  min-width: var(--tap);
+  border-radius: var(--r-pill);
+}
+:root .hero-caption button[data-ui] {
+  --ui-bg: var(--media-scrim);
+  --ui-over: var(--art-indigo);
+  --ui-edge: transparent;
+  --ui-fg: var(--art-moon);
+  backdrop-filter: blur(18px);
+}
+:root .hero-suggestions [data-ui] {
+  --ui-action-inset: .75rem;
+  --ui-edge: var(--line);
+  --ui-control-type: var(--ts-font-size-sm);
+  gap: .5em;
+}
+:root .hero-pager button[data-ui="icon"] { --ui-action-inset: 0; width: var(--tap); }
+:root .hero-faces button { padding: 0; height: var(--tap); border-radius: var(--r-pill); }
+:root .hero-faces button:focus-visible { outline-offset: 6px; }
+@media (max-width: 920px) {
+  :root .hero-suggestions [data-ui] { --ui-action-inset: .6rem; }
+}
+
+/* Rounded standalone actions keep dense toolbars and segmented controls intact. */
+:is(.site-header, .ui-page-header, .ui-heading, .hub, .article-reading-tools, .auth-shell)
+  :is([data-ui="primary"], [data-ui="secondary"], [data-ui="accent"], [data-ui="icon"]) {
+  --r-button: var(--r-pill);
+}
+@media screen and (forced-colors: none) {
+  @supports ((background-clip: text) or (-webkit-background-clip: text)) {
+    :is(.auth-card-head, .download-hero-copy, .settings-page-heading, .editor-header,
+      .ui-page-header:not(.ui-page-header-art)) h1.ui-page-title {
+      width: fit-content;
+      box-sizing: content-box;
+      padding-inline-end: .12em;
+      max-width: calc(100% - .12em);
+      background-image: linear-gradient(164deg, var(--ink) 46%, transparent 46.3% 54%, var(--ink) 54.3%), var(--spectrum);
+      background-color: var(--ink);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .ui-page-title::selection { -webkit-text-fill-color: HighlightText; background: Highlight; }
   }
 }

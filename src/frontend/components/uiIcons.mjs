@@ -2,7 +2,7 @@
 // product keys so API-driven menus and translated routes share the same icons.
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, AudioLines, Bell, Bold, BookOpen,
-  Bookmark, Bot, Brush, Calendar, Check, ChevronDown, ChevronRight, ChevronUp, CircleQuestionMark,
+  Bookmark, Bot, Brush, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleQuestionMark,
   Cloud, Code, Compass, Contact, Copy,
   CreditCard, Crown, Download, Ellipsis, Eraser, ExternalLink, Eye, EyeOff, FileText,
   Gamepad2, GripVertical, Hand, Heading2, Heading3, Heart, Highlighter, History, House,
@@ -11,7 +11,7 @@ import {
   Moon, MoonStar, Move, Music, PaintBucket, Palette, PanelRight, Paperclip, Pause, PenLine, Pipette,
   Play, Plus, Quote, Redo2, RefreshCw, Rss, Scan, Search, Send, Settings, Shield, SkipBack,
   SkipForward, SlidersHorizontal, Smartphone, Sparkles, SquarePen, Star, StickyNote, Strikethrough,
-  Sun, Trash2, Umbrella, Undo2, Upload, User, UserCheck, UserPlus, Users, Volume2, X, ZoomIn,
+  Sun, Trash2, Type, Umbrella, Undo2, Upload, User, UserCheck, UserPlus, Users, Volume2, X, ZoomIn,
   ZoomOut, createLucideIcon
 } from '@lucide/vue';
 
@@ -21,7 +21,7 @@ export const icons = Object.freeze({
   arrowDown: ArrowDown, arrowLeft: ArrowLeft, arrowRight: ArrowRight, arrowUp: ArrowUp,
   arrowUpRight: ArrowUpRight, audioLines: AudioLines, badge: Contact, bell: Bell,
   bold: Bold, book: BookOpen, bookmark: Bookmark, bot: Bot,
-  brush: Brush, calendar: Calendar, check: Check, chevronDown: ChevronDown,
+  brush: Brush, calendar: Calendar, check: Check, chevronDown: ChevronDown, chevronLeft: ChevronLeft,
   chevronRight: ChevronRight, chevronUp: ChevronUp, cloud: Cloud,
   code: Code, compass: Compass, copy: Copy, creditCard: CreditCard,
   crown: Crown, download: Download, ellipsis: Ellipsis,
@@ -45,5 +45,5 @@ export const icons = Object.freeze({
   squarePen: SquarePen, star: Star, strikethrough: Strikethrough, sun: Sun,
   trash: Trash2, undo: Undo2, upload: Upload, user: User,
   userCheck: UserCheck, userPlus: UserPlus, users: Users, volume: Volume2,
-  x: X, zoomIn: ZoomIn, zoomOut: ZoomOut
+  type: Type, x: X, zoomIn: ZoomIn, zoomOut: ZoomOut
 });
