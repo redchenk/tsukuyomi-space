@@ -149,6 +149,31 @@ class OverseasSeoTests(unittest.TestCase):
             rendered = self.service.attach_frontend(source.replace('/wiki"', detail + '"').encode())
             self.assertEqual(BeautifulSoup(rendered, 'html.parser').h1.get_text(), 'Old title')
 
+    def test_gallery_introduction_and_metadata_match_without_rewriting_artwork(self):
+        self.write_shell('current')
+        title, description = self.service.SEO_ROUTE_COPY['/gallery']
+        source = """<html lang="en"><head><title>Gallery</title>
+          <link rel="canonical" href="https://tsukuyomi-space.com/gallery">
+          <script data-seo-json="page" type="application/ld+json">{"@type":"CollectionPage","name":"Old title",
+            "mainEntity":[{"@type":"ImageObject","name":"Artist title"}]}</script>
+          </head><body><div id="app"><div data-seo-fallback>
+          <section class="hero"><h1>Gallery</h1><p>Bad translation</p><a href="/gallery?spa=1">Open</a></section>
+          <figure><img alt="Artist title"><figcaption>Artist credit</figcaption></figure>
+          </div></div></body></html>"""
+        doc = BeautifulSoup(self.service.attach_frontend(source.encode()), 'html.parser')
+        page = json.loads(doc.select_one('script[data-seo-json="page"]').string)
+        self.assertEqual(doc.title.string, title)
+        self.assertEqual(doc.h1.string, title.removesuffix(' | Tsukuyomi Space'))
+        self.assertEqual(doc.h1.string, page['name'])
+        self.assertEqual(doc.p.string, description)
+        self.assertEqual(page['description'], description)
+        self.assertEqual(doc.a['href'], '/gallery?spa=1')
+        self.assertEqual(page['mainEntity'][0]['name'], doc.img['alt'])
+        self.assertEqual(doc.figcaption.string, 'Artist credit')
+        artwork = source.replace('/gallery"', '/gallery?art=12"')
+        detail = BeautifulSoup(self.service.attach_frontend(artwork.encode()), 'html.parser')
+        self.assertEqual(detail.h1.string, 'Gallery')
+
     def test_wiki_cache_uses_the_bundled_dictionary_without_changing_credited_sources(self):
         self.write_shell('current')
         self.assertEqual(len(self.service.SEO_WIKI_COPY), 19)

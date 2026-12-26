@@ -914,6 +914,9 @@ def apply_editorial_copy(soup, canonical):
     if parsed.query or (not entry and parsed.path not in SEO_ROUTE_COPY):
         return
     hero = soup.select_one("[data-seo-fallback] header.hero")
+    # The gallery uses a section for its introduction above the artwork grid.
+    if not hero and parsed.path == "/gallery":
+        hero = soup.select_one("[data-seo-fallback] section.hero")
     if not hero or not hero.h1:
         return
     if entry:
