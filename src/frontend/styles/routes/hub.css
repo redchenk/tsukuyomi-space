@@ -70,7 +70,7 @@
 .discovery-dots { justify-content: space-between; padding: 12px 0; gap: 8px; }
 .discovery-dots a { min-height: var(--ui-touch); color: var(--print-soft); font-size: var(--hint-type); }
 .discovery-dots img { border-radius: var(--round); object-fit: cover; }
-.home-discover .pixel-preview { image-rendering: pixelated; }
+.home-discover .edition-invite > img.pixel-preview { object-fit: contain; image-rendering: pixelated; }
 @media (max-width: 960px) and (min-width:768px) {
   .discovery-grid { grid-template-columns: 1fr 1fr; }
   .portrait-links { grid-template-columns: 1fr 1fr; column-gap: 24px; }

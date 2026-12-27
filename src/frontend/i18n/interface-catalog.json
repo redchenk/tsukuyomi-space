@@ -1,4 +1,20 @@
 {
+  "可直接绘制": {
+    "en": "Ready to draw",
+    "ja": "そのまま描けます"
+  },
+  "示例": {
+    "en": "Sample",
+    "ja": "サンプル"
+  },
+  "常用色": {
+    "en": "Quick colors",
+    "ja": "よく使う色"
+  },
+  "月光落在湖面，小屋的窗户还亮着。": {
+    "en": "Moonlight falls across the lake. A cabin window still glows.",
+    "ja": "湖に月光が差し、小屋の窓にはまだ灯りがともっている。"
+  },
   "## 日落以前\n\n约好在水边碰面的时候，八千代只说了一句，**见到第一盏水灯，就在那儿等我。**\n\n那一天天黑得很慢。起初，我以为远处的亮点是水面映出的晚霞。直到它晃了两下，露出方方的纸罩。\n\n> 你看，连天上的月亮也有了倒影。\n\n## 第一盏灯\n\n我蹲下来，指尖轻轻碰了一下水面。涟漪荡开，从这一盏，一直传到下一盏。": {
     "en": "## Before sunset\n\nWe decided to meet by the water. Yachiyo said, **Wait for me at the first lantern you see.**\n\nDusk lingered. I thought the distant glow was a reflection of the clouds until it bobbed twice and I saw the square paper shade.\n\n> Look, even the moon has a reflection.\n\n## The first lantern\n\nI touched the water and watched a little wave go from one lantern to the next.",
     "ja": "## 日暮れ前\n\n水辺で待ち合わせ。ヤチヨは**最初の灯籠が見えたら、そこで待っていて。** とだけ言った。\n\nなかなか夜にならない。遠くの光は夕焼けだと思ったけれど、二度揺れて四角い紙の覆いが見えた。\n\n> ほら、お月さまも映っている。\n\n## 最初の灯籠\n\n指先で水に触れると、波紋が一つの灯籠から次の灯籠へと渡っていった。"
