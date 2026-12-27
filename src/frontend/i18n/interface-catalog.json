@@ -1,4 +1,40 @@
 {
+  "切换画面": {
+    "en": "Choose artwork",
+    "ja": "画面を切り替える"
+  },
+  "回到大厅": {
+    "en": "Back to Hub",
+    "ja": "ロビーへ"
+  },
+  "切换到浅色模式": {
+    "en": "Switch to light mode",
+    "ja": "ライトモードに切り替え"
+  },
+  "切换到深色模式": {
+    "en": "Switch to dark mode",
+    "ja": "ダークモードに切り替え"
+  },
+  "注册月读空间": {
+    "en": "Join Tsukuyomi",
+    "ja": "月読空間に登録"
+  },
+  "回到登录": {
+    "en": "Back to sign in",
+    "ja": "ログインに戻る"
+  },
+  "辉夜": {
+    "en": "Kaguya",
+    "ja": "かぐや"
+  },
+  "酒寄彩叶": {
+    "en": "Iroha Sakayori",
+    "ja": "酒寄彩葉"
+  },
+  "帝アキラ": {
+    "en": "Akira Mikado",
+    "ja": "帝アキラ"
+  },
   "发动态": {
     "en": "New post",
     "ja": "投稿する"

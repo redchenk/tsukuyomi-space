@@ -348,6 +348,7 @@ function handlePerformanceProfile(event) {
 }
 
 provide('siteMusic', music);
+provide('siteTheme', { theme, toggleTheme });
 // Pages can lend their current interaction to the one global pet. The page
 // retains ownership of requests and clears the session when it leaves.
 provide('sitePetInteraction', shallowRef(null));
