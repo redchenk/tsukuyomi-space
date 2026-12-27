@@ -479,7 +479,17 @@ function viewerKeydown(event) {
 }
 function closeViewer() { state.selected = null; commentMode.value = false; }
 const viewer = useModalDialog(() => Boolean(state.selected));
+const pinnedTitle = ref(false);
+function updateViewerHeading() {
+  // The dialog scrolls on phones. On wide screens the description and
+  // discussion have their own scroller next to the fixed image.
+  const top = viewer.value?.scrollTop || 0;
+  pinnedTitle.value = top > 0
+    ? top >= (frame.value?.offsetHeight || 0) - 56
+    : (photoPanel.value?.scrollTop || 0) > 48;
+}
 watch(() => state.selected?.id, id => {
+  pinnedTitle.value = false;
   if (!id) showThumbnails.value = true;
   preload.cancel();
   zoom.value = state.previewReady = false;
@@ -999,9 +1009,12 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
     </div>
     <Teleport to="body">
       <FocusScope v-if="state.selected" as-child loop @mount-auto-focus.prevent @unmount-auto-focus.prevent>
-        <dialog ref="viewer" class="gallery-viewer" :aria-label="imageTitle(state.selected)" @cancel.prevent="closeViewer" @click="($event.target === viewer) && closeViewer()" @keydown="viewerKeydown">
-          <TsIconButton data-ui-part="media" data-modal-close class="frame-action gallery-viewer-close"
-            :label="uiText('关闭图片预览')" icon="x" @click="closeViewer" />
+        <dialog ref="viewer" class="gallery-viewer" :aria-label="imageTitle(state.selected)" @cancel.prevent="closeViewer" @click="($event.target === viewer) && closeViewer()" @keydown="viewerKeydown" @scroll.passive="updateViewerHeading">
+          <div class="gallery-viewer-bar" :class="{ pinned: pinnedTitle }">
+            <span v-if="pinnedTitle" aria-hidden="true">{{ imageTitle(state.selected) }}</span>
+            <TsIconButton data-ui-part="media" data-modal-close class="frame-action gallery-viewer-close"
+              :label="uiText('关闭图片预览')" icon="x" @click="closeViewer" />
+          </div>
           <div class="gallery-viewer-stage" ref="frame">
             <div class="gallery-viewer-image" :class="{ zoomed: zoom }"
               :style="!state.previewReady && !state.previewFailed && state.underlay ? { backgroundImage: 'url(' + JSON.stringify(state.underlay) + ')' } : null">
@@ -1026,7 +1039,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
             <TsIconButton v-if="state.previewReady" data-ui-part="media" class="frame-action photo-zoom"
               :icon="zoom ? 'zoomOut' : 'zoomIn'" :label="zoom ? uiText('适应窗口') : uiText('放大图片')" @click="zoom = !zoom" />
           </div>
-          <div class="gallery-viewer-footer" ref="photoPanel">
+          <div class="gallery-viewer-footer" ref="photoPanel" @scroll.passive="updateViewerHeading">
             <TsButton v-if="state.reactionsUnavailable" variant="quiet" @click="readReactions(listRequestId)">
               <TsIcon name="refresh" :size="16" />{{ uiText('重新同步点赞与收藏') }}
             </TsButton>
