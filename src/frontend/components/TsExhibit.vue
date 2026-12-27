@@ -1,4 +1,5 @@
 <script setup>
+import '../styles/jingyue/exhibit.css';
 import { ref, watch } from 'vue';
 import { FocusScope } from 'reka-ui';
 import TsIcon from './TsIcon.vue';

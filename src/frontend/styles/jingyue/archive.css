@@ -68,13 +68,6 @@
 .archive-stops :is(a[aria-current],a:hover) img { outline: 2px solid var(--lagoon); outline-offset: 4px; }
 .archive-stops span { display: flex; align-items: baseline; gap: 9px; padding-top: 10px; }
 .archive-stops small { font-size: var(--hint-type); font-weight: 600; color: var(--lagoon); }
-.exhibit-open { position: relative; display: block; width: 100%; overflow: hidden; margin: 0; padding: 0; border-radius: 16px; background: var(--mist); border: 0; cursor: zoom-in; }
-.exhibit-open img { display: block; width: 100%; height: auto; }
-.exhibit-zoom, .archive-landscape nav a {
-  display: inline-grid; place-items: center; background: #1116299e; color: #fff;
-  width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ffffff70; transition: background-color .17s;
-}
-.exhibit-zoom { position: absolute; right: 18px; bottom: 16px; }
 .archive-landscape { position: relative; isolation: isolate; }
 .archive-landscape .exhibit-open img { aspect-ratio: 1.82; object-fit: cover; }
 .archive-landscape .exhibit-open::before { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 36%,#10102222 48%,#0b1225ef); }
@@ -85,12 +78,6 @@
 .archive-landscape-text span { letter-spacing: .04em; font-size: .875rem; font-weight: 590; }
 :root .archive-landscape-text h2 { font-size: 1.625rem; margin: 8px 0; color: inherit; }
 .archive-landscape-text p { font: inherit; color: inherit; margin: 0; }
-:root dialog.exhibit-full { padding: 0; margin: auto; background: none; border: 0; box-shadow: none; max-height: 100dvh; max-width: 100vw; color: white; }
-.exhibit-full::backdrop { background: #080b14ed; }
-.exhibit-full figure { text-align: center; margin: 0; }
-.exhibit-full img { display: block; object-fit: contain; max-width: 96vw; max-height: 86dvh; margin-inline: auto; }
-.exhibit-full figcaption { margin-top: 14px; }
-:root dialog.exhibit-full [data-modal-close] { position: fixed; right: 16px; top: max(14px,env(safe-area-inset-top)); background: #111629bb; color: white; }
 :root .page.edition-page:is(.archive-book,.archive-entry) { padding-top: 18px; }
 .archive-crumbs { display: flex; align-items: center; gap: 10px; margin: 0 0 32px; color: var(--print-soft); }
 .archive-crumbs h1,.archive-crumbs b { margin: 0; font-size: var(--link-type); line-height: 1.6; color: var(--print); }

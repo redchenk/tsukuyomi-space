@@ -261,9 +261,9 @@ onUnmounted(() => unreadRequest?.abort());
         <div data-menu-item class="explore-mobile">
           <button data-ui-part="navigation" class="sheet-search" type="button" @click="openSearch"><TsIcon name="search" :size="19" />{{ tr('搜索文章、人物和空间', 'Search stories and spaces', '記事と空間を検索') }}</button>
           <nav class="explore-tiles" :aria-label="copy.explore"><a v-for="item in tileItems" :key="item.key" :href="item.path" :aria-current="item.active ? 'page' : undefined" @click="navigate($event, item)"><TsIcon :name="item.icon" :size="25" /><span>{{ item.label }}</span></a></nav>
-          <div class="explore-more"><a v-for="item in exploreGroups[2].items" :key="item.key" :href="item.path" class="menu-link" @click="navigate($event, item)"><TsIcon :name="item.icon" :size="20" /><span>{{ item.label }}</span><TsIcon name="arrowUpRight" :size="16" /></a></div>
+          <div class="explore-more"><a v-for="item in exploreGroups[2].items" :key="item.key" :href="item.path" class="menu-link" :aria-current="item.active ? 'page' : undefined" @click="navigate($event, item)"><TsIcon :name="item.icon" :size="20" /><span>{{ item.label }}</span><TsIcon name="arrowUpRight" :size="16" /></a></div>
         </div>
-        <div class="explore-groups"><section data-menu-item v-for="group in exploreGroups" :key="group.title"><h3>{{ group.title }}</h3><a v-for="item in group.items" :key="item.key" :href="item.path" class="menu-link" @click="navigate($event, item)"><TsIcon :name="item.icon" :size="20" /><span><strong>{{ item.label }}</strong><small>{{ copy.descriptions[item.key] }}</small></span><TsIcon name="arrowRight" :size="15" /></a></section></div>
+        <div class="explore-groups"><section data-menu-item v-for="group in exploreGroups" :key="group.title"><h3>{{ group.title }}</h3><a v-for="item in group.items" :key="item.key" :href="item.path" class="menu-link" :aria-current="item.active ? 'page' : undefined" @click="navigate($event, item)"><TsIcon :name="item.icon" :size="20" /><span><strong>{{ item.label }}</strong><small>{{ copy.descriptions[item.key] }}</small></span><TsIcon name="arrowRight" :size="15" /></a></section></div>
       </template>
       <div data-menu-item v-else class="account-menu">
         <TsButtonLink v-for="item in accountItems" :key="item.key" :href="item.path" class="menu-link"

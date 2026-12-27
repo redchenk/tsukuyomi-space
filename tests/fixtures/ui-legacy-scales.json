@@ -94,8 +94,6 @@
   "styles/routes/chatroom.css | paint": ["#161521","#191b2fe8","#202331","#24203047","#24213f88","#302e48","#393c4c","#443b53","#474b61","#62ba97","#a5a8be","#d1d1df","#e8b35b","#f0dfec","#f2cddd","rgb(127 127 150 / 15%)","rgb(15 16 26 / 54%)","rgb(255 255 255 / 6%)","white"],
   "styles/routes/chatroom.css | radius": ["10px","12px","17px","4px","50%","7px","8px"],
   "styles/routes/chatroom.css | type": ["10px","11px","12px","13px","14px","16px"],
-  "styles/routes/download.css | radius": ["11px","18px","6px"],
-  "styles/routes/download.css | type": ["10px","11px","12px","13px","14px","17px","25px"],
   "styles/routes/drift-lantern-film.css | paint": ["#0a1524","#101c2de8","#142436","#25364d","#f5d599","#fae9cd","#ffe9c2","#fff4e3","#fff7e3","#fffdf4"],
   "styles/routes/drift-lantern-film.css | type": [".86em"],
   "styles/routes/drift-lantern.css | paint": ["#f6a54b48","#ffce8872"],

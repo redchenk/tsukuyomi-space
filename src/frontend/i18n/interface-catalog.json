@@ -1,4 +1,60 @@
 {
+  "GitHub 发行页": {
+    "en": "GitHub release",
+    "ja": "GitHub リリース"
+  },
+  "选择安装包": {
+    "en": "Choose a package",
+    "ja": "インストーラーを選択"
+  },
+  "全部文件": {
+    "en": "All files",
+    "ja": "すべてのファイル"
+  },
+  "按设备选择": {
+    "en": "Choose by device",
+    "ja": "デバイスを選択"
+  },
+  "选择系统": {
+    "en": "Choose an operating system",
+    "ja": "OS を選択"
+  },
+  "文件校验": {
+    "en": "File checksum",
+    "ja": "チェックサム"
+  },
+  "查看桌面端对比图": {
+    "en": "Compare desktop views",
+    "ja": "デスクトップ版の比較"
+  },
+  "查看移动端对比图": {
+    "en": "Compare mobile views",
+    "ja": "モバイル版の比較"
+  },
+  "网页版与原生应用 · 桌面端界面": {
+    "en": "Web and native app · Desktop",
+    "ja": "Web とアプリ · デスクトップ"
+  },
+  "网页版与原生应用 · 移动端界面": {
+    "en": "Web and native app · Mobile",
+    "ja": "Web とアプリ · モバイル"
+  },
+  "打开应用，回到八千代的房间。": {
+    "en": "Return to Yachiyo’s room.",
+    "ja": "アプリでヤチヨの部屋に戻ろう。"
+  },
+  "聊天、看文章，接着写下你的故事。": {
+    "en": "Chat, read and pick up your own story.",
+    "ja": "おしゃべり、読み物、そして物語の続き。"
+  },
+  "使用网页版": {
+    "en": "Use the web version",
+    "ja": "Web 版へ"
+  },
+  "查看 Android 设备要求、报名流程与加入教程。": {
+    "en": "Check Android requirements and learn how to sign up.",
+    "ja": "Android の動作環境と参加手順を確認できます。"
+  },
   "设定图": {
     "en": "Model sheet",
     "ja": "設定画"
