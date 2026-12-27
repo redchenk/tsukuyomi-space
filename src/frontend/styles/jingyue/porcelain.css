@@ -124,6 +124,10 @@ body { background: var(--canvas); font: 400 var(--body-type)/1.65 var(--edition-
   --ui-bg: var(--key); --ui-fg: var(--key-text); --ui-over: var(--key-hover);
   font-weight: 600; box-shadow: var(--button-shadow);
 }
+:root .edition-page [data-ui="primary"]:disabled:not([data-ui-part]) {
+  --ui-bg: var(--mist); --ui-fg: var(--print-muted); --ui-edge: var(--rule);
+  opacity: 1; box-shadow: none; cursor: not-allowed;
+}
 :root [data-ui="secondary"]:not([data-ui-part]) { --ui-bg: var(--card); --ui-over: var(--mist); --ui-edge: var(--rule-strong); }
 :root :is(.section-heading,.edition-actions,.edition-hero) :is([data-ui="primary"],[data-ui="secondary"]):not([data-ui-part]) {
   font-family: var(--edition-font); font-size: var(--button-type); font-weight: 580; padding-inline: 21px;

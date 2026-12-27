@@ -1,4 +1,120 @@
 {
+  "账号注销": {
+    "en": "Delete account",
+    "ja": "アカウント削除"
+  },
+  "数据处理范围": {
+    "en": "How your data is handled",
+    "ja": "データの取り扱い"
+  },
+  "查看处理说明": {
+    "en": "Read details",
+    "ja": "詳しく見る"
+  },
+  "通过邮件申请": {
+    "en": "Request by email",
+    "ja": "メールで申請"
+  },
+  "目录": {
+    "en": "Contents",
+    "ja": "目次"
+  },
+  "政策目录": {
+    "en": "Policy contents",
+    "ja": "ポリシーの目次"
+  },
+  "现实锚点": {
+    "en": "Reality",
+    "ja": "現実のアンカー"
+  },
+  "返回下载页": {
+    "en": "Back to downloads",
+    "ja": "ダウンロードに戻る"
+  },
+  "封闭测试": {
+    "en": "Closed testing",
+    "ja": "クローズドテスト"
+  },
+  "一起打磨八千代的日常对话": {
+    "en": "Help shape everyday chats with Yachiyo",
+    "ja": "八千代との日常会話を一緒に磨こう"
+  },
+  "直接下载 APK 不会加入 Google Play 封闭测试。": {
+    "en": "Downloading an APK directly does not enroll you in Google Play testing.",
+    "ja": "APKを直接ダウンロードしても、Google Playのクローズドテストには参加できません。"
+  },
+  "我已收到邀请": {
+    "en": "I have an invitation",
+    "ja": "招待を受け取りました"
+  },
+  "樱花树下的湖畔车站": {
+    "en": "Lakeside station under cherry blossoms",
+    "ja": "桜が咲く湖畔の駅"
+  },
+  "联系项目": {
+    "en": "Get in touch",
+    "ja": "お問い合わせ"
+  },
+  "项目反馈请附上页面、设备和复现步骤，记得隐藏个人信息。": {
+    "en": "Include the page, device and steps to reproduce the issue. Remove any personal details first.",
+    "ja": "ページ、端末、再現手順を記入してください。個人情報は伏せてください。"
+  },
+  "源代码": {
+    "en": "Source code",
+    "ja": "ソースコード"
+  },
+  "提交反馈": {
+    "en": "Report an issue",
+    "ja": "不具合を報告"
+  },
+  "社区讨论": {
+    "en": "Community",
+    "ja": "コミュニティ"
+  },
+  "支持月读": {
+    "en": "Support Tsukuyomi",
+    "ja": "月読を応援する"
+  },
+  "分享作品、整理资料，或者从项目里认领一个小问题。": {
+    "en": "Share your work, help with the archive or pick a small issue to fix.",
+    "ja": "作品を投稿したり、資料を整理したり、気になる課題に取り組めます。"
+  },
+  "写一篇文章": {
+    "en": "Write an article",
+    "ja": "記事を書く"
+  },
+  "查看支持方式": {
+    "en": "Ways to help",
+    "ja": "応援する方法"
+  },
+  "隐私与权利": {
+    "en": "Privacy and your rights",
+    "ja": "プライバシーと権利"
+  },
+  "查阅数据使用范围，管理自己的信息和作品。": {
+    "en": "Learn how your data is used and manage your profile and work.",
+    "ja": "データの利用範囲を確認し、プロフィールや作品を管理できます。"
+  },
+  "申请注销": {
+    "en": "Delete account",
+    "ja": "退会申請"
+  },
+  "站点说明": {
+    "en": "About this site",
+    "ja": "このサイトについて"
+  },
+  "《超时空辉夜姬！》非官方同人社区。素材权利归原权利人所有。": {
+    "en": "An unofficial Cosmic Princess Kaguya! fan community. All material belongs to its respective owners.",
+    "ja": "『超かぐや姫！』の非公式ファンコミュニティです。素材の権利は各権利者に帰属します。"
+  },
+  "关于月读": {
+    "en": "About Tsukuyomi",
+    "ja": "月読について"
+  },
+  "作品官网": {
+    "en": "Official website",
+    "ja": "作品公式サイト"
+  },
   "收录自月读空间公开友链": {
     "en": "Public links shared by Tsukuyomi Space",
     "ja": "月読空間の公開リンク集より"

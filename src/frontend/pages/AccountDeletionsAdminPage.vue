@@ -1,4 +1,5 @@
 <script setup>
+import TsSectionHeading from '../components/TsSectionHeading.vue';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
 import { onMounted, onUnmounted, reactive, ref } from 'vue';
@@ -29,13 +30,14 @@ async function update(item, next) {
 onMounted(() => load()); onUnmounted(() => { epoch++; });
 </script>
 <template>
-  <main data-ui-layout="content" class="page privacy-page">
-    <header class="privacy-heading">
-      <span class="eyebrow">TSUKUYOMI · PRIVATE REQUESTS</span>
-      <h1 class="ui-page-title">注销申请工作台</h1>
-      <p>仅超级管理员可查看。核验后按清单处理；“开始处理”不会删除用户，“完成”也不会代替实际清理。</p>
-      <TsButtonLink variant="secondary" to="/admin">返回管理中心</TsButtonLink>
+  <main data-ui-layout="content" class="page edition-page privacy-page privacy-admin">
+    <header class="section-heading privacy-heading">
+      <TsSectionHeading :title="$ui('注销申请工作台')" prefix="Private" section="Requests" />
+      <div class="heading-tools"><TsButtonLink variant="secondary" to="/admin">返回管理中心</TsButtonLink></div>
     </header>
+    <div class="privacy-instruction">
+      <p>仅超级管理员可查看。核验后按清单处理；“开始处理”不会删除用户，“完成”也不会代替实际清理。</p>
+    </div>
     <section v-if="access" class="ui-panel ui-stack" role="alert"><h2>{{ access === 401 ? $ui('请先登录管理员账号') : $ui('需要超级管理员权限') }}</h2><TsButtonLink variant="secondary" class="ghost-btn" to="/terminal">前往数据终端</TsButtonLink></section>
     <div v-else class="privacy-actions"><label>申请状态 <select v-model="status" :disabled="busy" @change="load(1)"><option v-for="(label, value) in labels" :key="value" :value="value">{{ $ui(label) }}</option></select></label><TsButton variant="secondary" class="ghost-btn" :disabled="busy" @click="load(state.page)">刷新</TsButton><span v-if="!busy && !error">共 {{ state.total }} 条</span></div>
     <p v-if="error" class="form-message error" role="alert">{{ error }}</p><p v-if="busy" role="status">正在处理…</p><p v-else-if="!state.items.length && !error && !access">暂无此状态的申请。</p>

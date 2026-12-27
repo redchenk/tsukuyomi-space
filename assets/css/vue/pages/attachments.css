@@ -1,5 +1,5 @@
 /* Asset Library. Keep the Markdown URL separate from the temporary display URL. */
-.attachments-page.edition-page { padding-inline: 0; color: var(--print); font-family: var(--body-type); }
+.attachments-page.edition-page { padding-inline: 0; color: var(--print); font-family: var(--edition-font); }
 .attachments-page .attachments-hero { display: block; background: transparent; margin: 0; padding: 0; border: none; }
 .attachments-toolbar, .attachments-search-tools, .asset-search, .attachments-scope-tools, .attachments-pager, .attachments-upload-options summary {
   display: flex; align-items: center; min-width: 0;
@@ -35,7 +35,7 @@
 .attachments-card .asset-preview { cursor: copy; }
 .asset-preview img { display: block; width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
 .asset-failed { display: grid; justify-items: center; font-size: .8125rem; gap: 8px; color: var(--print-muted); }
-.asset-copy { display: flex; align-items: center; gap: 8px; opacity: 0; font: 550 .84375rem/1.5 var(--body-type); background: var(--card); padding: 7px 13px; border-radius: var(--pill); z-index: 1; color: var(--print); transition: opacity .16s; }
+.asset-copy { display: flex; align-items: center; gap: 8px; opacity: 0; font: 550 .84375rem/1.5 var(--edition-font); background: var(--card); padding: 7px 13px; border-radius: var(--pill); z-index: 1; color: var(--print); transition: opacity .16s; }
 .asset-preview:is(:hover,:focus-visible) .asset-copy { opacity: 1; }
 .attachments-card-body { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; padding-top: 10px; font-size: .875rem; line-height: 1.65; }
 .attachments-card-body strong { color: var(--print); font-weight: 630; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

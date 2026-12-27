@@ -5,7 +5,8 @@ for (const width of [390, 1440]) {
     await page.goto('/privacy');
     await expect(page.getByRole('heading', { name: '隐私政策', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: '申请注销账号', exact: true })).toBeVisible();
-    expect((await page.locator('.privacy-heading').boundingBox()).y).toBeGreaterThanOrEqual(90);
+    const mast = await page.locator('.site-header').boundingBox();
+    expect((await page.locator('.privacy-heading').boundingBox()).y).toBeGreaterThanOrEqual(mast.y + mast.height + 16);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByRole('link', { name: '申请注销账号', exact: true }).click();
     await expect(page.getByRole('link', { name: '登录后在线提交' })).toBeVisible();
@@ -56,10 +57,26 @@ for (const { width, lang, theme } of [
       expect(heading.y).toBeGreaterThanOrEqual(navigation.y + navigation.height);
       const cards = await page.locator('.privacy-section').all();
       expect(cards.length).toBe(route === '/privacy' ? 11 : 4);
+      const column = route === '/privacy' ? await page.locator('.policy-rail article').boundingBox() : heading;
       for (const card of cards) {
         const box = await card.boundingBox();
-        expect(Math.abs(box.x - heading.x)).toBeLessThan(1);
-        expect(Math.abs(box.width - heading.width)).toBeLessThan(1);
+        expect(Math.abs(box.x - column.x)).toBeLessThan(1);
+        expect(Math.abs(box.width - column.width)).toBeLessThan(1);
+      }
+      if (route === '/privacy') {
+        const directory = page.locator('.policy-rail nav');
+        await expect(directory.locator('a')).toHaveCount(11);
+        const index = await directory.boundingBox();
+        expect(Math.abs(index.x - heading.x)).toBeLessThan(1);
+        expect(Math.abs(column.x + column.width - heading.x - heading.width)).toBeLessThan(1);
+        if (width >= 896) expect(column.x - index.x - index.width).toBeGreaterThan(24);
+        else expect(column.y).toBeGreaterThan(index.y + index.height);
+        await directory.locator('a[href="/privacy#privacy-5"]').click();
+        await expect(page).toHaveURL(/#privacy-5$/);
+        await expect(page.locator('#privacy-5 h2')).toBeInViewport({ ratio: .95 });
+        await expect(directory.locator('[aria-current="location"]')).toHaveAttribute('href', '/privacy#privacy-5');
+        await page.goBack();
+        await expect(page.locator('.privacy-heading')).toBeInViewport();
       }
       if (width >= 1024) expect(heading.width).toBeGreaterThan(800);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

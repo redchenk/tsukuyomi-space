@@ -59,7 +59,7 @@
 .friend-link-field { font-size: var(--meta-type); font-weight: 580; gap: 8px; }
 .friend-link-field :is(input,textarea).ui-field {
   border-radius: var(--round); width: 100%; min-width: 0; color: var(--print); padding: 11px 14px;
-  background: var(--canvas); border: var(--hairline); font: 440 1rem/1.55 var(--body-type); resize: vertical;
+  background: var(--canvas); border: var(--hairline); font: 440 1rem/1.55 var(--edition-font); resize: vertical;
 }
 .friend-link-field :is(input,textarea):focus { outline: 2px solid var(--lagoon); outline-offset: 1px; }
 .friend-link-avatar-entry { align-items: end; flex-wrap: wrap; }
