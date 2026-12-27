@@ -22,6 +22,9 @@ export function useReaderPhotos(open) {
         image.dataset.photoState = 'failed';
       }
     }, { signal: events.signal });
+    // Once the observer has admitted a nearby image, a second native
+    // lazy-loading gate can strand it indefinitely after a quick jump.
+    if (isSupported.value) image.loading = 'eager';
     if (srcset) {
       image.sizes = '(max-width: 900px) 92vw, 760px';
       image.srcset = srcset;
@@ -71,6 +74,14 @@ export function useReaderPhotos(open) {
       // part of the response, so it does not consume additional bandwidth.
       if (!isSupported.value || src.startsWith('data:')) load(image);
       else if (constrain) image.fetchPriority = 'low';
+    }
+    // Prime just the leading plate if it is within the initial reading
+    // window. An immediate anchor jump can precede the first IO callback.
+    const first = list[0];
+    if (first && !constrain && !first.hasAttribute('src')) {
+      const rect = first.getBoundingClientRect();
+      const lookAhead = Math.min(720, window.innerHeight);
+      if (rect.bottom >= 0 && rect.top <= window.innerHeight + lookAhead) load(first);
     }
     photos.value = list.filter(image => !image.hasAttribute('src'));
   }

@@ -141,6 +141,10 @@
 /* The reader leaves room between paragraphs while a deferred plate arrives. */
 .article-content .reader-photo { display: inline-block; max-width: 100%; cursor: zoom-in; vertical-align: middle; }
 .article-content .reader-photo:focus-visible { outline: 2px solid var(--lagoon); outline-offset: 4px; border-radius: var(--cut); }
-.article-content .reader-photo:has(> [data-photo-state="waiting"]) { width: 100%; }
+.article-content a:has(> img[data-photo-state="waiting"]:only-child) {
+  display: block; width: 100%; aspect-ratio: 16/9; overflow: hidden;
+  background: var(--mist); border-radius: var(--cut);
+}
+.article-content a > img[data-photo-state="waiting"]:only-child { display: block; min-width: 100%; min-height: 100%; }
 .article-content img[data-photo-state="waiting"] { width: 100%; aspect-ratio: auto 16/9; background: var(--mist); color: transparent; }
 .article-content img[data-photo-state="failed"] { padding: 10px; background: var(--mist); color: var(--print-soft); }
