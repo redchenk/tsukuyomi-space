@@ -74,3 +74,10 @@
   min-width: 0; white-space: normal; word-break: normal; overflow-wrap: anywhere;
 }
 .plaza-entry .journal-avatar { font-size: min(15px,1rem); line-height: 1; }
+
+.plaza-writing .plaza-composer-actions > .plaza-char-count { min-width: 0; overflow-wrap: anywhere; }
+.plaza-writing .plaza-composer-actions > [data-ui] { flex: none; white-space: nowrap; }
+@media (max-width: 360px) {
+  .plaza-writing .plaza-composer-actions { flex-wrap: wrap; gap: 10px; }
+  .plaza-writing .plaza-composer-actions > [data-ui] { margin-inline-start: auto; }
+}

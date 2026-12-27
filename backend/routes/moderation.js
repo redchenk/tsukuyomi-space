@@ -43,6 +43,7 @@ router.use(authenticateToken, requireAdmin);
 require('./gallery-comments').registerReview(router, pageQuery, paginated);
 router.use('/notification-preferences', require('./moderation-notification-settings'));
 router.use('/article-categories', require('./article-categories').managementRouter);
+router.use('/content-analysis', require('./content-analysis').managementRouter);
 
 router.get('/me', (req, res) => {
     ok(res, {

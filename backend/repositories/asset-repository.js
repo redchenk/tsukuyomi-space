@@ -115,9 +115,18 @@ function buildGalleryWhere({ search = '', ownerId = '', category = '', savedBy =
         params.push(ownerId);
     }
     if (search) {
-        where += ' AND (assets.url LIKE ? OR assets.storage_key LIKE ? OR assets.metadata LIKE ?)';
+        where += ' AND (assets.url LIKE ? OR assets.storage_key LIKE ? OR assets.metadata LIKE ?';
         const keyword = `%${search}%`;
         params.push(keyword, keyword, keyword);
+        // Keep generated labels separate from creator-supplied metadata.
+        // The outer visibility/owner/listing predicate always takes priority.
+        if (db.dialect === 'postgres' && listing !== 'hidden' && require('../services/content-analysis').installed()) {
+            where += ` OR EXISTS (SELECT 1 FROM content_ai.jobs j
+                WHERE j.kind='gallery' AND j.source_id=assets.id AND j.state='ready'
+                  AND jsonb_exists(j.tags,CAST(? AS text)))`;
+            params.push(search);
+        }
+        where += ')';
     }
     const keywords = galleryCategoryKeywords[category];
     if (Array.isArray(keywords)) {
@@ -203,6 +212,10 @@ function updateGalleryFields(id, patch, { actorId, admin = false }) {
     const metadata = JSON.parse(row.metadata);
     if (!metadata || Array.isArray(metadata) || typeof metadata !== 'object') return null;
     Object.assign(metadata, patch);
+    if (Object.hasOwn(patch, 'category')) {
+        if (patch.category) delete metadata.categorySource;
+        else metadata.categorySource = 'auto';
+    }
     // Compare the exact record read above so a simultaneous ownership or
     // moderation update is never overwritten. Dates used for paging are stable.
     const result = db.prepare(`UPDATE article_assets SET metadata = ?
@@ -217,7 +230,9 @@ function setGalleryListing(id, listing, access) {
 }
 
 function setGalleryDetails(id, { title, description, category }, access) {
-    return updateGalleryFields(id, { title, description, category }, access);
+    const patch = { title, description };
+    if (category !== undefined) patch.category = category;
+    return updateGalleryFields(id, patch, access);
 }
 
 function findGalleryAssetById(id, viewerId = '') {

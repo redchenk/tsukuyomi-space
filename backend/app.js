@@ -110,6 +110,7 @@ function createApp() {
     app.use('/api/tts', ttsRoutes);
     app.use('/api/music', require('./routes/music').createMusicRouter());
     app.use('/api/assets', assetRoutes);
+    app.use('/api/content-analysis', require('./routes/content-analysis').router);
     app.use('/api/room', roomRoutes);
     app.use('/api/growth', growthRoutes);
     app.use('/api/play-testing', require('./routes/play-testing').router);

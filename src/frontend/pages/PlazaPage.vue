@@ -43,7 +43,7 @@ const PlazaComposer = defineAsyncComponent(() => import('../components/PlazaComp
 const composeOpen = ref(false), composeTrigger = ref(null);
 const plazaSearch = ref(null);
 const composerDraft = ref('');
-const freshCard = () => ({ category: 'chat', title: '', asset: null });
+const freshCard = () => ({ category: '', title: '', asset: null });
 const card = ref(freshCard());
 const composing = ref(false);
 const messageActions = ref(null);
@@ -522,7 +522,7 @@ async function plazaSubmitMessage(content, post = freshCard()) {
     const response = await authFetch('/api/messages', {
       method: 'POST',
       headers: authHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ content: content.trim(), category: post.category, title: post.title.trim(), gallery_id: post.asset?.id || null })
+      body: JSON.stringify({ content: content.trim(), category: post.category || 'auto', title: post.title.trim(), gallery_id: post.asset?.id || null })
     });
     const result = await parseResponse(response);
     if (user.value?.id !== owner) return false;

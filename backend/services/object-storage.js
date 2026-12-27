@@ -680,7 +680,9 @@ async function deleteObject(objectKey, settings = getSettings()) {
     return response.ok || response.status === 204 || response.status === 404;
 }
 
-async function getObject(objectKey, { range = '', settings: providedSettings = null, stream = false } = {}) {
+async function getObject(objectKey, {
+    range = '', settings: providedSettings = null, stream = false, maxBytes = MAX_OSS_PROXY_BYTES, timeoutMs
+} = {}) {
     const settings = providedSettings || getSettings();
     const key = normalizeObjectKey(objectKey);
     if (!hasUploadParams(settings) || !key) return null;
@@ -688,7 +690,7 @@ async function getObject(objectKey, { range = '', settings: providedSettings = n
     if (!url) return null;
     const response = await signedFetch({
         method: 'GET',
-        timeoutMs: stream ? 10 * 60 * 1000 : 30000,
+        timeoutMs: stream ? 10 * 60 * 1000 : Math.min(30000, Number(timeoutMs) || 30000),
         url,
         region: normalizeRegion(settings.ossRegion),
         accessKeyId: settings.ossAccessKeyId,
@@ -706,7 +708,7 @@ async function getObject(objectKey, { range = '', settings: providedSettings = n
         const text = await readBodyLimited(response, MAX_OSS_LIST_BYTES).then(b => b.toString('utf8')).catch(() => '');
         throw new Error(`OSS get failed: HTTP ${response.status} ${text.slice(0, 160)}`);
     }
-    const buffer = stream ? null : await readBodyLimited(response, MAX_OSS_PROXY_BYTES);
+    const buffer = stream ? null : await readBodyLimited(response, Math.min(MAX_OSS_PROXY_BYTES, maxBytes || MAX_OSS_PROXY_BYTES));
     return {
         buffer,
         ...(stream ? { body: response.body } : {}),

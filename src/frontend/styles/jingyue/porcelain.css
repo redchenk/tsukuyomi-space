@@ -241,3 +241,25 @@ body { background: var(--canvas); font: 400 var(--body-type)/1.65 var(--edition-
 }
 :root .edition-search.full-search input { cursor: text; color: var(--print); }
 :root .edition-search.full-search input::placeholder { opacity: 1; color: var(--print-muted); }
+
+/* Metadata stays with the byline in the reader and the artwork caption. */
+.classification-line, .classification-hint {
+  color: var(--print-soft); font-size: var(--hint-type); font-weight: 450; line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.classification-line {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px;
+  margin: 10px 0 0; letter-spacing: .012em;
+}
+.classification-line > :first-child { color: var(--lagoon); }
+.classification-labels { border-inline-start: 1px solid var(--rule); padding-inline-start: 9px; margin-inline-start: 3px; }
+.classification-hint { margin-block: -8px 0; }
+.art-edit-type:has([value="auto"]) { flex-wrap: wrap; }
+.art-edit-type .edition-segment, .plaza-writing .edition-segment { max-width: 100%; flex-wrap: wrap; }
+
+.classification-links { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 3px; }
+.classification-links .ts-button[data-ui="quiet"] {
+  font-weight: 500; color: var(--lagoon); font-size: inherit;
+  padding: 3px 7px; min-height: 30px; height: auto; text-underline-offset: 4px;
+}
+.classification-links .ts-button:is(:hover, :focus-visible) { text-decoration: underline; }

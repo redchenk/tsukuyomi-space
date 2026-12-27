@@ -1,4 +1,5 @@
 const express = require('express');
+const { selection } = require('../content-ai/selection');
 const { authenticateToken, requireAdmin, optionalAuth } = require('../middleware/auth');
 const articleRepository = require('../repositories/article-repository');
 const articleCategories = require('../repositories/article-category-repository');
@@ -93,7 +94,8 @@ router.post('/', authenticateToken, async (req, res) => {
             return res.status(403).json({ success: false, message: '操作失败' });
         }
 
-        const finalCategory = articleCategories.validateForUser(category, req.user);
+        const choice = selection(category, true);
+        const finalCategory = articleCategories.validateForUser(choice.category, req.user);
         const publishedAt = new Date().toISOString();
         const publishDate = publishedAt.slice(0, 10);
         const mediaPayload = await articleMedia.normalizeArticleMediaPayload({
@@ -102,6 +104,7 @@ router.post('/', authenticateToken, async (req, res) => {
             content,
             contentFormat: content_format,
             category: finalCategory,
+            categorySelection: choice.categorySelection,
             tags,
             authorId: req.user.scope === 'admin' ? null : req.user.id,
             publishDate,
@@ -165,7 +168,7 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
             excerpt,
             content,
             contentFormat: content_format,
-            category,
+            ...selection(category),
             tags,
             readTime: read_time,
             coverImage: cover_image,

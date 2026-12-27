@@ -296,3 +296,34 @@ for (const format of ['markdown', 'block']) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
     });
 }
+
+test('a public analysis resolves in place and keeps a manual section separate from AI topics', async ({ page }) => {
+    await reader(page, { ...article, category: '其他', content: '文章可以先读，分类完成后再更新。' });
+    await page.route('**/api/content-analysis/status', route =>
+        route.fulfill({ json: { success: true, data: { enabled: true, online: true } } }));
+    const finished = gate();
+    let reads = 0;
+    await page.route('**/api/content-analysis/items/article/3', async route => {
+        if (++reads > 1) await finished.promise;
+        const data = reads === 1 ? { automatic: true, current: '其他', state: 'pending', tags: [] }
+            : { automatic: true, state: 'ready', current: '技术', suggestion: '技术', tags: ['开发', '教程'] };
+        await route.fulfill({ json: { success: true, data } });
+    });
+    try {
+        await page.goto('/article?id=3', { waitUntil: 'domcontentloaded' });
+        await expect(page.getByText('文章可以先读，分类完成后再更新。', { exact:true }).first()).toBeVisible();
+        await expect(page.locator('.classification-line')).toContainText('正在自动分类');
+    } finally { finished.release(); }
+    const label = page.locator('.classification-line');
+    await expect(label).toContainText('开发 · 教程');
+    await expect(page.locator('.article-kicker')).toContainText('技术');
+    await page.unroute('**/api/content-analysis/items/article/3');
+    await page.route('**/api/content-analysis/items/article/3', route => route.fulfill({
+        json: { success:true, data: { automatic:false, state:'ready', current:'其他', suggestion:'二创', tags:['绘画'] } }
+    }));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(label).toContainText('AI 标签');
+    await expect(label).toContainText('绘画');
+    await expect(page.locator('.article-kicker')).toContainText('其他');
+    await expect(page.locator('.article-kicker')).not.toContainText('二创');
+});

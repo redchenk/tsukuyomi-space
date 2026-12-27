@@ -32,6 +32,9 @@ function commitMessage(args, user) {
     const message = db.transaction(() => {
         const created = messages.createMessage(args);
         if (args.card && !created.article_id && !created.parent_id) {
+            if (db.dialect === 'postgres' && args.card.automatic) {
+                db.query("SELECT set_config('tsukuyomi.plaza_selection','auto',true)");
+            }
             db.prepare('INSERT INTO plaza_cards(message_id, category, has_title, asset_id) VALUES(?,?,?,?)')
                 .run(created.id, args.card.category, args.card.hasTitle ? 1 : 0, args.card.assetId);
         }

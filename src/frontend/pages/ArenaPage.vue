@@ -1,6 +1,7 @@
 <script setup>
 import { uiText } from '../i18n/runtime';
 import TsButton from '../components/TsButton.vue';
+import ContentAnalysisLine from '../components/ContentAnalysisLine.vue';
 import {
   RovingFocusGroup,
   FocusScope, TabsContent, TabsList, TabsRoot, TabsTrigger, Toggle, ToggleGroupItem, ToggleGroupRoot,
@@ -2286,6 +2287,7 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
               <div>
                 <strong>{{ previewArtwork.title || copy.gallery }}</strong>
                 <span>{{ copy.by }} {{ previewArtwork.author_nickname || previewArtwork.author || props.t.brand }} · {{ artworkWidth(previewArtwork) }} × {{ artworkHeight(previewArtwork) }}</span>
+                <ContentAnalysisLine v-if="previewArtwork.id" kind="pixel" :id="previewArtwork.id" />
               </div>
               <div class="arena-art-lightbox-actions">
                 <TsButton variant="secondary" size="sm" class="ps-btn" type="button" @click="openArtworkShare(previewArtwork)"><TsIcon name="external" :size="16" /><span>{{ copy.shareLink }}</span></TsButton>

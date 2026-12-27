@@ -93,6 +93,7 @@ router.use('/official-services', require('./official-services-admin'));
 router.use('/payments', require('./payments').adminRouter);
 router.use('/notification-preferences', require('./moderation-notification-settings'));
 router.use('/article-categories', require('./article-categories').managementRouter);
+router.use('/content-analysis', require('./content-analysis').managementRouter);
 
 router.get('/me', (req, res) => {
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');

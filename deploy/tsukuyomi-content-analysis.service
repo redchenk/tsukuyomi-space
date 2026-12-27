@@ -1,0 +1,41 @@
+[Unit]
+Description=Tsukuyomi public content classification
+After=network-online.target tsukuyomi-memory-vector.service
+Wants=tsukuyomi-memory-vector.service
+StartLimitIntervalSec=300
+StartLimitBurst=4
+
+[Service]
+Type=simple
+User=tsukuyomi
+Group=www-data
+WorkingDirectory=/var/www/tsukuyomi-space
+EnvironmentFile=/etc/tsukuyomi-space/tsukuyomi-space.env
+ExecStart=/var/www/tsukuyomi-space/node_modules/.tsukuyomi-runtime/bin/node --max-old-space-size=128 backend/workers/content-analysis.js
+Restart=on-failure
+RestartSec=20
+TimeoutStopSec=45
+KillMode=mixed
+Nice=17
+CPUQuota=45%
+MemoryHigh=416M
+MemoryMax=520M
+MemorySwapMax=0
+TasksMax=40
+OOMScoreAdjust=850
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+LockPersonality=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

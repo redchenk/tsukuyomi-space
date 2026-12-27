@@ -660,11 +660,13 @@ function artworkDetails(input) {
     const title = input.title.trim();
     const description = input.description.trim();
     if (!title || /[\r\n]/.test(title) || Array.from(title).length > 60 || Array.from(description).length > 300) return null;
-    if (!['illustration', 'scene', 'still'].includes(input.category)) return null;
+    const category = input.category ?? '';
+    if (!['', 'auto', 'illustration', 'scene', 'still'].includes(category)) return null;
     // Captions have no moderation queue. A review-required caption must
     // be revised, never published as an unreviewed comment.
     if (reviewMessageContent(title + '\n' + description).status !== 'approved') return null;
-    return { title, description, category: input.category };
+    if (input.category === undefined) return { title, description };
+    return { title, description, category: category === 'auto' ? '' : category };
 }
 router.post('/gallery/:id/details', authenticateToken, listingLimit, (req, res) => {
     try {

@@ -3,6 +3,7 @@ import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { useResizeObserver } from '@vueuse/core';
 import TsButton from '../components/TsButton.vue';
 import TerminalOverview from '../components/terminal/TerminalOverview.vue';
+import ContentAnalysisOverview from '../components/terminal/ContentAnalysisOverview.vue';
 import GrowthReportPanel from '../components/GrowthReportPanel.vue';
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { apiFetch, noStoreUrl, saveUserSession, getSession, clearSession } from '../api/client';
@@ -1055,6 +1056,8 @@ onUnmounted(() => {
 
           <TerminalOverview v-if="!terminal.loading && !terminal.loadError && terminal.activePanel === 'dashboard'"
             :stats="terminal.stats" :period="period" :super-admin="canManageAccounts" @open="loadPanel" />
+          <ContentAnalysisOverview v-if="authed && !terminal.loading && !terminal.loadError && terminal.activePanel === 'dashboard'"
+            :request="adminApi" />
 
           <div v-show="!terminal.loading && !terminal.loadError && terminal.activePanel === 'articles'">
             <ArticleCategoryManager v-if="authed && terminal.activePanel === 'articles'" :management-base="terminal.siteSession ? '/api/moderation' : '/api/admin'" @changed="refreshCategoryArticles" />
