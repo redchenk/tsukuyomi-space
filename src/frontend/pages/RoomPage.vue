@@ -251,6 +251,7 @@ onMounted(() => {
     :data-time-phase="backdrop.scene.value.time"
     :data-season="backdrop.scene.value.season"
     :data-room-scene="backdrop.scene.value.key"
+    :data-room-rebuilt="room.live2d.rebuilt.value || undefined"
     :data-display="display.character"
     :data-side="display.layout"
     :data-weather="room.world.world.value.weather"

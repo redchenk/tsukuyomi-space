@@ -725,6 +725,8 @@ test('a live WebGL reset keeps the draft and a second loss leaves text chat usab
   await completeRenderer(page, false, 2);
   await expect(page.locator('.room-companion-identity')).toHaveClass(/is-ready/);
   await expect(canvas).toHaveCount(1);
+  await expect(page.locator('.room-page')).toHaveAttribute('data-room-rebuilt', 'true');
+  await expect(page.locator('.room-conversation-surface')).toHaveCSS('backdrop-filter', 'none');
   await expect(draft).toHaveValue('留下这一条消息');
   await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
   await expect(page.locator('.room-stage-error')).toBeVisible();

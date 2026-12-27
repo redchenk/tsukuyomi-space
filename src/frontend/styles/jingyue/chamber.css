@@ -25,7 +25,7 @@
   color: white; color-scheme: dark;
   background: rgb(14 21 38 / var(--glass));
   border: 1px solid #ffffff26; border-radius: 22px;
-  backdrop-filter: blur(28px) saturate(150%); box-shadow: 0 22px 60px #040a1a7a;
+  backdrop-filter: var(--room-pane-filter, blur(28px) saturate(150%)); box-shadow: 0 22px 60px #040a1a7a;
 }
 :root .room-page .room-conversation-surface::before {
   content: ''; position: absolute; inset: 0 0 auto; height: 3px; z-index: 3; pointer-events: none;
@@ -68,7 +68,7 @@
     bottom: 5%; left: 50%; translate: -50%; pointer-events: auto; width: max-content; min-height: 44px;
     max-width: 95%; padding: 8px 19px; border-radius: var(--pill); margin: 0; color: white;
     background: #131c32c9; border: 1px solid #ffffff50; font: 500 .875rem/1.4 var(--edition-font);
-    backdrop-filter: blur(14px);
+    backdrop-filter: var(--room-caption-filter, blur(14px));
   }
   :root .room-page .room-stage-signature:hover { background: #132441e8; border-color: #92f2eb; }
   :root .room-page .room-stage-signature::before { content: none; }
@@ -241,6 +241,19 @@
 @media (max-width: 767px) and (max-height: 535px) {
   :root .room-shell .room-page { --chat-start: max(66px,calc(var(--mast) + env(safe-area-inset-top))); }
   :root .room-shell .room-page .room-chat-suggestions { flex-wrap: nowrap; overflow-x: auto; }
+}
+/* A wide 3x viewport can require multiple 11-megapixel Metal surfaces
+   for live backdrop filters. Leave the artwork, model, motion, and user's
+   glass opacity untouched. Also release these layers after a context loss. */
+:root .room-shell .room-page[data-room-rebuilt] {
+  --room-pane-filter: none;
+  --room-caption-filter: none;
+}
+@media (min-width: 1024px) and (min-resolution: 2.5dppx) {
+  :root .room-shell .room-page {
+    --room-pane-filter: none;
+    --room-caption-filter: none;
+  }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root .room-shell .room-page .room-conversation-surface { background: #11182b; backdrop-filter: none; }

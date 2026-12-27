@@ -20,7 +20,7 @@ export function useLive2D() {
   const ready = ref(false);
   const error = ref('');
   let destroyed = false;
-  let rebuilt = false;
+  const rebuilt = ref(false);
   let cancelRecovery = null;
   let canvas = null;
   let pendingIntentTimer;
@@ -59,12 +59,12 @@ export function useLive2D() {
     ready.value = false;
     releaseStage();
     destroyLive2DRoom();
-    if (rebuilt && !retryStartup) {
+    if (rebuilt.value && !retryStartup) {
       error.value = reason.message;
       loading.value = false;
       return false;
     }
-    rebuilt = true;
+    rebuilt.value = true;
     loading.value = true;
     await new Promise(resolve => {
       const timer = window.setTimeout(resolve, retryStartup ? 2500 : 1250);
@@ -88,7 +88,7 @@ export function useLive2D() {
     try {
       window.TSUKUYOMI_LIVE2D_DISABLE_POINTER = shouldDisableLive2DPointer();
       preloadLive2DResources();
-      await initLive2DRoom({ recovering: rebuilt });
+      await initLive2DRoom({ recovering: rebuilt.value });
       if (destroyed) return false;
       releaseStage();
       canvas = document.querySelector('#live2d-container canvas');
@@ -139,5 +139,5 @@ export function useLive2D() {
     window.removeEventListener('storage', onStorage);
   });
 
-  return { loading, ready, error, init, destroy, speak, stopSpeaking };
+  return { loading, ready, error, rebuilt, init, destroy, speak, stopSpeaking };
 }
