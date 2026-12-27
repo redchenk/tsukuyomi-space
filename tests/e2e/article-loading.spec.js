@@ -256,3 +256,43 @@ test('a failed optional engine leaves safe readable text, copy and retry-free na
     await body.locator('.markdown-spoiler').press('Enter');
     await expect(body.locator('.markdown-spoiler')).toHaveAttribute('aria-expanded', 'true');
 });
+
+for (const format of ['markdown', 'block']) {
+    test(`${format} photos wait for the reader and keep the original for an explicit zoom`, async ({ page }) => {
+        const first = '/api/assets/proxy/reader-first';
+        const last = '/api/assets/proxy/reader-last';
+        const text = Array.from({ length: 60 }, (_, i) => '落在湖面上的光。'.repeat(8) + i);
+        const body = format === 'block'
+            ? JSON.stringify([{ type: 'image', url: first, alt: '湖边' },
+                ...text.map(value => ({ type: 'paragraph', text: value })), { type: 'image', url: last, alt: '远山' }])
+            : ['![湖边](' + first + ')', ...text, '[![远山](' + last + ')](/wiki)'].join('\n\n');
+        const requested = [];
+        await page.route('**/api/assets/proxy/reader-*', route => {
+            const url = new URL(route.request().url());
+            requested.push(url.pathname + url.search);
+            if (url.pathname === last && url.search) return route.fulfill({ status: 404, body: '' });
+            return route.fulfill({ path: 'src/frontend/assets/navigation/gallery-yachiyo.webp', contentType: 'image/webp' });
+        });
+        await reader(page, { ...article, content: body, content_format: format });
+        await page.goto('/articles/3');
+        const photos = page.locator('.article-content img[data-reader-src]');
+        await expect(photos).toHaveCount(2);
+        await photos.first().scrollIntoViewIfNeeded();
+        await expect(photos.first()).toHaveAttribute('data-photo-state', 'ready');
+        await expect(photos.last()).not.toHaveAttribute('src', /.+/);
+        expect(requested).toHaveLength(1);
+        expect(requested[0]).toMatch(/^\/api\/assets\/proxy\/reader-first\?thumb=(320|640|960|1200)$/);
+        const zoom = page.locator('.reader-photo').first();
+        await zoom.press('Enter');
+        await expect(page.locator('.full-plate img')).toHaveAttribute('src', first);
+        await expect.poll(() => requested.filter(src => src === first).length).toBe(1);
+        await page.keyboard.press('Escape');
+        await expect(zoom).toBeFocused();
+        await photos.last().scrollIntoViewIfNeeded();
+        await expect.poll(() => photos.last().evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+        await expect(photos.last()).toHaveAttribute('src', last);
+        if (format === 'markdown') await expect(page.locator('.article-content a[href="/wiki"] img')).toHaveCount(1);
+        expect(requested.filter(src => src === last)).toHaveLength(1);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize().width);
+    });
+}

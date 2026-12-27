@@ -137,3 +137,10 @@
 .reader-sample { padding: 20px; margin: 8px 0 22px; background: var(--mist); color: var(--print); border-radius: var(--cut); line-height: 1.85; overflow-wrap: anywhere; }
 .reader-preferences { border-top: var(--hairline); padding-top: 16px; }
 @media (max-width: 680px) { .serif-reading .article-content { --ui-prose: var(--reader-size); } }
+
+/* The reader leaves room between paragraphs while a deferred plate arrives. */
+.article-content .reader-photo { display: inline-block; max-width: 100%; cursor: zoom-in; vertical-align: middle; }
+.article-content .reader-photo:focus-visible { outline: 2px solid var(--lagoon); outline-offset: 4px; border-radius: var(--cut); }
+.article-content .reader-photo:has(> [data-photo-state="waiting"]) { width: 100%; }
+.article-content img[data-photo-state="waiting"] { width: 100%; aspect-ratio: auto 16/9; background: var(--mist); color: transparent; }
+.article-content img[data-photo-state="failed"] { padding: 10px; background: var(--mist); color: var(--print-soft); }

@@ -1,5 +1,6 @@
 <script setup>
 import { FocusScope } from 'reka-ui';
+import { useReaderPhotos } from '../composables/useReaderPhotos';
 import { useModalDialog } from '../composables/useModalDialog';
 import ReadingOptions from '../components/ReadingOptions.vue';
 import TsArtwork from '../components/TsArtwork.vue';
@@ -52,8 +53,16 @@ const failedCover = ref('');
 const coverOpen = ref(false);
 const coverTrigger = ref(null);
 const originalFailed = ref(false);
-const coverDialog = useModalDialog(() => coverOpen.value, { returnFocus: () => coverTrigger.value });
-watch(() => article.value?.cover_image, () => {
+const bodyPhoto = ref(null);
+const coverDialog = useModalDialog(() => coverOpen.value, { returnFocus: () => bodyPhoto.value?.trigger || coverTrigger.value });
+function openOriginal(photo = null) {
+  bodyPhoto.value = photo;
+  originalFailed.value = false;
+  coverOpen.value = true;
+}
+const vReaderPhotos = useReaderPhotos((src, alt, trigger) => openOriginal({ src, alt, trigger }));
+watch([() => article.value?.id, () => article.value?.cover_image], () => {
+  bodyPhoto.value = null;
   failedCover.value = '';
   coverOpen.value = originalFailed.value = false;
 });
@@ -228,10 +237,10 @@ function isSafeMediaUrl(value) {
 function renderBlockContent(content) {
   try {
     const blocks = JSON.parse(String(content || '[]'));
-    if (!Array.isArray(blocks)) return renderMarkdown(content, { lang: props.lang });
+    if (!Array.isArray(blocks)) return renderMarkdown(content, { lang: props.lang, deferImages: true });
     return sanitizeRenderedHtml(blocks.map((block) => {
       if (block?.type === 'heading') return `<h2>${escapeHtml(block.text || '')}</h2>`;
-      if (block?.type === 'image' && isSafeMediaUrl(block.url)) return `<figure class="markdown-image"><img src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt ?? (block.text || block.title || block.description || ''))}" loading="lazy" decoding="async" data-image-bloom></figure>`;
+      if (block?.type === 'image' && isSafeMediaUrl(block.url)) return `<figure class="markdown-image"><img data-reader-src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt ?? (block.text || block.title || block.description || ''))}" loading="lazy" decoding="async" data-image-bloom></figure>`;
       if (block?.type === 'bilibili') return renderBilibiliEmbed(block.bvid || block.url || block.aid, block.title || 'Bilibili video');
       if (block?.type === 'video' && /bilibili\.com|BV[a-zA-Z0-9]+|av\d+/i.test(`${block.url || ''} ${block.bvid || ''} ${block.aid || ''}`)) return renderBilibiliEmbed(block.bvid || block.url || block.aid, block.title || 'Bilibili video');
       if (block?.type === 'iframe' && block.url) return renderIframeEmbed(block.url, block.title || 'Embedded content', block.height);
@@ -240,14 +249,14 @@ function renderBlockContent(content) {
       return `<p>${escapeHtml(block?.text || block?.content || '')}</p>`;
     }).join(''));
   } catch (_) {
-    return renderMarkdown(content, { lang: props.lang });
+    return renderMarkdown(content, { lang: props.lang, deferImages: true });
   }
 }
 
 function formatContent(content, format = 'markdown') {
   if (format === 'block') return renderBlockContent(content);
   if (format === 'html') return escapeHtml(content).replace(/\n/g, '<br>');
-  return renderMarkdown(content, { lang: props.lang });
+  return renderMarkdown(content, { lang: props.lang, deferImages: true });
 }
 
 function goProfile(username) {
@@ -743,7 +752,7 @@ watch(() => route.hash, revealCommentHash);
         </header>
 
         <button v-if="article.cover_image && article.cover_image !== failedCover" ref="coverTrigger" type="button" data-ui-part="media"
-          class="reader-plate" :aria-label="uiText('查看完整封面')" aria-haspopup="dialog" @click="originalFailed = false; coverOpen = true">
+          class="reader-plate" :aria-label="uiText('查看完整封面')" aria-haspopup="dialog" @click="openOriginal()">
           <TsArtwork :key="article.cover_image" class="article-cover" priority large
             :source="article.cover_image" :width="1140" :height="452" sizes="(min-width: 1260px) 1140px, 92vw" :alt="article.title"
             @failed="failedCover = article.cover_image" />
@@ -762,7 +771,7 @@ watch(() => route.hash, revealCommentHash);
               </nav>
             </details>
           </aside>
-          <section ref="articleContentRef" class="article-content" @click="handleMarkdownClick" v-html="renderedContent" v-markdown-extras="renderedContent"></section>
+          <section ref="articleContentRef" class="article-content" @click="handleMarkdownClick" v-html="renderedContent" v-reader-photos="renderedContent" v-markdown-extras="renderedContent"></section>
           <aside class="reader-margin">
             <TsIconButton icon="type" :label="uiText('调整正文排版')" :title="uiText('阅读设置')" aria-haspopup="dialog" @click="openType" />
           </aside>
@@ -890,10 +899,10 @@ watch(() => route.hash, revealCommentHash);
   </nav>
   <Teleport to="body">
     <FocusScope v-if="coverOpen && article" as-child loop @mount-auto-focus.prevent @unmount-auto-focus.prevent>
-      <dialog ref="coverDialog" class="full-plate" :aria-label="uiText('查看完整封面')" @cancel.prevent="coverOpen = false" @click.self="coverOpen = false">
+      <dialog ref="coverDialog" class="full-plate" :aria-label="bodyPhoto ? uiText('查看原图') : uiText('查看完整封面')" @cancel.prevent="coverOpen = false" @click.self="coverOpen = false">
         <TsIconButton data-modal-close icon="x" :label="uiText('关闭')" @click="coverOpen = false" />
-        <img v-if="!originalFailed" :src="article.cover_image" :alt="article.title" decoding="async" @error="originalFailed = true">
-        <TsButton v-else variant="secondary" @click="originalFailed = false">{{ uiText('封面加载失败') }} · {{ uiText('重试') }}</TsButton>
+        <img v-if="!originalFailed" :src="bodyPhoto?.src || article.cover_image" :alt="bodyPhoto?.alt || article.title" fetchpriority="high" decoding="async" @error="originalFailed = true">
+        <TsButton v-else variant="secondary" @click="originalFailed = false">{{ bodyPhoto ? uiText('图片加载失败') : uiText('封面加载失败') }} · {{ uiText('重试') }}</TsButton>
       </dialog>
     </FocusScope>
     <nav v-if="article && !loading" class="article-quick-nav" :aria-label="replyLabels.navigation">

@@ -161,11 +161,11 @@ test('account pages show their own navigation title on mobile', async ({ page })
     await page.locator('#loginPassword').fill('e2e-password');
     await page.getByRole('button', { name: '登录', exact: true }).click();
     await expect(page).toHaveURL(/\/hub$/);
-    for (const [path, title] of [['/user-center', 'e2e-user'], ['/notifications', '站内信'], ['/attachments', '附件库']]) {
+    for (const [path, title] of [['/user-center', '账号中心'], ['/notifications', '消息通知'], ['/attachments', '附件库']]) {
         await page.goto(path);
         await expect(page.locator('#boot-splash')).toHaveCount(0);
-    if (path === '/room') await waitForRoom(page);
         await expect(page.locator('main h1')).toHaveText(title);
+        if (path === '/user-center') await expect(page.locator('.uc-username')).toHaveText('e2e-user');
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
 });
