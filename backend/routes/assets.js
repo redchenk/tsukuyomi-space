@@ -575,7 +575,7 @@ router.get('/gallery', optionalAuth, (req, res) => {
         const page = parsePositiveInt(req.query.page, 1);
         const limit = Math.min(parsePositiveInt(req.query.limit, 48), 120);
         const offset = (page - 1) * limit;
-        const search = String(req.query.search || '').trim().slice(0, 80);
+        const search = req.query.tag && req.query.tag === req.query.search ? '' : String(req.query.search || '').trim().slice(0, 80);
         const category = ['illustration', 'scene', 'still', 'wallpaper', 'screenshot', 'character'].includes(req.query.category) ? req.query.category : '';
         const sort = req.query.sort === 'oldest' ? 'oldest' : 'latest';
         const requestedScope = String(req.query.scope || '').trim().toLowerCase();
@@ -589,12 +589,13 @@ router.get('/gallery', optionalAuth, (req, res) => {
         const listing = management && ['listed', 'hidden'].includes(req.query.listing) ? req.query.listing : management ? 'all' : 'listed';
         const ownerId = requestedScope === 'mine' ? req.user.id : '';
         const savedBy = requestedScope === 'saved' ? req.user.id : '';
-        const cacheablePublicList = !req.user && !requestedScope && !search;
+        const tag = typeof req.query.tag === 'string' ? req.query.tag.trim().slice(0, 50) : '';
+        const cacheablePublicList = !req.user && !requestedScope && !search && !tag;
         if (cacheablePublicList) setPublicReadCache(res, { maxAge: 15, stale: 30 });
         const payload = cacheablePublicList
             ? responseCache.remember(`public:gallery:list:${page}:${limit}:${category}:${sort}`, 15000, () => {
                 const assets = assetRepository.listGalleryAssets({ limit, offset, search, ownerId, category, sort }).map(normalizeGallery());
-                const total = assetRepository.countGalleryAssets({ search, ownerId, category, savedBy, listing });
+                const total = assetRepository.countGalleryAssets({ search, ownerId, category, tag, savedBy, listing });
                 return {
                     assets,
                     pagination: {
@@ -606,8 +607,8 @@ router.get('/gallery', optionalAuth, (req, res) => {
                 };
             })
             : (() => {
-                const assets = assetRepository.listGalleryAssets({ limit, offset, search, ownerId, category, sort, savedBy, listing, viewerId: req.user?.id || '' }).map(normalizeGallery(Boolean(req.user)));
-                const total = assetRepository.countGalleryAssets({ search, ownerId, category, savedBy, listing });
+                const assets = assetRepository.listGalleryAssets({ limit, offset, search, ownerId, category, tag, sort, savedBy, listing, viewerId: req.user?.id || '' }).map(normalizeGallery(Boolean(req.user)));
+                const total = assetRepository.countGalleryAssets({ search, ownerId, category, tag, savedBy, listing });
                 return {
                     assets,
                     pagination: {

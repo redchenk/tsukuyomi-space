@@ -15,6 +15,7 @@ import visitorAvatar from '../assets/portraits/fushi.webp';
 import TsIconButton from '../components/TsIconButton.vue';
 import BeianLink from '../components/BeianLink.vue';
 import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
+const CreationSheet = defineAsyncComponent(() => import('../components/MobileSheet.vue'));
 const SiteNavigationSheet = defineAsyncComponent(() => import('../components/SiteNavigationSheet.vue'));
 const SiteSearch = defineAsyncComponent(() => import('../components/SiteSearch.vue'));
 const SiteMusicDrawer = defineAsyncComponent(() => import('../components/SiteMusicDrawer.vue'));
@@ -113,6 +114,15 @@ const accountItems = computed(() => props.isAuthed ? [
 ] : [
   { key: 'login', path: '/login', label: props.t.login, icon: 'user' },
   { key: 'register', path: '/register', label: props.t.register, icon: 'badge' }
+]);
+const publishPath = path => props.isAuthed ? path : '/login?redirect=' + encodeURIComponent(path);
+const createTitle = computed(() => tr('选择创作方式', 'What would you like to share?', '投稿先を選ぶ'));
+const destinations = computed(() => [
+  { path: publishPath('/editor'), icon: 'penLine', label: tr('写文章', 'Write an article', '記事を書く'), place: tr('主舞台', 'Stage', 'メインステージ') },
+  { path: publishPath('/plaza?compose=1'), icon: 'message', label: tr('发留言', 'Post a message', 'メッセージを書く'), place: tr('月读广场', 'Plaza', '月読広場') },
+  { path: publishPath('/gallery?upload=1'), icon: 'image', label: tr('上传图片', 'Upload an image', '画像を投稿'), place: tr('月读画廊', 'Gallery', 'ギャラリー') },
+  { path: '/pixel', icon: 'palette', label: tr('画像素画', 'Draw pixel art', 'ドット絵を描く'), place: tr('像素画工坊', 'Studio', 'アトリエ') },
+  { path: '/drift', icon: 'mail', label: tr('写一封信', 'Write a letter', '手紙を書く'), place: tr('星海来信', 'Letters', '星の便り') }
 ]);
 const searchItems = computed(() => [...navItems.value, ...accountItems.value.filter(item => !navItems.value.some(nav => nav.key === item.key))]);
 const exploreGroups = computed(() => [
@@ -244,9 +254,10 @@ onUnmounted(() => unreadRequest?.abort());
             :aria-expanded="searchOpen" :aria-label="copy.search" @click="openSearch">
             <TsIcon name="search" :size="16" /><span>{{ tr('搜索', 'Search', '検索') }}</span><kbd>⌘K</kbd>
           </button>
-          <TsButtonLink class="header-compose" variant="primary" size="sm" to="/editor" @pointerenter="warmRoutePath('/editor')">
-            <TsIcon name="penLine" :size="15" />{{ tr('创作', 'Create', '創作') }}
-          </TsButtonLink>
+          <TsButton class="header-compose" variant="primary" size="sm" aria-haspopup="dialog" :aria-expanded="overlay === 'create'"
+            :aria-label="tr('创作', 'Create', '創作')" @click="openNavigation('create', $event)">
+            <TsIcon name="penLine" :size="16" /><span>{{ tr('创作', 'Create', '創作') }}</span><TsIcon name="chevronDown" :size="13" />
+          </TsButton>
           <TsButton variant="icon" class="site-tool-button header-account" aria-haspopup="dialog"
             :aria-label="copy.account" :aria-describedby="showNotificationDot ? 'account-unread-status' : undefined"
             :aria-controls="navOpen && menuMode === 'account' ? 'site-navigation' : undefined" :aria-expanded="navOpen && menuMode === 'account'" @click="openNavigation('account', $event)">
@@ -261,6 +272,14 @@ onUnmounted(() => unreadRequest?.abort());
         </div>
       </div>
     </header>
+    <CreationSheet v-if="overlay === 'create'" open :return-focus="navigationTrigger" :close-label="t.closeNavigation" :title="createTitle" @close="overlay = null">
+      <nav class="creation-choices" :aria-label="createTitle">
+        <TsButtonLink v-for="item in destinations" :key="item.path" :href="item.path" variant="ghost"
+          @click="navigate($event, item)" @pointerenter="warmRoutePath(item.path.split('?')[0])">
+          <TsIcon :name="item.icon" :size="20" /><strong>{{ item.label }}</strong><small>{{ item.place }}</small><TsIcon name="chevronRight" :size="16" />
+        </TsButtonLink>
+      </nav>
+    </CreationSheet>
     <SiteNavigationSheet v-if="navOpen" :return-focus="navigationTrigger" :mode="menuMode" :lang="lang" :theme="theme"
       :theme-label="themeLabel" :title="menuMode === 'account' ? (user?.nickname || copy.account) : copy.exploreTitle"
       :close-label="t.closeNavigation" @close="overlay = null" @toggle-theme="emit('toggle-theme', $event)" @set-lang="emit('set-lang', $event)">

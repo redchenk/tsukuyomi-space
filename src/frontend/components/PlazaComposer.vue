@@ -15,7 +15,7 @@ const props = defineProps({
 
 const text = defineModel({ type: String, default: '' });
 const automatic = useAutomaticCategories();
-const submitting = ref(false);
+const submitting = ref(false), attaching = ref(false);
 const input = ref(null);
 const card = defineModel('card', { default: () => ({ category: '', title: '', asset: null }) });
 const count = computed(() => text.value.length + (card.value.title.trim().length ? card.value.title.trim().length + 1 : 0));
@@ -42,7 +42,7 @@ async function insert(value, { prefix = false, select = 0, suffix = 0 } = {}) {
 }
 
 async function submit() {
-  if (submitting.value || count.value > 300 || !text.value.trim()) return;
+  if (submitting.value || attaching.value || count.value > 300 || !text.value.trim()) return;
   submitting.value = true;
   try {
     const sent = text.value;
@@ -80,10 +80,10 @@ async function submit() {
       <ToolbarButton data-ui="choice" class="chip" type="button" :disabled="submitting" @click="insert('#' + copy.topic + '#', { select: copy.topic.length, suffix: 1 })"><TsIcon name="message" :size="15" />{{ copy.topic }}</ToolbarButton>
       <ToolbarButton data-ui="choice" class="chip" type="button" :disabled="submitting" @click="insert('@')"><TsIcon name="user" :size="15" />{{ copy.mention }}</ToolbarButton>
     </ToolbarRoot>
-    <PlazaPicture :model-value="card.asset" :disabled="submitting" :t="t" @update:model-value="asset => card = { ...card, asset }" />
-    <div class="plaza-composer-actions">
+    <PlazaPicture @attaching="attaching = $event" :model-value="card.asset" :disabled="submitting" :t="t" @update:model-value="asset => card = { ...card, asset }" />
+    <div v-show="!attaching" class="plaza-composer-actions">
       <span class="plaza-char-count">{{ copy.hint }}</span>
-      <TsButton variant="primary" class="primary-btn" type="button" :disabled="submitting || count > 300 || !text.trim()" :aria-busy="submitting" @click="submit"><TsIcon name="send" :size="16" />{{ t.publish }}</TsButton>
+      <TsButton variant="primary" class="primary-btn" type="button" :disabled="submitting || attaching || count > 300 || !text.trim()" :aria-busy="submitting" @click="submit"><TsIcon name="send" :size="16" />{{ t.publish }}</TsButton>
     </div>
     <StatusLoader v-if="submitting" :label="t.syncing" compact />
   </div>

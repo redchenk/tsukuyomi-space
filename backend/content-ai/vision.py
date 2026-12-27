@@ -11,7 +11,7 @@ import onnxruntime as ort
 
 SPEC = Path(__file__).with_name("clip.json").read_bytes()
 CONFIG = json.loads(SPEC)
-PROMPTS = {**CONFIG["category"], **CONFIG["subject"]}
+PROMPTS = {**CONFIG["category"], **CONFIG["subject"], **CONFIG["detail"]}
 VECTORS = "prompts-" + hashlib.sha256(SPEC).hexdigest()[:16] + ".npy"
 STD = np.array([.26862954, .26130258, .27577711], dtype=np.float32)
 MEAN = np.array([.48145466, .45782750, .40821073], dtype=np.float32)

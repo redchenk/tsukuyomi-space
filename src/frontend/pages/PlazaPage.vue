@@ -16,6 +16,8 @@ import { useDebounceFn } from '@vueuse/core';
 import { useContentTranslationRefresh } from '../composables/useContentTranslationRefresh';
 import { nameInitial } from '../utils/userName.mjs';
 import { computed, defineAsyncComponent, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { usePublishedTopics } from '../composables/useContentAnalysis';
+import TopicFilter from '../components/TopicFilter.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { apiFetch, authFetch, authHeaders, getSession, loadCurrentSession, loadPublicStats, parseResponse } from '../api/client';
 import PlazaReplyForm from '../components/PlazaReplyForm.vue';
@@ -38,6 +40,19 @@ const props = defineProps({
 
 const emit = defineEmits(['go']);
 const mobileCompose = useCompactLayout();
+const topicFilter = ref(null), activeTag = ref('');
+function chooseTag(value) {
+  activeTag.value = value;
+  plaza.query = plaza.category = '';
+  plaza.filter = 'latest';
+  if (route.query.topic || route.hash) router.replace({ path: '/plaza', query: { ...route.query, topic: undefined } });
+}
+const expandedTags = ref(new Set());
+const followPublication = usePublishedTopics('plaza', () => user.value?.id, (id, info) => {
+  patchPlazaMessage({ id, ai_tags: info.tags, category: info.current });
+  clearPlazaMessageCache();
+  topicFilter.value?.refresh();
+});
 // Guests and speculative route warmups never use the publishing toolbar.
 const PlazaComposer = defineAsyncComponent(() => import('../components/PlazaComposer.vue'));
 const composeOpen = ref(false), composeTrigger = ref(null);
@@ -217,7 +232,7 @@ const plazaMessages = computed(() => threads.value.top.map(item => ({
 })));
 const plazaMessageNumbers = computed(() => Object.fromEntries(threads.value.top.map(item => [item.id, item.floor_number])));
 const plazaActivity = computed(() => plaza.activity);
-const hasFilters = computed(() => Boolean(plaza.query.trim() || plaza.category || plaza.filter !== 'latest'));
+const hasFilters = computed(() => Boolean(activeTag.value || plaza.query.trim() || plaza.category || plaza.filter !== 'latest'));
 const sortOptions = computed(() => ({
   latest: props.t.filterLatest, hot: props.t.filterHot, replied: props.t.filterReplied, mine: props.t.filterMine, saved: uiText('已收藏')
 }));
@@ -371,7 +386,7 @@ function hydratePlazaMessages(messages, revision = plazaRequestRevision) {
 }
 
 function plazaRequestKey() {
-  return JSON.stringify([plaza.page, plaza.filter, plaza.query, plaza.category]);
+  return JSON.stringify([plaza.page, plaza.filter, plaza.query, plaza.category, activeTag.value]);
 }
 
 async function loadPlazaMessages({ force = false, anchorId = null, background = false } = {}) {
@@ -381,7 +396,7 @@ async function loadPlazaMessages({ force = false, anchorId = null, background = 
   if (!background) plaza.loading = true;
   if (!background) plaza.loadError = '';
   try {
-    const result = await loadPlazaPage({ page: plaza.page, sort: plaza.filter, category: plaza.category, search: plaza.query, anchorId }, { force });
+    const result = await loadPlazaPage({ page: plaza.page, sort: plaza.filter, category: plaza.category, search: plaza.query, tag: activeTag.value, anchorId }, { force });
     if (revision !== plazaRequestRevision || owner !== (user.value?.id || '')) return;
     for (const item of result.messages || []) {
       const key = String(item.id);
@@ -536,6 +551,7 @@ async function plazaSubmitMessage(content, post = freshCard()) {
       plaza.page = 1;
       nextTick(() => { applyingPlazaPage = false; });
       await loadPlazaMessages({ force: true });
+      followPublication(result.data.id);
       loadTrendingTopics();
     }
     loadPlazaStats();
@@ -663,6 +679,7 @@ function plazaOpenProfile(username) {
 }
 
 function plazaSelectTopic(topic) {
+  activeTag.value = '';
   const value = String(topic || '').trim();
   if (!value) return;
   plaza.query = `#${value}`;
@@ -671,6 +688,7 @@ function plazaSelectTopic(topic) {
 }
 
 function clearPlazaSearch() {
+  activeTag.value = '';
   plaza.query = '';
   plazaSearch.value?.focus({ preventScroll: true });
   if (route.query.topic) router.replace({ query: { ...route.query, topic: undefined }, hash: route.hash });
@@ -682,6 +700,7 @@ function startMessage() {
 }
 
 function plazaOpenActivity(id) {
+  activeTag.value = '';
   plaza.query = '';
   plaza.filter = 'latest';
   plaza.category = '';
@@ -745,6 +764,7 @@ function plazaFormatUptime(seconds) {
 watch(() => user.value?.id, (current, previous) => {
   if (current === previous) return;
   successfulLikes.clear();
+  expandedTags.value.clear();
   saves.clear();
   for (const id of Object.keys(savePending)) delete savePending[id];
   card.value = freshCard();
@@ -757,7 +777,12 @@ watch(() => user.value?.id, (current, previous) => {
   composeOpen.value = false;
   messageActions.value = null;
 });
-watch(() => [plaza.filter, plaza.query, plaza.category], (current, previous) => {
+watch(() => [route.path, route.query.compose, isAuthed.value], ([path, intent, ready]) => {
+  if (path !== '/plaza' || intent !== '1' || !ready) return;
+  composeOpen.value = true;
+  router.replace({ path, query: { ...route.query, compose: undefined }, hash: route.hash });
+}, { immediate: true, flush: 'post' });
+watch(() => [plaza.filter, plaza.query, plaza.category, activeTag.value], (current, previous) => {
   applyingPlazaPage = true;
   plaza.page = 1;
   nextTick(() => { applyingPlazaPage = false; });
@@ -817,21 +842,21 @@ function chooseFilter(value) {
           :aria-expanded="composeOpen" aria-haspopup="dialog" @click="startMessage">
           <TsIcon name="penLine" :size="16" />{{ uiText('发动态') }}
         </TsButton>
-        <TsButtonLink v-else variant="primary" class="plaza-composer-locked" to="/login?redirect=%2Fplaza" :title="designCopy.signIn">
+        <TsButtonLink v-else variant="primary" class="plaza-composer-locked" to="/login?redirect=%2Fplaza%3Fcompose%3D1" :title="designCopy.signIn">
           <TsIcon name="penLine" :size="16" />{{ uiText('发动态') }}
         </TsButtonLink>
       </div>
     </header>
     <div class="plaza-feed-controls">
       <ToggleGroupRoot class="plaza-filters edition-segment" type="single" :model-value="plaza.category"
-        :aria-label="t.wallTitle" @update:model-value="value => { if (value !== undefined) plaza.category = value }">
+        :aria-label="t.wallTitle" @update:model-value="value => { if (value !== undefined) { activeTag = ''; plaza.category = value } }">
         <ToggleGroupItem v-for="(label,value) in categoryOptions" :key="value" :value="value" data-ui="choice">{{ label }}</ToggleGroupItem>
       </ToggleGroupRoot>
       <div class="discovery-tools">
         <div class="plaza-search-wrap edition-search" :class="{ filled: plaza.query }" role="search">
           <TsIcon name="search" :size="16" />
           <input ref="plazaSearch" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other"
-            data-lpignore="true" data-1p-ignore="true" name="plaza-page-plaza-query-query" v-model="plaza.query" class="plaza-search" type="search"
+            data-lpignore="true" data-1p-ignore="true" name="plaza-page-plaza-query-query" v-model="plaza.query" @input="activeTag = ''" class="plaza-search" type="search"
             maxlength="120" :aria-label="designCopy.search" :placeholder="designCopy.search"
             @keydown.esc.prevent="plaza.query ? clearPlazaSearch() : $event.target.blur()" @keydown.enter.prevent="$event.target.blur()">
           <TsIconButton v-if="plaza.query" icon="x" :label="designCopy.clear" @click="clearPlazaSearch" />
@@ -844,6 +869,7 @@ function chooseFilter(value) {
         </label>
       </div>
     </div>
+    <TopicFilter ref="topicFilter" collection="plaza" :active="activeTag" @select="chooseTag" />
     <MobileSheet v-if="isAuthed && composeOpen" open :return-focus="composeTrigger" :title="designCopy.composer" @close="composeOpen = false">
       <PlazaComposer v-model="composerDraft" v-model:card="card" :t="t" :lang="lang" :on-submit="plazaSubmitMessage" />
       <ModerationNotice :feedback="messageModeration" />
@@ -907,6 +933,14 @@ function chooseFilter(value) {
                   class="plaza-msg-content" :class="{ 'single-thought': !postTitle(msg) && msg.content.length <= 44 }"
                   :content="postBody(msg)" @mention="plazaOpenProfile" @topic="plazaSelectTopic"
                 />
+                <div v-if="msg.ai_tags?.length" class="card-topics">
+                  <TsButton v-for="tag in expandedTags.has(msg.id) ? msg.ai_tags : msg.ai_tags.slice(0,4)" :key="tag" size="sm" variant="quiet" @click="chooseTag(tag)">#{{ uiText(tag) }}</TsButton>
+                  <TsButton v-if="msg.ai_tags.length > 4" variant="quiet" size="sm" class="toggle-topics"
+                    :aria-expanded="expandedTags.has(msg.id)" :aria-label="expandedTags.has(msg.id) ? uiText('收起标签') : uiText('展开标签')"
+                    @click="expandedTags.has(msg.id) ? expandedTags.delete(msg.id) : expandedTags.add(msg.id)">
+                    {{ expandedTags.has(msg.id) ? uiText('收起') : '+' + (msg.ai_tags.length - 4) }}
+                  </TsButton>
+                </div>
               </div>
               <RouterLink v-if="msg.gallery_id" :to="'/gallery?image=' + encodeURIComponent(msg.gallery_id)"
                 class="entry-cover" :aria-label="uiText('查看配图')">

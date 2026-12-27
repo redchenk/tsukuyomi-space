@@ -4,7 +4,7 @@ import { imagePreview, recoverImage } from '../utils/imagePreview.mjs';
 import { articlePath } from '../utils/articlePath.mjs';
 import { RouterLink } from 'vue-router';
 import LoadingSkeleton from '../components/LoadingSkeleton.vue';
-import { computed, defineAsyncComponent, h, onDeactivated, ref } from 'vue';
+import { computed, defineAsyncComponent, h, onDeactivated, ref, watch } from 'vue';
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { uiText } from '../i18n/runtime';
 import { useStoryActions } from '../composables/useStoryActions';
@@ -16,7 +16,9 @@ import yachiyo from '../assets/portraits/still-yachiyo.webp?dock-avatar';
 import kaguya from '../assets/portraits/still-kaguya.webp?dock-avatar';
 import iroha from '../assets/portraits/still-iroha.webp?dock-avatar';
 import akira from '../assets/portraits/still-akira.webp?dock-avatar';
-import { apiUrl } from '../api/client';
+import { clearPlazaMessageCache } from '../services/plazaMessages';
+import { applyGrowthResult } from '../services/userGrowth';
+import { authFetch, authHeaders, parseResponse, apiUrl } from '../api/client';
 import { useHubContent } from '../composables/useHubContent';
 import { siteArt } from '../data/siteArt';
 import { activeSeason } from '../composables/useSeasonTheme';
@@ -33,7 +35,7 @@ const props = defineProps({ lang: { type: String, default: 'zh' }, t: Object, us
 const emit = defineEmits(['go']);
 const {
   content, featured, latest, messages, storiesLoading, messagesLoading,
-  notice, noticeExpanded, error, storiesError, retryPreview, retryStories
+  notice, noticeExpanded, error, storiesError, retryPreview, retryStories, refreshMessages
 } = useHubContent(() => props.lang);
 const tr = (zh, en, ja) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
 const draft = ref(''), draftError = ref(false);
@@ -82,6 +84,38 @@ const choices = computed(() => [
 const showArt = computed(() => selection.value !== 'articles' && content.value?.gallery);
 const flow = ref('all');
 const peek = ref(null);
+const quick = ref(''), sending = ref(false), feedback = ref(''), failed = ref(false);
+watch(() => props.user?.id, () => { quick.value = feedback.value = ''; failed.value = false; });
+async function sendQuick() {
+  const owner = props.user?.id, content = quick.value.trim();
+  if (!owner || !content || sending.value) return;
+  sending.value = true;
+  feedback.value = '';
+  failed.value = false;
+  try {
+    const result = await parseResponse(await authFetch('/api/messages', {
+      method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ content, category: 'auto' })
+    }));
+    if (props.user?.id !== owner) return;
+    if (!result.success) throw new Error(result.message || props.t.publishFailed);
+    quick.value = '';
+    if (result.growth) applyGrowthResult(result.growth);
+    if (result.moderation?.status === 'pending' || result.data?.status === 'pending') {
+      feedback.value = uiText('已提交，等待审核');
+    } else {
+      feedback.value = uiText('已发布到月读广场');
+      clearPlazaMessageCache();
+      flow.value = 'messages';
+      refreshMessages();
+    }
+  } catch (error) {
+    if (owner === props.user?.id) {
+      feedback.value = error.message || props.t.publishFailed;
+      failed.value = true;
+    }
+  } finally { sending.value = false; }
+}
 const articles = computed(() => [featured.value, ...latest.value].filter(Boolean));
 const actions = useStoryActions(() => articles.value, () => props.user?.id);
 const people = computed(() => [
@@ -154,6 +188,25 @@ function enterRoom(text = draft.value) {
               <ToggleGroupItem value="messages" data-ui="choice">{{ uiText('广场') }}</ToggleGroupItem>
             </ToggleGroupRoot>
           </header>
+          <div v-if="flow !== 'articles'" class="quick-note edition-panel">
+            <form v-if="user?.id" :aria-label="uiText('快速留言')" @submit.prevent="sendQuick">
+              <textarea v-model="quick" rows="2" maxlength="300" :disabled="sending" :aria-label="uiText('快速留言')"
+                :placeholder="uiText('在月读广场分享近况…')" @input="feedback = ''"
+                @keydown.ctrl.enter.prevent="sendQuick" @keydown.meta.enter.prevent="sendQuick"></textarea>
+              <div class="ui-actions">
+                <small>{{ quick.length }} / 300</small>
+                <TsButtonLink size="sm" variant="ghost" to="/plaza?compose=1" v-if="!quick"><TsIcon name="image" :size="16" />{{ uiText('发动态') }}</TsButtonLink>
+                <TsButton size="sm" type="submit" variant="primary" :disabled="sending || !quick.trim()" :loading="sending">
+                  <TsIcon name="send" :size="15" />{{ uiText('快速留言') }}
+                </TsButton>
+              </div>
+              <p v-if="feedback" :role="failed ? 'alert' : 'status'">{{ feedback }}</p>
+            </form>
+            <div v-else class="ui-actions">
+              <TsIcon name="message" :size="18" /><span>{{ uiText('在月读广场分享近况…') }}</span>
+              <TsButtonLink variant="primary" size="sm" to="/login?redirect=%2Fhub%23under-the-moon">{{ uiText('快速留言') }}</TsButtonLink>
+            </div>
+          </div>
           <div v-if="flow !== 'messages'" class="home-journal" :aria-busy="storiesLoading">
             <LoadingSkeleton v-if="storiesLoading" variant="stage" :count="2" :label="t.loading" />
             <div v-else-if="articles.length" class="home-stories">

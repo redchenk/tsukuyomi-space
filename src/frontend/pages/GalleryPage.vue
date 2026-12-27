@@ -1,4 +1,6 @@
 <script setup>
+import { usePublishedTopics } from '../composables/useContentAnalysis';
+import TopicFilter from '../components/TopicFilter.vue';
 import { galleryChanged, galleryRevision } from '../services/galleryRevision';
 import { readGalleryListing } from '../services/galleryEntry';
 import galleryLayout from '../../../shared/gallery-layout.json';
@@ -25,8 +27,8 @@ import TsIcon from '../components/TsIcon.vue';
 import ContentAnalysisLine from '../components/ContentAnalysisLine.vue';
 import UserLevelBadge from '../components/UserLevelBadge.vue';
 import { useUserLevels } from '../composables/useUserLevels';
-import { uploadJson } from '../api/upload-json.mjs';
-import { compressImage } from '../utils/image';
+import { uploadArtwork } from '../services/uploadArtwork';
+import { useRoute, useRouter } from 'vue-router';
 import { applyGrowthResult } from '../services/userGrowth';
 import { isEnglishSite } from '../utils/siteVariant';
 import { useModalDialog } from '../composables/useModalDialog';
@@ -59,6 +61,16 @@ const anchor = computed(() => state.selected?.id === urlQuery.get('image') && /^
 const englishSite = isEnglishSite();
 const siteLanguage = computed(() => englishSite ? 'en' : props.lang);
 const { hydrateUserLevels, userLevel } = useUserLevels();
+const UploadPrompt = defineAsyncComponent(() => import('../components/MobileSheet.vue'));
+const route = useRoute(), router = useRouter();
+const askingUpload = computed(() => !props.spotlight && route.path === '/gallery' && route.query.upload === '1');
+function dismissUpload() {
+  if (askingUpload.value) router.replace({ path: '/gallery', query: { ...route.query, upload: undefined } });
+}
+function beginUpload() {
+  if (!isAuthed.value) return go('/login?redirect=%2Fgallery%3Fupload%3D1');
+  selectImage();
+}
 const selectImage = useUploadPicker('fileInput', 'image/*', uploadFile);
 const searchInput = ref(null);
 const tagMenu = ref(null);
@@ -132,7 +144,7 @@ const legacyFilters = computed(() => [
   { value: 'screenshot', label: t('截图', 'Screenshots') },
   { value: 'character', label: t('角色', 'Characters') }
 ]);
-const extraTags = computed(() => siteLanguage.value === 'en' ? ['Yachiyo', 'Moon', 'Night', 'Stars'] : ['八千代', '月读', '星空', '夜景']);
+const topicFilter = ref(null), activeTag = ref('');
 const selectedIndex = computed(() => shownImages.value.findIndex(asset => asset.id === state.selected?.id));
 const canBrowseSelection = computed(() => selectedIndex.value >= 0 && shownImages.value.length > 1);
 
@@ -296,9 +308,15 @@ function askLogin(asset) {
   go('/login?redirect=' + encodeURIComponent('/gallery?image=' + encodeURIComponent(asset.id)));
 }
 
+const followPublication = usePublishedTopics('gallery', () => currentUserId.value, (id, info) => {
+  const item = state.images.find(row => row.id === id);
+  if (item) patchImage(id, { ai_tags: info.tags, metadata: { ...item.metadata, category: info.current, categorySource: info.automatic ? 'auto' : 'manual' } });
+  topicFilter.value?.refresh();
+});
 function applyClassification(info) {
   if (state.selected?.id !== info.id) return;
-  patchImage(info.id, { metadata: {
+  if (info.state === 'ready' && !state.selected.ai_tags) topicFilter.value?.refresh();
+  patchImage(info.id, { ai_tags: info.tags, metadata: {
     ...state.selected.metadata, category: info.current, categorySource: info.automatic ? 'auto' : 'manual'
   } });
 }
@@ -439,11 +457,13 @@ async function browseRandom() {
 
 function toggleSaved(value) {
   if (!isAuthed.value) return go('/login?redirect=/gallery');
+  if (activeTag.value) activeTag.value = state.search = '';
   state.savedOnly = value;
   loadImages(1);
 }
 
 function selectFilter(category) {
+  if (activeTag.value) activeTag.value = state.search = '';
   state.category = category;
   loadImages(1);
 }
@@ -451,10 +471,13 @@ function followTopic(tag) {
   closeViewer();
   selectTag(tag);
 }
-function selectTag(tag, event) {
-  event?.currentTarget?.closest('details')?.removeAttribute('open');
-  state.search = tag;
+function selectTag(tag) {
+  const showing = topicFilter.value?.$el;
+  if (showing?.getBoundingClientRect?.().top < 0) showing.scrollIntoView({ block: 'center' });
+  activeTag.value = tag;
+  state.search = tag ? uiText(tag) : '';
   state.category = '';
+  state.savedOnly = false;
   loadImages(1);
 }
 function browseSelection(direction) {
@@ -547,6 +570,10 @@ async function loadImages(page = 1, { background = false, search = state.search.
       category: state.category,
       sort: state.sort
     });
+    if (activeTag.value) {
+      params.set('tag', activeTag.value);
+      params.set('search', activeTag.value);
+    }
     if (props.spotlight) params.set('limit', String(props.spotlightLimit || (state.category ? 4 : 3)));
     if (isManageMode.value) {
       params.set('scope', canManageAllImages.value ? 'all' : 'mine');
@@ -600,6 +627,7 @@ function uploadFile(file) {
   if (pendingWork.value) return;
   imageUpload.clear();
   workError.value = '';
+  dismissUpload();
   pendingWork.value = { file };
 }
 
@@ -640,36 +668,20 @@ async function saveWork(artwork) {
     } finally { state.uploading = false; }
     return;
   }
-  imageUpload.start(file, '正在压缩图片…');
   try {
-    const dataUrl = await compressImage(file, { maxWidth: 2200, maxHeight: 1800, quality: 0.86 });
-    imageUpload.update(null, '正在上传…');
-    const response = await uploadJson(
-      apiUrl, '/api/assets',
-      {
-        dataUrl,
-        fileName: file.name,
-        mimeType: file.type || 'image/jpeg',
-        alt: artwork.title,
-        collection: 'gallery',
-        artwork
-      },
-      { headers: authHeaders(), onProgress: imageUpload.update }
-    );
-    const result = await parseResponse(response);
-    if (!result.success) throw new Error(result.message || '图片上传失败');
-    galleryChanged();
+    const result = await uploadArtwork(file, artwork, imageUpload, () => pendingWork.value === work);
     if (pendingWork.value !== work) return;
     pendingWork.value = null;
     if (result.growth) applyGrowthResult(result.growth);
     imageUpload.complete('图片已加入图库');
     showMessage('图片已加入图库');
-    state.search = '';
+    activeTag.value = state.search = '';
     state.category = '';
     state.sort = 'latest';
     state.listing = 'all';
     state.savedOnly = false;
     await loadImages(1);
+    followPublication(result.data.id);
   } catch (error) {
     if (pendingWork.value === work) imageUpload.fail(error);
   } finally {
@@ -744,6 +756,7 @@ async function deleteImage(asset) {
 }
 
 function resetSearch(all = true) {
+  activeTag.value = '';
   state.search = '';
   if (props.spotlight) return emit('reset');
   if (all) { state.category = ''; state.savedOnly = false; state.listing = 'all'; }
@@ -814,16 +827,20 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
             <TsButtonLink v-if="!isManageMode" variant="ghost" to="/gallery/manage">
               <TsIcon name="folderOpen" :size="17" />{{ uiText('管理') }}
             </TsButtonLink>
-            <TsButton v-if="isManageMode" variant="primary" :loading="state.uploading" @click="selectImage">
-              <TsIcon name="upload" :size="17" />{{ uiText('添加画作') }}
+            <TsButton variant="primary" class="gallery-publish" :loading="state.uploading" @click="beginUpload">
+              <TsIcon name="upload" :size="17" />{{ isManageMode ? uiText('添加画作') : uiText('上传图片') }}
             </TsButton>
-            <TsButton v-else :disabled="state.loading || !shownImages.length" @click="openPhoto(shownImages[0])">
-              <TsIcon name="maximize" :size="16" />{{ uiText('幻灯大图') }}
+            <TsButton v-if="!isManageMode" class="gallery-slides" :aria-label="uiText('幻灯大图')" :disabled="state.loading || !shownImages.length" @click="openPhoto(shownImages[0])">
+              <TsIcon name="maximize" :size="16" /><span>{{ uiText('幻灯大图') }}</span>
             </TsButton>
           </div>
         </header>
         <input ref="fileInput" class="gallery-file-input" type="file" :disabled="state.uploading" :aria-label="t('选择图库图片', 'Choose gallery image')">
       </div>
+      <UploadPrompt v-if="askingUpload && !pendingWork" open :title="uiText('上传图片')" :close-label="uiText('关闭')" @close="dismissUpload">
+        <p>{{ uiText('选择图片后，可填写标题和说明，再发布到公开画廊。') }}</p>
+        <TsButton variant="primary" @click="beginUpload"><TsIcon name="upload" :size="17" />{{ uiText('选择图片') }}</TsButton>
+      </UploadPrompt>
       <ArtworkForm v-if="pendingWork" v-bind="pendingWork" :busy="state.uploading" :progress="imageUpload.state" :error="workError"
         @save="saveWork" @close="pendingWork = null; imageUpload.clear()" @dismiss="imageUpload.clear" />
       <UploadProgress v-else :state="imageUpload.state" @dismiss="imageUpload.clear" />
@@ -849,7 +866,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
             <TsIcon name="search" :size="16" />
             <input ref="searchInput" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
               data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="gallery-page-state-search-query"
-              v-model="state.search" type="search" maxlength="80" :aria-label="uiText('搜索图库')" :placeholder="uiText('搜索图库')">
+              v-model="state.search" @input="activeTag = ''" type="search" maxlength="80" :aria-label="uiText('搜索图库')" :placeholder="uiText('搜索图库')">
             <TsIconButton v-if="state.search || state.appliedSearch" size="sm" :label="uiText('清空搜索')" icon="x" @click="resetSearch(false)" />
             <TsIconButton type="submit" size="sm" :label="uiText('搜索')" icon="arrowRight" />
           </form>
@@ -878,7 +895,6 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
               <div class="gallery-tag-list">
                 <TsToggle v-for="filter in isManageMode ? [...filters.slice(1), ...legacyFilters] : legacyFilters" :key="filter.value" size="sm" variant="choice"
                   :pressed="state.category === filter.value" @update:pressed="selectFilter($event ? filter.value : '')">{{ filter.label }}</TsToggle>
-                <TsButton v-for="tag in extraTags" :key="tag" size="sm" variant="choice" @click="selectTag(tag, $event)">{{ tag }}</TsButton>
               </div>
               <div v-if="!isManageMode" class="gallery-tag-list">
                 <TsToggle size="sm" variant="ghost" :pressed="state.savedOnly" @update:pressed="toggleSaved">
@@ -886,9 +902,6 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
                 </TsToggle>
                 <TsButton size="sm" variant="ghost" class="gallery-random-button" :loading="state.randomLoading" @click="browseRandom">
                   <TsIcon name="compass" :size="16" />{{ uiText('随机看看') }}
-                </TsButton>
-                <TsButton size="sm" variant="ghost" :loading="state.uploading" @click="isAuthed ? selectImage() : go('/login?redirect=/gallery/manage')">
-                  <TsIcon name="upload" :size="16" />{{ uiText('上传图片') }}
                 </TsButton>
               </div>
             </div>
@@ -904,6 +917,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
           </TsButton>
         </div>
       </section>
+      <TopicFilter v-if="!spotlight && !isManageMode" ref="topicFilter" collection="gallery" :active="activeTag" @select="selectTag" />
       <div v-if="isManageMode" ref="dropTarget" class="gallery-dropzone" :class="{ 'is-drag-active': isOverDropZone && !state.uploading }">
         <TsIcon name="image" :size="18" />
         <span>{{ canManageAllImages ? uiText('正在管理全部画作。') : '' }}{{ uiText('拖入图片即可公开展示。隐藏后，文章和原图链接仍可访问。') }}</span>
@@ -925,7 +939,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
         <h2>{{ hasFilters ? t('没有找到匹配的图片', 'No matching images') : isManageMode ? uiText('这里还没有画作') : t('还没有图片', 'No images yet') }}</h2>
         <p>{{ hasFilters ? t('筛选会匹配图片的名称、标签和描述。试试其他关键词，或查看全部图片。', 'Filters match image names, tags and descriptions. Try another keyword, or browse all images.') : isManageMode ? uiText('挑选一张图片，写下标题与说明。') : t('从「上传图片」开始，分享喜欢的画面。', 'Upload an image to share a favourite moment.') }}</p>
         <TsButton v-if="hasFilters || state.page > 1" @click="resetSearch()">{{ t('查看全部图片', 'Show all images') }}</TsButton>
-        <TsButton v-else :loading="state.uploading" @click="isAuthed ? selectImage() : go('/login')">
+        <TsButton v-else :loading="state.uploading" @click="beginUpload">
           <TsIcon name="upload" :size="17" />{{ t('上传图片', 'Upload image') }}
         </TsButton>
       </div>
@@ -969,6 +983,9 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
                 <TsButton v-if="!isHidden(asset)" data-ui-part="media" class="photo-count photo-reaction" :aria-label="uiText('图片评论 {0} 条', [asset.comment_count || 0])" @click="openPhoto(asset, true)">
                   <TsIcon name="message" :size="15" />{{ asset.comment_count || 0 }}
                 </TsButton>
+              </div>
+              <div v-if="!spotlight && !isManageMode && asset.ai_tags?.length" class="card-topics">
+                <TsButton v-for="tag in asset.ai_tags.slice(0,3)" :key="tag" size="sm" variant="quiet" @click="selectTag(tag)">#{{ uiText(tag) }}</TsButton>
               </div>
               <div v-if="isManageMode" class="gallery-card-actions">
                 <TsButton v-if="canDeleteImage(asset)" variant="ghost" size="sm" :disabled="state.changes.has(asset.id)" @click="editWork(asset)">

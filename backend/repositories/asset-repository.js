@@ -79,6 +79,7 @@ function countAssetsByOwner(ownerId, { type = '', search = '', includePublic = f
     return db.prepare(`SELECT COUNT(*) AS count FROM article_assets WHERE ${where}`).get(...params).count;
 }
 
+const contentTopics = require('../services/content-topics');
 const galleryCategoryKeywords = Object.freeze({
     illustration: ['illustration', '插画', '绘画', '同人绘', '立绘'],
     scene: ['scene', 'scenery', '风景', '场景', '背景', '夜景'],
@@ -88,7 +89,7 @@ const galleryCategoryKeywords = Object.freeze({
     character: ['character', '角色', '八千代', 'yachiyo']
 });
 
-function buildGalleryWhere({ search = '', ownerId = '', category = '', savedBy = '', listing = 'listed' } = {}) {
+function buildGalleryWhere({ search = '', ownerId = '', category = '', tag = '', savedBy = '', listing = 'listed' } = {}) {
     const params = [];
     let where = `
         (assets.mime_type LIKE 'image/%' OR (COALESCE(assets.mime_type, '') = '' AND assets.asset_type LIKE '%image%'))
@@ -128,6 +129,7 @@ function buildGalleryWhere({ search = '', ownerId = '', category = '', savedBy =
         }
         where += ')';
     }
+    where += contentTopics.filter('gallery', tag, params);
     const keywords = galleryCategoryKeywords[category];
     if (Array.isArray(keywords)) {
         // Use the author's explicit category when present. Older uploads
@@ -166,8 +168,8 @@ const GALLERY_COLUMNS = `
             EXISTS(SELECT 1 FROM gallery_likes likes WHERE likes.asset_id = assets.id AND likes.user_id = ?) AS viewer_liked
 `;
 
-function listGalleryAssets({ limit = 60, offset = 0, search = '', ownerId = '', category = '', sort = 'latest', viewerId = '', savedBy = '', listing = 'listed' } = {}) {
-    const galleryFilter = buildGalleryWhere({ search, ownerId, category, savedBy, listing });
+function listGalleryAssets({ limit = 60, offset = 0, search = '', ownerId = '', category = '', tag = '', sort = 'latest', viewerId = '', savedBy = '', listing = 'listed' } = {}) {
+    const galleryFilter = buildGalleryWhere({ search, ownerId, category, tag, savedBy, listing });
     const order = sort === 'oldest' ? 'ASC' : 'DESC';
     const rows = db.prepare(`
         SELECT ${GALLERY_COLUMNS}
@@ -177,6 +179,7 @@ function listGalleryAssets({ limit = 60, offset = 0, search = '', ownerId = '', 
         ORDER BY assets.created_at ${order}, assets.id ${order}
         LIMIT ? OFFSET ?
     `).all(viewerId, viewerId, ...galleryFilter.params, limit, offset);
+    if (listing === 'listed') contentTopics.labels('gallery', rows);
     return rows.map(parseGalleryAsset);
 }
 
@@ -273,8 +276,8 @@ function galleryLikeStates(ids, viewerId = '', details = false) {
     }));
 }
 
-function countGalleryAssets({ search = '', ownerId = '', category = '', savedBy = '', listing = 'listed' } = {}) {
-    const galleryFilter = buildGalleryWhere({ search, ownerId, category, savedBy, listing });
+function countGalleryAssets({ search = '', ownerId = '', category = '', tag = '', savedBy = '', listing = 'listed' } = {}) {
+    const galleryFilter = buildGalleryWhere({ search, ownerId, category, tag, savedBy, listing });
     return db.prepare(`SELECT COUNT(*) AS count FROM article_assets AS assets WHERE ${galleryFilter.where}`).get(...galleryFilter.params).count;
 }
 

@@ -91,7 +91,8 @@ function plazaReplyTree(root) {
 
 const PLAZA_REPLY_COUNT = `(${plazaReplyTree('m.id')} SELECT COUNT(*) FROM reply_tree)`;
 
-function plazaFilter({ sort, search, userId, category }) {
+const contentTopics = require('../services/content-topics');
+function plazaFilter({ sort, search, userId, category, tag }) {
     let where = "m.article_id IS NULL AND m.parent_id IS NULL AND COALESCE(m.status, 'approved') = 'approved'";
     const params = [];
     if (sort === 'mine') { where += ' AND m.user_id = ?'; params.push(userId); }
@@ -119,11 +120,12 @@ function plazaFilter({ sort, search, userId, category }) {
         const term = `%${search.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
         params.push(term, term);
     }
+    where += contentTopics.filter('plaza', tag, params);
     return { where, params };
 }
 
-function listPlazaPage({ page = 1, limit = 8, sort = 'latest', search = '', userId = '', category = '', anchorId = null } = {}) {
-    const { where, params } = plazaFilter({ sort, search, userId, category });
+function listPlazaPage({ page = 1, limit = 8, sort = 'latest', search = '', userId = '', category = '', tag = '', anchorId = null } = {}) {
+    const { where, params } = plazaFilter({ sort, search, userId, category, tag });
     const userJoin = search ? ' LEFT JOIN users u ON u.id = m.user_id' : '';
     const total = db.prepare(`SELECT COUNT(*) AS count FROM messages m${userJoin} WHERE ${where}`).get(...params).count;
     const totalPages = Math.max(1, Math.ceil(total / limit));
@@ -167,6 +169,7 @@ function listPlazaPage({ page = 1, limit = 8, sort = 'latest', search = '', user
             if (publicIds.has(card.asset_id)) root.gallery_id = card.asset_id;
         }
     }
+    contentTopics.labels('plaza', rows);
     const messages = [...rows];
     for (const message of rows) {
         if (!message.reply_count) continue;

@@ -3,6 +3,7 @@
 const { articleSections } = require('../services/site-knowledge-corpus');
 const { MODEL, request, vector } = require('../services/room-local-client');
 const clip = require('./clip.json');
+const { unique, textTags, visualTags } = require('./tags');
 
 // A story timeline and a performance trace share a name. Match these
 // phrases consistently when choosing a section and when suggesting tags.
@@ -118,6 +119,10 @@ function knownTags(text) {
     return TOPICS.filter(([, ...patterns]) => patterns.some(re => re.test(text))).map(([tag]) => tag);
 }
 
+function topicTags(input) {
+    return unique([...knownTags(input), ...textTags(input)]);
+}
+
 function createClassifier({ encodeText = embed } = {}) {
     const cache = new Map();
     async function profile(name) {
@@ -153,12 +158,13 @@ function createClassifier({ encodeText = embed } = {}) {
         const weak = !best || !encoded.length || (!best.matches && (best.score < .48 ||
             best.score - (next?.score || 0) < .026 || input.length < 6));
         const category = weak && allowed.includes('其他') ? '其他' : best?.name || '';
-        return { category, weak, tags: knownTags(input).slice(0, 4), method: 'semantic' };
+        return { category, weak, tags: topicTags(input), method: 'semantic' };
     }
     return { classifyText };
 }
 
-function classifyImage({ title, text }, { width, height }, scores) {
+function classifyImage({ title, text }, image, scores) {
+    const { width, height } = image;
     const input = clean([title, text].join(' '));
     const [subject, runner] = order(Object.keys(SUBJECTS).map(name => ({ name, score: scores[name] })));
     const person = subject.name === 'people' && subject.score - runner.score > .012;
@@ -173,7 +179,7 @@ function classifyImage({ title, text }, { width, height }, scores) {
     }));
     const tags = knownTags(input);
     if (subject.score - runner.score >= .01 && subject.score >= .19) tags.unshift(SUBJECTS[subject.name]);
-    return { category: top.name, weak: top.score - next.score < .01, tags: tags.slice(0, 4), method: 'vision' };
+    return { category: top.name, weak: top.score - next.score < .01, tags: unique([...tags, ...textTags(input), ...visualTags(image, scores)]), method: 'vision' };
 }
 
-module.exports = { createClassifier, classifyImage, articleText, textSamples, knownTags };
+module.exports = { createClassifier, classifyImage, articleText, textSamples, knownTags, topicTags };

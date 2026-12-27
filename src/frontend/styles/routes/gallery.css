@@ -68,3 +68,9 @@
 @media (min-width: 761px) {
   .picks-page .artwork-frame { aspect-ratio: 1.54; }
 }
+
+@media (max-width: 640px) {
+  .gallery-heading .gallery-slides span { display: none; }
+  :root .gallery-heading .heading-tools .gallery-slides[data-ui] { min-width: 36px; }
+  .gallery-heading .section-heading { flex-wrap: wrap; row-gap: 12px; }
+}

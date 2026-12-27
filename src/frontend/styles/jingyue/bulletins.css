@@ -81,3 +81,9 @@
   .plaza-writing .plaza-composer-actions { flex-wrap: wrap; gap: 10px; }
   .plaza-writing .plaza-composer-actions > [data-ui] { margin-inline-start: auto; }
 }
+
+.plaza-upload { display: grid; align-items: center; grid-template-columns: auto minmax(0,1fr); gap: 12px; padding: 14px 0; }
+.plaza-upload img { object-fit: cover; border-radius: var(--cut); }
+.plaza-upload label { display: grid; gap: 6px; }
+.plaza-upload :is(small,.ui-actions) { grid-column: 1/-1; line-height: 1.6; }
+.plaza-upload small { color: var(--print-muted); }

@@ -4,7 +4,7 @@ const { staticDocuments } = require('../services/site-knowledge-corpus');
 const { articleText } = require('./classifier');
 const { routineReason } = require('../services/article-content-policy');
 
-const VERSION = 'public-v1:bge-46fbe35:clip-6b7c523';
+const VERSION = 'public-v2:bge-46fbe35:clip-6b7c523';
 const IMAGE_KINDS = new Set(['gallery', 'inline', 'pixel']);
 const IMAGE_SECTIONS = new Set(['illustration', 'scene', 'still']);
 const tables = {

@@ -405,3 +405,28 @@
     .ui-page-title::selection { -webkit-text-fill-color: HighlightText; background: Highlight; }
   }
 }
+
+.home-feed .quick-note { padding: 14px 18px; margin-block: 14px; font-size: var(--meta-type); color: var(--print-muted); }
+.quick-note .ui-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.quick-note .ui-actions :is(small,span) { margin-inline-end: auto; }
+.quick-note textarea { resize: vertical; display: block; border: none; background: transparent; color: var(--print); width: 100%; min-height: 54px; padding: 4px; margin-bottom: 8px; font: inherit; font-size: 1rem; }
+.quick-note p { margin: 8px 0 0; }
+.quick-note [role=alert] { color: var(--danger); }
+
+.topic-filter, .topic-strip, .topic-library, .card-topics { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.topic-filter { margin-block: -8px 20px; max-width: 100%; }
+.topic-filter > button, .topic-strip button { flex: none; white-space: nowrap; }
+.topic-strip { overflow-x: auto; overscroll-behavior-inline: contain; padding: 4px; scrollbar-width: thin; }
+.topic-library, .card-topics { flex-wrap: wrap; }
+.topic-library small { font-variant-numeric: tabular-nums; opacity: .72; }
+.card-topics { margin-top: 6px; gap: 0 8px; }
+:root .card-topics button[data-ui] { font-size: var(--hint-type); line-height: 1.5; color: var(--lagoon); padding: 3px 0; min-height: 28px; height: auto; overflow-wrap: anywhere; }
+@media (hover: hover) { .card-topics button:hover { text-decoration: underline; } }
+
+.topic-filter { scroll-margin-top: 88px; }
+.topic-strip button[aria-pressed=true] { order: -1; }
+@media (max-width: 640px) {
+  .topic-strip > button:not([aria-pressed=true]):nth-child(n+3),
+  .topic-strip:has([aria-pressed=true]) > button:not([aria-pressed=true]) { display: none; }
+  .topic-strip { flex-wrap: nowrap; overflow-x: auto; }
+}

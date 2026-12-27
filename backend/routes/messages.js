@@ -128,6 +128,7 @@ router.get('/', optionalAuth, (req, res) => {
             if (!['latest', 'hot', 'replied', 'mine', 'saved'].includes(sort) || (req.query.q !== undefined && typeof req.query.q !== 'string')) throw new Error('Invalid filters');
             if (['mine','saved'].includes(sort) && !req.user?.id) return res.status(401).json({ success: false, message: '请先登录' });
             options = { page: positiveQuery(req.query.page, 1, 100000), limit, sort,
+                tag: typeof req.query.tag === 'string' ? req.query.tag.trim().slice(0, 50) : '',
                 search: String(req.query.q || '').trim().slice(0, 120), category, userId: ['mine','saved'].includes(sort) ? req.user.id : '',
                 anchorId: positiveQuery(req.query.anchor_id, null) };
         }

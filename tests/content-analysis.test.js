@@ -148,3 +148,32 @@ test('a revoked document never reaches inference, an outage stores a bounded rea
     assert.equal(warnings.length, 1);
     assert.doesNotMatch(warnings[0], /never-log/);
 });
+
+test('topic labels use a controlled vocabulary, independent visual evidence and a per-source cap', () => {
+    const { unique, textTags, visualTags } = require('../backend/content-ai/tags');
+    const topics = textTags('彩叶 Iroha 和八千代、辉夜在校园看湖畔的日落、月亮和星空，烟花祭典。hidden-user@example.invalid');
+    assert.ok(topics.includes('彩叶') && topics.includes('水景') && topics.includes('月亮'));
+    assert.equal(topics.filter(tag => tag === '彩叶').length, 1);
+    assert.ok(topics.every(tag => !tag.includes('hidden')));
+    const image = { frame: Buffer.from([10, 30, 140]), width: 200, height: 100 };
+    const tags = visualTags(image, { moon: .31, sea: .29, sky: .27, snow: .14 });
+    assert.deepEqual(tags, ['月亮','水景','天空','冷色调','暗调','横构图']);
+    assert.equal(unique([...topics, ...tags]).length, 10);
+    assert.deepEqual(visualTags(image, { night: .2 }), ['冷色调','暗调','横构图']);
+});
+
+test('refresh uses live text labels and guards the tag-only update against edits', async () => {
+    const { labels, save } = require('../backend/workers/refresh-content-tags');
+    const job = { kind: 'message', source_id: '23', generation: '9007199254740993', tags: ['剧情'] };
+    const doc = { text: '彩叶与辉夜看烟花' };
+    const live = await createClassifier({ encodeText: async () => [1, 0] }).classifyText(doc, ['其他']);
+    const tags = await labels(job, doc);
+    assert.deepEqual(tags, live.tags);
+    assert.ok(tags.includes('烟花'));
+    const db = { query(sql, params) {
+        assert.match(sql, /SET tags=\$4::jsonb\s+WHERE .*generation=\$3 AND state='ready' AND tags=\$5::jsonb/);
+        assert.deepEqual(params, [job.kind, job.source_id, job.generation, JSON.stringify(tags), JSON.stringify(job.tags)]);
+        return { changes: 0 };
+    } };
+    assert.equal(save(db, job, tags), 0);
+});
