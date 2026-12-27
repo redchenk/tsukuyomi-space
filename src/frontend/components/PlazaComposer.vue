@@ -1,4 +1,5 @@
 <script setup>
+import { useAutomaticCategories } from '../composables/useContentAnalysis';
 import { uiText } from '../i18n/runtime';
 import PlazaPicture from './PlazaPicture.vue';
 import { ToolbarButton, ToolbarRoot, ToggleGroupRoot, ToggleGroupItem } from 'reka-ui';
@@ -13,9 +14,10 @@ const props = defineProps({
 });
 
 const text = defineModel({ type: String, default: '' });
+const automatic = useAutomaticCategories();
 const submitting = ref(false);
 const input = ref(null);
-const card = defineModel('card', { default: () => ({ category: 'chat', title: '', asset: null }) });
+const card = defineModel('card', { default: () => ({ category: '', title: '', asset: null }) });
 const count = computed(() => text.value.length + (card.value.title.trim().length ? card.value.title.trim().length + 1 : 0));
 const charCount = computed(() => `${count.value} / 300`);
 const copy = computed(() => props.lang === 'en'
@@ -48,7 +50,7 @@ async function submit() {
     const ok = await props.onSubmit(sent, post);
     if (ok && sent === text.value && post === card.value) {
       text.value = '';
-      card.value = { category: 'chat', title: '', asset: null };
+      card.value = { category: '', title: '', asset: null };
     }
   } finally {
     submitting.value = false;
@@ -58,8 +60,9 @@ async function submit() {
 
 <template>
   <div class="plaza-writing" :aria-busy="submitting">
-    <ToggleGroupRoot class="edition-segment" type="single" :model-value="card.category" :disabled="submitting"
+    <ToggleGroupRoot class="edition-segment" type="single" :model-value="card.category || (automatic ? 'auto' : 'chat')" :disabled="submitting"
       :aria-label="uiText('发动态')" @update:model-value="category => { if (category) card = { ...card, category } }">
+      <ToggleGroupItem v-if="automatic" value="auto" data-ui="choice">{{ uiText('自动分类') }}</ToggleGroupItem>
       <ToggleGroupItem value="chat" data-ui="choice">{{ uiText('闲聊') }}</ToggleGroupItem>
       <ToggleGroupItem value="creative" data-ui="choice">{{ uiText('创作') }}</ToggleGroupItem>
     </ToggleGroupRoot>

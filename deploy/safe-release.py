@@ -774,8 +774,8 @@ def publishes_code(state):
 TRANSLATION_HOME = Path('/opt/tsukuyomi-translation')
 TRANSLATION_FILES = {
     'service.py': ('deploy/overseas-translation-service.py',
-                   '2d5a01eb6287a3343c1c4ae79ef3439ba72250f7261c380b88a9366916b33ba6',
-                   'd3e785778f8cf343b33ca57161822af98e49e7b698ad8b2edd172f77658e3173'),
+                   'd3e785778f8cf343b33ca57161822af98e49e7b698ad8b2edd172f77658e3173',
+                   '5821cb284481a4ed1318e51d1683164bf0f8f13c521f2eb7bf7fbff14d919473'),
     'seo-pages-en.json': ('shared/seo-pages-en.json',
                           'f7822f37815fa25b7162e26b4ca92f8c4abb60141a7d1570cbb34860962eefc5',
                           '11efb2f6456c9573190ae3fd4cdfccd6dc0072b7c670d72155e9cb48464b5850'),
@@ -826,7 +826,18 @@ def translation_path(name):
 # callbacks. Insert just these locations. Never replace the host with a template.
 ENGLISH_ROOT = Path('/opt/1panel/www/sites/tsukuyomi-space.com/frontend')
 ENGLISH_VHOST = Path('/opt/1panel/www/conf.d/tsukuyomi-space.com.conf')
-ENGLISH_LOCATIONS = r"""    # Public collections use the translated renderer. Account tools stay private.
+ENGLISH_BASE = 'https://tsukuyomi-space.com'
+ENGLISH_RESOLVE = 'tsukuyomi-space.com:443:127.0.0.1'
+
+
+def english_frontend_matches(state):
+    # 1Panel can expose a symlink to the live site tree. Match the pinned
+    # canonical directory on both sides and recheck it on every transition.
+    return (ENGLISH_ROOT.is_dir() and ENGLISH_ROOT.resolve(strict=True) == Path(state['frontend_real'])
+            and Path(state['frontend']).resolve(strict=True) == Path(state['frontend_real']))
+
+
+ENGLISH_COLLECTIONS = r"""    # Public collections use the translated renderer. Account tools stay private.
     location ~ ^/(?:pages|about|picks)/?$ {
         error_page 418 = @english_seo;
         return 418;
@@ -842,24 +853,55 @@ ENGLISH_LOCATIONS = r"""    # Public collections use the translated renderer. Ac
     location = /atelier { return 301 /pixel$is_args$args; }"""
 
 
+ENGLISH_DISPATCH = '        error_page 418 = @english_seo;'
+ENGLISH_CHAIN = '        recursive_error_pages on;\n' + ENGLISH_DISPATCH
+ENGLISH_HANDLER = r"""        proxy_intercept_errors on;
+        error_page 502 503 504 = @english_shell;"""
+ENGLISH_FALLBACK = r"""    location @english_shell {
+        try_files /index.html =503;
+        add_header Cache-Control "private, no-store" always;
+        add_header Content-Language "en" always;
+        include /usr/local/openresty/nginx/conf/conf.d/_tsukuyomi-space-security-headers.inc;
+    }"""
+ENGLISH_LOCATIONS = (ENGLISH_COLLECTIONS.replace(ENGLISH_DISPATCH, ENGLISH_CHAIN)
+                     + '\n\n' + ENGLISH_FALLBACK)
+
+
 def english_vhost_text(text):
     anchor = '    root /www/sites/tsukuyomi-space.com/frontend;'
     require(text.count(anchor) == 1 and text.count('location @english_seo {') == 1
             and 'tsukuyomi-space.com' in text and 'try_files /index.html =404;' in text
             and '_tsukuyomi-space-security-headers.inc;' in text,
             'Unexpected overseas site root, renderer or security headers')
-    if text.count(ENGLISH_LOCATIONS) == 1:
-        return text
-    for line in text.splitlines():
-        if line.lstrip().startswith('location '):
-            require(not re.search(r'(?:[/|:])(?:pages|about|picks|mine|online|admin/account-deletions|atelier)(?:[|)/ $]|$)', line),
-                    'Existing overseas location needs manual reconciliation')
-    return text.replace(anchor, anchor + '\n\n' + ENGLISH_LOCATIONS, 1)
+    handler = '    location @english_seo {'
+    if ENGLISH_LOCATIONS not in text:
+        if text.count(ENGLISH_COLLECTIONS) == 1:
+            text = text.replace(ENGLISH_COLLECTIONS, ENGLISH_LOCATIONS)
+        else:
+            for line in text.splitlines():
+                if line.lstrip().startswith('location '):
+                    require(not re.search(r'(?:[/|:])(?:pages|about|picks|mine|online|admin/account-deletions|atelier)(?:[|)/ $]|$)', line),
+                            'Existing overseas location needs manual reconciliation')
+            require('@english_shell' not in text or ENGLISH_HANDLER in text,
+                    'Existing overseas fallback needs manual reconciliation')
+            text = text.replace(anchor, anchor + '\n\n' + ENGLISH_LOCATIONS, 1)
+    # Both public entry locations use a named error_page dispatch. Limit
+    # recursion to these locations. 404s are still handled by the renderer.
+    if ENGLISH_HANDLER not in text:
+        current = text.split(handler, 1)[1].split('\n    }', 1)[0]
+        require('proxy_intercept_errors' not in current and 'error_page' not in current,
+                'Existing overseas renderer fallback needs manual reconciliation')
+        text = text.replace(handler, handler + '\n' + ENGLISH_HANDLER, 1)
+    text = text.replace(ENGLISH_CHAIN, ENGLISH_DISPATCH).replace(ENGLISH_DISPATCH, ENGLISH_CHAIN)
+    require(text.count(ENGLISH_HANDLER) == 1 and text.count('location @english_shell {') == 1
+            and text.count(ENGLISH_CHAIN) >= 2 and text.count(ENGLISH_LOCATIONS) == 1,
+            'English fallback or route dispatch does not match the reviewed configuration')
+    return text
 
 
 def english_vhost_info():
     path = ENGLISH_VHOST
-    require(path.resolve() == path and path.is_file() and not path.is_symlink() and path.stat().st_nlink == 1,
+    require(path.is_file() and not path.is_symlink() and path.stat().st_nlink == 1,
             'Expected a regular overseas configuration file')
     return path.stat()
 
@@ -882,11 +924,12 @@ def validate_openresty(digest, reload=False):
 
 def prepare_english_routes(state):
     require(state.get('translation') and state['site'] == 'overseas' and not state.get('frontend_only')
-            and Path(state['frontend_real']) == ENGLISH_ROOT, 'Unexpected English route target')
+            and english_frontend_matches(state), 'Unexpected English route target')
     info = english_vhost_info()
     original = ENGLISH_VHOST.read_bytes()
     updated = english_vhost_text(original.decode()).encode()
-    spec = dict(uid=info.st_uid, gid=info.st_gid, mode=stat.S_IMODE(info.st_mode))
+    spec = dict(uid=info.st_uid, gid=info.st_gid, mode=stat.S_IMODE(info.st_mode),
+                canonical=str(ENGLISH_VHOST.resolve(strict=True)))
     for phase, data in [('before', original), ('after', updated)]:
         target = Path(state['state_dir']) / ('routes.' + phase)
         with target.open('xb') as stream:
@@ -894,9 +937,10 @@ def prepare_english_routes(state):
             stream.write(data)
         spec[phase] = hashlib.sha256(data).hexdigest()
     require(sha(ENGLISH_VHOST) == spec['before'], 'English routes changed during backup')
-    if spec['before'] != spec['after']:
-        validate_openresty(spec['before'])
+    validate_openresty(spec['before'])
     state['english_routes'] = spec
+    print('English route preparation:', 'updated' if spec['before'] != spec['after'] else 'unchanged',
+          'linked root' if ENGLISH_ROOT.resolve() != ENGLISH_ROOT else 'direct root')
 
 
 def check_english_routes(state, phase, mixed=False):
@@ -906,16 +950,24 @@ def check_english_routes(state, phase, mixed=False):
     info = english_vhost_info()
     allowed = (spec['before'], spec['after']) if mixed else (spec[phase],)
     require(state.get('translation') and state['site'] == 'overseas' and not state.get('frontend_only')
-            and Path(state['frontend_real']) == ENGLISH_ROOT and sha(ENGLISH_VHOST) in allowed
+            and english_frontend_matches(state) and sha(ENGLISH_VHOST) in allowed
+            and str(ENGLISH_VHOST.resolve(strict=True)) == spec['canonical']
             and info.st_uid == spec['uid'] and info.st_gid == spec['gid'] and stat.S_IMODE(info.st_mode) == spec['mode'],
             'English site configuration changed outside release')
 
 
 def publish_english_routes(state, rollback=False):
     spec = state.get('english_routes')
-    if not spec or spec['before'] == spec['after']:
+    if not spec:
         return
     check_english_routes(state, 'before', mixed=rollback)
+    if spec['before'] == spec['after']:
+        if not rollback and state['base_url'].rstrip('/') == ENGLISH_BASE:
+            # An earlier reload may have left old workers accepting requests.
+            # Only signal a validated matching configuration when it is stale.
+            if english_response('/atelier?show=1')[0] == 404:
+                validate_openresty(spec['after'], reload=True)
+        return
     directory = Path(state['state_dir'])
     sources = {p: directory / ('routes.' + p) for p in ('before', 'after')}
     for key, path in sources.items():
@@ -1081,7 +1133,10 @@ def prepare(args):
     shutil.copy2(__file__, state_dir / 'release.py')
     if translation_source:
         prepare_translation(state, translation_source)
-        if Path(state['frontend_real']) == ENGLISH_ROOT:
+        if state['base_url'].rstrip('/') == ENGLISH_BASE:
+            require(state['resolve'] == ENGLISH_RESOLVE and english_frontend_matches(state),
+                    'Production English renderer requires the pinned live web root and loopback')
+        if english_frontend_matches(state):
             prepare_english_routes(state)
     shutil.copy2(frontend / 'index.html', state_dir / 'index.before.html')
     for name, hashes in state['extra_entries'].items():
@@ -1194,8 +1249,8 @@ def activate(state):
         copy_atomic(Path(state['artifact']) / name, Path(state['frontend_real']) / name)
     # Publish the entry only after every immutable asset is available.
     copy_atomic(Path(state['artifact']) / 'index.html', Path(state['frontend_real']) / 'index.html')
-    publish_translation(state)
     publish_english_routes(state)
+    publish_translation(state)
     if publishes_code(state):
         env = dict(os.environ, APP_DIR=state['root'], BUILD_ON_SERVER='false', INSTALL_NGINX_CONFIG='false',
                    HARDEN_OPENRESTY_ORIGIN='false', INSTALL_SERVER_MAINTENANCE='false')
@@ -1213,6 +1268,39 @@ def fetch(state, path):
     if state['resolve']:
         args += ['--resolve', state['resolve']]
     return run([*args, state['base_url'].rstrip('/') + path])
+
+
+def english_response(path):
+    # Do not let a CDN hit, client routing or following a redirect disguise an
+    # unserved document. No cookies, headers, or document content are logged.
+    raw = run(['curl', '--disable', '--noproxy', '*', '--silent', '--show-error', '--http1.1',
+               '--connect-timeout', '3', '--max-time', '15', '--resolve', ENGLISH_RESOLVE,
+               '-H', 'Sec-Fetch-Mode: navigate', '--dump-header', '-', '--write-out',
+               '\n%{http_code}\n%{redirect_url}', ENGLISH_BASE + path])
+    response, code, destination = raw.rsplit(b'\n', 2)
+    head, _, body = response.partition(b'\r\n\r\n')
+    return int(code), head.lower(), body, destination
+
+
+def verify_english_origin(state):
+    if state['status'] != 'active' or not state.get('translation') or state['base_url'].rstrip('/') != ENGLISH_BASE:
+        return
+    require(state.get('english_routes') and state['resolve'] == ENGLISH_RESOLVE,
+            'Missing English route preparation')
+    for name in ('pages', 'about', 'picks', 'mine', 'online', 'admin/account-deletions'):
+        status, headers, content, _ = english_response('/' + name)
+        require(status == 200, 'English origin response for /' + name + ': ' + str(status))
+        if name in ('pages', 'about', 'picks'):
+            require(b'data-seo-fallback' in content and (ENGLISH_BASE + '/' + name).encode() in content
+                    and b'content-language: en' in headers, 'Missing English public document: ' + name)
+        else:
+            require(b'x-robots-tag: noindex' in headers and b'private, no-store' in headers
+                    and hashlib.sha256(content).hexdigest() == state['index_after'],
+                    'Missing private English shell or headers: ' + name)
+    status, _, _, destination = english_response('/atelier?show=1')
+    require(status == 301 and destination == (ENGLISH_BASE + '/pixel?show=1').encode(),
+            'English pixel shortcut must preserve its query')
+    print('English routes verified at origin including SEO, noindex and pixel redirect')
 
 
 def frontend_entry_references(html):
@@ -1311,6 +1399,7 @@ def verify(state, attempts=15):
                 if expected_hash is not None:
                     require(hashlib.sha256(fetch(state, '/' + name + '?release=' + expected_hash[:16])).hexdigest() == expected_hash,
                             'HTTP brand asset mismatch: ' + name)
+            verify_english_origin(state)
             print('Health, frontend assets and protected resources verified:', state['site'])
             return
         except (RuntimeError, subprocess.CalledProcessError, ValueError) as error:
@@ -1359,8 +1448,8 @@ def rollback(state):
             require(sha(backup) == hashes['before'], 'Frontend entry backup changed: ' + name)
             copy_atomic(backup, Path(state['frontend_real']) / name)
     copy_atomic(Path(state['state_dir']) / 'index.before.html', Path(state['frontend_real']) / 'index.html')
-    publish_english_routes(state, rollback=True)
     publish_translation(state, rollback=True)
+    publish_english_routes(state, rollback=True)
     restart(state)
     state['status'] = 'rolled_back'
     save(state)

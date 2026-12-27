@@ -191,3 +191,69 @@ test('gallery defers distant thumbnails, preserves original links and respects d
   await thumbnails.last().scrollIntoViewIfNeeded();
   await expect(thumbnails.last()).toHaveClass(/artwork-ready/);
 });
+
+test('the photo title and close control stay clear of the discussion after a scroll', async ({ page, baseURL }) => {
+  localOnly(baseURL);
+  await page.setViewportSize({ width: 320, height: 568 });
+  const title = '黄昏的时候，星星和月亮一起落进远方的湖面';
+  const url = '/test-media/lightbox.webp';
+  const image = { id: 'panel-test', access_url: url, thumbnail_url: url, metadata: { title }, comment_count: 8 };
+  const items = Array.from({ length: 8 }, (_, i) => ({
+    id: 10 - i, nickname: '纸月', status: 'approved', content: '想把这片晚霞也放进房间。', created_at: '2026-01-01T00:00:00Z'
+  }));
+  await page.route('**' + url, route => route.fulfill({
+    path: 'src/frontend/assets/navigation/gallery-yachiyo.webp', contentType: 'image/webp'
+  }));
+  await page.route(/\/api\/(?:live\/[^/]+\/)?assets\/gallery\?/, route =>
+    route.fulfill({ json: { success: true, data: { assets: [image] } } }));
+  await page.route(/\/api\/assets\/gallery\/panel-test\/comments\?/, route =>
+    route.fulfill({ json: { success: true, data: { items, total: items.length } } }));
+  await page.goto('/gallery');
+  for (const size of [{ width: 320, height: 568 }, { width: 1120, height: 700 }]) {
+    await page.setViewportSize(size);
+    await page.locator('.gallery-open').first().click();
+    const viewer = page.locator('.gallery-viewer');
+    const heading = viewer.locator('.gallery-viewer-bar');
+    const discussion = viewer.locator('.story-note');
+    await expect(discussion).toHaveCount(items.length);
+    await expect(heading.locator('span')).toHaveCount(0);
+    await discussion.last().scrollIntoViewIfNeeded();
+    await expect(heading.locator('span')).toHaveText(title);
+    await expect(viewer.locator('.gallery-viewer-close')).toBeInViewport({ ratio: .98 });
+    const jump = viewer.locator('.gallery-viewer-actions button').last();
+    await jump.evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await expect.poll(() => jump.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      const header = el.closest('dialog').querySelector('.gallery-viewer-bar').getBoundingClientRect();
+      return rect.top >= header.bottom - 1 && el.contains(document.elementFromPoint(rect.right - 6, rect.top + rect.height / 2));
+    })).toBe(true);
+    await viewer.locator('.gallery-viewer-close').click();
+    await expect(viewer).toHaveCount(0);
+  }
+});
+
+test('a slow first gallery read survives guest confirmation without sending cookies or reloading the list', async ({ page, baseURL }) => {
+  localOnly(baseURL);
+  await page.context().addCookies([{ name: 'gallery_fixture', value: 'present', url: baseURL }]);
+  let reads = 0;
+  let release;
+  const confirmed = new Promise(resolve => { release = resolve; });
+  await page.route(/\/api\/auth\/me(?:[?]|$)/, async route => {
+    await route.fulfill({status:401, json:{success:false}});
+    release();
+  });
+  const cookieHeaders = [];
+  await page.route(/\/api\/(?:live\/[^/]+\/)?assets\/gallery\?/, async route => {
+    reads++;
+    cookieHeaders.push(await route.request().headerValue('cookie'));
+    await confirmed;
+    await route.fulfill({json:{success:true,data:{
+      assets:[{id:'starter',metadata:{title:'月读'},url:'/favicon.ico'}],
+      pagination:{page:1,limit:12,total:1,totalPages:1}
+    }}});
+  });
+  await page.goto('/gallery');
+  await expect(page.locator('.gallery-card-title')).toHaveText('月读');
+  expect(reads).toBe(1);
+  expect(cookieHeaders).toEqual([null]);
+});

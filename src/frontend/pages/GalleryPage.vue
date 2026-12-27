@@ -1,5 +1,7 @@
 <script setup>
 import { galleryChanged, galleryRevision } from '../services/galleryRevision';
+import { readGalleryListing } from '../services/galleryEntry';
+import galleryLayout from '../../../shared/gallery-layout.json';
 import { uiText } from '../i18n/runtime';
 import { useWarmImage } from '../composables/useWarmImage';
 import TsArtwork from '../components/TsArtwork.vue';
@@ -20,6 +22,7 @@ import { useUploadProgress } from '../composables/useUploadProgress';
 import { computed, defineAsyncComponent, shallowRef, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { apiFetch, apiUrl, authFetch, authHeaders, getSession, noStoreUrl, parseResponse } from '../api/client';
 import TsIcon from '../components/TsIcon.vue';
+import ContentAnalysisLine from '../components/ContentAnalysisLine.vue';
 import UserLevelBadge from '../components/UserLevelBadge.vue';
 import { useUserLevels } from '../composables/useUserLevels';
 import { uploadJson } from '../api/upload-json.mjs';
@@ -46,6 +49,7 @@ const preload = useWarmImage();
 const photoPanel = ref(null);
 const interaction = ref(null);
 const commentMode = ref(false);
+const metadataRevision = ref(0);
 const drafts = reactive(new Map());
 const frame = ref(null);
 const zoom = ref(false);
@@ -140,9 +144,7 @@ function fullImage(asset) {
   return asset?.metadata?.storage === 'oss' ? (asset?.preview_url || asset?.access_url || reliableImageUrl(asset)) : reliableImageUrl(asset);
 }
 
-const density = computed(() => state.columns === 3
-  ? '(max-width: 920px) 46vw, (max-width: 1440px) 30vw, 426px'
-  : '(max-width: 920px) 46vw, (max-width: 1440px) 23vw, 314px');
+const density = computed(() => state.columns === 3 ? galleryLayout.spacious : galleryLayout.compact);
 
 function imageCategory(asset) {
   const category = asset.metadata?.category;
@@ -294,6 +296,13 @@ function askLogin(asset) {
   go('/login?redirect=' + encodeURIComponent('/gallery?image=' + encodeURIComponent(asset.id)));
 }
 
+function applyClassification(info) {
+  if (state.selected?.id !== info.id) return;
+  patchImage(info.id, { metadata: {
+    ...state.selected.metadata, category: info.current, categorySource: info.automatic ? 'auto' : 'manual'
+  } });
+}
+
 function patchImage(id, patch) {
   for (const item of state.images) if (item.id === id) Object.assign(item, patch);
   if (state.selected?.id === id) Object.assign(state.selected, patch);
@@ -438,6 +447,10 @@ function selectFilter(category) {
   state.category = category;
   loadImages(1);
 }
+function followTopic(tag) {
+  closeViewer();
+  selectTag(tag);
+}
 function selectTag(tag, event) {
   event?.currentTarget?.closest('details')?.removeAttribute('open');
   state.search = tag;
@@ -466,7 +479,17 @@ function viewerKeydown(event) {
 }
 function closeViewer() { state.selected = null; commentMode.value = false; }
 const viewer = useModalDialog(() => Boolean(state.selected));
+const pinnedTitle = ref(false);
+function updateViewerHeading() {
+  // The dialog scrolls on phones. On wide screens the description and
+  // discussion have their own scroller next to the fixed image.
+  const top = viewer.value?.scrollTop || 0;
+  pinnedTitle.value = top > 0
+    ? top >= (frame.value?.offsetHeight || 0) - 56
+    : (photoPanel.value?.scrollTop || 0) > 48;
+}
 watch(() => state.selected?.id, id => {
+  pinnedTitle.value = false;
   if (!id) showThumbnails.value = true;
   preload.cancel();
   zoom.value = state.previewReady = false;
@@ -532,15 +555,17 @@ async function loadImages(page = 1, { background = false, search = state.search.
     else if (state.savedOnly) params.set('scope', 'saved');
     const personal = isManageMode.value || state.savedOnly;
     const fromHub = props.spotlight && page === 1 && !state.category && !search && Array.isArray(props.highlights);
-    const response = fromHub ? null : personal
-      ? await fetch(apiUrl(noStoreUrl(`/api/assets/gallery?${params}`)), {
+    let result;
+    if (fromHub) result = { success: true, data: { assets: highlightCards() } };
+    else if (personal) {
+      const response = await fetch(apiUrl(noStoreUrl(`/api/assets/gallery?${params}`)), {
         credentials: 'include', headers: authHeaders(),
         cache: 'no-store'
-      })
-      : await apiFetch(`/api/assets/gallery?${params}`, {
-        headers: { Accept: 'application/json' }
       });
-    const result = fromHub ? { success: true, data: { assets: highlightCards() } } : await parseResponse(response);
+      result = await parseResponse(response);
+    } else {
+      result = await readGalleryListing(`/api/assets/gallery?${params}`, isAuthed.value);
+    }
     if (!result.success) throw new Error(result.message || '图库读取失败');
     const images = result.data?.assets || [];
     if (requestId !== listRequestId) return;
@@ -599,7 +624,14 @@ async function saveWork(artwork) {
       if (!result.success) throw new Error(result.message || uiText('作品资料更新失败'));
       galleryChanged();
       if (pendingWork.value !== work) return;
-      patchImage(asset.id, { metadata: { ...asset.metadata, ...artwork } });
+      const metadata = { ...asset.metadata, ...artwork };
+      if (Object.hasOwn(artwork, 'category')) {
+        const automatic = !artwork.category || artwork.category === 'auto';
+        metadata.categorySource = automatic ? 'auto' : 'manual';
+        if (automatic) metadata.category = '';
+      }
+      patchImage(asset.id, { metadata });
+      metadataRevision.value++;
       pendingWork.value = null;
       showMessage(uiText('作品资料已保存'));
       if (hasFilters.value) await loadImages(state.page, { search: state.appliedSearch });
@@ -902,7 +934,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
         <template v-for="(asset, index) in shownImages" :key="asset.id">
           <article class="gallery-card artwork-card">
             <div class="gallery-thumb artwork-frame">
-              <TsArtwork :source="asset" :alt="imageTitle(asset)" :sizes="spotlight ? '(max-width: 920px) 46vw, (max-width: 1440px) 23vw, 315px' : density" :paused="!showThumbnails" :priority="(!spotlight || !!spotlightLimit) && index === 0" />
+              <TsArtwork :source="asset" :alt="imageTitle(asset)" :sizes="spotlight ? '(max-width: 920px) 46vw, (max-width: 1440px) 23vw, 315px' : density" :paused="!showThumbnails" :priority="spotlight ? !!spotlightLimit && index === 0 : index < 2" />
               <TsIcon class="gallery-placeholder" name="image" :size="28" />
               <TsButton data-ui-part="media" class="gallery-open artwork-hit"
                 :aria-label="uiText('查看大图：{0}', [imageTitle(asset)])" @click="openPhoto(asset)" />
@@ -979,9 +1011,12 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
     </div>
     <Teleport to="body">
       <FocusScope v-if="state.selected" as-child loop @mount-auto-focus.prevent @unmount-auto-focus.prevent>
-        <dialog ref="viewer" class="gallery-viewer" :aria-label="imageTitle(state.selected)" @cancel.prevent="closeViewer" @click="($event.target === viewer) && closeViewer()" @keydown="viewerKeydown">
-          <TsIconButton data-ui-part="media" data-modal-close class="frame-action gallery-viewer-close"
-            :label="uiText('关闭图片预览')" icon="x" @click="closeViewer" />
+        <dialog ref="viewer" class="gallery-viewer" :aria-label="imageTitle(state.selected)" @cancel.prevent="closeViewer" @click="($event.target === viewer) && closeViewer()" @keydown="viewerKeydown" @scroll.passive="updateViewerHeading">
+          <div class="gallery-viewer-bar" :class="{ pinned: pinnedTitle }">
+            <span v-if="pinnedTitle" aria-hidden="true">{{ imageTitle(state.selected) }}</span>
+            <TsIconButton data-ui-part="media" data-modal-close class="frame-action gallery-viewer-close"
+              :label="uiText('关闭图片预览')" icon="x" @click="closeViewer" />
+          </div>
           <div class="gallery-viewer-stage" ref="frame">
             <div class="gallery-viewer-image" :class="{ zoomed: zoom }"
               :style="!state.previewReady && !state.previewFailed && state.underlay ? { backgroundImage: 'url(' + JSON.stringify(state.underlay) + ')' } : null">
@@ -1006,7 +1041,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
             <TsIconButton v-if="state.previewReady" data-ui-part="media" class="frame-action photo-zoom"
               :icon="zoom ? 'zoomOut' : 'zoomIn'" :label="zoom ? uiText('适应窗口') : uiText('放大图片')" @click="zoom = !zoom" />
           </div>
-          <div class="gallery-viewer-footer" ref="photoPanel">
+          <div class="gallery-viewer-footer" ref="photoPanel" @scroll.passive="updateViewerHeading">
             <TsButton v-if="state.reactionsUnavailable" variant="quiet" @click="readReactions(listRequestId)">
               <TsIcon name="refresh" :size="16" />{{ uiText('重新同步点赞与收藏') }}
             </TsButton>
@@ -1027,6 +1062,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
                 <time :datetime="imageDate(state.selected)">{{ imageDate(state.selected) }}</time>
                 <span v-if="state.imageSize">{{ state.imageSize }}</span>
               </div>
+              <ContentAnalysisLine v-if="!isHidden(state.selected)" :key="metadataRevision" kind="gallery" :id="state.selected.id" @classified="applyClassification" @topic="followTopic" />
               <p v-if="state.selected.metadata?.description" class="gallery-caption">{{ state.selected.metadata.description }}</p>
               <div v-if="imageTags(state.selected).length" class="gallery-viewer-tags">
                 <span v-for="tag in imageTags(state.selected)" :key="tag">{{ tag }}</span>

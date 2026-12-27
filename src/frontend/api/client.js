@@ -207,11 +207,13 @@ export function apiFetch(url, options = {}) {
 
 // Bound the whole read, including a response whose headers arrive but whose
 // body stalls. The deadline belongs to the shared read, never to one caller.
-export async function readPublicJson(url, { timeout = 15000 } = {}) {
+export async function readPublicJson(url, { timeout = 15000, anonymous = false } = {}) {
   const controller = new AbortController();
   const deadline = setTimeout(() => controller.abort(), timeout);
   try {
-    const response = await apiFetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+    const options = { headers: { Accept: 'application/json' }, signal: controller.signal };
+    if (anonymous) options.credentials = 'omit';
+    const response = await apiFetch(url, options);
     const result = await parseResponse(response);
     if (!result?.success) {
       const status = response.status || result?.status || 0;

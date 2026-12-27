@@ -186,3 +186,66 @@ test('the public-read deadline covers the body and leaves no stuck cache entry',
   assert.equal(f.requests.length, 1);
   assert.equal(cleared, 2);
 });
+
+test('only one initial gallery read is handed off and no result crosses language, account or moderation changes', async () => {
+  const f = fixture();
+  const timers = [];
+  f.context.setTimeout = fn => { timers.push(fn); return timers.length; };
+  vm.runInContext(source('services/galleryRevision.js'), f.context);
+  vm.runInContext(source('services/galleryEntry.js') +
+    '\nthis.gallery = { firstPage, warmGalleryEntry, readGalleryListing, galleryChanged, clearSession };', f.context);
+  const { firstPage, warmGalleryEntry, readGalleryListing, galleryChanged, clearSession } = f.context.gallery;
+  warmGalleryEntry();
+  warmGalleryEntry();
+  const read = await readGalleryListing(firstPage);
+  assert.match(read.data.url, /^\/en-api\/live\/[^/]+\/assets\/gallery\?/);
+  assert.equal(f.requests.length, 1);
+  await readGalleryListing(firstPage);
+  assert.equal(f.requests.length, 2);
+  warmGalleryEntry();
+  f.setContentTranslationEnabled(false);
+  assert.match((await readGalleryListing(firstPage)).data.url, /^\/api\/live\//);
+  assert.equal(f.requests.length, 4);
+  warmGalleryEntry();
+  galleryChanged();
+  await readGalleryListing(firstPage);
+  assert.equal(f.requests.length, 6);
+  warmGalleryEntry();
+  clearSession();
+  await readGalleryListing(firstPage);
+  assert.equal(f.requests.length, 7);
+  assert.equal(f.requests.at(-1).options.credentials, 'omit');
+  warmGalleryEntry();
+  vm.runInContext("saveUserSession('', {id:'signed-in'})", f.context);
+  await readGalleryListing(firstPage, true);
+  assert.equal(f.requests.at(-1).options.credentials, undefined);
+  assert.equal(f.requests.length, 9);
+  warmGalleryEntry();
+  assert.equal(f.requests.length, 9);
+  clearSession();
+  galleryChanged();
+  warmGalleryEntry();
+  await readGalleryListing(firstPage + '&category=still');
+  await readGalleryListing(firstPage);
+  assert.equal(f.requests.length, 11);
+  warmGalleryEntry();
+  timers.at(-1)();
+  await readGalleryListing(firstPage);
+  assert.equal(f.requests.length, 13);
+});
+
+test('a consumed gallery read fails once, leaving retry to the visitor', async () => {
+  const f = fixture({english:false});
+  let reads = 0;
+  f.context.setTimeout = () => 1;
+  f.context.readPublicJson = async () => { reads++; throw new Error('Temporary error'); };
+  vm.runInContext(source('services/galleryRevision.js'), f.context);
+  vm.runInContext(source('services/galleryEntry.js') +
+    '\nthis.gallery = { firstPage, warmGalleryEntry, readGalleryListing };', f.context);
+  const { firstPage, warmGalleryEntry, readGalleryListing } = f.context.gallery;
+  warmGalleryEntry();
+  await assert.rejects(readGalleryListing(firstPage), /Temporary error/);
+  assert.equal(reads, 1);
+  await assert.rejects(readGalleryListing(firstPage), /Temporary error/);
+  assert.equal(reads, 2);
+});

@@ -177,6 +177,8 @@
   --ui-over: rgb(13 18 35 / 75%);
   --ui-focus: #fff;
 }
+/* Keep a light label readable when a bright frame crosses a film control. */
+:root [data-ui-tone="inverse"] [data-ui="secondary"] { --ui-bg: rgb(13 18 35 / 68%); }
 :root [data-ui-tone="inverse"] :is([data-ui="primary"], [data-ui="icon"]) {
   --ui-bg: #f7f9fc;
   --ui-over: #e5e9f3;

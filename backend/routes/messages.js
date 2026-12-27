@@ -261,7 +261,9 @@ router.delete('/:id/bookmark', authenticateToken, updateBookmark);
 
 router.post('/', authenticateToken, messageWriteLimiter, (req, res) => {
     try {
-        const { content, article_id, category = 'chat', title = '', gallery_id = null } = req.body || {};
+        const { content, article_id, category: choice, title = '', gallery_id = null } = req.body || {};
+        const automatic = choice == null || choice === '' || choice === 'auto';
+        const category = automatic ? 'chat' : choice;
         const rich = category !== 'chat' || title !== '' || gallery_id !== null;
         if ((rich && article_id) || !['creative', 'chat'].includes(category) || typeof title !== 'string'
             || [...title].length > 48 || /[\r\n]/.test(title) || (gallery_id !== null && (typeof gallery_id !== 'string'
@@ -285,7 +287,7 @@ router.post('/', authenticateToken, messageWriteLimiter, (req, res) => {
             content: review.content,
             userId: req.user.id,
             articleId: article_id || null,
-            card: rich ? { category, hasTitle, assetId: gallery_id } : null,
+            card: !article_id && (rich || !automatic) ? { category, automatic, hasTitle, assetId: gallery_id } : null,
             status: review.status
         }, req.user);
         const growth = review.status === 'approved' && !article_id

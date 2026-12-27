@@ -1,4 +1,5 @@
 const express = require('express');
+const { selection } = require('../content-ai/selection');
 const articleRepository = require('../repositories/article-repository');
 const articleMedia = require('../services/article-media');
 const { authenticateToken } = require('../middleware/auth');
@@ -57,12 +58,14 @@ router.put('/articles/:id', authenticateToken, requireArticleAccess, async (req,
         const { title, excerpt, content, content_format, category, read_time, cover_image, cover_image_asset_id } = req.body;
         const articleId = req.params.id;
 
+        const choice = selection(category);
         const mediaPayload = await articleMedia.normalizeArticleMediaPayload({
             title,
             excerpt,
             content,
             contentFormat: content_format,
-            category: articleCategories.validateForUser(category, req.user, article.category || '其他'),
+            category: articleCategories.validateForUser(choice.category, req.user, article.category || '其他'),
+            categorySelection: choice.categorySelection,
             readTime: read_time,
             coverImage: cover_image,
             coverImageAssetId: cover_image_asset_id

@@ -118,7 +118,7 @@ export function useArticleDraft(editor) {
         state.value = 'failed';
         return;
       }
-      if (!categories.some(item => item.name === note.category)) note.category = current.category;
+      if (note.category !== '' && !categories.some(item => item.name === note.category)) note.category = current.category;
       apply(note);
       state.value = 'saved';
     } catch { state.value = 'failed'; }

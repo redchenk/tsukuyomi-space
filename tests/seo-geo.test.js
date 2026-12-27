@@ -270,3 +270,37 @@ test('the published reading guide only links stable public documents on each sit
         }
     }
 });
+
+test('gallery documents preload only listed responsive previews and read storage configuration once', async t => {
+    const storage = require('../backend/services/object-storage');
+    const options = {ossProvider:'aliyun',ossBucket:'example',ossEndpoint:'https://oss-cn-hongkong.aliyuncs.com',
+        ossAccessKeyId:'fixture',ossAccessKeySecret:'never-print-the-secret',ossPublicBaseUrl:'https://static.example.test'};
+    const read = t.mock.method(storage, 'getSettings', () => options);
+    const add = db.prepare(`INSERT INTO article_assets(id,asset_type,mime_type,url,storage_key,metadata)
+        VALUES(?, 'gallery-image', 'image/png', ?, ?, ?)`);
+    t.after(() => db.prepare("DELETE FROM article_assets WHERE id LIKE 'preload-%'").run());
+    for (const suffix of ['1','2','3','hidden','private']) {
+        const key = 'preload-' + suffix;
+        add.run(key,'/' + key + '.png',key + '.png',JSON.stringify({ collection:'gallery',storage:'oss',
+            visibility:suffix === 'private' ? 'private' : 'public',galleryListing:suffix === 'hidden' ? 'hidden' : 'listed' }));
+    }
+    const response = await fetch(base + '/gallery');
+    const html = await response.text();
+    assert.equal(response.status, 200);
+    assert.equal(read.mock.callCount(), 1);
+    assert.doesNotMatch(html,/preload-(hidden|private)|never-print-the-secret/);
+    const hints = html.match(/<link [^>]*data-gallery-preview[^>]*>/g) || [];
+    assert.equal(hints.length,2);
+    const {artworkSources} = await import('../src/frontend/utils/imagePreview.mjs');
+    const {data} = await (await fetch(base+'/api/assets/gallery?limit=12')).json();
+    for (const [i, link] of hints.entries()) {
+        assert.match(link,/rel="preload" as="image"/);
+        assert.ok(link.includes('imagesizes="' + require('../shared/gallery-layout.json').spacious + '"'));
+        assert.equal(link.match(/imagesrcset="([^"]+)"/)[1].replaceAll('&amp;', '&'), artworkSources(data.assets[i]).srcset);
+        assert.equal(link.includes('fetchpriority="high"'), i === 0);
+    }
+    for (const [url,headers] of [['/gallery?image=preload-1',{}],['/gallery',{'Save-Data':'on'}]]) {
+        const page = await (await fetch(base+url,{headers})).text();
+        assert.doesNotMatch(page,/data-gallery-preview/);
+    }
+});

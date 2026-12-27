@@ -113,3 +113,38 @@
 @media (max-width: 370px) {
   .console-ticks span:nth-child(even):not(:last-child) { display: none; }
 }
+
+.console-analysis { margin-block-start: 22px; }
+.console-analysis .analysis-heading, .analysis-heading h2, .analysis-tally {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+}
+.analysis-heading h2 { margin: 0; margin-inline-end: auto; }
+.analysis-heading > span, .analysis-heading h2 svg { color: var(--lagoon); }
+.analysis-heading > span.delayed { color: var(--print-muted); }
+.analysis-tally, .analysis-sources { font-size: var(--link-type); color: var(--print-muted); font-variant-numeric: tabular-nums; }
+.analysis-tally { margin-top: 18px; }
+.analysis-tally strong { font-weight: 620; color: var(--print); font-size: 1.125rem; }
+.console-analysis progress { display: block; width: 100%; height: 8px; margin: 12px 0 18px; accent-color: var(--lagoon); }
+.analysis-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); column-gap: 34px; margin-block: 0; }
+.analysis-sources > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--rule-soft); padding: 9px 0; }
+.analysis-sources dd { color: var(--print); margin: 0; }
+
+.console-analysis .analysis-policy { color: var(--print-muted); margin: 14px 0 0; font-size: var(--hint-type); line-height: 1.6; }
+@media (max-width: 420px) {
+  .console-analysis .analysis-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+  .console-analysis .analysis-heading > span { grid-row: 2; font-size: var(--hint-type); }
+  .console-analysis .analysis-heading > [data-ui] { grid-row: 1 / 3; grid-column: 2; }
+  :root .console-sheet.console-analysis h2 { font-size: 1rem; margin: 0; gap: 6px; }
+  .analysis-tally { margin-top: 9px; }
+}
+
+.analysis-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-block-start: 15px;
+  color: var(--print-muted);
+  font-size: var(--hint-type);
+  font-variant-numeric: tabular-nums;
+}
+.analysis-topics b { font-weight: 600; color: var(--print); margin-inline-start: 3px; }

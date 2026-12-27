@@ -241,3 +241,47 @@ test('Room images wait for private upload confirmation before starting the reply
     await visitor.close();
   }
 });
+
+test('automatic publishing distinguishes an omitted selection, an explicit Other and a late capability check', async ({ page, baseURL }) => {
+  test.skip(!['127.0.0.1','localhost'].includes(new URL(baseURL).hostname));
+  await login(page);
+  await page.setViewportSize({ width: 320, height: 675 });
+  const status = '**/api/content-analysis/status';
+  await page.route(status, route => route.fulfill({json:{success:true,data:{enabled:true,online:true}}}));
+  const categories = [];
+  await page.route('**/api/articles', route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    categories.push(route.request().postDataJSON().category);
+    return route.fulfill({status:422,json:{success:false,message:'请检查内容'}});
+  });
+  await page.goto('/editor');
+  const selector = page.locator('#editorCategory');
+  await expect(selector.locator('option:checked')).toHaveText('AI 自动分类');
+  await page.locator('#editorTitle').fill('开发分享');
+  await page.locator('#editorContent').fill('这是一篇关于图片延迟加载与滚动性能的文章。');
+  const send = page.locator('.editor-form button[type=submit]');
+  await send.click();
+  await expect.poll(() => categories).toEqual(['']);
+  await selector.selectOption({label:'其他'});
+  await send.click();
+  await expect.poll(() => categories).toEqual(['','其他']);
+  await page.unroute(status);
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route(status, async route => {
+    await held;
+    await route.fulfill({json:{success:true,data:{enabled:true}}}).catch(() => {});
+  });
+  const uploads = [];
+  await page.route('**/api/assets', route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    uploads.push(route.request().postDataJSON().artwork);
+    return route.fulfill({status:422,json:{success:false,message:'本地测试'}});
+  });
+  try {
+    await page.goto('/gallery/manage');
+    await page.locator('.gallery-file-input').setInputFiles({name:'月夜.png',mimeType:'image/png',buffer:IMAGE});
+    await page.locator('.art-edit-form button[type=submit]').click();
+    await expect.poll(() => uploads[0]?.category).toBe('');
+  } finally { release(); }
+});

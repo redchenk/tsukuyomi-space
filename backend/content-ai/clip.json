@@ -1,0 +1,40 @@
+{
+  "source": "https://huggingface.co/Xenova/clip-vit-base-patch32",
+  "revision": "6b7c523703ae26e39be4b03774966f8571c7f523",
+  "license": "MIT",
+  "sha256": {
+    "onnx/text_model_quantized.onnx": "73baab855d406190da9faa498cfedf65f15cf309f4cc7385b7b032e6d08e5c3a",
+    "onnx/vision_model_quantized.onnx": "583fd1110a514667812fee7d684952aaf82a99b959760c8d7dca7e0ab9839299",
+    "tokenizer.json": "f7f3b7af117d467b58374797691a6438d3e6b9e9cef800dfd5dced7f697a90cd",
+    "preprocessor_config.json": "6f638fb9401a6d6296feff533ee7efe657b787c49f954f82f5906b36ef2a1b1f"
+  },
+  "category": {
+    "illustration": [
+      "a detailed fan art illustration of anime characters, in an artist's style",
+      "a digital illustration of manga characters, hand drawn fanart",
+      "an anime character design sheet, a sketch or a watercolor drawing",
+      "a colorful poster illustration of a Japanese anime"
+    ],
+    "scene": [
+      "a wide shot of a landscape or cityscape, with no characters",
+      "a scenic wallpaper showing the night sky and a beautiful environment",
+      "an anime background painting of scenery, empty streets, nature or architecture",
+      "a view of an empty room, street, stage or building"
+    ],
+    "still": [
+      "a cropped screenshot of a Japanese animated film, a moment in a scene",
+      "a frame from an anime movie with dialogue subtitles at the bottom",
+      "a cinematic close up of a character in an anime film",
+      "a widescreen still frame of a Japanese anime episode, flat cel shading"
+    ]
+  },
+  "subject": {
+    "people": ["a picture of one or several anime characters", "a portrait of a character"],
+    "landscape": ["a view of nature, sky, trees or mountains", "a wide view of natural scenery"],
+    "city": ["a city street, skyline or buildings", "a futuristic city decorated with neon lights"],
+    "stage": ["a concert stage with lights and a live music performance", "a singer performing on stage with a microphone"],
+    "interior": ["a view inside a room with furniture", "an empty home or classroom interior"],
+    "object": ["a photo of merchandise, a figurine, a book or other object", "a drawing of an object or mascot"],
+    "graphics": ["a screenshot of a computer interface with text", "a graphic design, logo, chart or page of text"]
+  }
+}

@@ -157,3 +157,10 @@
 
 :root body .writing-shell.is-keyboard-open .page.editor-page.writing-desk { min-height: 178px; }
 :root .writing-shell.is-keyboard-open .writing-desk #editorContent { min-height: 56px; }
+
+@media (max-width: 400px) {
+  :root .desk-head .editor-view-switch { flex-flow: row nowrap; width: max-content; max-width: 56%; }
+  :root .desk-head .editor-view-switch [data-ui="choice"]:not([data-ui-part]) {
+    flex: 0 1 auto; min-width: 0; white-space: nowrap; padding-inline: 7px;
+  }
+}

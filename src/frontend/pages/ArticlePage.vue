@@ -29,6 +29,7 @@ import PlazaReplyForm from '../components/PlazaReplyForm.vue';
 import ReplyRecipient from '../components/ReplyRecipient.vue';
 import { messageThreads, replyCopy } from '../services/messageThreads.mjs';
 import TsIcon from '../components/TsIcon.vue';
+import ContentAnalysisLine from '../components/ContentAnalysisLine.vue';
 import ContentTranslationControl from '../components/ContentTranslationControl.vue';
 import { useContentTranslationRefresh } from '../composables/useContentTranslationRefresh';
 import UserLevelBadge from '../components/UserLevelBadge.vue';
@@ -720,7 +721,9 @@ watch(() => route.hash, revealCommentHash);
             <time v-if="published" :datetime="published">{{ formatPublishedDate(published) }}</time>
             <span class="read-counter" title="正文累计可见 3 秒计入阅读。同一读者上次计入满 5 分钟后，再读可计一次。">{{ Number(article.view_count || 0).toLocaleString('zh-CN') }} {{ readerCopy.views }}</span>
           </div>
-          <section v-if="article.excerpt?.trim()" class="article-excerpt" :aria-label="t.editorFieldExcerpt">
+          <ContentAnalysisLine v-if="article.id" kind="article" :id="article.id"
+            @classified="data => { if (article?.id === data.id) article.category = data.current }" />
+          <section v-if="article.excerpt?.trim() && article.excerpt.trim() !== article.content?.trim?.()" class="article-excerpt" :aria-label="t.editorFieldExcerpt">
             <h2>{{ t.editorFieldExcerpt }}</h2>
             <p>{{ article.excerpt }}</p>
           </section>

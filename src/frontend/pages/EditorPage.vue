@@ -1,5 +1,6 @@
 <script setup>
 import { uiText } from '../i18n/runtime';
+import { analysisAvailable, analysisItem } from '../composables/useContentAnalysis';
 import { useArticleDraft } from '../composables/useArticleDraft';
 import TsSectionHeading from '../components/TsSectionHeading.vue';
 import MobileSheet from '../components/MobileSheet.vue';
@@ -46,6 +47,8 @@ const editorCoverInput = ref(null);
 const editorContentInput = ref(null);
 const session = ref(getSession());
 let editorRun = 0;
+const categoryChanged = ref(false);
+let preserveCategory = false;
 const selectAsset = useUploadPicker('editorAssetUploadInput', ATTACHMENT_ACCEPT, uploadEditorAsset);
 const unlimitedAttachmentSize = computed(() => hasUnlimitedAttachmentSize(session.value?.user?.role));
 let assetUploadController = null;
@@ -112,6 +115,7 @@ const sample = computed(() => ({
 }));
 const importing = ref(false), sheet = ref(''), returnFocus = ref(null);
 const published = ref(false);
+const automatic = ref(false);
 const minutes = computed(() => Math.max(1, Math.ceil(contentLength.value / 450)));
 function openSheet(kind, event) {
   returnFocus.value = event?.currentTarget || document.activeElement;
@@ -526,7 +530,7 @@ async function handleEditorSubmit() {
   const excerpt = editor.form.excerpt.trim();
   const content = serializeEditorContent(editor.form.content).trim();
 
-  if (!title || !category || !readTime || !content) {
+  if (!title || (!category && !automatic.value) || !readTime || !content) {
     if (!readTime) detailsOpen.value = true;
     editorView.value = 'write';
     showMessage('error', props.t.editorRequired);
@@ -540,7 +544,7 @@ async function handleEditorSubmit() {
     const id = currentArticleId.value;
     const body = {
       title,
-      category,
+      ...(!categoryChanged.value && preserveCategory && category === (editor.currentArticle?.category || '其他') ? {} : { category }),
       read_time: readTime,
       excerpt,
       content,
@@ -573,7 +577,8 @@ async function handleEditorSubmit() {
     draft.close(true);
     published.value = true;
     articleUpload.complete(id ? props.t.editorSaved : props.t.editorPublished);
-    showMessage('success', id ? props.t.editorSaved : props.t.editorPublished);
+    showMessage('success', !category && automatic.value && body.status === 'published'
+      ? uiText('已保存，AI 正在分类') : id ? props.t.editorSaved : props.t.editorPublished);
     const activeRun = editorRun;
     setTimeout(() => { if (activeRun === editorRun) emit('go', '/stage'); }, 1000);
   } catch (error) {
@@ -624,6 +629,8 @@ async function initEditor() {
   detailsOpen.value = published.value = editor.submitting = false;
   sheet.value = '';
   const run = ++editorRun;
+  categoryChanged.value = false;
+  preserveCategory = false;
   editor.loading = true;
   editor.loadError = '';
   editor.message = '';
@@ -639,7 +646,18 @@ async function initEditor() {
     return;
   }
 
-  try { await refreshCategories(); }
+  const selection = currentArticleId.value
+    ? analysisItem('article', currentArticleId.value, 1800).catch(() => null) : null;
+  let analysis;
+  try {
+    const [, enabled, info] = await Promise.all([refreshCategories(), analysisAvailable(), selection]);
+    if (run !== editorRun) return;
+    automatic.value = Boolean(enabled || info?.automatic);
+    // If the optional read fails, the server still knows the author's choice.
+    // Omitting category preserves that choice, including automatic mode.
+    preserveCategory = currentArticleId.value ? !info : enabled == null;
+    analysis = info;
+  }
   catch (error) {
     if (run !== editorRun) return;
     editor.loadError = props.t.editorLoadFailed + (error.message || props.t.editorNetworkFailed);
@@ -663,7 +681,8 @@ async function initEditor() {
       const validCategories = categories.value.map((item) => item.name);
       resetEditorForm({
         ...result.data,
-        category: validCategories.includes(result.data.category) ? result.data.category : '\u5176\u4ed6'
+        category: automatic.value && analysis?.automatic ? ''
+          : validCategories.includes(result.data.category) ? result.data.category : '\u5176\u4ed6'
       });
     } catch (error) {
       if (run !== editorRun) return;
@@ -671,7 +690,7 @@ async function initEditor() {
     }
   } else {
     resetEditorForm();
-    if (!canPublishAnnouncement.value) editor.form.category = '\u5176\u4ed6';
+    if (!automatic.value && !canPublishAnnouncement.value) editor.form.category = '\u5176\u4ed6';
   }
 
   if (!editor.loadError) {
@@ -748,8 +767,9 @@ watch(currentArticleId, initEditor);
                   <input id="editorTitle" v-model="editor.form.title" type="text" :aria-label="t.editorFieldTitle" :placeholder="uiText('文章标题')" required>
                   <div class="editor-meta-actions">
                     <label class="desk-category">
-                      <select class="ui-field" :aria-label="t.editorFieldCategory" id="editorCategory" v-model="editor.form.category" required>
-                        <option value="">{{ t.editorCategorySelect }}</option>
+                      <select class="ui-field" :aria-label="t.editorFieldCategory" id="editorCategory" v-model="editor.form.category" :required="!automatic" @change="categoryChanged = true"
+                        :title="automatic && !editor.form.category ? uiText('发布后根据标题和正文归类，可随时改选') : undefined">
+                        <option value="">{{ automatic ? uiText('AI 自动分类') : t.editorCategorySelect }}</option>
                         <option v-for="category in availableCategories" :key="category.id" :value="category.name">
                           {{ t[categoryLabelKeys[category.name]] || category.name }}
                         </option>
@@ -866,7 +886,7 @@ watch(currentArticleId, initEditor);
                   <strong><TsIcon name="book" :size="16" />{{ empty ? uiText('排版示例') : uiText('阅读预览') }}</strong>
                   <TsButton v-if="empty" variant="ghost" :loading="importing" @click="loadSample">{{ uiText('载入示例') }}<TsIcon name="arrowUpRight" :size="16" /></TsButton>
                   <TsButton v-else-if="editorView === 'preview'" variant="ghost" class="editor-jump" @click="focusEditor">{{ uiText('直接写正文') }}</TsButton>
-                  <span v-else>{{ editor.form.category }}　·　{{ editor.form.readTime }}</span>
+                  <span v-else>{{ editor.form.category || (automatic ? uiText('AI 自动分类') : t.editorCategorySelect) }}　·　{{ editor.form.readTime }}</span>
                 </div>
                 <div v-if="empty" class="editor-preview-intro">
                   <h2>{{ sample.title }}</h2><p>{{ sample.excerpt }}</p><img :src="sampleCover" decoding="async" alt=""/>

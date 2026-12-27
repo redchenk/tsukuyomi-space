@@ -1,4 +1,5 @@
 const db = require('../db');
+const { rememberSelection } = require('../content-ai/selection');
 const articles = require('../repositories/article-repository');
 const admin = require('../repositories/admin-repository');
 const media = require('./article-media');
@@ -21,6 +22,7 @@ function commit(write, options) {
 
 function save(write, payload) {
     return commit(() => {
+        rememberSelection(db, payload);
         const article = write();
         if (!article) throw Object.assign(new Error('文章不存在'), { status: 404 });
         media.attachAssetsToArticle(payload.mediaAssetIds, article.id);
@@ -42,6 +44,7 @@ function updateUserArticle(id, payload) {
 
 function updateManagedArticle(id, payload) {
     return commit(() => {
+        rememberSelection(db, payload);
         const changes = admin.updateAdminArticle(id, payload);
         if (changes) media.attachAssetsToArticle(payload.mediaAssetIds, id);
         return changes;

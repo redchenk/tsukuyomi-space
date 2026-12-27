@@ -1,3 +1,4 @@
+const { selection } = require('../content-ai/selection');
 const adminRepository = require('../repositories/admin-repository');
 const articleRepository = require('../repositories/article-repository');
 const articleMedia = require('../services/article-media');
@@ -33,7 +34,7 @@ async function persistArticle(req, res, successMessage, failureMessage) {
             excerpt,
             content,
             contentFormat: content_format,
-            category,
+            ...selection(category),
             status,
             readTime: read_time,
             coverImage: cover_image,

@@ -1,4 +1,192 @@
 {
+  "查看同类图片": {
+    "en": "Browse similar pictures",
+    "ja": "同じテーマの画像を見る"
+  },
+  "常见主题": {
+    "en": "Common themes",
+    "ja": "よく見るテーマ"
+  },
+  "有待重试的内容": {
+    "en": "Some items need a retry",
+    "ja": "再試行が必要です"
+  },
+  "AI 分类": {
+    "en": "AI category",
+    "ja": "AI 分類"
+  },
+  "AI 初判": {
+    "en": "Suggested by AI",
+    "ja": "AI の推定"
+  },
+  "AI 标签": {
+    "en": "AI tags",
+    "ja": "AI タグ"
+  },
+  "AI 自动分类": {
+    "en": "Auto · AI",
+    "ja": "AI 自動分類"
+  },
+  "自动分类": {
+    "en": "Auto",
+    "ja": "自動分類"
+  },
+  "正在自动分类": {
+    "en": "Choosing a category…",
+    "ja": "自動分類中…"
+  },
+  "等待自动分类": {
+    "en": "Queued for classification",
+    "ja": "分類待ち"
+  },
+  "暂未识别分类": {
+    "en": "Category not identified",
+    "ja": "分類できませんでした"
+  },
+  "发布后根据画面和说明分类，可随时改选": {
+    "en": "AI uses the image and caption after publication. You can change the category at any time.",
+    "ja": "公開後に画像と説明をもとに分類します。後から変更できます。"
+  },
+  "发布后根据标题和正文归类，可随时改选": {
+    "en": "AI uses the title and text after publication. You can change the category at any time.",
+    "ja": "公開後にタイトルと本文から分類します。後から変更できます。"
+  },
+  "已保存，AI 正在分类": {
+    "en": "Saved. AI is choosing a category.",
+    "ja": "保存しました。AI が分類しています。"
+  },
+  "正文与封面": {
+    "en": "Article images and covers",
+    "ja": "挿絵とカバー"
+  },
+  "广场与文章评论": {
+    "en": "Plaza and article comments",
+    "ja": "広場・記事コメント"
+  },
+  "百科与指南": {
+    "en": "Wiki and guides",
+    "ja": "Wiki とガイド"
+  },
+  "公开聊天": {
+    "en": "Public chat",
+    "ja": "公開チャット"
+  },
+  "等待服务恢复": {
+    "en": "Service offline",
+    "ja": "復旧待ち"
+  },
+  "资源繁忙，稍后继续": {
+    "en": "Paused until resources free up",
+    "ja": "負荷が下がるまで一時停止中"
+  },
+  "分析中": {
+    "en": "Analyzing",
+    "ja": "分析中"
+  },
+  "已同步": {
+    "en": "Up to date",
+    "ja": "同期済み"
+  },
+  "公开内容分析": {
+    "en": "Public content analysis",
+    "ja": "公開コンテンツの分析"
+  },
+  "暂时无法读取分类进度": {
+    "en": "Couldn’t load progress",
+    "ja": "進捗を読み込めませんでした"
+  },
+  "已分析": {
+    "en": "analyzed",
+    "ja": "分析済み"
+  },
+  "已读图 {0} 张": {
+    "en": "{0} images analyzed",
+    "ja": "画像 {0} 枚を解析済み"
+  },
+  "等待重试 {0} 项": {
+    "en": "{0} awaiting retry",
+    "ja": "再試行待ち {0} 件"
+  },
+  "分析进度": {
+    "en": "Analysis progress",
+    "ja": "分析の進捗"
+  },
+  "仅分析已公开内容。作者手选的分类优先。": {
+    "en": "Only public content is analyzed. The creator’s choice takes priority.",
+    "ja": "公開コンテンツのみを分析します。作者の選択を優先します。"
+  },
+  "重试失败项（{0}）": {
+    "en": "Retry failed items ({0})",
+    "ja": "失敗した項目を再試行（{0} 件）"
+  },
+  "已重新加入队列 {0} 项": {
+    "en": "{0} items queued again",
+    "ja": "{0} 件を再登録しました"
+  },
+  "暂无待分析的公开内容": {
+    "en": "No public content to analyze yet",
+    "ja": "分析対象の公開コンテンツはまだありません"
+  },
+  "暂时无法重试，请稍后再试": {
+    "en": "Couldn’t retry. Please try again later.",
+    "ja": "再試行できませんでした。しばらくしてからお試しください。"
+  },
+  "绘画": {
+    "en": "Drawing",
+    "ja": "イラスト"
+  },
+  "写作": {
+    "en": "Writing",
+    "ja": "執筆"
+  },
+  "开发": {
+    "en": "Development",
+    "ja": "開発"
+  },
+  "教程": {
+    "en": "Tutorial",
+    "ja": "チュートリアル"
+  },
+  "剧情": {
+    "en": "Story",
+    "ja": "物語"
+  },
+  "观后感": {
+    "en": "Review",
+    "ja": "感想"
+  },
+  "反馈": {
+    "en": "Feedback",
+    "ja": "フィードバック"
+  },
+  "人物": {
+    "en": "Characters",
+    "ja": "人物"
+  },
+  "城市": {
+    "en": "City",
+    "ja": "街"
+  },
+  "自然风光": {
+    "en": "Landscape",
+    "ja": "自然風景"
+  },
+  "舞台": {
+    "en": "Stage",
+    "ja": "舞台"
+  },
+  "室内": {
+    "en": "Interior",
+    "ja": "室内"
+  },
+  "物件": {
+    "en": "Objects",
+    "ja": "小物"
+  },
+  "图文": {
+    "en": "Graphics",
+    "ja": "グラフィック"
+  },
   "文章暂时没能加载": {
     "en": "Articles couldn’t load",
     "ja": "記事を読み込めませんでした"

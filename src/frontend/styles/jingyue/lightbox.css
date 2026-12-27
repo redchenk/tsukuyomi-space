@@ -1,13 +1,20 @@
 /* A single native dialog. Only the information column scrolls on wide screens.
    On phones the artwork scrolls with the comments so the keyboard fits. */
 :root dialog.gallery-viewer {
+  --photo-aside: clamp(320px,26vw,400px);
   position: fixed; inset: 0; margin: auto; width: 95vw; height: 82dvh; max-width: none; max-height: none;
   padding: 0; border: 0; border-radius: var(--modal-round); background: var(--card); color: var(--print);
   overflow: hidden; box-shadow: var(--sheet-shadow); overscroll-behavior: contain;
 }
-:root dialog.gallery-viewer[open] { display: grid; grid-template-columns: minmax(0,1fr) clamp(320px,26vw,400px); grid-template-rows: minmax(0,1fr); }
+:root dialog.gallery-viewer[open] { display: grid; grid-template-columns: minmax(0,1fr) var(--photo-aside); grid-template-rows: minmax(0,1fr); }
 :root dialog.gallery-viewer::backdrop { background: rgb(19 25 42 / .54); backdrop-filter: blur(8px); }
-.gallery-viewer .gallery-viewer-close { z-index: 5; top: 14px; right: 14px; }
+.gallery-viewer-bar {
+  position: absolute; inset: 0 0 auto auto; width: var(--photo-aside); height: 56px; z-index: 5;
+  display: flex; align-items: center; gap: 12px; padding-inline: 26px 14px; pointer-events: none;
+}
+.gallery-viewer-bar.pinned { background: var(--card); border-bottom: var(--hairline); pointer-events: auto; }
+.gallery-viewer-bar span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-size: var(--hint-type); font-weight: 620; }
+.gallery-viewer .gallery-viewer-close { position: static; margin-inline-start: auto; flex: none; pointer-events: auto; }
 .gallery-viewer-stage { position: relative; min-height: 0; color: var(--on-frame); background: var(--frame); touch-action: pan-y pinch-zoom; }
 .gallery-viewer-image { background: center / contain no-repeat; position: absolute; inset: 0; overflow: hidden; display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); }
 .gallery-viewer-image > img { width: 100%; height: 100%; object-fit: contain; min-width: 0; min-height: 0; cursor: zoom-in; opacity: 0; }
@@ -29,7 +36,7 @@
   position: absolute; left: 14px; bottom: 16px; padding: 6px 13px; background: var(--frame-control);
   border-radius: var(--pill); font: 520 var(--tag-type)/1.6 var(--edition-font); letter-spacing: .13em;
 }
-.gallery-viewer-footer { min-height: 0; padding: 52px 26px 30px; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; scrollbar-width: thin; }
+.gallery-viewer-footer { min-height: 0; margin-top: 56px; padding: 0 26px 30px; overflow: auto; scroll-padding-block: 10px; overscroll-behavior: contain; overflow-wrap: anywhere; scrollbar-width: thin; }
 .picture-number { color: var(--lagoon); font-weight: 720; font-size: var(--tag-type); letter-spacing: .09em; }
 :root body .gallery-viewer-info h2 { margin: 10px 0 9px; font-size: 1.375rem; line-height: 1.4; }
 .gallery-viewer-meta, .gallery-viewer-tags, .gallery-viewer-actions, .gallery-lightbox-uploader { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -77,14 +84,16 @@
 .photo-notes .more-comments { margin-top: 12px; width: 100%; }
 @media (max-width: 767px) {
   :root dialog.gallery-viewer[open] {
-    display: block; width: calc(100vw - 24px); height: min(91dvh,var(--ts-visual-height,91dvh));
-    overflow: auto; border-radius: var(--cut); scrollbar-width: thin; padding: 0;
+    display: block; width: calc(100vw - 24px); height: fit-content; max-height: min(91dvh,var(--ts-visual-height,91dvh));
+    overflow: auto; border-radius: var(--cut); scrollbar-width: thin; padding: 0; scroll-padding-block: 66px 10px;
   }
-  .gallery-viewer .gallery-viewer-close { position: sticky; display: grid; top: 9px; margin: 0 9px -38px auto; right: auto; }
+  .gallery-viewer-bar {
+    position: sticky; width: 100%; top: 0; margin-bottom: -56px; padding-inline: 18px 9px;
+  }
   .gallery-viewer-stage { width: 100%; height: clamp(180px,55vw,40dvh); }
   .gallery-viewer-stage .photo-zoom, .gallery-position { bottom: 9px; }
   .gallery-viewer-stage .photo-next, .gallery-viewer-stage .photo-zoom { right: 9px; }
   .gallery-viewer-stage .photo-back, .gallery-position { left: 9px; }
-  .gallery-viewer-footer { overflow: visible; padding: 22px 18px calc(20px + env(safe-area-inset-bottom)); }
+  .gallery-viewer-footer { overflow: visible; margin-top: 0; padding: 22px 18px calc(20px + env(safe-area-inset-bottom)); }
   .note-form textarea { font-size: max(16px,1em); }
 }

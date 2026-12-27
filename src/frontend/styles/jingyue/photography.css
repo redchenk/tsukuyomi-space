@@ -125,3 +125,10 @@
   .art-edit-dialog { animation: art-edit-in .22s cubic-bezier(.2,.72,.24,1); }
   @keyframes art-edit-in { from { opacity: 0; transform: translateY(15px); } }
 }
+
+@media (max-width: 560px) and (max-height: 690px) {
+  .art-edit-dialog .art-edit-form { gap: 10px; }
+  .art-edit-dialog .art-edit-preview { max-height: 15dvh; }
+  .art-edit-dialog .art-edit-description textarea { min-height: 56px; height: 10dvh; }
+  .art-edit-dialog .art-edit-form > [type="submit"] { position: sticky; bottom: 0; }
+}

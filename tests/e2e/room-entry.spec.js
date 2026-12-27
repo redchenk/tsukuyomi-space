@@ -1,3 +1,4 @@
+const { filmContrast } = require('../e2e-film-contrast.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 const { configureRoomFixture, expectRoomWelcome, waitForRoom } = require('../e2e-room-helpers.cjs');
 
@@ -97,6 +98,7 @@ test('direct loads and reloads hand off to Room, and skipping still waits for re
     await expect(page.locator('#app')).not.toHaveAttribute('inert', '');
     await expect(page.locator('.app-shell')).toHaveAttribute('inert', '');
     if (visit) {
+      expect(await filmContrast(page.locator('.moon-entry-skip'))).toBeGreaterThanOrEqual(4.5);
       await page.getByRole('button', { name: '跳过开场' }).press('Escape');
       await expect(page.getByRole('dialog', { name: '月光之门' })).toHaveCount(0);
       await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'loading');

@@ -9,6 +9,9 @@ const assetRepository = require('../repositories/asset-repository');
 const friendLinkRepository = require('../repositories/friend-link-repository');
 const roomShareRepository = require('../repositories/room-share-repository');
 const objectStorage = require('../services/object-storage');
+const { publicPreview } = require('../services/image-previews');
+const { escapeAttr } = require('../../shared/markdown-media.cjs');
+const galleryLayout = require('../../shared/gallery-layout.json');
 const { articlePath, renderArticleHtml, renderGalleryHtml, renderNotFoundHtml, renderTopicLandingHtml } = require('../seo/render-article');
 const { renderRoomShareHtml } = require('../seo/render-room-share');
 const { WIKI_ENTRIES, WIKI_VERIFIED_AT, findWikiEntry, wikiEntryPath } = require('../seo/wiki-content');
@@ -253,19 +256,28 @@ function sendRobots(req, res) {
     ].join('\n'));
 }
 
-function galleryAssetUrl(asset) {
-    if (asset?.metadata?.storage === 'oss') {
-        return objectStorage.publicUrlForKey(asset.storage_key) || asset.url || '';
-    }
-    return asset?.url || '';
-}
-
-function seoGalleryAssets(limit = 48) {
-    return assetRepository.listGalleryAssets({ limit, offset: 0 }).map(asset => ({
-        ...asset,
-        display_url: galleryAssetUrl(asset),
-        access_url: galleryAssetUrl(asset)
-    }));
+function seoGalleryAssets(limit = 48, hints = null) {
+    // Resolve the storage settings once per document, not twice per image.
+    let settings;
+    return assetRepository.listGalleryAssets({ limit, offset: 0 }).map((asset, index) => {
+        let url = asset.url || '';
+        if (asset.metadata?.storage === 'oss') {
+            settings ??= objectStorage.getSettings();
+            url = objectStorage.publicUrlForKey(asset.storage_key, settings) || url;
+            if (hints && index < 2 && asset.metadata.collection === 'gallery'
+                && asset.metadata.visibility === 'public' && asset.metadata.galleryListing !== 'hidden') {
+                // Match TsArtwork exactly. Without imagesrcset support browsers
+                // skip this hint rather than fetching the wrong density.
+                const candidates = [320, 640, 960].map(width => publicPreview(asset, width, settings));
+                if (candidates.every(src => src && !/[\s,]/.test(src))) {
+                    const sources = candidates.map((src, i) => `${src} ${(i + 1) * 320}w`).join(', ');
+                    const priority = index ? 'auto' : 'high';
+                    hints.push(`<link rel="preload" as="image" data-gallery-preview fetchpriority="${priority}" imagesizes="${escapeAttr(galleryLayout.spacious)}" imagesrcset="${escapeAttr(sources)}">`);
+                }
+            }
+        }
+        return { ...asset, display_url: url, access_url: url };
+    });
 }
 
 function sendSitemap(req, res) {
@@ -393,10 +405,11 @@ function serveStaticFiles(app) {
             origin: sharePageOrigin(req)
         }));
     });
-    const sendPublic = (req, res, html) => {
+    const sendPublic = (req, res, html, hints = null) => {
         setNoStore(res);
         res.set('Content-Language', 'zh-CN');
-        return res.type('html').send(addDiscovery(composePage(frontendIndexHtml, html)));
+        const page = addDiscovery(composePage(frontendIndexHtml, html));
+        return res.type('html').send(hints?.length ? page.replace('</head>', () => hints.join('\n') + '</head>') : page);
     };
     app.get('/indexnow-:key.txt', (req, res, next) => indexNow.serveKey(req, res, next));
     for (const pathname of ['/', '/hub', '/pages', '/about', '/picks', '/plaza', '/room', '/reality', '/privacy', '/delete-account']) {
@@ -424,7 +437,10 @@ function serveStaticFiles(app) {
         if (result.noindex) res.set('X-Robots-Tag', 'noindex, follow');
         return sendPublic(req, res, result.html);
     });
-    app.get('/gallery', (req, res) => sendPublic(req, res, renderGalleryHtml(seoGalleryAssets(48))));
+    app.get('/gallery', (req, res) => {
+        const hints = req.query.image || req.get('Save-Data') === 'on' ? null : [];
+        return sendPublic(req, res, renderGalleryHtml(seoGalleryAssets(48, hints)), hints);
+    });
     app.get('/pixel', (req, res) => {
         const artworkId = String(req.query?.art || '').trim();
         if (artworkId) {

@@ -283,6 +283,13 @@ function publicRequestUrl(settings, objectKey) {
     }
 }
 
+function setPreviewOperation(url, width, webp) {
+    if (![320, 640, 960, 1200].includes(width)) return false;
+    const format = webp ? '/quality,q_82/format,webp' : '';
+    url.searchParams.set('x-oss-process', 'image/resize,m_lfit,w_' + width + ',limit_1' + format);
+    return true;
+}
+
 function aliyunV1SignatureUrl(objectKey, { expiresSeconds = 21600, contentType = '', contentDisposition = '', preferPublicBase = false, thumbnailWidth = 0, webpPreview = false, settings: providedSettings = null } = {}) {
     const settings = providedSettings || getSettings();
     const key = normalizeObjectKey(objectKey);
@@ -292,10 +299,7 @@ function aliyunV1SignatureUrl(objectKey, { expiresSeconds = 21600, contentType =
     if (String(settings.ossPublicBaseUrl || '').trim().startsWith('https://') || String(settings.ossEndpoint || '').trim().startsWith('https://')) {
         url.protocol = 'https:';
     }
-    if ([320, 640, 960, 1200].includes(thumbnailWidth)) {
-        const format = webpPreview ? '/quality,q_82/format,webp' : '';
-        url.searchParams.set('x-oss-process', 'image/resize,m_lfit,w_' + thumbnailWidth + ',limit_1' + format);
-    }
+    setPreviewOperation(url, thumbnailWidth, webpPreview);
     if (contentType) url.searchParams.set('response-content-type', contentType);
     if (contentDisposition) url.searchParams.set('response-content-disposition', contentDisposition);
     let expiresAt = Math.floor(Date.now() / 1000) + Math.min(Math.max(Number(expiresSeconds) || 21600, 60), 604800);
@@ -680,15 +684,22 @@ async function deleteObject(objectKey, settings = getSettings()) {
     return response.ok || response.status === 204 || response.status === 404;
 }
 
-async function getObject(objectKey, { range = '', settings: providedSettings = null, stream = false } = {}) {
+async function getObject(objectKey, {
+    range = '', settings: providedSettings = null, stream = false, maxBytes = MAX_OSS_PROXY_BYTES, timeoutMs,
+    thumbnailWidth = 0
+} = {}) {
     const settings = providedSettings || getSettings();
     const key = normalizeObjectKey(objectKey);
     if (!hasUploadParams(settings) || !key) return null;
     const url = buildRequestUrl(settings, key);
     if (!url) return null;
+    // A revocable view remains on the authenticated server-to-storage path.
+    // There is no reusable object link in the HTTP response to the browser.
+    if (thumbnailWidth && (stream || range || !isAliyunProvider(settings)
+        || !setPreviewOperation(url, thumbnailWidth, true))) return null;
     const response = await signedFetch({
         method: 'GET',
-        timeoutMs: stream ? 10 * 60 * 1000 : 30000,
+        timeoutMs: stream ? 10 * 60 * 1000 : Math.min(30000, Number(timeoutMs) || 30000),
         url,
         region: normalizeRegion(settings.ossRegion),
         accessKeyId: settings.ossAccessKeyId,
@@ -706,7 +717,7 @@ async function getObject(objectKey, { range = '', settings: providedSettings = n
         const text = await readBodyLimited(response, MAX_OSS_LIST_BYTES).then(b => b.toString('utf8')).catch(() => '');
         throw new Error(`OSS get failed: HTTP ${response.status} ${text.slice(0, 160)}`);
     }
-    const buffer = stream ? null : await readBodyLimited(response, MAX_OSS_PROXY_BYTES);
+    const buffer = stream ? null : await readBodyLimited(response, Math.min(MAX_OSS_PROXY_BYTES, maxBytes || MAX_OSS_PROXY_BYTES));
     return {
         buffer,
         ...(stream ? { body: response.body } : {}),

@@ -8,6 +8,7 @@ import TsIconButton from './TsIconButton.vue';
 import TsArtwork from './TsArtwork.vue';
 import TsIcon from './TsIcon.vue';
 import UploadProgress from './UploadProgress.vue';
+import { useAutomaticCategories } from '../composables/useContentAnalysis';
 import { uiText } from '../i18n/runtime';
 
 const props = defineProps({
@@ -19,11 +20,22 @@ const previous = props.asset?.metadata || {};
 const name = previous.title || previous.fileName || props.file?.name || '';
 const title = ref(Array.from(name.replace(/\.(png|jpe?g|gif|heic|webp|avif)$/i, '')).slice(0, 60).join(''));
 const description = ref(previous.description || '');
-const types = computed(() => [['illustration', uiText('插画')], ['scene', uiText('场景')], ['still', uiText('剧照')]]);
-const category = ref(types.value.some(t => t[0] === previous.category) ? previous.category : 'scene');
+const automatic = useAutomaticCategories();
+const types = computed(() => [
+  ...(automatic.value ? [['auto', uiText('自动分类')]] : []),
+  ['illustration', uiText('插画')], ['scene', uiText('场景')], ['still', uiText('剧照')]
+]);
+const choice = ref('');
+const assigned = previous.categorySource !== 'auto' && types.value.some(t => t[0] === previous.category) ? previous.category : '';
+const category = computed(() => choice.value || assigned || (automatic.value ? 'auto' : previous.category || ''));
 const valid = computed(() => !props.busy && title.value.trim() && Array.from(title.value.trim()).length <= 60 && Array.from(description.value).length <= 300);
 function save() {
-  if (valid.value) emit('save', { title: title.value.trim(), description: description.value.trim(), category: category.value });
+  if (!valid.value) return;
+  // Don't turn a slow capability check into a manual “scene” on an upload
+  // or overwrite the current decision on a caption-only edit.
+  const artwork = { title: title.value.trim(), description: description.value.trim() };
+  if (choice.value || !props.asset) artwork.category = choice.value || (automatic.value ? 'auto' : '');
+  emit('save', artwork);
 }
 </script>
 
@@ -46,10 +58,11 @@ function save() {
           <div class="art-edit-type">
             <span>{{ uiText('分类') }}</span>
             <ToggleGroupRoot class="edition-segment" type="single" :model-value="category" :disabled="busy"
-              :aria-label="uiText('分类')" @update:model-value="value => { if (value) category = value }">
+              :aria-label="uiText('分类')" @update:model-value="value => { if (value) choice = value }">
               <ToggleGroupItem v-for="[value,label] in types" :key="value" :value="value" data-ui="choice">{{ label }}</ToggleGroupItem>
             </ToggleGroupRoot>
           </div>
+          <small v-if="category === 'auto'" class="classification-hint">{{ uiText('发布后根据画面和说明分类，可随时改选') }}</small>
           <label class="art-edit-description">
             <span>{{ uiText('作品说明') }}<small>{{ Array.from(description).length }} / 300</small></span>
             <textarea v-model="description" :placeholder="uiText('这张画里有什么故事？')" :disabled="busy" maxlength="300" rows="3"></textarea>
