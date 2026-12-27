@@ -49,11 +49,12 @@ sudo systemd-run --scope --quiet \
 ```sh
 sudo install -m 644 deploy/tsukuyomi-memory.slice /etc/systemd/system/
 sudo install -m 644 deploy/tsukuyomi-memory-vector.service /etc/systemd/system/
+sudo test -x /var/www/tsukuyomi-space/node_modules/.tsukuyomi-runtime/bin/node
 sudo install -m 644 deploy/tsukuyomi-memory-worker.service /etc/systemd/system/
 sudo systemctl daemon-reload
 ```
 
-在原来的 `/etc/tsukuyomi-space/tsukuyomi-space.env` 中设置 `.env.example` 的 `ROOM_LOCAL_INTELLIGENCE=true` 和三个本地路径；保留其他设置及密钥。API 和 worker 使用同一个主库路径。然后：
+在原来的 `/etc/tsukuyomi-space/tsukuyomi-space.env` 中设置 `.env.example` 的 `ROOM_LOCAL_INTELLIGENCE=true` 和三个本地路径；保留其他设置及密钥。生产环境中 API 和 worker 使用同一个 PostgreSQL 连接配置。systemd 单元使用随应用发布的 Node 解释器，保证 `pg-native` 和 `libpq` 能正常加载。依赖或解释器更新后，单独重启 worker 并检查 `room_local_state` 中 `worker-heartbeat` 的 `time` 是否推进，同时检查待处理任务数。部署到其他路径时请同步替换单元里的工作目录及解释器路径。
 
 ```sh
 sudo systemctl enable --now tsukuyomi-memory-vector tsukuyomi-memory-worker

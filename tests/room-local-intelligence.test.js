@@ -229,3 +229,12 @@ test('relationship and retries require site authentication, retain CSRF and only
         assert.equal(db.prepare("SELECT state FROM room_memory_jobs WHERE user_id='two'").get().state, 'failed');
     } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
+
+test('the production Room indexer uses the API runtime that ships with pg-native', () => {
+    const service = fs.readFileSync(path.join(__dirname, '../deploy/tsukuyomi-memory-worker.service'), 'utf8');
+    const root = service.match(/^WorkingDirectory=(.*)$/m)?.[1];
+    const [node, ...args] = service.match(/^ExecStart=(.*)$/m)[1].split(' ');
+    assert.equal(node, path.posix.join(root, 'node_modules/.tsukuyomi-runtime/bin/node'));
+    assert.equal(args.at(-1), 'backend/workers/room-memory-worker.js');
+    assert.match(service, /^IPAddressDeny=any$/m);
+});
