@@ -1,5 +1,6 @@
 @import url("../../../../assets/css/vue/pages/terminal.css") layer(pages);
 @import url("../../../../assets/css/vue/pages/terminal-workspace.css");
+@import '../jingyue/console.css';
 
 .terminal-panel .manager-tabs { display: flex; flex-wrap: wrap; gap: .35rem; margin: .25rem 0 1rem; }
 .terminal-panel .manager-tabs button { display: inline-flex; align-items: center; gap: .45rem; cursor: pointer; }
@@ -41,5 +42,4 @@ body .page.terminal-page :is(input, textarea, select):focus-visible {
     grid-template-columns: auto;
     width: auto;
   }
-  body .page.terminal-page .terminal-hero-actions { grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); }
 }

@@ -4239,6 +4239,25 @@ describe('admin API permissions', () => {
         assert.equal(body.code, 'UNAUTHORIZED');
     });
 
+    it('keeps the four-week aggregate chart private and out of ordinary stats responses', async () => {
+        const route = '/api/admin/stats?trend=1';
+        const denied = await request(route, { headers: jsonHeaders(userToken) });
+        assert.equal(denied.response.status, 401);
+        const options = { headers: jsonHeaders(adminToken) };
+        const { response, body } = await request(route, options);
+        assert.equal(response.status, 200);
+        assert.match(response.headers.get('cache-control'), /no-store/);
+        assert.equal(body.data.daily.length, 28);
+        assert.equal(body.data.todayViews, body.data.daily.at(-1).visits ?? 0);
+        assert.equal(typeof body.data.pendingGalleryComments, 'number');
+        for (const day of body.data.daily) {
+            assert.deepEqual(Object.keys(day).sort(), ['accounts', 'day', 'visits']);
+            assert.match(day.day, /^\d{4}-\d{2}-\d{2}$/);
+        }
+        const plain = await request('/api/admin/stats', options);
+        assert.equal(plain.body.data.daily, undefined);
+    });
+
     it('allows an admin token to access admin APIs', async () => {
         const me = await request('/api/admin/me', {
             headers: jsonHeaders(adminToken)

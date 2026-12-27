@@ -64,8 +64,6 @@
   "components/UserLevelBadge.vue | paint": ["#4cb5c6","rgba(118, 95, 196, 0.28)","rgba(121, 204, 216, 0.32)","rgba(215, 79, 132, 0.2)","rgba(229, 179, 64, 0.16)","rgba(255, 255, 255, 0.18)","rgba(255, 255, 255, 0.2)","rgba(255, 255, 255, 0.24)","rgba(255, 255, 255, 0.28)","rgba(255, 255, 255, 0.34)","rgba(255, 255, 255, 0.48)","rgba(255, 255, 255, 0.58)","rgba(42, 156, 175, 0.12)","rgba(57, 177, 191, 0.16)","rgba(76, 181, 198, 0.24)"],
   "components/UserLevelBadge.vue | radius": ["999px"],
   "components/UserLevelBadge.vue | type": ["0.64rem","0.72rem"],
-  "pages/FushiAstrBotCallbackPage.vue | type": [".75rem",".85rem"],
-  "pages/FushiConnectPage.vue | type": [".75rem"],
   "styles/access-transition.css | paint": ["#100a27ad","#101629ee","#111124","#11162d","#111729ad","#131629e6","#171c3740","#18192c","#191e3430","#28253b","#33354d","#8c75913d","#a5eee966","#abede6a6","#b5bde337","#b9eddf","#bff7ec","#c2f7e8","#dca8db18","#e6bcf45c","#eed3a2","#f8cda32b","#f8d9b1","#f8dfab58","#f9e4c3","#fae6b28c","#ffe7bc90","#ffe9a6","#ffedc2","#fff3c159","#fff4c750","#fff4e1","#fff5e7","#fff6dd25","#fffae3","#fffbea"],
   "styles/access-transition.css | radius": ["50%"],
   "styles/access-transition.css | type": [".78rem","1.45rem","2.5rem","5.9vw"],

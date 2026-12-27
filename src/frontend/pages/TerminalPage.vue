@@ -2,6 +2,7 @@
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { useResizeObserver } from '@vueuse/core';
 import TsButton from '../components/TsButton.vue';
+import TerminalOverview from '../components/terminal/TerminalOverview.vue';
 import GrowthReportPanel from '../components/GrowthReportPanel.vue';
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { apiFetch, noStoreUrl, saveUserSession, getSession, clearSession } from '../api/client';
@@ -19,9 +20,10 @@ import { terminalSettingsPayload } from '../services/terminalSettings.mjs';
 
 const emit = defineEmits(['go', 'auth-changed']);
 
+const period = ref(7);
 const panels = [
-  { id: 'dashboard', label: '总览', icon: 'grid', code: '01', group: '巡检', desc: '关键指标和常用入口' },
-  { id: 'analytics', label: '统计', icon: 'layers', code: '02', group: '巡检', desc: '访问趋势和站点热度' },
+  { id: 'dashboard', label: '总览', icon: 'dashboard', code: '01', group: '巡检', desc: '关键指标和常用入口' },
+  { id: 'analytics', label: '统计', icon: 'chart', code: '02', group: '巡检', desc: '访问趋势和站点热度' },
   { id: 'articles', label: '文章', icon: 'fileText', code: '03', group: '内容', desc: '发布、置顶和状态管理' },
   { id: 'messages', label: '留言', icon: 'message', code: '04', group: '内容', desc: '留言墙与文章评论审核' },
   { id: 'links', label: '友链审核', icon: 'external', code: '05', group: '内容', desc: '处理友链申请与收录状态' },
@@ -430,7 +432,7 @@ async function loadPanel(panel = terminal.activePanel) {
   terminal.message = '';
   terminal.loadError = '';
   try {
-    if (panel === 'dashboard') terminal.stats = { ...terminal.stats, ...(await read('/stats') || {}) };
+    if (panel === 'dashboard') terminal.stats = await read('/stats?trend=1');
     if (panel === 'articles') terminal.articles = await readTerminalArticles(read);
     if (panel === 'messages') {
       if (terminal.siteSession) {
@@ -888,6 +890,18 @@ onMounted(() => {
 });
 
 // Dashboard shortcuts can select a tab outside the horizontal navigation viewport.
+function panTable(event) {
+  // Safari on touch devices does not consistently pan focused regions with
+  // the arrow keys. Leave keystrokes inside table fields and menus untouched.
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const box = event.currentTarget;
+  if (box.scrollWidth <= box.clientWidth) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  const step = Math.max(48, Math.round(box.clientWidth / 4));
+  box.scrollLeft += event.key === 'ArrowLeft' ? -step : step;
+}
+
 const panelNav = ref(null);
 function revealActivePanel() {
   const nav = panelNav.value;
@@ -954,7 +968,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main data-ui-layout="workspace" class="page terminal-page" :aria-busy="terminal.sessionChecking || terminal.loading">
+  <main data-ui-layout="workspace" class="page terminal-page console-page" :aria-busy="terminal.sessionChecking || terminal.loading">
     <section v-if="terminal.sessionChecking" class="terminal-auth" aria-busy="true">
       <div class="ts-loader-region">
         <StatusLoader label="正在验证管理会话" />
@@ -977,31 +991,10 @@ onUnmounted(() => {
     </section>
 
     <section v-else class="terminal-shell">
-      <header class="terminal-topbar">
-        <div class="terminal-brand">
-          <span class="terminal-brand-mark" aria-hidden="true"><TsIcon name="moonStar" :size="20" /></span>
-          <span class="terminal-brand-copy">
-            <strong>Tsukuyomi Terminal</strong>
-            <small>{{ terminal.clock }}</small>
-          </span>
-        </div>
-        <div class="terminal-session">
-          <span class="terminal-user-pill">
-            <span class="terminal-status-dot" :class="{ busy: terminal.loading }"></span>
-            {{ terminal.admin?.username }} / {{ terminal.admin?.role }}
-          </span>
-          <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/gallery/manage')"><TsIcon name="image" :size="16" />图库</TsButton>
-          <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/attachments')"><TsIcon name="paperclip" :size="16" />附件</TsButton>
-          <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/hub')"><TsIcon name="home" :size="16" />大厅</TsButton>
-          <TsButton variant="danger" class="danger-btn" type="button" @click="logout"><TsIcon name="logOut" :size="16" />退出</TsButton>
-        </div>
-      </header>
-
       <div class="terminal-layout" :class="{ 'terminal-layout-analytics': terminal.activePanel === 'analytics' }">
         <aside ref="panelNav" class="terminal-sidebar">
           <div class="terminal-sidebar-head">
-            <strong>工作台</strong>
-            <span>{{ visiblePanels.length }}</span>
+            <TsIcon name="dashboard" :size="20" /><strong>数据终端</strong>
           </div>
           <div v-for="group in groupedPanels" :key="group.group" class="terminal-nav-group">
             <span class="terminal-nav-group-label">{{ uiText(group.group) }}</span>
@@ -1032,11 +1025,14 @@ onUnmounted(() => {
         <section class="terminal-panel" :aria-busy="terminal.loading">
           <div class="terminal-context-bar">
             <div>
-              <span class="terminal-kicker">数据终端 / {{ uiText(activePanelMeta.group) }}</span>
               <h1 class="ui-page-title">{{ activePanelMeta.label }}</h1>
-              <p>{{ activePanelMeta.desc }}</p>
+              <p v-if="terminal.activePanel !== 'dashboard'">{{ activePanelMeta.desc }}</p>
             </div>
             <div class="terminal-context-actions">
+              <select v-if="terminal.activePanel === 'dashboard'" v-model.number="period" class="console-period" :aria-label="$ui('统计时段')">
+                <option :value="7">近 7 天</option>
+                <option :value="28">近 28 天</option>
+              </select>
               <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="terminal.loading" :aria-busy="terminal.loading" @click="loadPanel(terminal.activePanel)">
                 <TsIcon :name="terminal.loading ? 'loader' : 'refresh'" :class="{ 'ts-status-loader-icon': terminal.loading }" :size="16" />
                 {{ terminal.loading ? '同步中' : '刷新' }}
@@ -1057,44 +1053,8 @@ onUnmounted(() => {
           <LoadingSkeleton v-if="terminal.loading && (terminal.activePanel !== 'users' || !terminal.usersLoaded)" variant="list" :count="6" label="正在同步后台数据" />
           <div v-else-if="terminal.loadError && (terminal.activePanel !== 'users' || !terminal.usersLoaded)" class="terminal-empty error" role="alert">{{ terminal.loadError }}</div>
 
-          <div v-show="!terminal.loading && !terminal.loadError && terminal.activePanel === 'dashboard'">
-            <div class="terminal-hero">
-              <div>
-                <span class="terminal-hero-icon"><TsIcon name="shield" :size="20" /></span>
-                <div>
-                  <h2>系统运行正常</h2>
-                  <p>{{ terminal.admin?.role }} 权限已通过服务端校验</p>
-                </div>
-              </div>
-              <div class="terminal-hero-actions">
-                <TsButton variant="primary" class="primary-btn" type="button" @click="loadPanel('articles')"><TsIcon name="fileText" :size="16" />文章</TsButton>
-                <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/gallery/manage')"><TsIcon name="image" :size="16" />图库</TsButton>
-                <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/attachments')"><TsIcon name="paperclip" :size="16" />附件</TsButton>
-              </div>
-            </div>
-            <div class="terminal-cards">
-              <button data-ui-part="row" data-ui-shape="card" class="terminal-card terminal-stat-card" type="button" @click="loadPanel('articles')">
-                <span class="terminal-stat-icon"><TsIcon name="fileText" :size="18" /></span>
-                <span class="terminal-stat-copy"><small>文章总数</small><strong>{{ terminal.stats.articles || 0 }}</strong></span>
-                <TsIcon class="terminal-stat-arrow" name="arrowRight" :size="16" />
-              </button>
-              <button data-ui-part="row" data-ui-shape="card" class="terminal-card terminal-stat-card" type="button" @click="loadPanel('messages')">
-                <span class="terminal-stat-icon warning"><TsIcon name="message" :size="18" /></span>
-                <span class="terminal-stat-copy"><small>待审留言</small><strong>{{ terminal.stats.pendingMessages || 0 }}</strong></span>
-                <TsIcon class="terminal-stat-arrow" name="arrowRight" :size="16" />
-              </button>
-              <button data-ui-part="row" data-ui-shape="card" class="terminal-card terminal-stat-card" type="button" @click="loadPanel('analytics')">
-                <span class="terminal-stat-icon success"><TsIcon name="eye" :size="18" /></span>
-                <span class="terminal-stat-copy"><small>今日访问</small><strong>{{ terminal.stats.todayViews || 0 }}</strong></span>
-                <TsIcon class="terminal-stat-arrow" name="arrowRight" :size="16" />
-              </button>
-              <button data-ui-part="row" data-ui-shape="card" class="terminal-card terminal-stat-card" type="button" @click="loadPanel('users')">
-                <span class="terminal-stat-icon purple"><TsIcon name="users" :size="18" /></span>
-                <span class="terminal-stat-copy"><small>用户总数</small><strong>{{ terminal.stats.users || 0 }}</strong></span>
-                <TsIcon class="terminal-stat-arrow" name="arrowRight" :size="16" />
-              </button>
-            </div>
-          </div>
+          <TerminalOverview v-if="!terminal.loading && !terminal.loadError && terminal.activePanel === 'dashboard'"
+            :stats="terminal.stats" :period="period" :super-admin="canManageAccounts" @open="loadPanel" />
 
           <div v-show="!terminal.loading && !terminal.loadError && terminal.activePanel === 'articles'">
             <ArticleCategoryManager v-if="authed && terminal.activePanel === 'articles'" :management-base="terminal.siteSession ? '/api/moderation' : '/api/admin'" @changed="refreshCategoryArticles" />
@@ -1117,7 +1077,7 @@ onUnmounted(() => {
               </ToggleGroupRoot>
               <span class="terminal-toolbar-count">{{ filteredArticles.length }} 篇</span>
             </div>
-            <div class="terminal-table-wrap terminal-article-table" tabindex="0" role="region" aria-label="文章列表，可横向滚动"><table><thead><tr><th>ID</th><th>标题</th><th>分类</th><th>阅读</th><th>状态</th><th>置顶</th><th>更新时间</th><th>操作</th></tr></thead><tbody>
+            <div class="terminal-table-wrap terminal-article-table" tabindex="0" role="region" @keydown.self="panTable" aria-label="文章列表，可横向滚动"><table><thead><tr><th>ID</th><th>标题</th><th>分类</th><th>阅读</th><th>状态</th><th>置顶</th><th>更新时间</th><th>操作</th></tr></thead><tbody>
               <tr v-for="item in pagedArticles" :key="item.id">
                 <td>{{ item.id }}</td><td><a href="#" @click.prevent="$emit('go', articlePath(item))">{{ item.title }}</a></td><td>{{ item.category || '未分类' }}</td><td>{{ item.view_count || 0 }}</td>
                 <td><span class="terminal-badge" :class="item.status === 'published' ? 'ok' : 'warn'">{{ item.status === 'published' ? '已发布' : '草稿' }}</span></td>
@@ -1164,7 +1124,7 @@ onUnmounted(() => {
               </select>
               <span class="terminal-toolbar-count">{{ filteredMessages.length }} 条</span>
             </div>
-            <div class="terminal-table-wrap terminal-message-table" tabindex="0" role="region" aria-label="留言列表，可横向滚动"><table><thead><tr><th>作者</th><th>来源</th><th>内容</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody>
+            <div class="terminal-table-wrap terminal-message-table" tabindex="0" role="region" @keydown.self="panTable" aria-label="留言列表，可横向滚动"><table><thead><tr><th>作者</th><th>来源</th><th>内容</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody>
               <tr v-for="item in pagedMessages" :key="item.id">
                 <td>{{ item.nickname || item.username || item.author }}</td>
                 <td>
@@ -1246,7 +1206,7 @@ onUnmounted(() => {
             <LoadingSkeleton v-if="terminal.loading && terminal.usersLoaded" variant="list" :count="terminal.userPageSize" label="正在读取用户" />
             <div v-else-if="terminal.loadError && terminal.usersLoaded" class="terminal-empty error" role="alert">{{ terminal.loadError }}</div>
             <div v-else-if="!terminal.users.length" class="terminal-empty">没有匹配的用户，试试更换搜索条件。</div>
-            <div v-else class="terminal-table-wrap" tabindex="0" role="region" aria-label="用户列表，可横向滚动"><table><thead><tr><th>ID</th><th>用户</th><th>邮箱</th><th>角色</th><th>注册时间</th><th>权限</th><th>密码</th><th>操作</th></tr></thead><tbody>
+            <div v-else class="terminal-table-wrap" tabindex="0" role="region" @keydown.self="panTable" aria-label="用户列表，可横向滚动"><table><thead><tr><th>ID</th><th>用户</th><th>邮箱</th><th>角色</th><th>注册时间</th><th>权限</th><th>密码</th><th>操作</th></tr></thead><tbody>
               <tr v-for="item in pagedUsers" :key="item.id">
                 <td>{{ String(item.id).slice(0, 8) }}</td>
                 <td>
@@ -1356,7 +1316,7 @@ onUnmounted(() => {
               <ToggleGroupItem data-ui="choice" value="rejected" :class="{ active: terminal.linkReviewFilter === 'rejected' }">未通过 <span>{{ linkReviewCounts.rejected }}</span></ToggleGroupItem>
               <ToggleGroupItem data-ui="choice" value="all" :class="{ active: terminal.linkReviewFilter === 'all' }">全部 <span>{{ linkReviewCounts.all }}</span></ToggleGroupItem>
             </ToggleGroupRoot>
-            <div class="terminal-table-wrap terminal-review-table" tabindex="0" role="region" aria-label="友链列表，可横向滚动"><table><thead><tr><th>站点</th><th>申请人</th><th>简介</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody>
+            <div class="terminal-table-wrap terminal-review-table" tabindex="0" role="region" @keydown.self="panTable" aria-label="友链列表，可横向滚动"><table><thead><tr><th>站点</th><th>申请人</th><th>简介</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody>
               <tr v-for="item in pagedReviewLinks" :key="item.id">
                 <td><div class="terminal-link-site"><span class="terminal-link-avatar" aria-hidden="true"><span>{{ item.name?.slice(0, 1) || '?' }}</span><img v-if="item.avatar_url" :src="item.avatar_url" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="$event.currentTarget.hidden = true"></span><div><strong>{{ item.name }}</strong><a :href="item.url" :title="item.url" target="_blank" rel="noopener noreferrer">{{ item.url }}</a></div></div></td>
                 <td>{{ item.applicant_nickname || item.applicant_username || '管理员' }}<br><small v-if="item.applicant_email">{{ item.applicant_email }}</small></td>
@@ -1587,6 +1547,25 @@ onUnmounted(() => {
             <label class="terminal-check"><input v-model="terminal.settings.sakuraEffect" type="checkbox"> 启用环境动效</label>
             <label class="terminal-check"><input v-model="terminal.settings.scanlineEffect" type="checkbox"> 启用扫描线效果</label>
           </form>
+          <footer class="terminal-topbar">
+            <div class="terminal-brand">
+              <span class="terminal-brand-mark" aria-hidden="true"><TsIcon name="moonStar" :size="20" /></span>
+              <span class="terminal-brand-copy">
+                <strong>Tsukuyomi Terminal</strong>
+                <small>{{ terminal.clock }}</small>
+              </span>
+            </div>
+            <div class="terminal-session">
+              <span class="terminal-user-pill">
+                <span class="terminal-status-dot" :class="{ busy: terminal.loading }"></span>
+                {{ terminal.admin?.username }} / {{ terminal.admin?.role }}
+              </span>
+              <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/gallery/manage')"><TsIcon name="image" :size="16" />图库</TsButton>
+              <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/attachments')"><TsIcon name="paperclip" :size="16" />附件</TsButton>
+              <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/hub')"><TsIcon name="home" :size="16" />大厅</TsButton>
+              <TsButton variant="danger" class="danger-btn" type="button" @click="logout"><TsIcon name="logOut" :size="16" />退出</TsButton>
+            </div>
+          </footer>
         </section>
       </div>
     </section>

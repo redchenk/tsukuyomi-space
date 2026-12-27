@@ -1,4 +1,48 @@
 {
+  "访问趋势": {
+    "en": "Activity trend",
+    "ja": "アクセス推移"
+  },
+  "统计指标": {
+    "en": "Metric",
+    "ja": "集計指標"
+  },
+  "每日访客": {
+    "en": "Daily visitors",
+    "ja": "日別訪問者"
+  },
+  "新增账号": {
+    "en": "New accounts",
+    "ja": "新規登録"
+  },
+  "查看每日数据": {
+    "en": "Inspect daily values",
+    "ja": "日別データを確認"
+  },
+  "所选时段暂无记录": {
+    "en": "No records for this period",
+    "ja": "この期間の記録はありません"
+  },
+  "待办事项": {
+    "en": "Review queues",
+    "ja": "対応待ち"
+  },
+  "统计时段": {
+    "en": "Date range",
+    "ja": "集計期間"
+  },
+  "近 7 天": {
+    "en": "Last 7 days",
+    "ja": "過去7日間"
+  },
+  "近 28 天": {
+    "en": "Last 28 days",
+    "ja": "過去28日間"
+  },
+  "今日访客": {
+    "en": "Visitors today",
+    "ja": "今日の訪問者"
+  },
   "超级管理员": {
     "en": "Super administrator",
     "ja": "スーパー管理者"

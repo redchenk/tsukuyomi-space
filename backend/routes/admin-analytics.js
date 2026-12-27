@@ -10,13 +10,18 @@ router.get('/stats', (req, res) => {
         const articles = statsRepository.articleCounters();
         const pendingMessages = statsRepository.pendingMessageCount();
         const users = statsRepository.userCount();
-        const views = statsRepository.adminViewCounters();
+        res.setHeader('Cache-Control', 'private, no-store');
+        const views = statsRepository.adminViewCounters({ trend: req.query.trend === '1' });
 
         ok(res, {
             articles: articles.count || 0,
             pendingMessages: pendingMessages || 0,
             todayViews: views.today || 0,
             totalViews: views.total || 0,
+            ...(views.daily && {
+                daily: views.daily,
+                pendingGalleryComments: require('../services/gallery-discussion').stats().pending
+            }),
             users: users || 0
         });
     } catch (error) {
