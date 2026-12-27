@@ -12,6 +12,7 @@ const router = express.Router();
 const adminRouter = express.Router();
 const writeLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 12, keyPrefix: 'drift-write', keyGenerator: req => req.user.id });
 const pickLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 30, keyPrefix: 'drift-pick', keyGenerator: req => req.user.id });
+const bookmarkLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 60, keyPrefix: 'drift-bookmarks', keyGenerator: req => req.user.id });
 const blocked = (a, b) => Boolean(db.prepare('SELECT 1 FROM drift_blocks WHERE (user_id=? AND blocked_id=?) OR (user_id=? AND blocked_id=?)').get(a,b,b,a));
 const fail = (res, status, message) => res.status(status).json({ success: false, message });
 const ok = (res, data) => res.json({ success: true, data });
@@ -53,13 +54,16 @@ function saveRequest(req, create) {
 }
 router.use(authenticateToken);
 router.get('/daily-prompt', (req,res) => ok(res,getDailyPrompt(userGrowth.hongKongDate())));
-const bottleColumns = `b.id,b.content,b.language,b.status,b.closed,b.created_at,b.recipient_id,
+const bookmarkExists = `EXISTS (SELECT 1 FROM drift_bookmarks saved WHERE saved.bottle_id=b.id AND saved.user_id=@userId)`;
+const bottleColumns = `CASE WHEN ${bookmarkExists} THEN 1 ELSE 0 END AS bookmarked, b.id,b.content,b.language,b.status,b.closed,b.created_at,b.recipient_id,
     b.user_id,b.daily_prompt_date,b.daily_prompt_id,b.daily_prompt_json,u.username,
     COALESCE(NULLIF(u.nickname,''),u.username) AS nickname`;
+const incoming = "b.recipient_id=@userId AND b.user_id<>@userId AND b.status='approved'";
 const bottleScope = {
     all: "(b.user_id=@userId OR (b.recipient_id=@userId AND b.status='approved'))",
     sent: 'b.user_id=@userId',
-    received: "b.recipient_id=@userId AND b.user_id<>@userId AND b.status='approved'"
+    received: incoming,
+    saved: `${incoming} AND ${bookmarkExists}`
 };
 const bottlePageSize = 12;
 const readBottlePage = db.transaction((userId, requestedPage, filter) => {
@@ -76,7 +80,7 @@ const readBottlePage = db.transaction((userId, requestedPage, filter) => {
 });
 router.get('/', (req,res) => {
     if (req.query.page !== undefined) {
-        const filter = ['sent', 'received'].includes(req.query.filter) ? req.query.filter : 'all';
+        const filter = ['sent', 'received', 'saved'].includes(req.query.filter) ? req.query.filter : 'all';
         return ok(res, readBottlePage(req.user.id, id(req.query.page) || 1, filter));
     }
     const before = id(req.query.before) || Number.MAX_SAFE_INTEGER;
@@ -131,12 +135,28 @@ router.get('/:id', (req,res) => {
     if (!b) return fail(res,404,'漂流瓶不存在');
     // Audit records stay on the server.
     delete b.review;
+    b.bookmarked = Number(Boolean(db.prepare('SELECT 1 FROM drift_bookmarks WHERE user_id=? AND bottle_id=?').get(req.user.id,b.id)));
     const peerId = req.user.id === b.user_id ? b.recipient_id : b.user_id;
     const peer = peerId ? db.prepare("SELECT id,username,COALESCE(NULLIF(nickname,''),username) AS nickname FROM users WHERE id=?").get(peerId) : null;
     const replies = db.prepare(`SELECT r.id,r.user_id,r.content,r.language,r.status,r.created_at
         FROM drift_replies r WHERE bottle_id=? AND (r.status='approved' OR r.user_id=?) ORDER BY r.id DESC LIMIT 100`).all(b.id,req.user.id).reverse();
     ok(res,{ bottle:bottleWithPrompt(b), peer, blocked: peerId ? blocked(req.user.id,peerId) : false, replies });
 });
+// A bookmark never grants read access. Only the current recipient may save it.
+const setBookmark = db.transaction((userId, bottleId, save) => {
+    const lock = db.dialect === 'postgres' ? ' FOR UPDATE' : '';
+    if (!db.prepare(`SELECT b.id FROM drift_bottles b WHERE b.id=@bottleId AND ${incoming}${lock}`).get({ userId, bottleId })) return false;
+    db.prepare(save ? 'INSERT OR IGNORE INTO drift_bookmarks(user_id, bottle_id) VALUES (?, ?)'
+        : 'DELETE FROM drift_bookmarks WHERE user_id=? AND bottle_id=?').run(userId, bottleId);
+    return true;
+});
+function bookmark(req, res) {
+    const save = req.method === 'POST';
+    if (!setBookmark.immediate(req.user.id, id(req.params.id), save)) return fail(res,404,'漂流瓶不存在');
+    ok(res, { bookmarked: save });
+}
+router.post('/:id/bookmark', bookmarkLimiter, bookmark);
+router.delete('/:id/bookmark', bookmarkLimiter, bookmark);
 router.post('/:id/replies', submissionContext('reply'), writeLimiter, (req,res) => {
     const bottleId = id(req.params.id);
     const canReply = () => {
@@ -166,7 +186,9 @@ router.post('/:id/return', pickLimiter, (req,res) => {
         if (db.prepare('SELECT 1 FROM drift_replies WHERE bottle_id=? LIMIT 1').get(bottleId)) {
             return { status:409, message:'已开始通信的瓶子不能重新漂流，可以收好瓶子或结束对话' };
         }
-        db.prepare('UPDATE drift_bottles SET recipient_id=NULL,picked_at=NULL WHERE id=? AND recipient_id=?').run(bottleId,req.user.id);
+        const released = db.prepare("UPDATE drift_bottles SET recipient_id=NULL,picked_at=NULL WHERE id=? AND recipient_id=? AND status='approved' AND closed=0").run(bottleId,req.user.id);
+        if (!released.changes) return { status:404, message:'漂流瓶不存在或无法放回海里' };
+        db.prepare('DELETE FROM drift_bookmarks WHERE user_id=? AND bottle_id=?').run(req.user.id,bottleId);
         return { status:200 };
     }).immediate();
     if (returned.status !== 200) return fail(res,returned.status,returned.message);

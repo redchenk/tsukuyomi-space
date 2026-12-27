@@ -12,7 +12,7 @@ function headers(baseURL) { return { Origin:new URL(baseURL).origin, 'X-Requeste
 test('saved bottle with a lost response retries once after reload and keeps its request ID', async ({ page, baseURL }, info) => {
     await login(page.request,baseURL,'reply-owner');
     const content = `响应中断回归 ${Date.now()}`;
-    await page.goto('/drift');
+    await page.goto('/drift?tab=write');
     await expect(page.locator('#boot-splash')).toHaveCount(0);
     const requests = [];
     await page.route(url => url.pathname === '/api/drift', async route => {
@@ -114,7 +114,7 @@ test('read failures use localized feedback and keep the current letter', async (
 
 test('confirmed save followed by a failed refresh says not to resend', async ({ page, baseURL }) => {
     await login(page.request,baseURL,'reply-owner');
-    await page.goto('/drift');
+    await page.goto('/drift?tab=write');
     await expect(page.locator('#boot-splash')).toHaveCount(0);
     const content = `保存后刷新失败 ${Date.now()}`;
     let savedId;

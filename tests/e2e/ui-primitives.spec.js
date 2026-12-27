@@ -637,10 +637,11 @@ test('a cancelled or repeated gallery file choice never duplicates an upload', a
   }
 });
 
-test('the lake fade stays above the footer when the mobile writing panel is short', async ({ page }) => {
+test('the lake artwork stays above the footer and deferred film layers avoid loading on the inbox', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, '/drift');
-  const scene = page.locator('.drift-lake-scene');
+  await expect(page.locator('.drift-lake-scene')).toHaveCount(0);
+  const scene = page.locator('.tide-cover');
   const footer = page.locator('.site-footer');
   await expect(scene).toBeVisible();
   for (const [width, height] of [[390, 844], [430, 932], [320, 568], [768, 1024]]) {

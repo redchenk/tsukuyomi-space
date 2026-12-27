@@ -46,6 +46,14 @@ module.exports = {
                 PRIMARY KEY(user_id, message_id)
             );
             CREATE INDEX plaza_bookmarks_message ON plaza_bookmarks(message_id);
+
+            CREATE TABLE drift_bookmarks (
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                bottle_id INTEGER NOT NULL REFERENCES drift_bottles(id) ON DELETE CASCADE,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(user_id, bottle_id)
+            );
+            CREATE INDEX drift_bookmarks_bottle ON drift_bookmarks(bottle_id);
         `);
     }
 };

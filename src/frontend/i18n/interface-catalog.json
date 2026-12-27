@@ -1,4 +1,84 @@
 {
+  "把想说的话，写给还没遇见的人。": {
+    "en": "Write to someone you haven’t met yet.",
+    "ja": "まだ見ぬ誰かに、伝えたいことを書いてみよう。"
+  },
+  "夜樱下的湖畔，水面映着月光": {
+    "en": "Moonlight on the lake beneath cherry blossoms",
+    "ja": "夜桜の湖畔、月明かりを映す水面"
+  },
+  "收藏来信": {
+    "en": "Star this letter",
+    "ja": "手紙をお気に入りに追加"
+  },
+  "写一封信": {
+    "en": "Write a letter",
+    "ja": "手紙を書く"
+  },
+  "拾一封": {
+    "en": "Pick a letter",
+    "ja": "一通拾う"
+  },
+  "收到的": {
+    "en": "Inbox",
+    "ja": "受信"
+  },
+  "寄出的": {
+    "en": "Sent",
+    "ja": "送信済み"
+  },
+  "信箱": {
+    "en": "Mailbox",
+    "ja": "郵便箱"
+  },
+  "还没收藏来信": {
+    "en": "No starred letters yet",
+    "ja": "お気に入りの手紙はまだありません"
+  },
+  "还没有寄出的信": {
+    "en": "No letters sent yet",
+    "ja": "送った手紙はまだありません"
+  },
+  "今晚的信还在湖上": {
+    "en": "Tonight’s letters are still on the lake",
+    "ja": "今夜の手紙はまだ湖の上に"
+  },
+  "打开来信，点亮星标就能在这里找到它。": {
+    "en": "Open a letter and select the star to find it here.",
+    "ja": "届いた手紙に星をつけると、ここに表示されます。"
+  },
+  "登录后可以拾信、回信，或把心事寄到湖的另一岸。": {
+    "en": "Sign in to find, send or reply to letters.",
+    "ja": "ログインすると手紙を拾ったり、返信したりできます。"
+  },
+  "写下此刻的心情，等一封远方的回信。": {
+    "en": "Send a thought out across the lake and wait for a reply.",
+    "ja": "今の気持ちを書いて、遠くからの返事を待とう。"
+  },
+  "去拾信": {
+    "en": "Find a letter",
+    "ja": "手紙を拾う"
+  },
+  "从湖里拾起一封信，读完也可以给对方回信。": {
+    "en": "Pick up a letter and send a reply if you like.",
+    "ja": "湖から手紙を拾い、よかったら返事を書いてみよう。"
+  },
+  "今日话题": {
+    "en": "Daily prompt",
+    "ja": "今日の話題"
+  },
+  "信箱选项": {
+    "en": "Mailbox options",
+    "ja": "受信箱の設定"
+  },
+  "全部信件": {
+    "en": "All mail",
+    "ja": "すべての手紙"
+  },
+  "查看信箱": {
+    "en": "View mailbox",
+    "ja": "手紙を見る"
+  },
   "可直接绘制": {
     "en": "Ready to draw",
     "ja": "そのまま描けます"

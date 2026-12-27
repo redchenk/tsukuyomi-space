@@ -1,0 +1,100 @@
+/* Starlit Letters. Only an acknowledged send may take over the viewport. */
+:root .app-shell.drift-scene-shell { background: var(--canvas); }
+:root .drift-scene-shell::before { content: none; }
+:root .page.drift-page.edition-page {
+  --pages-bg: var(--canvas); --pages-low: var(--mist); --pages-surface: var(--card);
+  --pages-ink: var(--print); --pages-muted: var(--print-muted); --pages-line: var(--rule);
+  --ts-accent: var(--lagoon); --ts-accent-soft: var(--lagoon-soft);
+  font-family: var(--edition-font);
+}
+.tide-sky {
+  position: relative; display: flex; align-items: center; min-height: clamp(310px,30vw,480px);
+  margin-bottom: 32px; padding: clamp(28px,5vw,82px); color: white; border-radius: 22px;
+  overflow: hidden; isolation: isolate; background: #151630;
+}
+.tide-cover, .tide-cover img, .tide-sky::after {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 58%; z-index: -2;
+}
+.tide-sky::after { content: ""; background: linear-gradient(90deg,#100f28eb,#15173883 41%,transparent 82%); z-index: -1; }
+.drift-identity { min-width: 0; color: white; text-shadow: 0 2px 20px #101332; }
+.drift-identity small { font: 450 .75rem/1.6 var(--edition-font); letter-spacing: .18em; }
+.drift-page .drift-identity h1 {
+  font: 700 clamp(2.5rem,4vw,4.125rem)/1.4 var(--edition-font); color: white;
+  letter-spacing: .065em; margin: 12px 0 0; text-wrap: balance; overflow-wrap: anywhere;
+}
+.drift-page .drift-identity p { margin: 10px 0 36px; font: 450 1rem/1.7 var(--edition-font); color: white; }
+.tide-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+:root .tide-sky .tide-actions [data-ui]:not([data-ui-part]) {
+  min-height: 45px; padding-inline: 22px; border-radius: var(--pill); color: white;
+  font: 600 var(--link-type)/1.4 var(--edition-font); gap: 8px;
+  background: #16173070; border: 1px solid #ffffff82; backdrop-filter: blur(6px);
+}
+:root .tide-sky .tide-actions [data-ui=primary]:not([data-ui-part]) { background: white; color: #221f31; }
+:root .tide-sky .tide-actions [data-ui]:not([data-ui-part]):not(:disabled):hover { background: #dffafa; color: #1b242e; }
+:root .tide-sky .tide-actions [data-ui]:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+.tide-liner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+:root .drift-page .drift-daily-link, :root .drift-empty [data-ui=ghost] {
+  color: var(--lagoon); font: 580 var(--link-type)/1.5 var(--edition-font); gap: 7px; padding-inline: 4px;
+}
+:root .tide-liner .drift-daily-link { margin-left: auto; }
+.tide-menu {
+  z-index: 200; padding: 6px; border: var(--hairline); background: var(--card);
+  color: var(--print); border-radius: 16px; box-shadow: 0 12px 46px #131c3a21;
+}
+:root .tide-menu [data-ui] { justify-content: flex-start; padding-inline: 14px; border-radius: 10px; cursor: pointer; }
+:root .tide-menu [data-highlighted] { outline: none; background: var(--mist); color: var(--lagoon); }
+.drift-page .tide-all { margin-top: 24px; font-weight: 650; }
+.drift-page .drift-workspace :is(.drift-notice, .drift-loading) { margin-top: 20px; }
+.drift-empty {
+  margin: 46px auto 0; display: flex; align-items: center; flex-direction: column; text-align: center;
+  justify-content: center; min-height: 271px; gap: 8px; color: var(--print-muted);
+}
+.drift-empty > svg { color: var(--lagoon); }
+.drift-page .drift-empty h3 { color: var(--print); font: 650 1.0625rem/1.6 var(--edition-font); margin-top: 6px; }
+.drift-empty p { color: var(--print-muted); font-size: .875rem; line-height: 1.8; text-wrap: pretty; }
+:root .drift-empty [data-ui=ghost] { margin-top: 8px; padding-inline: 14px; }
+.drift-bottle-shelf { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,360px),1fr)); gap: 18px; padding-block: 23px; }
+:root .drift-page .drift-bottle-shelf .drift-list-item[data-ui] {
+  display: flex; width: 100%; gap: 19px; min-width: 0; height: auto; padding: 22px; border: var(--hairline);
+  background: var(--card); border-radius: 14px; font-family: var(--edition-font); text-align: start;
+}
+:root .drift-bottle-shelf .drift-list-item[data-ui]:is([data-highlighted], :hover) { border-color: var(--lagoon); }
+.drift-list-item > svg { flex: none; color: var(--lagoon); }
+.drift-list-copy { flex: 1; min-width: 0; display: grid; gap: 5px; }
+.drift-list-copy :is(strong, .drift-preview) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.drift-list-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.drift-list-meta strong { font-size: 1.0625rem; color: var(--print); font-weight: 670; }
+.drift-list-meta small { color: var(--lagoon); flex: none; }
+.drift-list-copy time,.drift-list-copy small { font-size: .75rem; font-weight: 450; }
+.drift-list-copy time { color: var(--print-muted); }
+.drift-list-copy .drift-preview { color: var(--print-soft); font-weight: 450; font-size: .875rem; line-height: 1.6; }
+.drift-stationery { padding: clamp(18px,3vw,30px); display: grid; gap: 16px; min-width: 0; }
+:root .drift-page :is(.drift-panel,.drift-bottle-dialog) {
+  background: var(--card); border: var(--hairline); color: var(--print); border-radius: 20px;
+  box-shadow: 0 22px 90px #0d16253d; overscroll-behavior: contain;
+}
+:root .drift-page :is(.drift-panel,.drift-bottle-dialog)::backdrop { background: #0b132862; backdrop-filter: blur(8px); }
+:root .drift-page .drift-original-paper {
+  border: none; padding: 3px 0; background: var(--card) repeating-linear-gradient(transparent 0 33px,var(--rule) 33px 34px);
+}
+:root .drift-original-paper p.drift-content { line-height: 34px; }
+:root .drift-letter-byline > div { min-width: 0; overflow-wrap: anywhere; }
+:root .drift-letter-byline [aria-pressed=true] svg { color: var(--honey); fill: currentColor; }
+:root .drift-page .drift-letter-actions [data-ui], :root .drift-page .drift-compose-actions [data-ui] { border-radius: var(--pill); white-space: normal; }
+@media (max-width: 720px) {
+  .tide-sky { min-height: 365px; align-items: end; padding: 24px 21px; }
+  .tide-cover img { object-position: 72% 45%; }
+  .tide-sky::after { background: linear-gradient(transparent,#10142ce8); }
+  .drift-page .drift-identity p { margin: 4px 0 23px; font-size: .875rem; }
+  .tide-actions { gap: 9px; }
+  :root .tide-sky .tide-actions [data-ui]:not([data-ui-part]) { padding-inline: 16px; }
+  .tide-liner { gap: 4px; }
+  :root .drift-page .drift-daily-link { font-size: var(--hint-type); }
+  :root .drift-page .drift-bottle-shelf .drift-list-item[data-ui] { padding: 16px; gap: 13px; }
+  :root .drift-page :is(.drift-panel,.drift-bottle-dialog) { border-radius: 16px; }
+}
+@media (max-width: 370px) {
+  :root .tide-sky .tide-actions [data-ui]:not([data-ui-part]) { padding-inline: 12px; }
+  .tide-sky { padding-inline: 17px; }
+  :root .tide-liner [data-ui=icon] { width: 36px; }
+}

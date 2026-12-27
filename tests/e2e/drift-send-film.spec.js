@@ -9,6 +9,8 @@ test('only a saved bottle starts the lantern film, which reveals My Bottles', as
     } })).ok()).toBe(true);
     await page.goto('/drift');
     await expect(page.locator('#boot-splash')).toBeHidden();
+    await expect(page.locator('.drift-lake-scene')).toHaveCount(0);
+    await page.getByRole('button', { name: '写一封', exact: true }).click();
     const draft = page.getByRole('textbox', { name: '写给海的另一端' });
     const submit = page.locator('.drift-compose [type=submit]');
     const film = page.getByRole('dialog', { name: '流灯入月' });
@@ -37,9 +39,9 @@ test('only a saved bottle starts the lantern film, which reveals My Bottles', as
         await submit.click();
         await expect.poll(() => pending).toBe(true);
         await expect(film).toHaveCount(0);
-        await expect(page.locator('#drift-tab-write')).toHaveAttribute('aria-selected', 'true');
+        await expect(page.locator('#drift-panel-write')).toBeVisible();
         const scrolled = await page.evaluate(() => window.scrollY);
-        if (mobile) expect(scrolled).toBeGreaterThan(20);
+        if (mobile) await expect(submit).toBeInViewport();
         await page.evaluate(() => {
             window.lakePositions = new Promise(resolve => {
                 const positions = [];
@@ -86,11 +88,10 @@ test('only a saved bottle starts the lantern film, which reveals My Bottles', as
         expect(await page.evaluate(() => window.moonExposure)).toEqual({ flashed: false, appearedInZoom: true });
         await expect(page).toHaveURL(/tab=bottles/);
         await expect(film).toHaveCount(0);
-        await expect(page.locator('#drift-tab-bottles')).toHaveAttribute('aria-selected', 'true');
+        await expect(page.getByRole('button', { name: '寄出的', exact: true })).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('#drift-panel-bottles .drift-list-item')).toContainText([note]);
-        await page.locator('#drift-tab-sea').click();
-        await expect(page.getByRole('button', { name: '捡一个', exact: true })).toBeVisible();
-        await page.getByRole('button', { name: '再发一封', exact: true }).click();
+        await expect(page.getByRole('button', { name: '拾一封', exact: true })).toBeVisible();
+        await page.getByRole('button', { name: '写一封', exact: true }).click();
         await expect(draft).toHaveValue('');
         await expect(film).toHaveCount(0);
     } finally {

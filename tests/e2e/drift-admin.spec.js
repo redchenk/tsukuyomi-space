@@ -43,7 +43,8 @@ test('content management reviews bottles and replies in one tab on desktop and m
         await expect(page.getByRole('heading', { name: '内容管理', exact: true })).toBeVisible();
         const tab = page.locator('.admin-tabs button', { hasText: '星海来信' });
         await expect(tab).toHaveAttribute('aria-current', 'page');
-        await expect(page.locator('.admin-tabs button')).toHaveCount(5);
+        await expect(page.locator('.admin-tabs button')).toHaveCount(6);
+        await expect(page.locator('.admin-tabs button', { hasText: '图片评论' })).toHaveCount(1);
         await expect(page.locator('.drift-page')).toHaveCount(0);
         const bottleRow = page.locator('.admin-row').filter({ hasText: bottleContent });
         const replyRow = page.locator('.admin-row').filter({ hasText: replyContent });

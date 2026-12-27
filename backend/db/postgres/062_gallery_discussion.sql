@@ -36,6 +36,13 @@ CREATE TABLE plaza_bookmarks (
     PRIMARY KEY(user_id, message_id)
 );
 
+CREATE TABLE drift_bookmarks (
+    user_id text NOT NULL,
+    bottle_id bigint NOT NULL,
+    created_at text NOT NULL DEFAULT site_utc_now(),
+    PRIMARY KEY(user_id, bottle_id)
+);
+
 -- Apply relations after the snapshot rows are loaded.
 ALTER TABLE gallery_comments ADD FOREIGN KEY (asset_id) REFERENCES article_assets(id) ON DELETE CASCADE;
 ALTER TABLE gallery_comments ADD FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
@@ -56,3 +63,6 @@ ALTER TABLE plaza_bookmarks ADD FOREIGN KEY (message_id) REFERENCES messages(id)
 CREATE INDEX plaza_cards_category ON plaza_cards(category, message_id);
 CREATE INDEX plaza_cards_asset ON plaza_cards(asset_id);
 CREATE INDEX plaza_bookmarks_message ON plaza_bookmarks(message_id);
+ALTER TABLE drift_bookmarks ADD FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE drift_bookmarks ADD FOREIGN KEY (bottle_id) REFERENCES drift_bottles(id) ON DELETE CASCADE;
+CREATE INDEX drift_bookmarks_bottle ON drift_bookmarks(bottle_id);

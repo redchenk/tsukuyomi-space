@@ -10,12 +10,21 @@
 .drift-lake-scene {
     --lantern-x: 52%;
     --lantern-y: 60%;
-    position: absolute;
-    inset: var(--drift-nav-clearance) 0 auto;
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .28s ease-out;
     height: var(--drift-scene-height);
     overflow: hidden;
     pointer-events: none;
     background: var(--pages-bg);
+}
+
+.drift-page[data-playing] .drift-lake-scene {
+    opacity: 1;
+    visibility: visible;
 }
 
 .drift-lake-picture, .drift-lake-picture img {
@@ -114,7 +123,7 @@
     .drift-lake-scene:not([data-playing]) .drift-lantern-ripples::after {
         animation: drift-ring 2.6s ease-out both;
     }
-    .drift-lake-scene::before { animation: drift-night 880ms ease-out both; }
+    .drift-page[data-playing] .drift-lake-scene::before { animation: drift-night 880ms ease-out both; }
     .drift-page:not([data-playing]) .drift-identity {
         animation: drift-paper 480ms var(--ts-ease, ease-out);
     }

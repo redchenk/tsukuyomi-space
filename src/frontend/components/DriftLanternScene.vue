@@ -38,7 +38,7 @@ defineExpose({ measure });
   <div class="drift-lake-scene" :data-playing="playing ? 'true' : undefined" aria-hidden="true">
     <picture class="drift-lake-picture">
       <source media="(max-width: 720px), (max-width: 950px) and (max-aspect-ratio: 1/1)" :srcset="lakePortrait">
-      <img ref="painting" :src="lakeWide" alt="" width="1600" height="770" decoding="async" fetchpriority="high">
+      <img ref="painting" :src="lakeWide" alt="" width="1600" height="770" decoding="async" fetchpriority="low">
     </picture>
     <div ref="anchor" class="drift-lantern-anchor">
       <div class="drift-lantern-ripples"></div>
