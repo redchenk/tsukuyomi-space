@@ -366,6 +366,8 @@ export const characterEntries = characters.map((character) => {
     imageSource: primaryImage?.imageSource || guide?.imageSource,
     imageAlt: primaryImage?.imageAlt || `${character.name}角色立绘`,
     imageVariants,
+    guide,
+    cv: character.cv,
     imageTarget: (primaryImage?.image || guide?.image)?.replace(/^\//, '') || `assets/images/wiki/entries/characters/${slug}.webp`,
     imageSuggestion: primaryImage ? '已使用用户提供的清晰透明立绘' : guide ? `已从公式书第 ${guide.imageSource.page} 页按角色构图处理` : '请按角色构图补充清晰图片',
     sourceArticle: profile.sourceArticle,

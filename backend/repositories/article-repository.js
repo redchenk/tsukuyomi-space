@@ -18,6 +18,7 @@ const ARTICLE_EXCERPT = `CASE WHEN trim(COALESCE(a.excerpt, '')) = ''
     THEN ${isPostgres ? 'a.site_excerpt' : 'article_auto_excerpt(a.content, a.content_format)'} ELSE a.excerpt END AS excerpt`;
 
 const ARTICLE_COUNTS = `
+    (SELECT COUNT(*) FROM messages m WHERE m.article_id = a.id AND COALESCE(m.status, 'approved') = 'approved') AS comment_count,
     (SELECT COUNT(*) FROM article_likes al WHERE al.article_id = a.id) AS like_count,
     (SELECT COUNT(*) FROM article_bookmarks ab WHERE ab.article_id = a.id) AS bookmark_count`;
 

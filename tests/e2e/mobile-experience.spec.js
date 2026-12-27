@@ -37,7 +37,8 @@ test('a downward focus jump restores the dock even without an upward swipe', asy
     const dock = page.locator('.mobile-dock');
     await expect(dock).toHaveClass(/is-hidden/);
     await expect(dock).not.toHaveClass(/is-hidden/);
-    await expect(dock.locator('button')).toBeInViewport({ ratio: 1 });
+    await expect(dock.locator('a')).toHaveCount(5);
+    for (const item of await dock.locator('a').all()) await expect(item).toBeInViewport({ ratio: 1 });
 });
 
 test('mobile navigation traps focus, locks scroll, restores focus and follows routes', async ({ page }) => {
@@ -48,8 +49,12 @@ test('mobile navigation traps focus, locks scroll, restores focus and follows ro
     await page.evaluate(() => window.scrollTo({ top: 100, behavior: 'instant' }));
     await expect(page.locator('.mobile-dock')).not.toHaveClass(/is-hidden/);
     const scrollY = await page.evaluate(() => window.scrollY);
-    const trigger = page.locator('.mobile-dock > button');
-    await trigger.click();
+    const trigger = page.locator('.header-more');
+    // A locator click can scroll a sticky button's normal-flow position to the top.
+    // Use its actual viewport coordinates so scroll locking is tested at 100px.
+    await expect(trigger).toBeInViewport({ ratio: 1 });
+    const hit = await trigger.boundingBox();
+    await page.mouse.click(hit.x + hit.width / 2, hit.y + hit.height / 2);
     const dialog = page.locator('#site-navigation');
     await expect(dialog).toBeVisible();
     expect(await dialog.evaluate((node) => node.matches(':modal'))).toBe(true);
@@ -70,7 +75,7 @@ test('mobile navigation traps focus, locks scroll, restores focus and follows ro
     await expect(dialog).not.toBeVisible();
     await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('main h1')).toHaveText('图库');
+    await expect(page.locator('main h1')).toHaveText('月读画廊');
     await trigger.click();
     await page.mouse.click(5, 5);
     await expect(dialog).not.toBeVisible();
@@ -80,7 +85,7 @@ test('mobile navigation traps focus, locks scroll, restores focus and follows ro
 test('navigation remains usable across landscape and desktop resizing', async ({ page }) => {
     await page.setViewportSize({ width: 740, height: 390 });
     await openPage(page, '/plaza');
-    await page.locator('.mobile-dock > button').click();
+    await page.locator('.header-more').click();
     const dialog = page.locator('#site-navigation');
     await expect(dialog).toBeVisible();
     await dialog.evaluate(node => Promise.allSettled(node.getAnimations().map(animation => animation.finished)));
@@ -109,7 +114,7 @@ test('mobile content, settings controls and empty states stay compact and usable
     const firstArticle = page.locator('.journal-title').first();
     await expect(firstArticle).toBeVisible();
     expect((await firstArticle.boundingBox()).y).toBeLessThan(500);
-    await expect(page.locator('.stage-heading .ui-heading > p')).toBeVisible();
+    await expect(page.locator('.section-heading .section-imprint')).toBeVisible();
     await page.route(/\/api\/(?:live\/[^/]+\/)?messages(?:\?|$)/, route => route.fulfill({ json: { success: true, data: { messages: [], activity: [], pagination: { total: 0, totalPages: 1, page: 1 } } } }));
     await page.goto('/plaza');
     await expect(page.locator('.plaza-wall')).toBeVisible();
@@ -156,11 +161,11 @@ test('account pages show their own navigation title on mobile', async ({ page })
     await page.locator('#loginPassword').fill('e2e-password');
     await page.getByRole('button', { name: '登录', exact: true }).click();
     await expect(page).toHaveURL(/\/hub$/);
-    for (const [path, title] of [['/user-center', 'e2e-user'], ['/notifications', '站内信'], ['/attachments', '附件库']]) {
+    for (const [path, title] of [['/user-center', '账号中心'], ['/notifications', '消息通知'], ['/attachments', '附件库']]) {
         await page.goto(path);
         await expect(page.locator('#boot-splash')).toHaveCount(0);
-    if (path === '/room') await waitForRoom(page);
         await expect(page.locator('main h1')).toHaveText(title);
+        if (path === '/user-center') await expect(page.locator('.uc-username')).toHaveText('e2e-user');
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
 });

@@ -1,4 +1,11 @@
 <script setup>
+import { FocusScope } from 'reka-ui';
+import { useReaderPhotos } from '../composables/useReaderPhotos';
+import { useModalDialog } from '../composables/useModalDialog';
+import ReadingOptions from '../components/ReadingOptions.vue';
+import TsArtwork from '../components/TsArtwork.vue';
+import TsIconButton from '../components/TsIconButton.vue';
+import { uiText } from '../i18n/runtime';
 import { copyShareText } from '../utils/copyShareText';
 import { recordShareGrowth } from '../services/userGrowth';
 import { useTimeoutFn, useStorage } from '@vueuse/core';
@@ -43,7 +50,24 @@ const emit = defineEmits(['go', 'return-to']);
 const route = useRoute();
 const article = ref(null);
 const failedCover = ref('');
-watch(() => article.value?.cover_image, () => { failedCover.value = ''; });
+const coverOpen = ref(false);
+const coverTrigger = ref(null);
+const originalFailed = ref(false);
+const bodyPhoto = ref(null);
+const coverDialog = useModalDialog(() => coverOpen.value, { returnFocus: () => bodyPhoto.value?.trigger || coverTrigger.value });
+function openOriginal(photo = null) {
+  bodyPhoto.value = photo;
+  originalFailed.value = false;
+  coverOpen.value = true;
+}
+const vReaderPhotos = useReaderPhotos((src, alt, trigger) => openOriginal({ src, alt, trigger }));
+watch([() => article.value?.id, () => article.value?.cover_image], () => {
+  bodyPhoto.value = null;
+  failedCover.value = '';
+  coverOpen.value = originalFailed.value = false;
+});
+const byline = computed(() => article.value?.author_nickname || article.value?.author_username || article.value?.author || uiText('月下旅人'));
+const published = computed(() => article.value?.published_at || article.value?.created_at || article.value?.publish_date);
 const readingReceipt = ref(null);
 useQualifiedArticleRead(article, readingReceipt);
 let articleLoadRevision = 0;
@@ -52,6 +76,7 @@ const articleContentRef = ref(null);
 const renderedContent = computed(() => article.value ? formatContent(article.value.content, article.value.content_format) : '');
 const { headings, activeHeading, progress, plainText, tocOpen, goToHeading, scrollToTarget } = useArticleReading(articleContentRef, renderedContent);
 // Scrolling updates progress, not the text used to calculate reading time.
+const characterCount = computed(() => plainText.value.replace(/\s+/g, '').length.toLocaleString(props.lang));
 const articleReadingTime = computed(() => readingTimeLabel(article.value, props.lang, plainText.value));
 const readerCopy = computed(() => ({
   zh: { back: '返回主舞台', toc: '文章目录', tocButton: '目录', share: '分享', views: '次阅读', category: '未分类', bookmark: '收藏', saved: '已收藏', like: '点赞', liked: '已点赞', comments: '评论' },
@@ -94,7 +119,20 @@ const articlePath = computed(() => {
 });
 // Sharing uses the stable ID entry; the full slug remains the SEO canonical.
 const articleSharePath = computed(() => article.value?.id ? `/articles/${encodeURIComponent(article.value.id)}` : articlePath.value);
-const largerText = useStorage('tsukuyomi_reading_large_v1', false, undefined, { writeDefaults: false });
+const savedLarge = useStorage('tsukuyomi_reading_large_v1', false, undefined, { writeDefaults: false });
+const serif = useStorage('tsukuyomi_reading_serif_v1', true, undefined, { writeDefaults: false });
+const savedSize = useStorage('tsukuyomi_reading_size_v1', savedLarge.value ? 21 : 17, undefined, { writeDefaults: false });
+const typeSize = computed({
+  get: () => [15,17,19,21,23].includes(savedSize.value) ? savedSize.value : 17,
+  set: value => { savedSize.value = value; }
+});
+const typeStyle = computed(() => ({ '--reader-size': typeSize.value / 16 + 'rem' }));
+const typeTrigger = ref(null);
+const typeOpen = ref(false);
+function openType(event) {
+  typeTrigger.value = event.currentTarget;
+  typeOpen.value = true;
+}
 const copiedLink = ref('');
 const clearCopy = useTimeoutFn(() => { copiedLink.value = ''; }, 2400, { immediate: false });
 async function copyArticleLink(event) {
@@ -199,10 +237,10 @@ function isSafeMediaUrl(value) {
 function renderBlockContent(content) {
   try {
     const blocks = JSON.parse(String(content || '[]'));
-    if (!Array.isArray(blocks)) return renderMarkdown(content, { lang: props.lang });
+    if (!Array.isArray(blocks)) return renderMarkdown(content, { lang: props.lang, deferImages: true });
     return sanitizeRenderedHtml(blocks.map((block) => {
       if (block?.type === 'heading') return `<h2>${escapeHtml(block.text || '')}</h2>`;
-      if (block?.type === 'image' && isSafeMediaUrl(block.url)) return `<figure class="markdown-image"><img src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt ?? (block.text || block.title || block.description || ''))}" loading="lazy" decoding="async" data-image-bloom></figure>`;
+      if (block?.type === 'image' && isSafeMediaUrl(block.url)) return `<figure class="markdown-image"><img data-reader-src="${escapeHtml(block.url)}" alt="${escapeHtml(block.alt ?? (block.text || block.title || block.description || ''))}" loading="lazy" decoding="async" data-image-bloom></figure>`;
       if (block?.type === 'bilibili') return renderBilibiliEmbed(block.bvid || block.url || block.aid, block.title || 'Bilibili video');
       if (block?.type === 'video' && /bilibili\.com|BV[a-zA-Z0-9]+|av\d+/i.test(`${block.url || ''} ${block.bvid || ''} ${block.aid || ''}`)) return renderBilibiliEmbed(block.bvid || block.url || block.aid, block.title || 'Bilibili video');
       if (block?.type === 'iframe' && block.url) return renderIframeEmbed(block.url, block.title || 'Embedded content', block.height);
@@ -211,14 +249,14 @@ function renderBlockContent(content) {
       return `<p>${escapeHtml(block?.text || block?.content || '')}</p>`;
     }).join(''));
   } catch (_) {
-    return renderMarkdown(content, { lang: props.lang });
+    return renderMarkdown(content, { lang: props.lang, deferImages: true });
   }
 }
 
 function formatContent(content, format = 'markdown') {
   if (format === 'block') return renderBlockContent(content);
   if (format === 'html') return escapeHtml(content).replace(/\n/g, '<br>');
-  return renderMarkdown(content, { lang: props.lang });
+  return renderMarkdown(content, { lang: props.lang, deferImages: true });
 }
 
 function goProfile(username) {
@@ -436,7 +474,18 @@ function repliesToggleLabel(commentId) {
   return expandedReplies[commentId] ? '收起回复' : `展开全部 ${count} 条回复`;
 }
 
+let lastAnchor = '';
 async function revealCommentHash() {
+  const key = articleId.value + route.hash;
+  if (lastAnchor !== key) lastAnchor = '';
+  if (route.hash === '#article-comments') {
+    if (lastAnchor || !article.value || loading.value || commentsLoading.value || commentsError.value) return;
+    await nextTick();
+    if (key !== articleId.value + route.hash) return;
+    lastAnchor = key;
+    scrollToTarget(document.getElementById('article-comments'), { behavior: 'instant' });
+    return;
+  }
   const match = String(route.hash || '').match(/^#comment-(\d+)$/);
   if (!match || loading.value || commentsLoading.value) return;
   await revealComment(match[1]);
@@ -620,8 +669,9 @@ watch(() => route.hash, revealCommentHash);
 </script>
 
 <template>
-  <main data-ui-layout="content" id="article-top" tabindex="-1" class="page article-page" :aria-busy="loading">
-    <div class="article-progress" :style="{ transform: `scaleX(${progress})` }" aria-hidden="true"></div>
+  <main data-ui-layout="content" id="article-top" tabindex="-1" class="page edition-page article-page" :aria-busy="loading">
+    <div class="article-progress" :style="{ transform: `scaleX(${progress})` }" role="progressbar"
+      :aria-label="uiText('阅读进度')" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(progress * 100)"></div>
     <div class="article-shell">
       <div class="article-topline">
         <TsButtonLink variant="secondary" class="ghost-btn article-back" :href="articleBackPath" @click.prevent="goBackToStage">
@@ -629,12 +679,13 @@ watch(() => route.hash, revealCommentHash);
           <span>{{ readerCopy.back }}</span>
         </TsButtonLink>
         <div v-if="article && !loading" class="ui-actions">
-          <TsToggle variant="icon" v-model:pressed="largerText" aria-label="大字阅读" :title="$ui('大字阅读')">
-            <TsIcon name="type" :size="19" />
-          </TsToggle>
+          <TsIconButton icon="type" :label="uiText('阅读设置')" :title="uiText('阅读设置')" aria-haspopup="dialog" @click="openType" />
           <TsButton variant="icon" aria-label="复制文章链接" :title="$ui('复制文章链接')" @click="copyArticleLink">
             <TsIcon :name="copiedLink === absoluteUrl(articleSharePath) ? 'check' : 'link'" :size="18" />
           </TsButton>
+          <TsButtonLink variant="icon" :href="articleSharePath" target="_blank" rel="noopener" :aria-label="uiText('在新标签页打开文章')" :title="uiText('在新标签页打开文章')">
+            <TsIcon name="external" :size="17" />
+          </TsButtonLink>
           <span role="status" class="ts-visually-hidden">{{ copiedLink === absoluteUrl(articleSharePath) ? $ui('已复制文章链接') : '' }}</span>
         </div>
       </div>
@@ -643,22 +694,31 @@ watch(() => route.hash, revealCommentHash);
       <LoadingSkeleton v-if="loading" variant="article" :count="1" :label="t.loading" />
       <div v-else-if="message && !article" class="article-status error" role="alert">{{ message }}</div>
 
-      <article v-else-if="article" class="article-reader" :class="{ 'article-large-type': largerText }">
-        <header class="article-hero ui-heading">
-          <div class="article-kicker">{{ article.category || readerCopy.category }}</div>
-          <h1 class="ui-page-title">{{ article.title }}</h1>
+      <article v-else-if="article" class="article-reader" :style="typeStyle" :class="{ 'serif-reading': serif }">
+        <header class="article-hero">
+          <div class="article-kicker">
+            <a :href="articleBackPath" @click.prevent="goBackToStage">{{ uiText('主舞台') }}</a>
+            <TsIcon name="chevronRight" :size="14" />
+            <RouterLink v-if="article.category" :to="{ path: '/stage', query: { category: article.category } }">{{ article.category }}</RouterLink>
+            <span v-else>{{ readerCopy.category }}</span>
+          </div>
+          <h1 :class="{ 'long-title': article.title.length > 32 }">{{ article.title }}</h1>
           <div class="article-meta">
-            <span>{{ formatPublishedDate(article.published_at || article.created_at || article.publish_date) }}</span>
-            <a
-              v-if="article.author_username"
-              class="article-author-link"
-              :href="`/users/${encodeURIComponent(article.author_username)}`"
-              @click.prevent="goProfile(article.author_username)"
-            >{{ article.author_nickname || article.author_username }}</a>
-            <span v-else>{{ article.author_nickname || (lang === 'en' ? 'Uncredited' : lang === 'ja' ? '署名なし' : '未署名') }}</span>
-            <UserLevelBadge v-if="userLevel(article.author_id)" :level="userLevel(article.author_id)" :lang="lang" compact />
-            <span>{{ articleReadingTime }}</span>
-            <span title="正文累计可见 3 秒计入阅读。同一读者上次计入满 5 分钟后，再读可计一次。">{{ Number(article.view_count || 0).toLocaleString('zh-CN') }} {{ readerCopy.views }}</span>
+            <component :is="article.author_username ? 'a' : 'span'" class="article-author-link" :title="formatPublishedDate(published)"
+              :href="article.author_username ? `/users/${encodeURIComponent(article.author_username)}` : undefined"
+              @click.prevent="article.author_username && goProfile(article.author_username)">
+              <span class="writer-thumb">
+                {{ nameInitial(byline) }}
+                <img v-if="article.author_avatar" :src="article.author_avatar" alt="" width="29" height="29" decoding="async" @error="$event.target.hidden = true">
+              </span>
+              <strong>{{ byline }}</strong>
+            </component>
+            <UserLevelBadge v-if="userLevel(article.author_id)" :level="userLevel(article.author_id)" :lang="lang" compact :show-title="false" />
+            <i aria-hidden="true"></i>
+            <span>{{ uiText('{0} 字', [characterCount]) }}</span>
+            <span><TsIcon name="clock" :size="14" />{{ articleReadingTime }}</span>
+            <time v-if="published" :datetime="published">{{ formatPublishedDate(published) }}</time>
+            <span class="read-counter" title="正文累计可见 3 秒计入阅读。同一读者上次计入满 5 分钟后，再读可计一次。">{{ Number(article.view_count || 0).toLocaleString('zh-CN') }} {{ readerCopy.views }}</span>
           </div>
           <section v-if="article.excerpt?.trim()" class="article-excerpt" :aria-label="t.editorFieldExcerpt">
             <h2>{{ t.editorFieldExcerpt }}</h2>
@@ -691,17 +751,30 @@ watch(() => route.hash, revealCommentHash);
           <p v-if="articleTaskMessage" class="article-task-feedback" role="status">{{ articleTaskMessage }}</p>
         </header>
 
-        <img v-if="article.cover_image && article.cover_image !== failedCover" :key="article.cover_image" class="article-cover" @error="failedCover = article.cover_image" :src="article.cover_image" :alt="article.title" loading="eager" decoding="async" fetchpriority="high" data-image-bloom>
+        <button v-if="article.cover_image && article.cover_image !== failedCover" ref="coverTrigger" type="button" data-ui-part="media"
+          class="reader-plate" :aria-label="uiText('查看完整封面')" aria-haspopup="dialog" @click="openOriginal()">
+          <TsArtwork :key="article.cover_image" class="article-cover" priority large
+            :source="article.cover_image" :width="1140" :height="452" sizes="(min-width: 1260px) 1140px, 92vw" :alt="article.title"
+            @failed="failedCover = article.cover_image" />
+          <span><TsIcon name="maximize" :size="18" /></span>
+        </button>
+        <div v-else-if="failedCover" class="ui-empty">
+          {{ uiText('封面加载失败') }}
+          <TsButton variant="secondary" @click="failedCover = ''">{{ uiText('重试') }}</TsButton>
+        </div>
         <div class="article-reading-layout" :class="{ 'has-toc': headings.length > 1 }">
           <aside v-if="headings.length > 1" class="article-toc">
             <details :open="tocOpen" @toggle="tocOpen = $event.target.open">
-              <summary>{{ readerCopy.toc }}<TsIcon name="chevronDown" :size="16" /></summary>
+              <summary><TsIcon name="list" :size="16" />{{ readerCopy.toc }} <small>{{ Math.round(progress * 100) }}%</small><TsIcon name="chevronDown" :size="16" /></summary>
               <nav :aria-label="readerCopy.toc">
                 <a v-for="heading in headings" :key="heading.id" :href="`#${heading.id}`" :class="{ 'is-subheading': heading.level === 3 }" :aria-current="activeHeading === heading.id ? 'location' : undefined" @click.prevent="goToHeading(heading.id)">{{ heading.text }}</a>
               </nav>
             </details>
           </aside>
-          <section ref="articleContentRef" class="article-content" @click="handleMarkdownClick" v-html="renderedContent" v-markdown-extras="renderedContent"></section>
+          <section ref="articleContentRef" class="article-content" @click="handleMarkdownClick" v-html="renderedContent" v-reader-photos="renderedContent" v-markdown-extras="renderedContent"></section>
+          <aside class="reader-margin">
+            <TsIconButton icon="type" :label="uiText('调整正文排版')" :title="uiText('阅读设置')" aria-haspopup="dialog" @click="openType" />
+          </aside>
         </div>
 
         <section id="article-comments" tabindex="-1" class="comments-section" :aria-busy="commentsLoading">
@@ -806,7 +879,17 @@ watch(() => route.hash, revealCommentHash);
       </article>
     </div>
   </main>
-  <MobileSheet v-if="contentsOpen" open :return-focus="contentsTrigger" :title="readerCopy.toc" @close="contentsOpen = false"><nav class="mobile-article-toc" :aria-label="readerCopy.toc"><TsButton variant="secondary" class="ghost-btn" type="button" @click="contentsOpen = false; nextTick(() => jumpToArticleTarget('article-top'))"><TsIcon name="chevronUp" :size="18" />{{ replyLabels.top }}</TsButton><a v-for="heading in headings" :key="heading.id" :href="`#${heading.id}`" :class="{ 'is-subheading': heading.level === 3 }" :aria-current="activeHeading === heading.id ? 'location' : undefined" @click.prevent="selectHeading(heading.id)">{{ heading.text }}</a><p v-if="!headings.length">{{ lang === 'en' ? 'This story has no headings.' : '这篇故事没有分节标题，可以直接阅读。' }}</p></nav></MobileSheet>
+  <MobileSheet v-if="typeOpen" open :title="uiText('阅读设置')" :return-focus="typeTrigger" @close="typeOpen = false">
+    <ReadingOptions v-model:size="typeSize" v-model:serif="serif" />
+    <p class="reader-sample" :style="typeStyle" :class="{ 'serif-reading': serif }">{{ plainText.slice(0, 76) || article?.title }}</p>
+    <div class="reader-preferences">
+      <TsButton variant="ghost" @click="typeSize = 17; serif = true"><TsIcon name="refresh" :size="16" />{{ uiText('恢复默认') }}</TsButton>
+      <TsButton variant="primary" @click="typeOpen = false">{{ uiText('完成') }}</TsButton>
+    </div>
+  </MobileSheet>
+  <MobileSheet v-if="contentsOpen" open :return-focus="contentsTrigger" :title="readerCopy.toc" @close="contentsOpen = false"><nav class="mobile-article-toc" :aria-label="readerCopy.toc"><TsButton variant="secondary" class="ghost-btn" type="button" @click="contentsOpen = false; nextTick(() => jumpToArticleTarget('article-top'))"><TsIcon name="chevronUp" :size="18" />{{ replyLabels.top }}</TsButton><a v-for="heading in headings" :key="heading.id" :href="`#${heading.id}`" :class="{ 'is-subheading': heading.level === 3 }" :aria-current="activeHeading === heading.id ? 'location' : undefined" @click.prevent="selectHeading(heading.id)">{{ heading.text }}</a><p v-if="!headings.length">{{ lang === 'en' ? 'This story has no headings.' : '这篇故事没有分节标题，可以直接阅读。' }}</p></nav>
+    <ReadingOptions v-model:size="typeSize" v-model:serif="serif" />
+  </MobileSheet>
   <nav v-if="article && !loading" v-show="!keyboardOpen" class="article-reading-tools" :aria-label="replyLabels.navigation">
     <TsButton variant="ghost" ref="contentsTrigger" type="button" :aria-label="lang === 'en' ? 'Table of contents (TOC)' : readerCopy.toc" aria-haspopup="dialog" :aria-expanded="contentsOpen" @click="contentsOpen = true"><TsIcon name="list" :size="20" /><span>{{ readerCopy.tocButton }}</span></TsButton>
     <LikeButton data-ui="ghost" type="button" :pressed="articleLike.liked" :disabled="articleLike.loading" :icon-size="20" :toggle="toggleArticleLike"><span>{{ articleLike.liked ? readerCopy.liked : readerCopy.like }}</span></LikeButton>
@@ -815,6 +898,13 @@ watch(() => route.hash, revealCommentHash);
     <TsButton variant="ghost" type="button" @click="openArticleShare"><TsIcon name="external" :size="20" /><span>{{ readerCopy.share }}</span></TsButton>
   </nav>
   <Teleport to="body">
+    <FocusScope v-if="coverOpen && article" as-child loop @mount-auto-focus.prevent @unmount-auto-focus.prevent>
+      <dialog ref="coverDialog" class="full-plate" :aria-label="bodyPhoto ? uiText('查看原图') : uiText('查看完整封面')" @cancel.prevent="coverOpen = false" @click.self="coverOpen = false">
+        <TsIconButton data-modal-close icon="x" :label="uiText('关闭')" @click="coverOpen = false" />
+        <img v-if="!originalFailed" :src="bodyPhoto?.src || article.cover_image" :alt="bodyPhoto?.alt || article.title" fetchpriority="high" decoding="async" @error="originalFailed = true">
+        <TsButton v-else variant="secondary" @click="originalFailed = false">{{ bodyPhoto ? uiText('图片加载失败') : uiText('封面加载失败') }} · {{ uiText('重试') }}</TsButton>
+      </dialog>
+    </FocusScope>
     <nav v-if="article && !loading" class="article-quick-nav" :aria-label="replyLabels.navigation">
       <TsButton variant="secondary" class="article-quick-button" type="button" :aria-label="replyLabels.comments" :title="replyLabels.comments" @click="jumpToArticleTarget('article-comments')"><TsIcon name="message" :size="19" /><span>{{ replyLabels.comments }}</span></TsButton>
       <TsButton variant="secondary" class="article-quick-button" type="button" :aria-label="replyLabels.top" :title="replyLabels.top" @click="jumpToArticleTarget('article-top')"><TsIcon name="chevronUp" :size="20" /><span>{{ replyLabels.top }}</span></TsButton>

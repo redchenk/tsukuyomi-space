@@ -67,7 +67,7 @@ test('translated pixel toolbar keeps document controls and every action reachabl
 });
 
 test('translated Wiki metadata labels do not overlap their values', async ({ page }) => {
-  await open(page, '/wiki');
+  await open(page, '/wiki?chapter=full');
   await expect(page.locator('.wiki-music-row dt').filter({ hasText: 'Performed by' }).first()).toBeVisible();
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });

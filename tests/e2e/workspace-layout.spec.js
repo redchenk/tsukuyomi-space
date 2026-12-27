@@ -59,6 +59,7 @@ test('editor cover and body show focus on their visible surfaces', async ({ page
     await expect(page).toHaveURL(/\/hub$/);
     await page.goto('/editor');
     await expect(page.locator('#boot-splash')).toHaveCount(0);
+    await page.locator('[aria-controls="editor-details"]').click();
     await page.locator('.editor-asset-library-btn').focus();
     await page.keyboard.press('Tab');
     const upload = page.locator('#editorCover');
@@ -68,4 +69,45 @@ test('editor cover and body show focus on their visible surfaces', async ({ page
     await page.locator('#editorContent').focus();
     await expect(page.locator('.editor-panes')).toHaveCSS('outline-style', 'solid');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('terminal trends retain missing days, support keyboard inspection and lead to the photo queue', async ({ page }, info) => {
+    let reads = 0;
+    await page.route(/\/api\/admin\/stats\?/, async route => {
+        const response = await route.fetch();
+        const json = await response.json();
+        expect(response.ok()).toBe(true);
+        expect(json.data.daily).toHaveLength(28);
+        reads++;
+        // Use predictable aggregate values without writing any visitor records.
+        json.data.daily.forEach((day, i) => {
+            day.visits = i === 26 ? null : 20 + i;
+            day.accounts = i;
+        });
+        await route.fulfill({ response, json });
+    });
+    await page.goto('/terminal');
+    await page.locator('[autocomplete="username"]').fill('admin');
+    await page.locator('[autocomplete="current-password"]').fill('admin-test-password');
+    await page.getByRole('button', { name: '连接终端' }).click();
+    const scrubber = page.getByRole('slider', { name: '查看每日数据' });
+    await expect(scrubber).toHaveValue('6');
+    await expect(scrubber).toHaveAttribute('aria-valuetext', /每日访客 47$/);
+    await scrubber.press('ArrowLeft');
+    await expect(scrubber).toHaveAttribute('aria-valuetext', /暂无记录$/);
+    await page.getByRole('combobox', { name: '统计时段' }).selectOption('28');
+    await expect(scrubber).toHaveValue('27');
+    await page.getByText('新增账号', { exact: true }).click();
+    await scrubber.press('Home');
+    await expect(scrubber).toHaveAttribute('aria-valuetext', /新增账号 0$/);
+    await expect(page.locator('.console-chart canvas')).toBeVisible();
+    expect(await page.locator('.console-chart canvas').evaluate(el => {
+        const pixels = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+        return pixels.some((n, i) => i % 4 === 3 && n > 10);
+    })).toBeTruthy();
+    await page.screenshot({ path: info.outputPath('terminal-trend.png') });
+    expect(reads).toBe(1);
+    await page.locator('.console-review').getByRole('link', { name: /图片评论/ }).click();
+    await expect(page).toHaveURL(/\/admin\?tab=galleryComments$/);
+    await expect(page.locator('.admin-filter-group')).toBeVisible();
 });

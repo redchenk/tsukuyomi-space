@@ -231,13 +231,6 @@
   .site-header { --gutter: 12px; }
 }
 @media (max-width: 600px) {
-  .footer-top nav { display: none; }
-  .footer-intro { border: 0; padding: 0; gap: 10px; }
-  .footer-top { padding-bottom: 16px; }
-  .site-footer { font-size: 12px; }
-  .footer-legal { gap: 16px; }
-  .footer-legal a + a { padding-left: 0; margin-left: 0; border: 0; }
-  .footer-bottom { gap: 8px; }
   .beian-links { max-width: 100%; row-gap: 8px; }
 }
 @keyframes mobile-sheet-enter { from { transform: translateY(100%); } to { transform: translateY(0); } }

@@ -227,7 +227,7 @@ test('direct article return stays inside the site and immersive pages are releas
     await navigate(page, '/room');
     await expect(page.locator('#chatInput')).toBeVisible();
     await page.locator('#chatInput').fill('不会留在公共页面缓存里的房间草稿');
-    await page.locator('.room-home-link').evaluate(anchor => anchor.click());
+    await page.locator('.site-brand[href="/hub"]').click();
     await expect(page).toHaveURL(/\/hub$/);
     await expect(page.locator('#chatInput')).toHaveCount(0);
     await expect(page.locator('.room-page canvas')).toHaveCount(0);

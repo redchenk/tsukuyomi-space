@@ -237,7 +237,21 @@ function listTrendingTopics({ limit = 8, days = 30 } = {}) {
         .slice(0, safeLimit);
 }
 
+function articleReactions(userId, ids) {
+    if (!ids.length) return [];
+    const rows = db.prepare(`
+        SELECT a.id,
+          EXISTS(SELECT 1 FROM article_likes l WHERE l.article_id = a.id AND l.user_id = ?) AS liked,
+          EXISTS(SELECT 1 FROM article_bookmarks b WHERE b.article_id = a.id AND b.user_id = ?) AS bookmarked,
+          (SELECT COUNT(*) FROM article_likes l WHERE l.article_id = a.id) AS like_count
+        FROM articles a
+        WHERE a.id IN (${ids.map(() => '?').join(',')}) AND COALESCE(a.status, 'published') = 'published'
+    `).all(userId, userId, ...ids);
+    return rows.map(row => ({ ...row, liked: Boolean(row.liked), bookmarked: Boolean(row.bookmarked) }));
+}
+
 module.exports = {
+    articleReactions,
     articleLikeStatus,
     setArticleLike,
     extractMentionNames,

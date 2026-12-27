@@ -52,6 +52,23 @@ test('participants only; no public cache or moderation audit leaks', async()=>{
     assert.equal(detail.body.data.peer.id,'sender');
     assert.equal((await call(`/api/drift/${bottleId}/replies`,stranger,'POST',{content:'偷看'})).status,403);
 });
+test('only the current recipient can privately star and unstar an approved letter', async()=>{
+    const route = `/api/drift/${bottleId}/bookmark`;
+    const saved = '/api/drift?page=1&filter=saved';
+    assert.equal((await call(route,'sender','POST')).status,404);
+    assert.equal((await call(route,stranger,'POST')).status,404);
+    for (const method of ['POST','POST','DELETE','DELETE','POST']) {
+        const expectSaved = method === 'POST';
+        assert.deepEqual((await call(route,recipient,method)).body.data, { bookmarked: expectSaved });
+        const shelf = await call(saved,recipient);
+        assert.match(shelf.cache,/no-store/);
+        assert.deepEqual(shelf.body.data.items.map(b => b.id),expectSaved ? [bottleId] : []);
+        assert.equal((await call(`/api/drift/${bottleId}`,recipient)).body.data.bottle.bookmarked,Number(expectSaved));
+        assert.equal((await call(`/api/drift/${bottleId}`,'sender')).body.data.bottle.bookmarked,0);
+    }
+    assert.equal((await call(saved,stranger)).body.data.total,0);
+    assert.equal((await call(saved,'sender')).body.data.total,0);
+});
 test('private replies reuse moderation and notify without copying private text', async()=>{
     const sent=await call(`/api/drift/${bottleId}/replies`,recipient,'POST',{content:'谢谢你的瓶子',language:'zh'});
     assert.equal(sent.body.data.status,'approved');
@@ -142,7 +159,10 @@ test('returning an unopened bottle restores the pool without leaking any corresp
     assert.equal((await call('/api/drift/pick','return-reader','POST')).body.data.id,bottle);
     assert.equal((await call(`/api/drift/${bottle}/return`,'return-owner','POST')).status,404);
     assert.equal((await call(`/api/drift/${bottle}/return`,'return-other','POST')).status,404);
+    assert.equal((await call(`/api/drift/${bottle}/bookmark`,'return-reader','POST')).status,200);
     assert.equal((await call(`/api/drift/${bottle}/return`,'return-reader','POST')).status,200);
+    assert.equal((await call('/api/drift?page=1&filter=saved','return-reader')).body.data.total,0);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM drift_bookmarks WHERE bottle_id=?').get(bottle).n,0);
     assert.equal((await call(`/api/drift/${bottle}`,'return-reader')).status,404);
     assert.equal((await call('/api/drift/pick','return-other','POST')).body.data.id,bottle);
     await call(`/api/drift/${bottle}/replies`,'return-other','POST',{content:'关于暴力的讨论'});

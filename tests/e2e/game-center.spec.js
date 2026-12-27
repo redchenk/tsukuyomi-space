@@ -5,8 +5,8 @@ async function ready(page, url = '/game/gomoku') {
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   await expect(page.locator('#app')).not.toHaveAttribute('inert', '');
   if (url === '/game/gomoku') {
-    await expect(page.locator('.site-pet-game-bubble')).toBeVisible();
-    await closePetChat(page);
+    await expect(page.locator('#gomoku-companion .site-pet')).toBeVisible();
+    await expect(page.locator('.site-pet-game-bubble')).toBeHidden();
   }
 }
 async function openPetChat(page) {
@@ -25,7 +25,7 @@ const cell = (page, index) => page.locator(`.gomoku-cell[data-index="${index}"]`
 
 test('game center opens both games; discovery and search use the new name', async ({ page }, testInfo) => {
   await ready(page, '/game');
-  await expect(page.getByRole('heading', { name: '把时间留给一局小游戏。' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '游戏中心', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: '开始快跑' })).toHaveAttribute('href', '/game/kaguya-run');
   await page.screenshot({ path: testInfo.outputPath('game-center.png'), fullPage: true, animations: 'disabled' });
   await page.getByRole('link', { name: '和八千代下棋' }).click();
@@ -137,6 +137,8 @@ test('corrupt or blocked storage does not prevent playing; runner still loads se
   await page.getByRole('link', { name: '返回游戏中心' }).click();
   await page.getByRole('link', { name: '开始快跑' }).click();
   await expect(page.getByRole('heading', { name: '辉夜快跑', exact: true })).toBeVisible();
+  await expect(page.locator('.game-frame')).toHaveCount(0);
+  await page.locator('.run-full').click();
   await expect(page.locator('.game-frame')).toBeVisible();
   await expect(page.locator('.game-loading')).toBeHidden();
 });
@@ -162,14 +164,18 @@ test('English and Japanese copies and dark mode keep the board usable', async ({
 });
 
 
-test('large square board stays centered and cells never overlap', async ({ page }, testInfo) => {
+test('large square board stays centered in its frame and cells never overlap', async ({ page }, testInfo) => {
   await ready(page);
   const board = await page.locator('.gomoku-board').boundingBox();
   const frame = await page.locator('.gomoku-board-frame').boundingBox();
   const viewport = page.viewportSize();
   expect(Math.abs(board.width - board.height)).toBeLessThan(2);
-  expect(Math.abs(frame.x + frame.width / 2 - viewport.width / 2)).toBeLessThan(2);
-  expect(Math.abs(board.x + board.width / 2 - viewport.width / 2)).toBeLessThan(2);
+  const info = await page.locator('.gomoku-info').boundingBox();
+  const layout = await page.locator('.gomoku-layout').boundingBox();
+  expect(Math.abs(layout.x + layout.width / 2 - viewport.width / 2)).toBeLessThan(2);
+  expect(Math.abs(board.x + board.width / 2 - frame.x - frame.width / 2)).toBeLessThan(2);
+  if (viewport.width > 900) expect(info.x - frame.x - frame.width).toBeGreaterThan(20);
+  else expect(info.y).toBeGreaterThan(frame.y + frame.height);
   expect(board.width).toBeGreaterThan(testInfo.project.name === 'chromium' ? 600 : viewport.width - 85);
   const top = await cell(page, 112).boundingBox(), below = await cell(page, 127).boundingBox();
   expect(top.y + top.height).toBeLessThanOrEqual(below.y + 1);
@@ -240,7 +246,9 @@ test('LLM uses the shared persona, current board, free chat and hint context', a
   expect(requests).toHaveLength(0);
   const settingsBefore = await page.evaluate(() => localStorage.getItem('roomLLMSettings'));
   await cell(page, 112).click();
-  await expect(page.locator('.site-pet-speech')).toContainText('我看见你的棋了。');
+  await expect(page.locator('.gomoku-last-reply')).toContainText('我看见你的棋了。');
+  await expect(page.locator('.site-pet.has-reply')).toBeVisible();
+  await expect(page.locator('.site-pet-game-bubble')).toBeHidden();
   await openPetChat(page);
   await expect(page.locator('.gomoku-chat-assistant[data-state="complete"]')).toHaveCount(1);
   expect(requests).toHaveLength(1);
@@ -441,3 +449,63 @@ for (const failure of [{ status: 402, message: '站内余额不足' }, { status:
     expect(calls).toBe(1);
   });
 }
+
+test('shared board has a separate save, no model traffic and one-move undo', async ({ page }) => {
+  const chatCalls = [];
+  await page.route('**/api/chat/stream**', route => { chatCalls.push(route.request().url()); return route.abort(); });
+  await ready(page);
+  await cell(page, 112).click();
+  await page.getByRole('button', { name: '双人同屏' }).click();
+  await expect(page).toHaveURL(/mode=local/);
+  await expect(stones(page)).toHaveCount(0);
+  for (const at of [0, 15, 1, 16, 2, 17, 3, 18, 4]) await cell(page, at).click();
+  await expect(page.locator('.gomoku-status')).toContainText('黑棋获胜');
+  await expect(page.locator('.gomoku-cell.is-winning')).toHaveCount(5);
+  await expect(page.locator('.gomoku-history span')).toHaveCount(8);
+  await page.getByRole('button', { name: '悔一步' }).click();
+  await expect(page.locator('.gomoku-status')).toContainText('轮到黑棋');
+  await expect(stones(page)).toHaveCount(8);
+  await page.reload();
+  await expect(stones(page)).toHaveCount(8);
+  expect(chatCalls).toEqual([]);
+  await page.getByRole('button', { name: '人机对弈' }).click();
+  await expect(stones(page)).toHaveCount(2);
+  await expect(cell(page, 112).locator('.gomoku-stone.black')).toBeVisible();
+  await page.getByRole('button', { name: '双人同屏' }).click();
+  await expect(stones(page)).toHaveCount(8);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('moon practice stays local, pauses and scores a full keyboard round before loading the game', async ({ page }) => {
+  const heavy = [];
+  page.on('request', request => {
+    if (/game-runtime|growth\/game\//.test(request.url())) heavy.push(request.url());
+  });
+  await ready(page, '/game/kaguya-run');
+  const track = page.locator('.arc-track');
+  await expect(track).toBeDisabled();
+  expect((await page.locator('.run-stage').boundingBox()).width).toBeGreaterThanOrEqual(page.viewportSize().width - 2);
+  await page.getByRole('button', { name: '慢速模式' }).click();
+  await page.clock.install({ time: new Date('2026-10-01T10:00:00') });
+  await page.clock.pauseAt(new Date('2026-10-01T10:01:00'));
+  await page.getByRole('button', { name: '开始练习' }).click();
+  await page.clock.runFor(300);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.run-intro h1')).toContainText('已暂停');
+  await page.clock.fastForward(2500);
+  await page.getByRole('button', { name: '继续练习' }).click();
+  await page.clock.runFor(1240);
+  await page.keyboard.press('Space');
+  await expect(page.locator('.run-score strong')).toHaveText('100');
+  for (let i = 0; i < 11; i++) {
+    await page.clock.fastForward(1540);
+    await page.keyboard.press('Space');
+  }
+  await expect(page.locator('.run-intro h1')).toContainText('1200');
+  await expect(track).toBeDisabled();
+  await page.clock.resume();
+  await page.reload();
+  await expect(page.locator('.run-line')).toContainText('1200');
+  expect(heavy).toEqual([]);
+  await expect(page.locator('iframe.game-frame')).toHaveCount(0);
+});

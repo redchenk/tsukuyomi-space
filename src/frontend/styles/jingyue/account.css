@@ -1,0 +1,160 @@
+/* Shared account landmarks. Private actions remain scoped to their page. */
+:root body .page.edition-page.account-page {
+  margin-inline: auto; padding-inline: 0; width: var(--spread); max-width: none; background: none; color: var(--print);
+  font-family: var(--edition-font); --uc-accent: var(--lagoon); --uc-soft: var(--lagoon-soft); --uc-text: var(--print); --uc-muted: var(--print-soft);
+}
+.account-layout { display: grid; grid-template-columns: clamp(202px,16.8vw,242px) minmax(0,1fr); gap: clamp(32px,4.5vw,66px); align-items: start; }
+.account-rail { min-width: 0; position: sticky; top: calc(var(--mast) + 18px); max-height: calc(100dvh - var(--mast) - 38px); overflow-y: auto; scrollbar-width: thin; }
+.account-paths { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.account-paths a {
+  display: flex; align-items: center; gap: 12px; padding: 10px 13px; color: var(--print); background: transparent; border-radius: 12px;
+  font: 530 .9375rem/1.55 var(--edition-font); min-height: 46px; transition: background .15s;
+}
+.account-paths a:hover { background: var(--mist); }
+.account-paths [aria-current] { background: var(--lagoon-soft); color: var(--lagoon); font-weight: 650; }
+.account-paths a svg { flex: none; }
+.account-panel { min-width: 0; }
+:root .account-page .account-panel :is(.growth-shell,.notifications-shell) { width: 100%; max-width: none; margin: 0; padding: 0; background: none; }
+:root body .account-page .account-panel :is(.uc-hero,.uc-content-panel,.uc-support .panel,.growth-section,.payment-history,.payment-receipt,.payments-notice,.notifications-list,.notifications-empty) {
+  border: var(--hairline); border-radius: var(--cut); color: var(--print); background: var(--card); box-shadow: none;
+}
+:root .account-page .account-panel h2 { font-family: var(--edition-font); font-weight: 660; letter-spacing: -.015em; }
+:root body .account-page .account-panel .uc-hero {
+  --profile-pad: clamp(20px,2vw,30px); display: grid; align-items: center; gap: 16px 20px;
+  grid-template-columns: 88px minmax(0,1fr) auto; padding: 0 var(--profile-pad) 24px; overflow: hidden; margin: 0 0 24px;
+}
+.profile-scenery {
+  display: block; grid-column: 1 / -1; margin: 0 calc(-1 * var(--profile-pad)); width: calc(100% + var(--profile-pad) * 2);
+  max-width: none; height: clamp(152px,13vw,214px); object-fit: cover; object-position: center 53%;
+}
+:root .account-page .uc-avatar-block { position: relative; margin-top: -54px; align-self: start; }
+:root .account-page .uc-avatar-block .uc-avatar-upload {
+  width: 88px; height: 88px; aspect-ratio: 1; border: 4px solid var(--card); background: var(--mist); padding: 0; border-radius: 50%; overflow: visible;
+}
+:root .account-page .uc-avatar-block .uc-avatar-edit { color: var(--print); background: var(--card); border: var(--hairline); }
+:root .account-page .uc-hero .uc-hero-info { gap: 4px; max-width: 100%; align-items: start; text-align: left; }
+:root .account-page .uc-hero .uc-username { font-size: clamp(20px,1.7vw,25px); overflow-wrap: anywhere; }
+:root .account-page .uc-hero .uc-inline-stats { flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+:root .account-page .uc-hero .uc-inline-stats > div { gap: 4px; padding: 0; border: none; background: transparent; }
+:root .account-page .uc-hero .uc-inline-stats dd { font: 650 .9375rem/1.5 var(--edition-font); margin: 0; }
+:root .account-page .uc-hero .uc-hero-actions { display: flex; align-self: start; justify-content: flex-end; gap: 7px; max-width: 345px; }
+:root .account-page .uc-hero-actions [data-ui] { padding-inline: 12px; font-size: .875rem; }
+:root .account-page .uc-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; }
+:root .account-page .uc-layout .uc-content-panel { grid-column: 1; min-width: 0; scroll-margin-top: calc(var(--mast) + 30px); }
+:root .account-page .uc-layout .uc-support { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-column: 1; gap: 14px; }
+:root .account-page .uc-support > * { min-width: 0; }
+:root .account-page .uc-tabs-panel { display: block; background: none; border: 0; box-shadow: none; padding: 0; margin: 24px 0 0; position: static; }
+:root .account-page .uc-tabs-panel .uc-navigation-search { min-height: 44px; border-radius: var(--pill); background: var(--card); border: var(--hairline); }
+:root .account-page .uc-tabs-panel .tab-btn { text-align: left; justify-content: space-between; width: 100%; padding-inline: 13px; border-radius: 11px; }
+:root .account-page .uc-tabs-panel .tab-btn.active { color: var(--lagoon); background: var(--lagoon-soft); }
+:root .account-page .uc-mobile-navigation { display: none; }
+
+:root .account-page .notifications-hero {
+  display: flex; align-items: center; gap: 12px; justify-content: space-between; flex-wrap: wrap;
+  background: none; border: none; margin: 0 0 20px; padding: 0; box-shadow: none;
+}
+:root .account-page .notifications-hero:empty { display: none; }
+:root .account-page .notifications-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+:root .account-page .notifications-count { font-size: .875rem; color: var(--lagoon); }
+:root .account-page .notifications-actions [data-ui] { white-space: normal; font-size: .875rem; }
+:root .account-page .notifications-list { display: grid; gap: 0; padding: 0 clamp(15px,2vw,28px); }
+:root .account-page .notification-card {
+  position: relative; display: grid; grid-template-columns: 44px minmax(0,1fr); align-items: center; gap: 15px; min-width: 0; padding: 18px 0;
+  background: transparent; border: 0; border-radius: 0; box-shadow: none;
+}
+:root .account-page .notification-card + .notification-card { border-top: var(--hairline); }
+:root .account-page .notification-avatar { width: 44px; height: 44px; color: var(--lagoon); background: var(--lagoon-soft); border-radius: 50%; }
+:root .account-page .notification-main { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px 16px; }
+:root .account-page .notification-main :is(p,.notification-head) { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+:root .account-page .notification-head strong { display: inline-flex; align-items: center; gap: 6px; font-size: .9375rem; color: var(--print); }
+:root .account-page .notification-card.unread .notification-head strong::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--coral); flex: none; }
+:root .account-page .notification-main p { color: var(--print-soft); font-size: .875rem; line-height: 1.65; }
+:root .account-page .notification-tools { grid-column: 2; grid-row: 1 / 3; margin: 0; gap: 6px; }
+:root .account-page .notification-tools [data-ui] { padding-inline: 12px; }
+:root .account-page .notifications-empty { padding: clamp(36px,6vw,90px) 20px; display: grid; gap: 15px; justify-items: center; }
+:root .account-page .notifications-empty :is(h2,p) { margin: 0; }
+:root .account-page .notifications-empty > svg { color: var(--lagoon); }
+
+:root body .account-page .account-panel :is(.growth-overview,.payment-wallet) {
+  position: relative; isolation: isolate; background: #182039; color: white; border: none;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 22px 30px; padding: clamp(22px,2vw,30px); border-radius: 21px;
+  min-height: 210px; margin: 0 0 22px; overflow: hidden; box-shadow: none;
+}
+.account-panel .suite-background, .account-panel :is(.payment-wallet,.growth-overview)::after {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; z-index: -1;
+}
+.account-panel :is(.payment-wallet,.growth-overview)::after { content: ''; background: linear-gradient(96deg,#0d132beb,#11192e96 52%,#101b3052); }
+:root .account-page .account-panel :is(.growth-overview,.payment-wallet) :is(h2,strong,p,small,span,dt,dd):not([data-ui] *) { color: white; }
+:root .account-page .growth-level-mark { display: none; }
+:root .account-page .growth-level-main { flex: 1 1 240px; min-width: 0; }
+:root .account-page .growth-level-main h2 { font-size: clamp(25px,2.7vw,40px); }
+:root .account-page .growth-progress-line { background: #ffffff40; }
+:root .account-page .growth-progress-line span { background: #e3fefa; }
+:root .account-page .growth-streaks { max-width: 100%; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; flex: 0 1 280px; }
+:root .account-page .growth-streaks > div { background: none; border: none; color: white; padding: 0; }
+:root .account-page .growth-overview .growth-checkin { background: #f6fcff; color: #11172b; border: 0; }
+:root .account-page .growth-section { margin-bottom: 22px; padding: clamp(16px,2vw,30px); }
+:root .account-page .growth-section-head { margin-bottom: 9px; }
+:root .account-page .growth-section-head > div > span { display: none; }
+:root .account-page .growth-section-head h2 { font-size: 1.25rem; }
+:root .account-page .growth-task-grid, :root .account-page .growth-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 0; }
+:root .account-page .growth-task-grid .growth-task {
+  display: flex; width: 100%; min-height: 70px; justify-content: space-between; gap: 16px; align-items: center;
+  padding: 13px 0; border: 0; border-bottom: var(--hairline); border-radius: 0; background: none; box-shadow: none; text-align: left;
+}
+:root .account-page .growth-task-grid .growth-task:last-child { border-bottom: none; }
+:root .account-page .growth-task-grid .growth-task-icon { flex: none; color: var(--lagoon); background: none; }
+:root .account-page .growth-task-copy { flex: 1; min-width: 0; }
+:root .account-page .growth-task-copy strong { font-size: .9375rem; }
+:root .account-page .growth-task-grid .growth-task:not(:disabled):hover { color: var(--lagoon); }
+:root .account-page .growth-grid .growth-history { grid-row: 1; }
+
+:root .account-page .payment-wallet .payment-wallet-main { width: 100%; display: flex; flex-direction: column; gap: 5px; }
+:root .account-page .payment-wallet .balance-label { display: flex; gap: 4px; align-items: center; }
+:root .account-page .balance-label [data-ui=icon] { color: white; background: transparent; border: none; }
+:root .account-page .payment-wallet .payment-wallet-main .eyebrow { font: 530 .875rem/1.4 var(--edition-font); }
+:root .account-page .payment-wallet .payment-balance { font: 610 clamp(30px,3.75vw,54px)/1.2 var(--edition-font); overflow-wrap: anywhere; }
+:root .account-page .payment-wallet-main .payment-muted, :root .account-page .payment-wallet-note { font-size: .8125rem; margin: 0; }
+:root .account-page .payment-wallet .payment-wallet-detail { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 0; padding: 0; border: none; }
+:root .account-page .payment-wallet-detail div { display: flex; gap: 7px; align-items: baseline; padding: 0; border: none; background: transparent; }
+:root .account-page .payment-wallet-detail :is(dt,dd) { margin: 0; font-size: .8125rem; }
+:root .account-page .payment-wallet-main a { background: #0f183778; color: white; font-size: .84375rem; border: 1px solid #fff5; }
+:root .account-page .payment-section-nav {
+  display: flex; flex-wrap: wrap; width: max-content; max-width: 100%; gap: 3px; background: var(--mist);
+  padding: 4px; border-radius: var(--pill); border: 0; margin: 0 0 22px;
+}
+:root .account-page .payment-section-nav a { flex: 1 0 auto; font-size: .875rem; min-height: 38px; padding: 6px 13px; color: var(--print-soft); background: none; border-radius: var(--pill); }
+:root .account-page .payment-section-nav a:hover, :root .account-page .payment-section-nav a:focus-visible { color: var(--print); background: var(--card); }
+@media (min-width: 700px) {
+  :root .account-page .payment-wallet-main a { position: absolute; top: 27px; right: 26px; }
+}
+
+@media (max-width: 960px) {
+  .account-layout { grid-template-columns: minmax(0,1fr); gap: 22px; }
+  .account-rail { position: static; max-height: none; overflow: visible; }
+  .account-paths { flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 6px; }
+  .account-paths a { flex: none; gap: 8px; min-height: 44px; padding-inline: 12px; font-size: .875rem; }
+  :root .account-page .uc-tabs-panel { display: none; }
+  :root .account-page .uc-mobile-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  :root .account-page .uc-mobile-navigation select { min-width: 0; flex: 1; font-size: 1rem; }
+}
+@media (max-width: 740px) {
+  :root body .account-page .account-panel .uc-hero { --profile-pad: 16px; grid-template-columns: 64px minmax(0,1fr); padding-bottom: 16px; gap: 12px; }
+  .profile-scenery { height: clamp(98px,30vw,158px); }
+  :root .account-page .uc-avatar-block { margin-top: -36px; }
+  :root .account-page .uc-avatar-block .uc-avatar-upload { width: 64px; height: 64px; border-width: 3px; }
+  :root .account-page .uc-hero .uc-hero-actions { grid-column: 1/-1; flex-wrap: wrap; justify-content: flex-start; max-width: 100%; }
+  :root .account-page .uc-hero .uc-username { font-size: 1.125rem; }
+  :root .account-page .uc-layout .uc-support { grid-template-columns: minmax(0,1fr); }
+  :root .account-page .notification-card { grid-template-columns: 38px minmax(0,1fr); gap: 12px; }
+  :root .account-page .notification-avatar { width: 38px; height: 38px; align-self: start; }
+  :root .account-page .notification-main { grid-template-columns: minmax(0,1fr); }
+  :root .account-page .notification-tools { grid-column: 1; grid-row: auto; }
+  :root .account-page .notifications-actions { flex-wrap: wrap; justify-content: end; margin-left: auto; }
+  :root .account-page .growth-streaks { flex: 1 1 auto; }
+  :root .account-page .growth-overview .growth-checkin { align-self: start; }
+  :root body .account-page .account-panel :is(.growth-overview,.payment-wallet) { gap: 16px; padding: 18px; }
+  :root .account-page .growth-task-grid .growth-task { gap: 8px; }
+  :root .account-page .payment-section-nav { width: 100%; border-radius: 18px; }
+  :root .account-page .payment-section-nav a { font-size: .8125rem; padding-inline: 7px; }
+}

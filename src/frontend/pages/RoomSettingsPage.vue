@@ -19,6 +19,8 @@ import { useDiarySettings } from '../composables/room/settings/useDiarySettings'
 import { useKnowledgeSettings } from '../composables/room/settings/useKnowledgeSettings';
 import { useToolsSettings } from '../composables/room/settings/useToolsSettings';
 import { useLive2DSettings } from '../composables/room/settings/useLive2DSettings';
+import RoomScenePicker from '../components/room/settings/RoomScenePicker.vue';
+import TsSectionHeading from '../components/TsSectionHeading.vue';
 import { useAppearanceSettings } from '../composables/room/settings/useAppearanceSettings';
 
 const props = defineProps({
@@ -92,7 +94,7 @@ const {
 
 const appearanceSettings = useAppearanceSettings(actions);
 const {
-  model, saveModel
+  model, saveModel, display, displayError, updateDisplay
 } = appearanceSettings;
 
 const { currentPanel, panelLoading, panelError, needsRefresh, loadPanel, warmPanel } = useSettingsPanels(activeSection, {
@@ -333,17 +335,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main data-ui-layout="workspace" class="page room-settings-page" :class="{ 'settings-overview': activeSection === 'overview', 'has-savebar': activeSection !== 'overview' || hasUnsavedSettings }">
-    <header class="settings-page-heading ui-page-header">
-      <div class="ui-heading">
-        <nav class="settings-breadcrumb" aria-label="当前位置">
-          <a href="/room" @click.prevent="emit('go', '/room')">私人居所</a
-          ><TsIcon name="chevronRight" :size="14" /><span>房间设置</span>
-        </nav>
-        <h1 class="ui-page-title">房间设置</h1>
-        <p>让房间更合你的心意。</p>
-      </div>
-      <div class="settings-heading-actions ui-actions"><TsIconButton :label="$ui('打开音乐')" icon="audioLines" @click="openSettingsMusic" />
+  <main data-ui-layout="workspace" class="page edition-page room-settings-page" :class="{ 'settings-overview': activeSection === 'overview', 'has-savebar': activeSection !== 'overview' || hasUnsavedSettings }">
+    <header class="settings-page-heading section-heading">
+      <TsSectionHeading :title="uiText('房间设置')" prefix="Room" section="Settings" />
+      <div class="settings-heading-actions heading-tools">
+        <span v-if="displayError" class="scene-error" role="alert">未能保存外观</span>
+        <span v-else-if="!hasUnsavedSettings && activeSection === 'overview'" class="scene-saved"><TsIcon name="check" :size="16" />已保存到本机</span>
+        <TsIconButton v-if="activeSection !== 'overview'" :label="$ui('打开音乐')" icon="audioLines" @click="openSettingsMusic" />
       <TsButtonLink variant="secondary" class="ghost-btn" href="/room" @click.prevent="emit('go', '/room')">
         <TsIcon name="arrowLeft" :size="17" />返回房间
       </TsButtonLink>
@@ -394,7 +392,7 @@ onBeforeUnmount(() => {
         v-if="!guidedSetup" id="settings-navigation"
         class="settings-navigation"
       >
-        <button data-ui-part="navigation" class="settings-nav-button" :class="{ active: activeSection === 'overview' }" :aria-current="activeSection === 'overview' ? 'page' : undefined" type="button" @click="selectSettingsSection('overview')"><TsIcon name="grid" :size="18" />全部设置</button>
+        <button data-ui-part="navigation" class="settings-nav-button" :class="{ active: activeSection === 'overview' }" :aria-current="activeSection === 'overview' ? 'page' : undefined" type="button" @click="selectSettingsSection('overview')"><TsIcon name="grid" :size="18" />设置总览</button>
         <nav aria-label="设置分类">
           <section v-for="group in filteredSettingsGroups" :key="group.label">
             <h2>{{ group.label }}</h2>
@@ -452,9 +450,10 @@ onBeforeUnmount(() => {
           <button data-ui-part="row" v-for="item in searchResults" :key="item.label" type="button" @click="openSearchResult(item)"><span><strong>{{ $ui(item.label) }}</strong><small>{{ $ui(settingsNavigation.find(section => section.id === item.section).label) }}</small></span><TsIcon name="arrowRight" :size="18" /></button>
         </section>
         <section v-show="activeSection === 'overview' && !settingsSearch.trim()" class="settings-home" aria-label="设置总览">
-          <div class="settings-home-intro"><span class="settings-eyebrow">YOUR ROOM</span><h2>从这里开始</h2><p>八类设置，随时找到你想调整的地方。</p></div>
+          <RoomScenePicker v-if="activeSection === 'overview' && !settingsSearch.trim()" :model="model" :display="display"
+            @change="updateDisplay" @customize="selectSettingsSection('model')" @enter="emit('go', '/room')" />
           <div class="settings-category-grid">
-            <button data-ui-part="row" data-ui-shape="card" v-for="item in settingsNavigation" :key="item.id" class="settings-category-card"
+            <button data-ui-part="row" v-for="item in settingsNavigation" :key="item.id" class="settings-category-card"
               type="button" :aria-label="$ui(item.label)" :aria-description="sectionDirty(item.id) ? $ui('有未保存修改') : undefined"
               @pointerdown.left="warmPanel(item.id)" @keydown.space="warmPanel(item.id)"
               @click="selectSettingsSection(item.id)">
@@ -463,7 +462,7 @@ onBeforeUnmount(() => {
               <span v-if="sectionDirty(item.id)" class="settings-unsaved-mark" aria-hidden="true"></span><TsIcon v-else name="chevronRight" :size="16" />
             </button>
           </div>
-          <div class="settings-home-help"><TsIcon name="sparkles" :size="19" /><span>第一次配置？</span><TsButton variant="secondary" type="button" class="ghost-btn" @click="startGuidedSetup">查看配置指引</TsButton></div>
+          <div class="settings-home-help"><TsIconButton v-if="activeSection === 'overview'" :label="$ui('打开音乐')" icon="audioLines" @click="openSettingsMusic" /><TsIcon name="sparkles" :size="19" /><span>第一次配置？</span><TsButton variant="secondary" type="button" class="ghost-btn" @click="startGuidedSetup">查看配置指引</TsButton></div>
           <p class="field-hint">密钥和接口保存在当前设备；记忆与日记按所选账号和来源管理。</p>
         </section>
         <KeepAlive>

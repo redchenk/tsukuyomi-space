@@ -1,1 +1,32 @@
-@import url("../../../../assets/css/vue/pages/admin.css") layer(pages);
+/* Admin media cards reserve space before a thumbnail enters the viewport. */
+.admin-access-state { min-height: 60dvh; display: grid; justify-items: center; align-content: center; gap: 20px; }
+.admin-toolbar, .admin-search, .admin-row, .admin-row-state, .admin-row-actions, .admin-media-actions, .admin-pagination, .admin-page-numbers { display: flex; align-items: center; gap: 10px; }
+.admin-toolbar, .admin-row-state, .admin-row-actions, .admin-pagination { flex-wrap: wrap; }
+.admin-row-actions { justify-content: flex-end; }
+.admin-row { gap: clamp(12px,1.5vw,20px); }
+.admin-row-main { flex: 1; min-width: 0; }
+.admin-message-row { align-items: start; }
+.admin-media-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(210px,100%),1fr)); gap: 20px; }
+.admin-media-card { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; align-content: start; }
+.admin-media-card img { display: block; width: 100%; height: auto; aspect-ratio: 1.5; object-fit: cover; }
+.admin-media-card img[hidden] { visibility: hidden; }
+.admin-asset-icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; }
+.admin-asset-icon img { width: 100%; height: 100%; object-fit: cover; }
+.admin-media-actions { justify-content: flex-end; }
+.admin-pagination { justify-content: space-between; }
+.admin-empty { grid-column: 1/-1; display: grid; place-items: center; min-height: 12rem; }
+.admin-search { min-width: 0; flex: 1 1 148px; }
+.admin-search input { width: 100%; min-width: 0; }
+@media (max-width: 1140px) {
+  .admin-row { flex-wrap: wrap; align-items: flex-start; }
+  .admin-row-actions { width: 100%; }
+  .admin-row-main { flex: 1 1 55%; }
+}
+@media (max-width: 760px) {
+  .admin-toolbar { width: 100%; }
+  .admin-page-numbers { display: none; }
+  .admin-page .admin-tabs { max-width: 100%; flex-wrap: wrap; }
+  .admin-row { gap: 10px; }
+  .admin-row-actions { justify-content: flex-start; gap: 6px; }
+  .admin-pagination { justify-content: center; }
+}

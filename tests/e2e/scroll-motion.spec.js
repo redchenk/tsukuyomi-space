@@ -71,7 +71,7 @@ test('public routes use native scrolling without animation errors', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('Hub artwork scrolls with the page and the navigation is transparent at the top', async ({ page }) => {
+test('Hub artwork scrolls with the page below a legible, stationary masthead', async ({ page }) => {
   await page.goto('/hub');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   const header = page.locator('.site-header');
@@ -85,11 +85,8 @@ test('Hub artwork scrolls with the page and the navigation is transparent at the
   for (const reducedMotion of ['no-preference', 'reduce']) {
     await page.emulateMedia({ reducedMotion });
     await scroll(0);
-    await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(header).toHaveCSS('background-image', 'none');
-    await expect(header).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
-    await expect(header).toHaveCSS('box-shadow', 'none');
-    await expect(header).toHaveCSS('backdrop-filter', 'none');
+    await expect(header).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(header.locator('.site-brand')).toBeInViewport();
     const start = await top(hero);
     const imageStart = await top(art);
     await scroll(200);
@@ -106,31 +103,27 @@ test('Hub artwork scrolls with the page and the navigation is transparent at the
   expect(gap).toBeLessThanOrEqual(32);
 });
 
-test('Hub destinations snap on a narrow screen and return to an editorial grid on desktop', async ({ page }) => {
+test('Hub destinations stay in reading order and lazy artwork appears on approach', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/hub');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
-  const rail = page.locator('.discovery-grid');
-  const cards = rail.locator('.discovery-item');
-  const dots = page.locator('.discovery-dots button');
-  await expect(cards).toHaveCount(4);
-  await expect(dots.first()).toHaveAttribute('aria-current', 'true');
-  await expect(rail).toHaveCSS('scroll-behavior', 'auto');
-  await dots.last().click();
-  await expect(dots.last()).toHaveAttribute('aria-current', 'true');
-  await expect(cards.last()).toBeInViewport({ ratio: .95 });
-  // Native scrolling must update the indicator independently of pagination clicks.
-  await rail.evaluate(el => el.scrollTo({ left: 0, behavior: 'instant' }));
-  await expect(dots.first()).toHaveAttribute('aria-current', 'true');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await dots.nth(1).focus();
-  await page.keyboard.press('Enter');
-  await expect(dots.nth(1)).toHaveAttribute('aria-current', 'true');
-  await expect(cards.nth(1)).toHaveAttribute('href', '/pixel');
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(dots.first()).toBeHidden();
-  const widths = await cards.evaluateAll(items => items.map(item => item.getBoundingClientRect().width));
-  expect(widths[0]).toBeGreaterThan(widths[1]);
-  expect(widths[3]).toBeCloseTo(widths[0], 0);
+  const rail = page.locator('.home-discover');
+  const cards = rail.locator('.discovery-grid a');
+  await expect(cards).toHaveCount(2);
+  await expect(rail.locator('.discovery-dots a')).toHaveCount(3);
+  await expect(cards.nth(1)).toHaveAttribute('href','/pixel');
+  const image = cards.first().locator('img');
+  await expect(image).not.toHaveAttribute('src', /.+/);
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({width,height:800});
+    for (const link of await rail.locator('a').all()) {
+      await link.focus();
+      await expect(link).toBeInViewport({ratio:.8});
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect.poll(() => image.evaluate(el => el.naturalWidth)).toBeGreaterThan(0);
+    expect(await rail.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  }
+
 });

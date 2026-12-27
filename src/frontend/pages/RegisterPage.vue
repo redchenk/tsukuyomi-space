@@ -1,6 +1,7 @@
 <script setup>
 import { Toggle } from 'reka-ui';
 import TsButton from '../components/TsButton.vue';
+import TsSectionHeading from '../components/TsSectionHeading.vue';
 import AuthFrame from '../components/AuthFrame.vue';
 import AuthProviders from '../components/AuthProviders.vue';
 import { computed, reactive, ref } from 'vue';
@@ -110,9 +111,8 @@ function go(path) {
     <AuthFrame>
       <section class="auth-card" data-material="content" :aria-busy="register.submitting">
         <div class="auth-card-head">
-          <span class="auth-kicker"><TsIcon name="userPlus" :size="14" /> Tsukuyomi Space</span>
-          <h1 class="ui-page-title">{{ authTitle }}</h1>
-          <p class="panel-subtitle">{{ t.registerSubtitle }}</p>
+          <TsSectionHeading :title="authTitle" section="Sign Up" />
+          <p class="panel-links">{{ t.haveAccount }} <a :href="loginPath" @click.prevent="go(loginPath)">{{ t.login }} <TsIcon name="arrowRight" :size="14" /></a></p>
         </div>
         <div v-if="register.message" class="form-message" :class="register.type">{{ register.message }}</div>
         <form v-field-validation :aria-busy="register.submitting" @submit.prevent="submitRegister">
@@ -167,10 +167,6 @@ function go(path) {
           <StatusLoader v-if="register.submitting" :label="isEnglish ? 'Creating account' : '正在创建账号'" compact />
         </form>
         <AuthProviders register :redirect="authRedirect" @error="showMessage('error', $event)" />
-        <div class="auth-card-footer"><RouterLink to="/privacy">隐私政策</RouterLink>
-          <div class="panel-links">{{ t.haveAccount }} <a :href="loginPath" @click.prevent="go(loginPath)">{{ t.login }}</a></div>
-          <a class="auth-home-link" href="/" @click.prevent="go('/')">返回首页</a>
-        </div>
       </section>
     </AuthFrame>
   </main>

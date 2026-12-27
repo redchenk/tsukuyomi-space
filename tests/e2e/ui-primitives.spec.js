@@ -62,7 +62,8 @@ test('the editor toolbar preserves a selection and the splitter handles keys, dr
   await view.getByRole('button', { name: '撰写' }).click();
   await expect(input).toHaveValue('晴朗的**月夜**');
   await page.setViewportSize({ width: 320, height: 740 });
-  await view.getByRole('button', { name: '分栏' }).click();
+  await page.getByRole('button', {name:'草稿与工具'}).click();
+  await page.getByRole('dialog').getByRole('button', {name:'分栏'}).click();
   await expect(divider).toHaveCount(0);
   await expect(page.locator('.editor-markdown-preview strong')).toHaveText('月夜');
   const preview = await page.locator('.editor-preview-pane').boundingBox();
@@ -361,6 +362,9 @@ test('gallery drops keep file validation and upload each accepted image once', a
   await expect(page.locator('.gallery-notice')).toContainText('只支持上传图片');
   expect(uploads).toBe(0);
   await dropFile(zone, 'image/png', 'fixture.png');
+  await expect(page.locator('#workTitle')).toHaveValue('fixture');
+  expect(uploads).toBe(0);
+  await page.locator('.art-edit-form button[type=submit]').click();
   await expect(page.locator('.gallery-notice')).toContainText('图片已加入图库');
   await expect(zone).not.toHaveClass(/is-drag-active/);
   expect(uploads).toBe(1);
@@ -416,6 +420,7 @@ test('the stage menus support arrow navigation, Escape and focus return', async 
   ` }));
   await page.goto('/room');
   await waitForRoom(page);
+  await page.locator('.room-stage-signature').click();
   const expressions = page.getByRole('button', { name: '表情', exact: true });
   await expect(expressions).toBeEnabled();
   await expressions.focus();
@@ -434,6 +439,8 @@ test('the stage menus support arrow navigation, Escape and focus return', async 
   await expect(page.locator('.room-scene-info')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(scene).toBeFocused();
+  await expect(page.locator('.room-stage-signature')).toHaveAttribute('aria-expanded', 'false');
+  await page.locator('.room-stage-signature').click();
   await expect(page.getByRole('switch', { name: '播放房间音乐' })).toHaveAttribute('aria-checked', 'false');
 });
 
@@ -502,7 +509,7 @@ test('pixel tools, swatches and panels preserve keyboard and saved layout semant
 test('keyboard shortcuts reach main content and the wiki article, and dialog triggers stay linked', async ({ page, browserName }) => {
   // WebKit's default keyboard navigation skips links unless Option is held.
   const nextLink = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-  await open(page, '/wiki');
+  await open(page, '/wiki?chapter=full');
   const site = page.locator('a[href="#site-content"]');
   const article = page.locator('a[href="#wiki-article"]');
   await expect(site).toHaveText('跳至主要内容');
@@ -613,7 +620,7 @@ test('a cancelled or repeated gallery file choice never duplicates an upload', a
   });
   await open(page, '/gallery/manage');
   const input = page.locator('.gallery-file-input');
-  const upload = page.getByRole('button', { name: '上传图片', exact: true }).first();
+  const upload = page.getByRole('button', { name: '添加画作', exact: true }).first();
   const choose = async files => {
     await expect(upload).toBeEnabled();
     const [picker] = await Promise.all([page.waitForEvent('filechooser'), upload.click()]);
@@ -629,6 +636,11 @@ test('a cancelled or repeated gallery file choice never duplicates an upload', a
   const image = { name: 'repeat.png', mimeType: 'image/png', buffer: fs.readFileSync('assets/icons/icon-192.png') };
   for (const count of [1, 2]) {
     await choose(image);
+    const form = page.locator('.art-edit-form');
+    await expect(form.locator('#workTitle')).toHaveValue('repeat');
+    expect(uploads).toBe(count - 1);
+    await form.locator('button[type=submit]').click();
+    await expect(form).toHaveCount(0);
     await expect.poll(() => uploads).toBe(count);
     await expect(page.locator('.gallery-notice')).toContainText('图片已加入图库');
     await expect(upload).toBeEnabled();
@@ -636,10 +648,11 @@ test('a cancelled or repeated gallery file choice never duplicates an upload', a
   }
 });
 
-test('the lake fade stays above the footer when the mobile writing panel is short', async ({ page }) => {
+test('the lake artwork stays above the footer and deferred film layers avoid loading on the inbox', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, '/drift');
-  const scene = page.locator('.drift-lake-scene');
+  await expect(page.locator('.drift-lake-scene')).toHaveCount(0);
+  const scene = page.locator('.tide-cover');
   const footer = page.locator('.site-footer');
   await expect(scene).toBeVisible();
   for (const [width, height] of [[390, 844], [430, 932], [320, 568], [768, 1024]]) {
@@ -655,11 +668,13 @@ test('a wrapped room toolbar leaves the character signature and music title legi
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, '/room');
   await waitForRoom(page);
+  await page.locator('.room-stage-signature').click();
   for (const width of [1280, 1104, 1024, 861]) {
     await page.setViewportSize({ width, height: 768 });
     const signature = await page.locator('.room-stage-signature').boundingBox();
     const tools = await page.locator('.room-stage-toolbar').boundingBox();
-    expect(signature.y + signature.height).toBeLessThan(tools.y);
+    expect(tools.y + tools.height).toBeLessThan(signature.y);
+    expect(tools.y).toBeGreaterThanOrEqual(0);
     const title = page.locator('.room-stage-track strong');
     await expect(title).toBeVisible();
     expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -670,15 +685,16 @@ test('editor details stay attached to the live preview when collapsed', async ({
   await login(page, baseURL);
   await open(page, '/editor');
   await page.locator('#editorTitle').fill('水面上的月亮');
+  await page.locator('[aria-controls="editor-details"]').click();
   await page.locator('#editorExcerpt').fill('给远方的人');
-  await page.getByRole('button', { name: '收起封面与摘要' }).click();
+  await page.locator('[aria-controls="editor-details"]').click();
   await expect(page.locator('#editorExcerpt')).toBeHidden();
   await page.locator('.editor-view-switch').getByRole('button', { name: '预览' }).click();
   await expect(page.locator('.editor-preview-intro h2')).toHaveText('水面上的月亮');
   await expect(page.locator('.editor-preview-intro p')).toHaveText('给远方的人');
   await page.locator('.editor-jump').click();
   await expect(page.locator('#editorContent')).toBeFocused();
-  await page.getByRole('button', { name: '展开封面与摘要' }).click();
+  await page.locator('[aria-controls="editor-details"]').click();
   await expect(page.locator('#editorExcerpt')).toHaveValue('给远方的人');
 });
 
@@ -702,4 +718,52 @@ test('a cookie-only first visit recovers the editor after a delayed identity che
   } finally { release(); }
   await expect(page.locator('#editorTitle')).toBeEditable();
   await expect(page.locator('#editorContent')).toBeEditable();
+});
+
+test('article editor keeps its example out of submissions, restores drafts and supports undo and redo', async ({page,baseURL}) => {
+  await login(page,baseURL);
+  await page.setViewportSize({width:1280,height:850});
+  await open(page,'/editor');
+  const body = page.locator('#editorContent');
+  const title = page.locator('#editorTitle');
+  const send = page.locator('.editor-form [type=submit]');
+  await expect(body).toHaveValue('');
+  await expect(send).toBeDisabled();
+  await page.getByRole('button',{name:'载入示例',exact:true}).click();
+  await expect(title).toHaveValue('沿着湖畔，走到灯亮时');
+  await expect(body).toHaveValue(/日落以前/);
+  await expect(send).toBeEnabled();
+  await page.getByRole('button',{name:'撤销编辑'}).click();
+  await expect(body).toHaveValue('');
+  await expect(send).toBeDisabled();
+  await page.getByRole('button',{name:'重做编辑'}).click();
+  await expect(body).toHaveValue(/日落以前/);
+  await body.fill('## 真实草稿');
+  await expect(page.locator('.draft-state')).toContainText('已存本机');
+  await page.reload();
+  await expect(body).toHaveValue('## 真实草稿');
+  await expect(page.locator('.editor-preview-intro img')).toHaveAttribute('src',/^data:image/);
+  await page.getByRole('button',{name:'草稿与工具'}).click();
+  await page.getByRole('button',{name:'清空草稿',exact:true}).click();
+  await page.getByRole('button',{name:'清空草稿',exact:true}).click();
+  await expect(title).toHaveValue('');
+  await expect(send).toBeDisabled();
+  await page.getByRole('button',{name:'撤销编辑'}).click();
+  await expect(body).toHaveValue('## 真实草稿');
+  await expect(send).toBeEnabled();
+});
+
+test('article editor protects a newer draft written from another tab', async ({page,baseURL}) => {
+  await login(page,baseURL);
+  await open(page,'/editor');
+  const body = page.locator('#editorContent');
+  await body.fill('初稿');
+  await expect(page.locator('.draft-state')).toHaveText('已存本机');
+  const key = await page.evaluate(() => Object.keys(localStorage).find(name => name.startsWith('tsukuyomi_article_draft_v1:')));
+  expect(key).toBeTruthy();
+  await page.evaluate(name => localStorage.setItem(name,JSON.stringify({ ...JSON.parse(localStorage.getItem(name)), content:'新窗口' })),key);
+  await body.fill('本窗口');
+  await expect(page.locator('.draft-warning')).toContainText('其他标签页已修改');
+  await expect(body).toHaveValue('本窗口');
+  expect(await page.evaluate(name => JSON.parse(localStorage.getItem(name)).content,key)).toBe('新窗口');
 });

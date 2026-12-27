@@ -77,7 +77,7 @@ for (const lang of ['zh','en','ja']) {
             await expect(receivedLetter.locator('.drift-prompt-context')).toHaveCount(0);
             await expect(receivedLetter).not.toContainText(prompt.text[lang]);
             await received.close();
-            await page.locator('#drift-tab-write').click();
+            await page.locator('.tide-actions [data-ui=secondary]').click();
             const input = page.locator('#drift-draft');
             await input.fill('Keep my own words');
             const inspire = writer.getByRole('button',{ name:text.inspire,exact:true });
@@ -94,24 +94,24 @@ for (const lang of ['zh','en','ja']) {
             const suggested = prompts.find(prompt => prompt.text[lang] === latestText);
             await page.screenshot({ path:info.outputPath('inspiration.png'), scale:'css' });
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-            await page.locator('#drift-tab-sea').click();
+            await writer.locator('.drift-panel-heading button').click();
             if (lang === 'zh') {
-                await page.getByRole('button',{ name:text.dailyWrite,exact:true }).click();
+                await page.locator('.tide-liner .drift-daily-link').click();
                 await input.fill('A separate daily draft');
-                await page.locator('#drift-tab-sea').click();
+                await writer.locator('.drift-panel-heading button').click();
                 await page.getByRole('button',{ name:'账号菜单',exact:true }).click();
                 await page.getByRole('button',{ name:'日本語',exact:true }).click();
                 await expect(page.locator('html')).toHaveAttribute('lang','ja');
                 await page.keyboard.press('Escape');
-                await page.locator('#drift-tab-write').click();
+                await page.locator('.tide-actions [data-ui=secondary]').click();
                 await expect(input).toHaveValue('Keep my own words');
                 await expect(suggestion).toHaveText(suggested.text.ja);
                 await expect(writer.getByRole('button',{ name:copy.ja.inspire,exact:true })).toHaveCount(1);
-                await page.locator('#drift-tab-sea').click();
-                await page.getByRole('button',{ name:copy.ja.dailyWrite,exact:true }).click();
+                await writer.locator('.drift-panel-heading button').click();
+                await page.locator('.tide-liner .drift-daily-link').click();
                 await expect(input).toHaveValue('A separate daily draft');
                 await expect(writer.locator('.drift-prompt-context')).toContainText(prompt.text.ja);
-                await page.locator('#drift-tab-sea').click();
+                await writer.locator('.drift-panel-heading button').click();
             }
             await page.goto('/growth');
             await expect(task).toBeDisabled();
@@ -206,8 +206,8 @@ test('an unconfirmed daily submission keeps its original receipt after midnight 
         await refreshed;
         await expect(send).toBeEnabled();
         await expect(writer.getByRole('button',{ name:copy.en.useTodayPrompt,exact:true })).toHaveCount(0);
-        await page.locator('#drift-tab-sea').click();
-        await page.getByRole('button',{ name:copy.en.dailyWrite,exact:true }).click();
+        await writer.locator('.drift-panel-heading button').click();
+        await page.locator('.tide-liner .drift-daily-link').click();
         await expect(writer.locator('.drift-prompt-context time')).toHaveText(prompt.date);
         await expect(input).toHaveValue(content);
         await expect(input).toHaveAttribute('readonly','');

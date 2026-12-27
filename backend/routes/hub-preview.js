@@ -3,6 +3,7 @@ const articleRepository = require('../repositories/article-repository');
 const assetRepository = require('../repositories/asset-repository');
 const messageRepository = require('../repositories/message-repository');
 const pixelArtRepository = require('../repositories/pixel-art-repository');
+const { galleryImage, galleryCards } = require('../services/gallery-cards');
 const { publicStats } = require('../services/public-stats');
 const { setPrivateNoStore } = require('../services/public-cache');
 
@@ -37,21 +38,6 @@ function latestMessages() {
     }));
 }
 
-function latestGalleryImage() {
-    const asset = assetRepository.listGalleryAssets({ limit: 1, offset: 0 })[0];
-    if (!asset) return null;
-    return {
-        id: asset.id,
-        title: String(asset.metadata?.title || '').slice(0, 200),
-        author: asset.owner_nickname || asset.owner_username || '',
-        avatar: asset.owner_avatar_url || (asset.owner_has_avatar && asset.owner_username
-            ? `/api/user/public/${encodeURIComponent(asset.owner_username)}/avatar?v=${encodeURIComponent(asset.owner_avatar_updated_at || '')}` : ''),
-        url: `/api/assets/proxy/${encodeURIComponent(String(asset.id))}`,
-        created_at: asset.created_at,
-        updated_at: asset.updated_at
-    };
-}
-
 function latestPixelArtwork() {
     const artwork = pixelArtRepository.listArtworks({
         viewerId: '',
@@ -83,13 +69,15 @@ router.get('/', (req, res) => {
         // The home page renders a PNG, so it needs neither the binary pixel
         // matrix nor the counters. Other clients keep the full API by default.
         const home = req.query.view === 'home';
+        const gallery = assetRepository.listGalleryAssets({ limit: home ? 3 : 1, offset: 0 });
         const data = {
             article: latestArticle(),
             messages: latestMessages(),
-            gallery: latestGalleryImage(),
+            gallery: galleryImage(gallery[0]),
             pixel: home ? pixelArtRepository.latestImageReference() : latestPixelArtwork()
         };
-        if (!home) data.stats = publicStats();
+        if (home) data.highlights = galleryCards(gallery);
+        else data.stats = publicStats();
         res.json({ success: true, data });
     } catch (error) {
         console.error('Read hub preview failed:', error);

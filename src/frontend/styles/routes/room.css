@@ -1,4 +1,5 @@
 @import url("../room-chat.css");
+@import '../jingyue/chamber.css';
 @layer pages {
 .room-shell { --room-ui-ink: var(--ink); --room-ui-muted: var(--muted); --room-ui-surface: var(--room-glass); --room-ui-primary: var(--accent); --room-ui-primary-hover: var(--accent-hover); --room-ui-on-primary: var(--on-accent); --room-ui-shadow: var(--shadow); --room-ui-text: var(--ink); --room-ui-line: var(--line); --room-ui-accent: var(--accent); --room-ui-inset: var(--soft); --room-glass: color-mix(in srgb, var(--paper) 91%, transparent); }
 .room-conversation-layout { position: relative; width: 100%; height: 100dvh; min-height: 560px; overflow: clip; }
@@ -13,7 +14,7 @@
 .room-stage-desktop-ui { display: contents; }
 /* Keep the signature above all toolbar rows, including wrapped translations.
    Temporary status messages occupy the row above both without moving them. */
-@media (min-width: 861px) {
+@media (min-width: 768px) {
   .room-stage { display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; gap: 20px; }
 }
 .room-stage-scene { position: absolute; top: 30px; right: 28px; z-index: 35; }
@@ -133,7 +134,7 @@
 .chat-image-preview { margin: 0 20px 8px; max-height: 120px; overflow: auto; }
 .chat-image-preview img { max-height: 96px; border-radius: 8px; }
 @media (min-width: 1500px) { .room-conversation-surface { width: 500px; inset-block: 32px; right: 32px; } .room-stage { right: 550px; } }
-@media (max-width: 1100px) and (min-width: 861px) { .room-stage-toolbar { flex-wrap: wrap; border-radius: 18px; justify-content: center; } }
+@media (max-width: 1100px) and (min-width: 768px) { .room-stage-toolbar { flex-wrap: wrap; border-radius: 18px; justify-content: center; } }
 @media (max-width: 1199px) {
  .room-site-links { flex-direction: column; align-items: flex-start; pointer-events: none; }
  .room-site-links > a { pointer-events: auto; }
@@ -142,10 +143,7 @@
  .room-home-link { width: 44px; padding: 0; justify-content: center; }
  .room-home-link span { display: none; }
 }
-@media (max-width: 359px) {
- .room-scene-trigger > svg:first-child { display: none; }
-}
-@media (max-width: 860px) {
+@media (max-width: 767px) {
  body.vue-room-route { position: fixed; inset: 0; overscroll-behavior: none; }
  .room-conversation-layout { position: fixed; inset: var(--ts-visual-offset-top, 0px) 0 auto; height: var(--ts-visual-height, 100dvh); min-height: 0; }
  .room-site-links { top: max(12px, env(safe-area-inset-top)); left: 16px; }
@@ -155,6 +153,12 @@
  .room-stage-scene { top: max(12px, env(safe-area-inset-top)); left: 68px; right: auto; }
  /* Reserve both sides for the back, chat and settings controls. */
  .room-scene-trigger { padding-inline: 10px; gap: 6px; max-width: calc(100vw - 188px); }
+ /* Keep the face clear between the controls, even with a long scene name. */
+ @media (max-width: 540px) {
+   .room-scene-trigger { width: 44px; padding-inline: 0; justify-content: center; border-radius: var(--r-pill); }
+   .room-scene-trigger > svg:first-child { width: 20px; height: 20px; }
+   .room-scene-trigger > span, .room-scene-trigger > svg:last-child { display: none; }
+ }
  .room-scene-info { width: min(360px, calc(100vw - 32px)); }
  .room-mobile-header { position: absolute; display: flex; gap: 8px; top: max(12px, env(safe-area-inset-top)); right: 16px; z-index: 40; }
  .room-tools-disclosure summary, .room-mobile-settings { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--room-glass); list-style: none; }
@@ -200,7 +204,7 @@
  .room-message-options { position: relative; }
  .room-message-options[open] .chat-message-actions { position: absolute; right: 0; bottom: 32px; padding: 8px; min-width: 200px; background: var(--surface); box-shadow: var(--shadow); border-radius: 12px; z-index: 5; }
 }
-@media (min-width: 861px) { html[data-performance='reduced'] .room-conversation-surface { backdrop-filter: none; background: var(--paper); } }
+@media (min-width: 768px) { html[data-performance='reduced'] .room-conversation-surface { backdrop-filter: none; background: var(--paper); } }
 }
 
 /* Body-level diary overlays share the active seasonal reading palette. */

@@ -40,6 +40,7 @@ function paginated(items, { page, limit }, total) {
 }
 
 router.use(authenticateToken, requireAdmin);
+require('./gallery-comments').registerReview(router, pageQuery, paginated);
 router.use('/notification-preferences', require('./moderation-notification-settings'));
 router.use('/article-categories', require('./article-categories').managementRouter);
 
@@ -61,6 +62,7 @@ router.get('/summary', (req, res) => {
                 approved: adminRepository.countAdminMessages({ status: 'approved' })
             },
             gallery: assetRepository.countGalleryAssets(),
+            galleryComments: require('../services/gallery-discussion').stats(),
             attachments: assetRepository.countAssetsByOwner(req.user.id, { includeAll: true, excludeGallery: true })
         });
     } catch (error) {

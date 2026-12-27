@@ -50,14 +50,14 @@ test('lake artwork and drafts survive while the letter controls follow the site 
         let dayImage, lightPaper;
         for (const mode of ['light', 'dark', 'light']) {
             if (await page.locator('html').getAttribute('data-theme') !== mode) await switchTheme(page, mode);
-            const artwork = await page.locator('.drift-lake-picture img').evaluate(async image => {
+            const artwork = await page.locator('.tide-cover img').evaluate(async image => {
                 await image.decode();
                 return { url: image.currentSrc, width: image.naturalWidth };
             });
             expect(artwork.width).toBeGreaterThanOrEqual(760);
             dayImage ||= artwork.url;
             expect(artwork.url).toBe(dayImage);
-            await page.getByRole('tab', { name: '我的瓶子', exact: true }).click();
+            await page.getByRole('button', { name: '收到的', exact: true }).click();
             await page.locator('.drift-list-item').filter({ hasText: content }).click();
             await expect(page.locator('.drift-original-paper')).toHaveText(content);
             // Reopening a native dialog must not animate its title through
@@ -78,9 +78,8 @@ test('lake artwork and drafts survive while the letter controls follow the site 
             expect(await contrast(page.locator('.drift-letter-byline time'), '.drift-bottle-dialog')).toBeGreaterThanOrEqual(4.5);
             expect(await contrast(page.locator('.drift-reader-footer .drift-primary'), '.drift-primary')).toBeGreaterThanOrEqual(4.5);
             await page.getByRole('button', { name: '关闭纸条', exact: true }).click();
-            await page.getByRole('tab', { name: '海边', exact: true }).click();
             await page.screenshot({ path: info.outputPath(`shore-${mode}.png`) });
-            await page.getByRole('button', { name: '再发一封', exact: true }).click();
+            await page.getByRole('button', { name: '写一封', exact: true }).click();
             if (!await page.locator('#drift-draft').inputValue()) await page.locator('#drift-draft').fill(draft);
             await expect(page.locator('#drift-draft')).toHaveValue(draft);
             const paper = await page.locator('#drift-draft').evaluate(el => getComputedStyle(el).backgroundColor);
@@ -90,6 +89,8 @@ test('lake artwork and drafts survive while the letter controls follow the site 
             } else expect(paper).not.toBe(lightPaper);
             expect(await contrast(page.locator('#drift-draft'), '#drift-draft')).toBeGreaterThanOrEqual(4.5);
             expect(await contrast(page.locator('#drift-draft'), '#drift-draft', '::placeholder')).toBeGreaterThanOrEqual(4.5);
+            await page.locator('.drift-panel-heading button').click();
+            await expect(page.locator('#drift-panel-write')).toBeHidden();
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     } finally {

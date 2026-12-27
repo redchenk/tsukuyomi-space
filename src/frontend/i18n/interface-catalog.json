@@ -1,4 +1,2128 @@
 {
+  "文章暂时没能加载": {
+    "en": "Articles couldn’t load",
+    "ja": "記事を読み込めませんでした"
+  },
+  "正在读取文章…": {
+    "en": "Loading stories…",
+    "ja": "記事を読み込み中…"
+  },
+  "暂无精选文章": {
+    "en": "No featured articles yet",
+    "ja": "おすすめの記事はまだありません"
+  },
+  "阅读更多文章": {
+    "en": "Read more articles",
+    "ja": "ほかの記事を読む"
+  },
+  "暂无精选画作": {
+    "en": "No featured artwork yet",
+    "ja": "おすすめの作品はまだありません"
+  },
+  "浏览画廊": {
+    "en": "Browse gallery",
+    "ja": "ギャラリーを見る"
+  },
+  "画作": {
+    "en": "Art",
+    "ja": "イラスト"
+  },
+  "暮色中的鸟居和浅湖上的灯笼": {
+    "en": "A lakeside torii and lanterns at dusk",
+    "ja": "夕暮れの鳥居と浅い湖に浮かぶ灯籠"
+  },
+  "灯亮起来的时候，就能找到彼此。": {
+    "en": "When the lights come on, we find each other.",
+    "ja": "灯りがともる頃、きっと出会える。"
+  },
+  "月读空间是《超时空辉夜姬！》的非官方同人社区。你可以在主舞台读一篇故事，在画廊分享一幅画，或是打开八千代的房间，聊聊今天。": {
+    "en": "Tsukuyomi Space is an unofficial fan community for Cosmic Princess Kaguya! Read a story on the Main Stage, share art in the gallery, or drop by Yachiyo’s room to talk about your day.",
+    "ja": "月読空間は『超かぐや姫！』の非公式ファンコミュニティです。ステージで物語を読んだり、ギャラリーで絵を共有したり、ヤチヨの部屋で今日のことを話したりできます。"
+  },
+  "在月读留下什么": {
+    "en": "Make something here",
+    "ja": "月読に残すもの"
+  },
+  "写下观影手记，画一间像素小屋，或向星海投递一封信。喜欢的作品可以先收藏，下次从「我的月读」接着看。公开发布前，请检查署名、图片授权和正文里的个人信息。": {
+    "en": "Write a film journal, draw a pixel cottage or send a letter to the stars. Bookmark a favorite to find it again in My library. Check credits, image permissions and personal details before publishing.",
+    "ja": "感想を書いたり、ドット絵の小屋を描いたり、星の海へ手紙を送ったり。好きな作品は保存して、マイライブラリからまた読めます。公開前にクレジット・画像の使用許諾・個人情報を確認してください。"
+  },
+  "资料和图像": {
+    "en": "Sources and artwork",
+    "ja": "資料と画像"
+  },
+  "感谢原作团队和每一位分享作品、校对资料的读者。作品与角色版权归各自的权利人所有。百科中的出处可在资料索引查阅，房间内的 AI 对话属于生成内容。": {
+    "en": "Thank you to the film team and everyone who shares art or checks sources. Works and characters belong to their respective rights holders. See the reference index for Wiki sources. Dialogue in the room is AI-generated.",
+    "ja": "制作チームと、作品の共有や資料の校正に協力してくださった皆様に感謝します。作品・キャラクターの権利は各権利者に帰属します。百科の出典は資料索引から確認できます。部屋での会話は AI が生成しています。"
+  },
+  "项目与致谢": {
+    "en": "Project & credits",
+    "ja": "プロジェクトと謝辞"
+  },
+  "进入中枢大厅": {
+    "en": "Enter the hub",
+    "ja": "中央広場へ"
+  },
+  "资料索引": {
+    "en": "Sources",
+    "ja": "資料索引"
+  },
+  "正式站服务": {
+    "en": "Site services",
+    "ja": "サイトサービス"
+  },
+  "全部页面": {
+    "en": "All pages",
+    "ja": "すべてのページ"
+  },
+  "查找页面": {
+    "en": "Find a page",
+    "ja": "ページを検索"
+  },
+  "页面名称或路径": {
+    "en": "Page name or path",
+    "ja": "ページ名またはパス"
+  },
+  "页面分组": {
+    "en": "Page groups",
+    "ja": "カテゴリー"
+  },
+  "从这里出发": {
+    "en": "Start here",
+    "ja": "ここからはじめよう"
+  },
+  "我的": {
+    "en": "My account",
+    "ja": "マイページ"
+  },
+  "没有匹配的页面": {
+    "en": "No matching pages",
+    "ja": "一致するページがありません"
+  },
+  "显示全部": {
+    "en": "Show all",
+    "ja": "すべて表示"
+  },
+  "水上鸟居": {
+    "en": "Lakeside gate",
+    "ja": "湖の鳥居"
+  },
+  "中枢大厅": {
+    "en": "Central hub",
+    "ja": "中央広場"
+  },
+  "角色档案": {
+    "en": "Character profiles",
+    "ja": "キャラクター紹介"
+  },
+  "术语词条": {
+    "en": "Glossary",
+    "ja": "用語集"
+  },
+  "场景巡礼": {
+    "en": "Scene walk",
+    "ja": "舞台巡り"
+  },
+  "创作与交流": {
+    "en": "Create & connect",
+    "ja": "創作と交流"
+  },
+  "文章编辑器": {
+    "en": "Article editor",
+    "ja": "記事エディター"
+  },
+  "八千代房间": {
+    "en": "Yachiyo’s room",
+    "ja": "ヤチヨの部屋"
+  },
+  "个人主页": {
+    "en": "Profile",
+    "ja": "プロフィール"
+  },
+  "客户端与游戏": {
+    "en": "Apps & games",
+    "ja": "アプリとゲーム"
+  },
+  "下载应用": {
+    "en": "Get the app",
+    "ja": "アプリをダウンロード"
+  },
+  "五子棋": {
+    "en": "Gomoku",
+    "ja": "五目並べ"
+  },
+  "灯海漫游": {
+    "en": "Lantern Bay",
+    "ja": "灯りの海を巡る"
+  },
+  "站点服务": {
+    "en": "Site tools",
+    "ja": "サイト機能"
+  },
+  "账号注销与数据删除": {
+    "en": "Delete account and data",
+    "ja": "退会とデータ削除"
+  },
+  "订阅文章": {
+    "en": "RSS feed",
+    "ja": "記事を購読"
+  },
+  "来信管理": {
+    "en": "Letter review",
+    "ja": "手紙の審査"
+  },
+  "测试申请管理": {
+    "en": "Test applications",
+    "ja": "テスト申請の管理"
+  },
+  "访问趋势": {
+    "en": "Activity trend",
+    "ja": "アクセス推移"
+  },
+  "统计指标": {
+    "en": "Metric",
+    "ja": "集計指標"
+  },
+  "每日访客": {
+    "en": "Daily visitors",
+    "ja": "日別訪問者"
+  },
+  "新增账号": {
+    "en": "New accounts",
+    "ja": "新規登録"
+  },
+  "查看每日数据": {
+    "en": "Inspect daily values",
+    "ja": "日別データを確認"
+  },
+  "所选时段暂无记录": {
+    "en": "No records for this period",
+    "ja": "この期間の記録はありません"
+  },
+  "待办事项": {
+    "en": "Review queues",
+    "ja": "対応待ち"
+  },
+  "统计时段": {
+    "en": "Date range",
+    "ja": "集計期間"
+  },
+  "近 7 天": {
+    "en": "Last 7 days",
+    "ja": "過去7日間"
+  },
+  "近 28 天": {
+    "en": "Last 28 days",
+    "ja": "過去28日間"
+  },
+  "今日访客": {
+    "en": "Visitors today",
+    "ja": "今日の訪問者"
+  },
+  "超级管理员": {
+    "en": "Super administrator",
+    "ja": "スーパー管理者"
+  },
+  "内容类型": {
+    "en": "Content type",
+    "ja": "コンテンツの種類"
+  },
+  "审核状态": {
+    "en": "Review status",
+    "ja": "審査状況"
+  },
+  "测试申请": {
+    "en": "Test applications",
+    "ja": "テスト申請"
+  },
+  "对话分享": {
+    "en": "Shared conversation",
+    "ja": "会話の共有"
+  },
+  "条消息": {
+    "en": "messages",
+    "ja": "件"
+  },
+  "隐藏署名": {
+    "en": "Hide author name",
+    "ja": "名前を隠す"
+  },
+  "筛选消息": {
+    "en": "Filter messages",
+    "ja": "メッセージを絞り込む"
+  },
+  "没有匹配的消息": {
+    "en": "No matching messages",
+    "ja": "一致するメッセージはありません"
+  },
+  "清空筛选": {
+    "en": "Clear filter",
+    "ja": "絞り込みを解除"
+  },
+  "复制所选内容": {
+    "en": "Copy selection",
+    "ja": "選択内容をコピー"
+  },
+  "下载文本": {
+    "en": "Download text",
+    "ja": "テキストをダウンロード"
+  },
+  "隐藏署名只影响本页显示和导出的文字，不会修改原分享。复制或下载前请检查正文中的个人信息。": {
+    "en": "Hiding the name only affects this view and your export. Check message text for personal information before copying or downloading.",
+    "ja": "名前を隠す設定は、この画面と出力するテキストにのみ適用されます。コピーまたは保存の前に、本文に個人情報が含まれていないか確認してください。"
+  },
+  "月读对话": {
+    "en": "Tsukuyomi conversation",
+    "ja": "月読の会話"
+  },
+  "无法自动复制，请手动选择正文或下载文本。": {
+    "en": "Select the text manually or download it instead.",
+    "ja": "本文を手動で選択するか、テキストをダウンロードしてください。"
+  },
+  "读取与 Fushi 有关的公开回复与上下文": {
+    "en": "Read public replies to Fushi and their context",
+    "ja": "Fushi に関する公開返信と前後のやりとりの閲覧"
+  },
+  "以 Fushi 身份提交普通回复，接受站点审核": {
+    "en": "Submit replies as Fushi for site moderation",
+    "ja": "Fushi として通常の返信を投稿し、サイトの審査を受ける"
+  },
+  "订阅已通过审核的回复事件": {
+    "en": "Receive notifications of approved replies",
+    "ja": "承認済みの返信の通知を受信"
+  },
+  "查询回复的保存状态": {
+    "en": "Check whether a reply was saved",
+    "ja": "返信の保存状況を確認"
+  },
+  "没有待确认的连接。请从客户端发起授权，再查看本次请求的权限。": {
+    "en": "No connection is pending. Start in your client to review its requested permissions.",
+    "ja": "承認待ちの接続はありません。クライアントから認証を開始して必要な権限を確認してください。"
+  },
+  "授权期限与撤销": {
+    "en": "Access duration and revocation",
+    "ja": "有効期限と取り消し"
+  },
+  "已了解上述权限范围": {
+    "en": "I understand these permissions",
+    "ja": "上記の権限を確認しました"
+  },
+  "返回机器人私聊": {
+    "en": "Return to the private chat",
+    "ja": "ボットとの個別チャットに戻る"
+  },
+  "无法自动复制，请手动复制已选中的指令。": {
+    "en": "Copy the selected command manually.",
+    "ja": "選択されたコマンドを手動でコピーしてください。"
+  },
+  "指令只包含一次性授权码。请在自己的机器人私聊中完成连接，切勿转发。": {
+    "en": "This command contains a single-use code. Only send it in your own private bot chat. Never forward it.",
+    "ja": "使い捨ての認証コードです。自分のボットとの個別チャットでのみ使用し、転送しないでください。"
+  },
+  "查看权限": {
+    "en": "View permissions",
+    "ja": "権限を確認"
+  },
+  "月读空间 × FUSHI": {
+    "en": "Tsukuyomi Space × FUSHI",
+    "ja": "月読空間 × FUSHI"
+  },
+  "发送观众发言": {
+    "en": "Send audience message",
+    "ja": "観客のメッセージを送信"
+  },
+  "问候": {
+    "en": "Greet",
+    "ja": "あいさつ"
+  },
+  "朗读字幕": {
+    "en": "Read caption aloud",
+    "ja": "字幕を読み上げる"
+  },
+  "演出指令": {
+    "en": "Performance prompt",
+    "ja": "演出指示"
+  },
+  "输入演出指令": {
+    "en": "Describe a performance",
+    "ja": "演出指示を入力"
+  },
+  "清除历史": {
+    "en": "Clear history",
+    "ja": "履歴を消去"
+  },
+  "等待模型响应": {
+    "en": "Waiting for a response",
+    "ja": "モデルの応答を待っています"
+  },
+  "直播状态": {
+    "en": "Stream status",
+    "ja": "配信状況"
+  },
+  "Live2D 工作室": {
+    "en": "Live2D Studio",
+    "ja": "Live2D スタジオ"
+  },
+  "次试演": {
+    "en": "rehearsals",
+    "ja": "回の試演"
+  },
+  "动作参数": {
+    "en": "Motion settings",
+    "ja": "モーション設定"
+  },
+  "动作强度": {
+    "en": "Motion strength",
+    "ja": "動きの強さ"
+  },
+  "表情持续时间": {
+    "en": "Expression duration",
+    "ja": "表情の長さ"
+  },
+  "动作指令已发送": {
+    "en": "Motion sent",
+    "ja": "モーションを送信しました"
+  },
+  "已发送表情指令": {
+    "en": "Expression sent",
+    "ja": "表情を送信しました"
+  },
+  "点头指令已发送": {
+    "en": "Nod sent",
+    "ja": "うなずきを送信しました"
+  },
+  "静态预览": {
+    "en": "Still preview",
+    "ja": "静止画プレビュー"
+  },
+  "角色加载失败，已切换到静态预览。": {
+    "en": "Model unavailable. Showing a still image.",
+    "ja": "モデルを読み込めないため静止画を表示します。"
+  },
+  "仅本次有效": {
+    "en": "For this visit",
+    "ja": "今回のみ有効"
+  },
+  "参数已保存": {
+    "en": "Settings saved",
+    "ja": "設定を保存しました"
+  },
+  "本机预览": {
+    "en": "Local preview",
+    "ja": "ローカルプレビュー"
+  },
+  "预览夜景": {
+    "en": "Preview at night",
+    "ja": "夜景をプレビュー"
+  },
+  "预览日景": {
+    "en": "Preview in daylight",
+    "ja": "昼景をプレビュー"
+  },
+  "正在加载角色…": {
+    "en": "Loading model…",
+    "ja": "モデルを読み込み中…"
+  },
+  "缩小模型": {
+    "en": "Zoom out",
+    "ja": "モデルを縮小"
+  },
+  "放大模型": {
+    "en": "Zoom in",
+    "ja": "モデルを拡大"
+  },
+  "复位模型": {
+    "en": "Reset zoom",
+    "ja": "ズームをリセット"
+  },
+  "场景暂时无法加载": {
+    "en": "Scene unavailable",
+    "ja": "背景を読み込めません"
+  },
+  "表情与动作": {
+    "en": "Expressions and motion",
+    "ja": "表情と動き"
+  },
+  "试演组合": {
+    "en": "Play combination",
+    "ja": "組み合わせを試す"
+  },
+  "模型已就绪": {
+    "en": "Ready",
+    "ja": "準備完了"
+  },
+  "载入中…": {
+    "en": "Loading…",
+    "ja": "読込中…"
+  },
+  "演出控制": {
+    "en": "Performance controls",
+    "ja": "演出コントロール"
+  },
+  "最高分": {
+    "en": "Best",
+    "ja": "ハイスコア"
+  },
+  "连击": {
+    "en": "Streak",
+    "ja": "コンボ"
+  },
+  "月光轨迹": {
+    "en": "Moon trails",
+    "ja": "月光の軌跡"
+  },
+  "静音练习": {
+    "en": "Silent practice",
+    "ja": "サイレント練習"
+  },
+  "本轮完成 · 12 道月光": {
+    "en": "Round complete · 12 lights",
+    "ja": "ラウンド終了 · 12の光"
+  },
+  "光点进入圆环时，轻触轨道或按空格。": {
+    "en": "Tap the track or press Space as the light enters the ring.",
+    "ja": "光がリングを通る瞬間に、レーンをタップするかスペースキーを押します。"
+  },
+  "轻触轨道接住光点": {
+    "en": "Tap the track to catch the light",
+    "ja": "レーンをタップして光をつかむ"
+  },
+  "慢速": {
+    "en": "Slow",
+    "ja": "ゆっくり"
+  },
+  "慢速模式": {
+    "en": "Slow mode",
+    "ja": "低速モード"
+  },
+  "标准速度": {
+    "en": "Normal speed",
+    "ja": "標準速度"
+  },
+  "正中": {
+    "en": "Perfect",
+    "ja": "パーフェクト"
+  },
+  "接住了": {
+    "en": "Caught",
+    "ja": "キャッチ"
+  },
+  "早了一点": {
+    "en": "Too early",
+    "ja": "少し早い"
+  },
+  "错过了": {
+    "en": "Missed",
+    "ja": "ミス"
+  },
+  "已暂停": {
+    "en": "Paused",
+    "ja": "一時停止中"
+  },
+  "分": {
+    "en": "points",
+    "ja": "点"
+  },
+  "暂停": {
+    "en": "Pause",
+    "ja": "一時停止"
+  },
+  "继续练习": {
+    "en": "Resume practice",
+    "ja": "練習を再開"
+  },
+  "再来一次": {
+    "en": "Try again",
+    "ja": "もう一度"
+  },
+  "进入完整版": {
+    "en": "Play full game",
+    "ja": "フル版を遊ぶ"
+  },
+  "线上游戏": {
+    "en": "Online game",
+    "ja": "オンラインゲーム"
+  },
+  "15 路棋盘，支持人机对弈和双人同屏。": {
+    "en": "Play on a 15 × 15 board against the computer or a friend on this device.",
+    "ja": "15路盤でコンピューターと対戦したり、同じ画面で2人で遊んだりできます。"
+  },
+  "开始对弈": {
+    "en": "Play Gomoku",
+    "ja": "対局を始める"
+  },
+  "反应练习": {
+    "en": "Reaction practice",
+    "ja": "反応トレーニング"
+  },
+  "本机静音练习，在月光经过圆环时接住它。": {
+    "en": "A silent practice round. Catch the light as it crosses the ring.",
+    "ja": "無音で練習できます。光がリングを通る瞬間にタップしましょう。"
+  },
+  "开始练习": {
+    "en": "Start practice",
+    "ja": "練習を始める"
+  },
+  "轮到黑棋": {
+    "en": "Black to move",
+    "ja": "黒の手番"
+  },
+  "轮到白棋": {
+    "en": "White to move",
+    "ja": "白の手番"
+  },
+  "黑棋获胜": {
+    "en": "Black wins",
+    "ja": "黒の勝ち"
+  },
+  "白棋获胜": {
+    "en": "White wins",
+    "ja": "白の勝ち"
+  },
+  "对弈模式": {
+    "en": "Game mode",
+    "ja": "対局モード"
+  },
+  "人机对弈": {
+    "en": "Computer",
+    "ja": "コンピューター"
+  },
+  "双人同屏": {
+    "en": "Two players",
+    "ja": "2人対戦"
+  },
+  "最近落子": {
+    "en": "Latest moves",
+    "ja": "直近の手"
+  },
+  "账号注销": {
+    "en": "Delete account",
+    "ja": "アカウント削除"
+  },
+  "数据处理范围": {
+    "en": "How your data is handled",
+    "ja": "データの取り扱い"
+  },
+  "查看处理说明": {
+    "en": "Read details",
+    "ja": "詳しく見る"
+  },
+  "通过邮件申请": {
+    "en": "Request by email",
+    "ja": "メールで申請"
+  },
+  "目录": {
+    "en": "Contents",
+    "ja": "目次"
+  },
+  "政策目录": {
+    "en": "Policy contents",
+    "ja": "ポリシーの目次"
+  },
+  "现实锚点": {
+    "en": "Reality",
+    "ja": "現実のアンカー"
+  },
+  "返回下载页": {
+    "en": "Back to downloads",
+    "ja": "ダウンロードに戻る"
+  },
+  "封闭测试": {
+    "en": "Closed testing",
+    "ja": "クローズドテスト"
+  },
+  "一起打磨八千代的日常对话": {
+    "en": "Help shape everyday chats with Yachiyo",
+    "ja": "八千代との日常会話を一緒に磨こう"
+  },
+  "直接下载 APK 不会加入 Google Play 封闭测试。": {
+    "en": "Downloading an APK directly does not enroll you in Google Play testing.",
+    "ja": "APKを直接ダウンロードしても、Google Playのクローズドテストには参加できません。"
+  },
+  "我已收到邀请": {
+    "en": "I have an invitation",
+    "ja": "招待を受け取りました"
+  },
+  "樱花树下的湖畔车站": {
+    "en": "Lakeside station under cherry blossoms",
+    "ja": "桜が咲く湖畔の駅"
+  },
+  "联系项目": {
+    "en": "Get in touch",
+    "ja": "お問い合わせ"
+  },
+  "项目反馈请附上页面、设备和复现步骤，记得隐藏个人信息。": {
+    "en": "Include the page, device and steps to reproduce the issue. Remove any personal details first.",
+    "ja": "ページ、端末、再現手順を記入してください。個人情報は伏せてください。"
+  },
+  "源代码": {
+    "en": "Source code",
+    "ja": "ソースコード"
+  },
+  "提交反馈": {
+    "en": "Report an issue",
+    "ja": "不具合を報告"
+  },
+  "社区讨论": {
+    "en": "Community",
+    "ja": "コミュニティ"
+  },
+  "支持月读": {
+    "en": "Support Tsukuyomi",
+    "ja": "月読を応援する"
+  },
+  "分享作品、整理资料，或者从项目里认领一个小问题。": {
+    "en": "Share your work, help with the archive or pick a small issue to fix.",
+    "ja": "作品を投稿したり、資料を整理したり、気になる課題に取り組めます。"
+  },
+  "写一篇文章": {
+    "en": "Write an article",
+    "ja": "記事を書く"
+  },
+  "查看支持方式": {
+    "en": "Ways to help",
+    "ja": "応援する方法"
+  },
+  "隐私与权利": {
+    "en": "Privacy and your rights",
+    "ja": "プライバシーと権利"
+  },
+  "查阅数据使用范围，管理自己的信息和作品。": {
+    "en": "Learn how your data is used and manage your profile and work.",
+    "ja": "データの利用範囲を確認し、プロフィールや作品を管理できます。"
+  },
+  "申请注销": {
+    "en": "Delete account",
+    "ja": "退会申請"
+  },
+  "站点说明": {
+    "en": "About this site",
+    "ja": "このサイトについて"
+  },
+  "《超时空辉夜姬！》非官方同人社区。素材权利归原权利人所有。": {
+    "en": "An unofficial Cosmic Princess Kaguya! fan community. All material belongs to its respective owners.",
+    "ja": "『超かぐや姫！』の非公式ファンコミュニティです。素材の権利は各権利者に帰属します。"
+  },
+  "关于月读": {
+    "en": "About Tsukuyomi",
+    "ja": "月読について"
+  },
+  "作品官网": {
+    "en": "Official website",
+    "ja": "作品公式サイト"
+  },
+  "收录自月读空间公开友链": {
+    "en": "Public links shared by Tsukuyomi Space",
+    "ja": "月読空間の公開リンク集より"
+  },
+  "刷新目录": {
+    "en": "Refresh directory",
+    "ja": "一覧を更新"
+  },
+  "一句话介绍": {
+    "en": "Short description",
+    "ja": "一言紹介"
+  },
+  "头像地址（选填）": {
+    "en": "Avatar URL (optional)",
+    "ja": "アイコンURL（任意）"
+  },
+  "我的小站": {
+    "en": "My site",
+    "ja": "自分のサイト"
+  },
+  "查找站点": {
+    "en": "Find a site",
+    "ja": "サイトを検索"
+  },
+  "找不到这个站点": {
+    "en": "No sites found",
+    "ja": "該当するサイトがありません"
+  },
+  "请填写完整的 http 或 https 网址。": {
+    "en": "Enter a complete http or https URL.",
+    "ja": "http または https で始まる完全な URL を入力してください。"
+  },
+  "头像链接必须是有效的 HTTPS 地址": {
+    "en": "Use a valid HTTPS URL for your avatar.",
+    "ja": "アイコンには有効な HTTPS アドレスを指定してください。"
+  },
+  "站点简介需为 6-160 个字符": {
+    "en": "Use 6–160 characters for your description.",
+    "ja": "サイトの説明は6～160文字で入力してください。"
+  },
+  "展示效果": {
+    "en": "Preview",
+    "ja": "プレビュー"
+  },
+  "在你的友链页加上月读空间，方便读者来访。": {
+    "en": "Add Tsukuyomi Space to your links so your readers can visit.",
+    "ja": "リンク集に月読空間を追加すると、読者が訪問しやすくなります。"
+  },
+  "复制月读空间网址": {
+    "en": "Copy site URL",
+    "ja": "月読空間のURLをコピー"
+  },
+  "查看收藏、喜欢和自己发布的文章与图片。": {
+    "en": "Your saved, liked and published articles and artwork.",
+    "ja": "保存した作品、いいね、公開した記事と画像を確認できます。"
+  },
+  "画廊": {
+    "en": "Gallery",
+    "ja": "ギャラリー"
+  },
+  "发起创作": {
+    "en": "Create",
+    "ja": "創作する"
+  },
+  "我的文章": {
+    "en": "My articles",
+    "ja": "投稿記事"
+  },
+  "喜欢过的": {
+    "en": "Liked",
+    "ja": "いいね"
+  },
+  "我的作品": {
+    "en": "My work",
+    "ja": "投稿作品"
+  },
+  "还没有收藏任何作品": {
+    "en": "No saved work yet",
+    "ja": "まだブックマークはありません"
+  },
+  "还没有点过喜欢": {
+    "en": "No likes yet",
+    "ja": "まだいいねはありません"
+  },
+  "还没有发布作品": {
+    "en": "Nothing published yet",
+    "ja": "まだ公開した作品はありません"
+  },
+  "点击作品卡片右上角的书签图标，即可把心仪的文章或画作留在这里。": {
+    "en": "Use the bookmark on an article or artwork to save it here.",
+    "ja": "記事や作品の右上にあるブックマークを押すと、ここに保存されます。"
+  },
+  "为喜欢的同人创作点亮爱心，它们会自动归档到这里。": {
+    "en": "Tap a heart on a work you like to find it here.",
+    "ja": "気に入った作品のハートを押すと、ここに表示されます。"
+  },
+  "在主舞台发布文章，或把画作上传到画廊。": {
+    "en": "Publish an article on Stage or upload art to the Gallery.",
+    "ja": "ステージに記事を投稿するか、ギャラリーに作品をアップロードしましょう。"
+  },
+  "月读旅人": {
+    "en": "Traveler",
+    "ja": "月読の旅人"
+  },
+  "收藏、喜欢和公开发布的文章与图片": {
+    "en": "Saved, liked and published articles and art",
+    "ja": "保存した作品、いいね、公開した記事と画像"
+  },
+  "登录后即可同步收藏、喜欢与作品": {
+    "en": "Sign in to sync your library and artwork",
+    "ja": "ログインしてブックマーク、いいね、作品を同期"
+  },
+  "正在加载作品…": {
+    "en": "Loading works…",
+    "ja": "作品を読み込んでいます…"
+  },
+  "作品暂时无法读取": {
+    "en": "Unable to load your library",
+    "ja": "作品を読み込めませんでした"
+  },
+  "开始创作": {
+    "en": "Create",
+    "ja": "創作を始める"
+  },
+  "去看看精选": {
+    "en": "Browse picks",
+    "ja": "おすすめを見る"
+  },
+  "保存更改": {
+    "en": "Save changes",
+    "ja": "変更を保存"
+  },
+  "作品资料已保存": {
+    "en": "Artwork details saved",
+    "ja": "作品情報を保存しました"
+  },
+  "作品资料更新失败": {
+    "en": "Could not save the artwork",
+    "ja": "作品情報を更新できませんでした"
+  },
+  "作品标题、分类与说明": {
+    "en": "Artwork title, category and description",
+    "ja": "作品名・カテゴリー・説明"
+  },
+  "作品标题": {
+    "en": "Title",
+    "ja": "作品名"
+  },
+  "这张画里有什么故事？": {
+    "en": "What’s the story behind this image?",
+    "ja": "この絵にはどんな物語がありますか？"
+  },
+  "作品说明": {
+    "en": "Description",
+    "ja": "作品の説明"
+  },
+  "发布到画廊": {
+    "en": "Publish to gallery",
+    "ja": "ギャラリーで公開"
+  },
+  "编辑画作": {
+    "en": "Edit artwork",
+    "ja": "作品を編集"
+  },
+  "请检查作品标题、分类与说明，移除外链或不适合公开的内容。": {
+    "en": "Check the title, category and description. Remove external links or content that cannot be published.",
+    "ja": "タイトル・分類・説明を確認し、外部リンクや公開できない内容を削除してください。"
+  },
+  "图片不存在或状态已更改": {
+    "en": "Image unavailable or already updated",
+    "ja": "画像が存在しないか変更されています"
+  },
+  "这里还没有画作": {
+    "en": "No works yet",
+    "ja": "まだ作品がありません"
+  },
+  "挑选一张图片，写下标题与说明。": {
+    "en": "Choose an image and add a title and description.",
+    "ja": "画像を選び、タイトルと説明を添えましょう。"
+  },
+  "展示中": {
+    "en": "Visible",
+    "ja": "公開中"
+  },
+  "已隐藏": {
+    "en": "Hidden",
+    "ja": "非掲載"
+  },
+  "隐藏": {
+    "en": "Hide",
+    "ja": "非掲載にする"
+  },
+  "画廊管理": {
+    "en": "Manage gallery",
+    "ja": "ギャラリー管理"
+  },
+  "返回画廊": {
+    "en": "Back to gallery",
+    "ja": "ギャラリーへ"
+  },
+  "展示状态": {
+    "en": "Listing status",
+    "ja": "掲載状態"
+  },
+  "添加画作": {
+    "en": "Add image",
+    "ja": "作品を追加"
+  },
+  "恢复展示": {
+    "en": "Show again",
+    "ja": "再掲載"
+  },
+  "已恢复公开展示": {
+    "en": "Visible in the gallery again",
+    "ja": "ギャラリーに再掲載しました"
+  },
+  "已从画廊隐藏，原图链接仍可访问。": {
+    "en": "Hidden from the gallery. Direct links still work.",
+    "ja": "ギャラリーから非掲載にしました。元の画像リンクは有効です。"
+  },
+  "拖入图片即可公开展示。隐藏后，文章和原图链接仍可访问。": {
+    "en": "Drop an image to publish it. Hiding it keeps article embeds and direct links working.",
+    "ja": "画像をドロップすると公開されます。非掲載にした後も記事と元の画像リンクは有効です。"
+  },
+  "正在管理全部画作。": {
+    "en": "Managing all images. ",
+    "ja": "全作品の管理中です。"
+  },
+  "展示状态更新失败": {
+    "en": "Could not update gallery visibility",
+    "ja": "掲載状態を更新できませんでした"
+  },
+  "返回编辑器": {
+    "en": "Back to editor",
+    "ja": "エディターに戻る"
+  },
+  "存储与权限": {
+    "en": "Storage and access",
+    "ja": "保存先とアクセス権"
+  },
+  "文件信息": {
+    "en": "File details",
+    "ja": "ファイル情報"
+  },
+  "图片加载失败": {
+    "en": "Image unavailable",
+    "ja": "画像を読み込めませんでした"
+  },
+  "重新同步点赞与收藏": {
+    "en": "Retry likes and bookmarks",
+    "ja": "いいねと保存を再同期"
+  },
+  "账号中心": {
+    "en": "Account",
+    "ja": "アカウント"
+  },
+  "我的月读": {
+    "en": "My library",
+    "ja": "マイ月読"
+  },
+  "消息通知": {
+    "en": "Inbox",
+    "ja": "お知らせ"
+  },
+  "账号功能": {
+    "en": "Account navigation",
+    "ja": "アカウント設定"
+  },
+  "前往房间": {
+    "en": "Go to room",
+    "ja": "部屋へ"
+  },
+  "显示余额": {
+    "en": "Show balance",
+    "ja": "残高を表示"
+  },
+  "隐藏余额": {
+    "en": "Hide balance",
+    "ja": "残高を隠す"
+  },
+  "编辑资料": {
+    "en": "Edit profile",
+    "ja": "プロフィールを編集"
+  },
+  "消息分类": {
+    "en": "Filter notifications",
+    "ja": "お知らせの種類"
+  },
+  "未读": {
+    "en": "Unread",
+    "ja": "未読"
+  },
+  "互动": {
+    "en": "Social",
+    "ja": "交流"
+  },
+  "作品": {
+    "en": "Works",
+    "ja": "作品"
+  },
+  "消息都读完了": {
+    "en": "All caught up",
+    "ja": "すべて既読です"
+  },
+  "查看全部消息": {
+    "en": "See all messages",
+    "ja": "すべて表示"
+  },
+  "这里暂时没有消息": {
+    "en": "No messages here yet",
+    "ja": "該当するメッセージはありません"
+  },
+  "未能标为已读，请重试。": {
+    "en": "Could not mark as read. Try again.",
+    "ja": "既読にできませんでした。もう一度お試しください。"
+  },
+  "进入房间": {
+    "en": "Enter room",
+    "ja": "部屋に入る"
+  },
+  "月读大厅": {
+    "en": "Moon Lobby",
+    "ja": "月読ロビー"
+  },
+  "AI 交流": {
+    "en": "AI Lab",
+    "ja": "AI ラボ"
+  },
+  "游戏搭子": {
+    "en": "Game Lounge",
+    "ja": "ゲームラウンジ"
+  },
+  "创作工坊": {
+    "en": "Art Studio",
+    "ja": "創作室"
+  },
+  "技术闲谈": {
+    "en": "Tech Talk",
+    "ja": "技術交流"
+  },
+  "查找消息": {
+    "en": "Find messages",
+    "ja": "メッセージを検索"
+  },
+  "结束查找": {
+    "en": "Close search",
+    "ja": "検索を終了"
+  },
+  "查找已加载的消息或昵称": {
+    "en": "Search loaded messages or names",
+    "ja": "読み込んだメッセージや名前を検索"
+  },
+  "没有找到消息": {
+    "en": "No matching messages",
+    "ja": "メッセージが見つかりません"
+  },
+  "返回本频道": {
+    "en": "Return to channel",
+    "ja": "チャンネルへ戻る"
+  },
+  "我": {
+    "en": "Me",
+    "ja": "自分"
+  },
+  "夏夜": {
+    "en": "Summer",
+    "ja": "夏夜"
+  },
+  "日间": {
+    "en": "Day",
+    "ja": "昼"
+  },
+  "切换到日间": {
+    "en": "Switch to day",
+    "ja": "昼に切り替える"
+  },
+  "切换到夜晚": {
+    "en": "Switch to night",
+    "ja": "夜に切り替える"
+  },
+  "我的房间": {
+    "en": "My room",
+    "ja": "マイルーム"
+  },
+  "房间场景": {
+    "en": "Room scene",
+    "ja": "部屋の風景"
+  },
+  "房间光线": {
+    "en": "Lighting",
+    "ja": "部屋の明るさ"
+  },
+  "跟随时间": {
+    "en": "Local time",
+    "ja": "時間に合わせる"
+  },
+  "跟随全站": {
+    "en": "Site theme",
+    "ja": "サイトと同期"
+  },
+  "场景暂时没有加载成功，请重新选择。": {
+    "en": "Scene unavailable. Choose another to try again.",
+    "ja": "読み込めませんでした。風景を選び直してください。"
+  },
+  "角色显示": {
+    "en": "Character",
+    "ja": "キャラクター表示"
+  },
+  "Live2D 模型": {
+    "en": "Live2D",
+    "ja": "Live2D モデル"
+  },
+  "撑伞立绘": {
+    "en": "Umbrella art",
+    "ja": "傘の立ち絵"
+  },
+  "仅看风景": {
+    "en": "Scenery only",
+    "ja": "風景のみ"
+  },
+  "快捷话题": {
+    "en": "Quick topics",
+    "ja": "話題の候補"
+  },
+  "在输入框上方显示话题建议": {
+    "en": "Show conversation starters above the input",
+    "ja": "入力欄の上に話題の候補を表示"
+  },
+  "调整角色和布局": {
+    "en": "Character & layout",
+    "ja": "キャラクターと配置を調整"
+  },
+  "角色位置": {
+    "en": "Position",
+    "ja": "位置"
+  },
+  "宽屏时与聊天面板并排": {
+    "en": "Beside chat on wide screens",
+    "ja": "大画面ではチャットと並べて表示"
+  },
+  "左侧": {
+    "en": "Left",
+    "ja": "左"
+  },
+  "右侧": {
+    "en": "Right",
+    "ja": "右"
+  },
+  "对话字号": {
+    "en": "Chat text",
+    "ja": "文字サイズ"
+  },
+  "面板不透明度": {
+    "en": "Panel opacity",
+    "ja": "パネルの不透明度"
+  },
+  "这些显示偏好会自动保存在这台设备上。": {
+    "en": "These display settings save automatically on this device.",
+    "ja": "表示設定はこの端末に自動保存されます。"
+  },
+  "未能保存外观": {
+    "en": "Could not save changes",
+    "ja": "外観を保存できませんでした"
+  },
+  "已保存到本机": {
+    "en": "Saved on this device",
+    "ja": "端末に保存済み"
+  },
+  "未能保存房间外观，请检查浏览器存储权限。": {
+    "en": "Unable to save room settings. Check browser storage permissions.",
+    "ja": "設定を保存できません。ブラウザーのストレージ権限を確認してください。"
+  },
+  "房间": {
+    "en": "’s Room",
+    "ja": "の部屋"
+  },
+  "角色与音乐": {
+    "en": "Character and music",
+    "ja": "キャラクターと音楽"
+  },
+  "想去川床散步": {
+    "en": "Walk by the water",
+    "ja": "川床へ散歩に行きたい"
+  },
+  "聊聊彩叶": {
+    "en": "Talk about Iroha",
+    "ja": "彩葉の話"
+  },
+  "辉夜在做什么": {
+    "en": "How is Kaguya?",
+    "ja": "かぐやは何してる？"
+  },
+  "今天有点累": {
+    "en": "I’m tired today",
+    "ja": "今日はちょっと疲れた"
+  },
+  "和室": {
+    "en": "Tatami",
+    "ja": "和室"
+  },
+  "欢迎回来。湖上的灯刚亮起来，要一起看一会儿吗？": {
+    "en": "Welcome back. The lights are coming on across the lake. Want to watch with me?",
+    "ja": "おかえり。湖に灯りがつき始めたよ。一緒に眺めようか？"
+  },
+  "设置聊天服务": {
+    "en": "Set up chat",
+    "ja": "チャットの設定"
+  },
+  "把想说的话，写给还没遇见的人。": {
+    "en": "Write to someone you haven’t met yet.",
+    "ja": "まだ見ぬ誰かに、伝えたいことを書いてみよう。"
+  },
+  "夜樱下的湖畔，水面映着月光": {
+    "en": "Moonlight on the lake beneath cherry blossoms",
+    "ja": "夜桜の湖畔、月明かりを映す水面"
+  },
+  "收藏来信": {
+    "en": "Star this letter",
+    "ja": "手紙をお気に入りに追加"
+  },
+  "写一封信": {
+    "en": "Write a letter",
+    "ja": "手紙を書く"
+  },
+  "拾一封": {
+    "en": "Pick a letter",
+    "ja": "一通拾う"
+  },
+  "收到的": {
+    "en": "Inbox",
+    "ja": "受信"
+  },
+  "寄出的": {
+    "en": "Sent",
+    "ja": "送信済み"
+  },
+  "信箱": {
+    "en": "Mailbox",
+    "ja": "郵便箱"
+  },
+  "还没收藏来信": {
+    "en": "No starred letters yet",
+    "ja": "お気に入りの手紙はまだありません"
+  },
+  "还没有寄出的信": {
+    "en": "No letters sent yet",
+    "ja": "送った手紙はまだありません"
+  },
+  "今晚的信还在湖上": {
+    "en": "Tonight’s letters are still on the lake",
+    "ja": "今夜の手紙はまだ湖の上に"
+  },
+  "打开来信，点亮星标就能在这里找到它。": {
+    "en": "Open a letter and select the star to find it here.",
+    "ja": "届いた手紙に星をつけると、ここに表示されます。"
+  },
+  "登录后可以拾信、回信，或把心事寄到湖的另一岸。": {
+    "en": "Sign in to find, send or reply to letters.",
+    "ja": "ログインすると手紙を拾ったり、返信したりできます。"
+  },
+  "写下此刻的心情，等一封远方的回信。": {
+    "en": "Send a thought out across the lake and wait for a reply.",
+    "ja": "今の気持ちを書いて、遠くからの返事を待とう。"
+  },
+  "去拾信": {
+    "en": "Find a letter",
+    "ja": "手紙を拾う"
+  },
+  "从湖里拾起一封信，读完也可以给对方回信。": {
+    "en": "Pick up a letter and send a reply if you like.",
+    "ja": "湖から手紙を拾い、よかったら返事を書いてみよう。"
+  },
+  "今日话题": {
+    "en": "Daily prompt",
+    "ja": "今日の話題"
+  },
+  "信箱选项": {
+    "en": "Mailbox options",
+    "ja": "受信箱の設定"
+  },
+  "全部信件": {
+    "en": "All mail",
+    "ja": "すべての手紙"
+  },
+  "查看信箱": {
+    "en": "View mailbox",
+    "ja": "手紙を見る"
+  },
+  "可直接绘制": {
+    "en": "Ready to draw",
+    "ja": "そのまま描けます"
+  },
+  "示例": {
+    "en": "Sample",
+    "ja": "サンプル"
+  },
+  "常用色": {
+    "en": "Quick colors",
+    "ja": "よく使う色"
+  },
+  "月光落在湖面，小屋的窗户还亮着。": {
+    "en": "Moonlight falls across the lake. A cabin window still glows.",
+    "ja": "湖に月光が差し、小屋の窓にはまだ灯りがともっている。"
+  },
+  "## 日落以前\n\n约好在水边碰面的时候，八千代只说了一句，**见到第一盏水灯，就在那儿等我。**\n\n那一天天黑得很慢。起初，我以为远处的亮点是水面映出的晚霞。直到它晃了两下，露出方方的纸罩。\n\n> 你看，连天上的月亮也有了倒影。\n\n## 第一盏灯\n\n我蹲下来，指尖轻轻碰了一下水面。涟漪荡开，从这一盏，一直传到下一盏。": {
+    "en": "## Before sunset\n\nWe decided to meet by the water. Yachiyo said, **Wait for me at the first lantern you see.**\n\nDusk lingered. I thought the distant glow was a reflection of the clouds until it bobbed twice and I saw the square paper shade.\n\n> Look, even the moon has a reflection.\n\n## The first lantern\n\nI touched the water and watched a little wave go from one lantern to the next.",
+    "ja": "## 日暮れ前\n\n水辺で待ち合わせ。ヤチヨは**最初の灯籠が見えたら、そこで待っていて。** とだけ言った。\n\nなかなか夜にならない。遠くの光は夕焼けだと思ったけれど、二度揺れて四角い紙の覆いが見えた。\n\n> ほら、お月さまも映っている。\n\n## 最初の灯籠\n\n指先で水に触れると、波紋が一つの灯籠から次の灯籠へと渡っていった。"
+  },
+  "沿着湖畔，走到灯亮时": {
+    "en": "Along the lake at lantern time",
+    "ja": "灯りのともる湖畔まで"
+  },
+  "写给月读的一封短笺。": {
+    "en": "A short note to Tsukuyomi.",
+    "ja": "ツクヨミへの短い手紙。"
+  },
+  "仅此页面": {
+    "en": "This tab only",
+    "ja": "このタブのみ"
+  },
+  "正在保存": {
+    "en": "Saving",
+    "ja": "保存中"
+  },
+  "已存本机": {
+    "en": "Saved locally",
+    "ja": "端末に保存済み"
+  },
+  "其他标签页已修改，请导出备份": {
+    "en": "Another tab changed this draft. Export a copy.",
+    "ja": "別のタブで変更されました。書き出して保存してください。"
+  },
+  "本机存储受限，请导出备份": {
+    "en": "Storage unavailable. Export a copy.",
+    "ja": "端末に保存できません。書き出してください。"
+  },
+  "本机草稿": {
+    "en": "Local draft",
+    "ja": "端末の下書き"
+  },
+  "草稿与工具": {
+    "en": "Draft and tools",
+    "ja": "下書きとツール"
+  },
+  "格式与示例": {
+    "en": "Formatting and examples",
+    "ja": "書式とサンプル"
+  },
+  "清空当前草稿？": {
+    "en": "Clear this draft?",
+    "ja": "下書きを消去しますか？"
+  },
+  "编辑文章": {
+    "en": "Edit article",
+    "ja": "記事を編集"
+  },
+  "返回主舞台": {
+    "en": "Back to Stage",
+    "ja": "メインステージへ戻る"
+  },
+  "导出草稿": {
+    "en": "Export draft",
+    "ja": "下書きを書き出す"
+  },
+  "文章标题": {
+    "en": "Article title",
+    "ja": "記事タイトル"
+  },
+  "更换封面": {
+    "en": "Replace cover",
+    "ja": "カバーを変更"
+  },
+  "添加封面": {
+    "en": "Add cover",
+    "ja": "カバーを追加"
+  },
+  "摘要与时长": {
+    "en": "Summary & time",
+    "ja": "概要と時間"
+  },
+  "从第一句话写起…": {
+    "en": "Start with a sentence…",
+    "ja": "最初の一文を書こう…"
+  },
+  "试试 Markdown 排版": {
+    "en": "Try Markdown",
+    "ja": "Markdown を試す"
+  },
+  "撤销编辑": {
+    "en": "Undo edit",
+    "ja": "元に戻す"
+  },
+  "重做编辑": {
+    "en": "Redo edit",
+    "ja": "やり直す"
+  },
+  "字": {
+    "en": "characters",
+    "ja": "文字"
+  },
+  "{0} 分钟": {
+    "en": "{0} min",
+    "ja": "{0} 分"
+  },
+  "排版示例": {
+    "en": "Layout example",
+    "ja": "レイアウト例"
+  },
+  "阅读预览": {
+    "en": "Reading preview",
+    "ja": "プレビュー"
+  },
+  "载入示例": {
+    "en": "Load example",
+    "ja": "例を読み込む"
+  },
+  "载入示例文章": {
+    "en": "Load sample article",
+    "ja": "記事の例を読み込む"
+  },
+  "清空草稿": {
+    "en": "Clear draft",
+    "ja": "下書きを消去"
+  },
+  "不影响已发布的文章。留在本页时可以撤销这次清空。": {
+    "en": "Published articles are safe. Undo this action before leaving the page.",
+    "ja": "公開済みの記事は残ります。このページにいる間は元に戻せます。"
+  },
+  "链接地址": {
+    "en": "URL",
+    "ja": "リンク先"
+  },
+  "卡片描述": {
+    "en": "Card description",
+    "ja": "カードの説明"
+  },
+  "高度": {
+    "en": "Height",
+    "ja": "高さ"
+  },
+  "插入正文": {
+    "en": "Insert in article",
+    "ja": "本文に挿入"
+  },
+  "GitHub 发行页": {
+    "en": "GitHub release",
+    "ja": "GitHub リリース"
+  },
+  "选择安装包": {
+    "en": "Choose a package",
+    "ja": "インストーラーを選択"
+  },
+  "全部文件": {
+    "en": "All files",
+    "ja": "すべてのファイル"
+  },
+  "按设备选择": {
+    "en": "Choose by device",
+    "ja": "デバイスを選択"
+  },
+  "选择系统": {
+    "en": "Choose an operating system",
+    "ja": "OS を選択"
+  },
+  "文件校验": {
+    "en": "File checksum",
+    "ja": "チェックサム"
+  },
+  "查看桌面端对比图": {
+    "en": "Compare desktop views",
+    "ja": "デスクトップ版の比較"
+  },
+  "查看移动端对比图": {
+    "en": "Compare mobile views",
+    "ja": "モバイル版の比較"
+  },
+  "网页版与原生应用 · 桌面端界面": {
+    "en": "Web and native app · Desktop",
+    "ja": "Web とアプリ · デスクトップ"
+  },
+  "网页版与原生应用 · 移动端界面": {
+    "en": "Web and native app · Mobile",
+    "ja": "Web とアプリ · モバイル"
+  },
+  "打开应用，回到八千代的房间。": {
+    "en": "Return to Yachiyo’s room.",
+    "ja": "アプリでヤチヨの部屋に戻ろう。"
+  },
+  "聊天、看文章，接着写下你的故事。": {
+    "en": "Chat, read and pick up your own story.",
+    "ja": "おしゃべり、読み物、そして物語の続き。"
+  },
+  "使用网页版": {
+    "en": "Use the web version",
+    "ja": "Web 版へ"
+  },
+  "查看 Android 设备要求、报名流程与加入教程。": {
+    "en": "Check Android requirements and learn how to sign up.",
+    "ja": "Android の動作環境と参加手順を確認できます。"
+  },
+  "设定图": {
+    "en": "Model sheet",
+    "ja": "設定画"
+  },
+  "放大查看{0}": {
+    "en": "Enlarge {0}",
+    "ja": "{0}を拡大"
+  },
+  "{0}形象切换": {
+    "en": "Switch {0} artwork",
+    "ja": "{0}の画像切り替え"
+  },
+  "查看主视觉": {
+    "en": "View key visual",
+    "ja": "メインビジュアルを見る"
+  },
+  "全部术语": {
+    "en": "All terms",
+    "ja": "すべての用語"
+  },
+  "链接已复制": {
+    "en": "Link copied",
+    "ja": "リンクをコピーしました"
+  },
+  "舞台灯光下的月见八千代": {
+    "en": "Tsukimi Yachiyo under the stage lights",
+    "ja": "ステージの照明を浴びる月見ヤチヨ"
+  },
+  "《超时空辉夜姬！》影片画面": {
+    "en": "Still from Cosmic Princess Kaguya!",
+    "ja": "『超かぐや姫！』本編映像より"
+  },
+  "本站为非官方粉丝站。角色图像、影片画面及设定资料版权归原权利方所有。": {
+    "en": "This is an unofficial fan site. Character art, film stills and production materials belong to their respective rights holders.",
+    "ja": "当サイトは非公式ファンサイトです。キャラクター画像、場面写真、設定資料の著作権は各権利者に帰属します。"
+  },
+  "显示 {0} 位角色": {
+    "en": "{0} characters",
+    "ja": "{0} 人の登場人物"
+  },
+  "查看完整目录": {
+    "en": "All chapters",
+    "ja": "すべての章"
+  },
+  "搜索曲目": {
+    "en": "Search songs",
+    "ja": "曲名を検索"
+  },
+  "歌名、作者或演唱角色": {
+    "en": "Title, writer or performer",
+    "ja": "曲名、作家、歌唱者"
+  },
+  "没有找到曲目": {
+    "en": "No songs found",
+    "ja": "該当する曲はありません"
+  },
+  "世界漫游": {
+    "en": "World tour",
+    "ja": "世界を巡る"
+  },
+  "从第一站出发": {
+    "en": "Start the tour",
+    "ja": "最初の場所から"
+  },
+  "词条列表": {
+    "en": "All terms",
+    "ja": "用語一覧"
+  },
+  "快速查看{0}": {
+    "en": "Preview {0}",
+    "ja": "{0}をプレビュー"
+  },
+  "搜角色、声优、术语或歌曲": {
+    "en": "Character, voice actor, term or song",
+    "ja": "キャラクター、声優、用語、曲名"
+  },
+  "搜索百科": {
+    "en": "Search the archive",
+    "ja": "百科を検索"
+  },
+  "返回目录": {
+    "en": "Back to index",
+    "ja": "目次に戻る"
+  },
+  "彩叶拾起辉夜的那一晚，": {
+    "en": "The night Iroha found Kaguya,",
+    "ja": "彩葉がかぐやを拾ったあの夜、"
+  },
+  "一个古老的故事有了新的开头。": {
+    "en": "an old tale found a new beginning.",
+    "ja": "古い物語が新しく始まった。"
+  },
+  "读故事简介": {
+    "en": "Read the story",
+    "ja": "あらすじを読む"
+  },
+  "下一章": {
+    "en": "Next chapter",
+    "ja": "次の章"
+  },
+  "完整百科": {
+    "en": "Full archive",
+    "ja": "全章を表示"
+  },
+  "欣赏场景大图": {
+    "en": "View the full scene",
+    "ja": "風景を拡大"
+  },
+  "上一站": {
+    "en": "Previous stop",
+    "ja": "前の場所"
+  },
+  "下一站": {
+    "en": "Next stop",
+    "ja": "次の場所"
+  },
+  "返回月读百科": {
+    "en": "Back to archive",
+    "ja": "月読百科に戻る"
+  },
+  "找到 {0} 项": {
+    "en": "{0} results",
+    "ja": "{0} 件の結果"
+  },
+  "试试「彩 P」「早见沙织」或「八千代杯」。": {
+    "en": "Try “Iroha”, “Saori Hayami” or “Yachiyo Cup”.",
+    "ja": "「彩P」「早見沙織」「ヤチヨ杯」で検索してみてください。"
+  },
+  "清空输入": {
+    "en": "Clear",
+    "ja": "入力を消去"
+  },
+  "作品与故事": {
+    "en": "Work and story",
+    "ja": "作品と物語"
+  },
+  "查看全部曲目": {
+    "en": "All songs",
+    "ja": "楽曲をすべて見る"
+  },
+  "百科目录": {
+    "en": "Archive chapters",
+    "ja": "百科の目次"
+  },
+  "离开全屏": {
+    "en": "Exit full screen",
+    "ja": "全画面表示を終了"
+  },
+  "湖面入口": {
+    "en": "Lakeside entrance",
+    "ja": "湖の入口"
+  },
+  "穿过水灯和晚霞之间的红色鸟居，月读的第一道风景就从这片浅湖开始。": {
+    "en": "A vermilion gate stands among floating lanterns at dusk. This stretch of shallow water is the first glimpse of Tsukuyomi.",
+    "ja": "夕暮れの水灯りの間に朱色の鳥居が立つ。浅い湖から月読の風景が始まる。"
+  },
+  "月读商店街": {
+    "en": "Tsukuyomi shopping street",
+    "ja": "月読商店街"
+  },
+  "木构屋檐的上方，高楼一层层向天空伸展。主播、观众和创作者在街角擦肩而过。": {
+    "en": "High-rises rise beyond the wooden eaves. Streamers, viewers and artists pass one another on the corner.",
+    "ja": "木造の軒の向こうに高いビルが連なる。街角ですれ違う配信者、観客、クリエイターたち。"
+  },
+  "大阶梯": {
+    "en": "Grand stairway",
+    "ja": "大階段"
+  },
+  "抬头能看见一排排纸伞。沿着灯走上去，街巷的声音渐渐被抛在身后。": {
+    "en": "Rows of paper umbrellas hang above the steps. Follow the lights and the sound of the streets fades.",
+    "ja": "頭上に並ぶ和傘。灯りをたどって階段を上るにつれ、街の音が遠ざかっていく。"
+  },
+  "川床": {
+    "en": "Riverside terrace",
+    "ja": "川床"
+  },
+  "隔着水面也能看见对岸的灯笼。这里是朋友们相约见面、聊天小聚的地方。": {
+    "en": "Lanterns shine across the water. Friends meet here to talk and spend time together.",
+    "ja": "川の向こうに提灯が見える。友達と待ち合わせて、ゆっくり話をする場所。"
+  },
+  "演出会场": {
+    "en": "Concert hall",
+    "ja": "ライブ会場"
+  },
+  "越过大鸟居，弧形会场与远处的城市连成一片灯海。": {
+    "en": "Beyond the great gate, the curved auditorium merges into a sea of city lights.",
+    "ja": "大鳥居を抜けると、弧を描く会場と街明かりが一つの光の海になる。"
+  },
+  "切换画面": {
+    "en": "Choose artwork",
+    "ja": "画面を切り替える"
+  },
+  "回到大厅": {
+    "en": "Back to Hub",
+    "ja": "ロビーへ"
+  },
+  "切换到浅色模式": {
+    "en": "Switch to light mode",
+    "ja": "ライトモードに切り替え"
+  },
+  "切换到深色模式": {
+    "en": "Switch to dark mode",
+    "ja": "ダークモードに切り替え"
+  },
+  "注册月读空间": {
+    "en": "Join Tsukuyomi",
+    "ja": "月読空間に登録"
+  },
+  "回到登录": {
+    "en": "Back to sign in",
+    "ja": "ログインに戻る"
+  },
+  "辉夜": {
+    "en": "Kaguya",
+    "ja": "かぐや"
+  },
+  "酒寄彩叶": {
+    "en": "Iroha Sakayori",
+    "ja": "酒寄彩葉"
+  },
+  "帝アキラ": {
+    "en": "Akira Mikado",
+    "ja": "帝アキラ"
+  },
+  "发动态": {
+    "en": "New post",
+    "ja": "投稿する"
+  },
+  "动态排序": {
+    "en": "Sort posts",
+    "ja": "並べ替え"
+  },
+  "闲聊": {
+    "en": "Chat",
+    "ja": "雑談"
+  },
+  "动态标题（选填）": {
+    "en": "Post title (optional)",
+    "ja": "タイトル（任意）"
+  },
+  "添加配图": {
+    "en": "Add a picture",
+    "ja": "画像を選ぶ"
+  },
+  "移除配图": {
+    "en": "Remove picture",
+    "ja": "画像を外す"
+  },
+  "从公开画廊选择": {
+    "en": "Select from public gallery",
+    "ja": "公開ギャラリーから選ぶ"
+  },
+  "收藏动态": {
+    "en": "Save post",
+    "ja": "投稿を保存"
+  },
+  "已收藏": {
+    "en": "Saved",
+    "ja": "保存済み"
+  },
+  "刷新留言": {
+    "en": "Refresh posts",
+    "ja": "投稿を更新"
+  },
+  "暂无配图": {
+    "en": "No pictures available",
+    "ja": "画像はありません"
+  },
+  "保存失败，请重试": {
+    "en": "Could not save. Try again.",
+    "ja": "保存できませんでした。もう一度お試しください。"
+  },
+  "查看动态": {
+    "en": "Open post",
+    "ja": "投稿を表示"
+  },
+  "返回广场": {
+    "en": "Back to Plaza",
+    "ja": "広場に戻る"
+  },
+  "复制链接": {
+    "en": "Copy link",
+    "ja": "リンクをコピー"
+  },
+  "热议话题": {
+    "en": "Trending topics",
+    "ja": "人気の話題"
+  },
+  "热门话题": {
+    "en": "Trending topics",
+    "ja": "人気の話題"
+  },
+  "查看配图": {
+    "en": "View picture",
+    "ja": "画像を見る"
+  },
+  "阅读设置": {
+    "en": "Reading settings",
+    "ja": "読書設定"
+  },
+  "字体与字号": {
+    "en": "Font and size",
+    "ja": "書体とサイズ"
+  },
+  "调整正文排版": {
+    "en": "Change text layout",
+    "ja": "本文の組版を調整"
+  },
+  "宋体": {
+    "en": "Serif",
+    "ja": "明朝体"
+  },
+  "黑体": {
+    "en": "Sans serif",
+    "ja": "ゴシック体"
+  },
+  "缩小字号": {
+    "en": "Reduce font size",
+    "ja": "文字を小さく"
+  },
+  "增大字号": {
+    "en": "Increase font size",
+    "ja": "文字を大きく"
+  },
+  "阅读进度": {
+    "en": "Reading progress",
+    "ja": "読書の進捗"
+  },
+  "使用宋体": {
+    "en": "Use serif type",
+    "ja": "明朝体を使用"
+  },
+  "查看完整封面": {
+    "en": "View full cover",
+    "ja": "表紙を拡大"
+  },
+  "封面加载失败": {
+    "en": "Cover unavailable",
+    "ja": "表紙の読み込みに失敗しました"
+  },
+  "在新标签页打开文章": {
+    "en": "Open story in a new tab",
+    "ja": "新しいタブで記事を開く"
+  },
+  "主舞台": {
+    "en": "Main Stage",
+    "ja": "メインステージ"
+  },
+  "更多": {
+    "en": "More",
+    "ja": "その他"
+  },
+  "快速预览": {
+    "en": "Quick look",
+    "ja": "プレビュー"
+  },
+  "阅读全文": {
+    "en": "Read article",
+    "ja": "全文を読む"
+  },
+  "收藏文章": {
+    "en": "Save article",
+    "ja": "記事を保存"
+  },
+  "状态读取失败，请重试": {
+    "en": "Could not sync. Please try again.",
+    "ja": "同期できませんでした。もう一度お試しください。"
+  },
+  "推荐阅读": {
+    "en": "Recommended",
+    "ja": "おすすめ記事"
+  },
+  "无效的文章编号": {
+    "en": "Invalid article ID",
+    "ja": "記事 ID が無効です"
+  },
+  "精选": {
+    "en": "Featured",
+    "ja": "おすすめ"
+  },
+  "月下旅人": {
+    "en": "Moonlit traveler",
+    "ja": "月下の旅人"
+  },
+  "月读百科": {
+    "en": "Tsukuyomi Wiki",
+    "ja": "月読百科"
+  },
+  "全屏欣赏完整主视觉": {
+    "en": "View full artwork",
+    "ja": "メインビジュアルを全画面表示"
+  },
+  "轮播": {
+    "en": "Carousel",
+    "ja": "カルーセル"
+  },
+  "探索月读": {
+    "en": "Explore",
+    "ja": "月読を巡る"
+  },
+  "月下精选": {
+    "en": "Spotlight",
+    "ja": "月下のおすすめ"
+  },
+  "月读动态": {
+    "en": "From the community",
+    "ja": "月読の新着"
+  },
+  "漫游月读": {
+    "en": "Explore Tsukuyomi",
+    "ja": "月読を歩く"
+  },
+  "查看全部": {
+    "en": "See all",
+    "ja": "すべて見る"
+  },
+  "前往月读广场": {
+    "en": "Visit the plaza",
+    "ja": "月読広場へ"
+  },
+  "推荐": {
+    "en": "For you",
+    "ja": "おすすめ"
+  },
+  "从鸟居到主街": {
+    "en": "From the torii to the high street",
+    "ja": "鳥居から大通りへ"
+  },
+  "广场": {
+    "en": "Plaza",
+    "ja": "広場"
+  },
+  "全部文章": {
+    "en": "All articles",
+    "ja": "すべての記事"
+  },
+  "轮播图": {
+    "en": "Carousel",
+    "ja": "カルーセル"
+  },
+  "这条评论已删除或暂未公开": {
+    "en": "This comment was deleted or is awaiting review",
+    "ja": "コメントは削除されたか、承認待ちです"
+  },
+  "评论暂时没有加载成功": {
+    "en": "Could not load comments",
+    "ja": "コメントを読み込めませんでした"
+  },
+  "操作失败，请稍后重试": {
+    "en": "Something went wrong. Please try again.",
+    "ja": "処理できませんでした。時間をおいてお試しください"
+  },
+  "发送超时，重试不会重复发送": {
+    "en": "Request timed out. You can safely try again.",
+    "ja": "タイムアウトしました。再試行しても二重送信されません"
+  },
+  "评论已发表": {
+    "en": "Comment posted",
+    "ja": "コメントを投稿しました"
+  },
+  "已提交审核，通过后公开显示": {
+    "en": "Your comment will appear after review.",
+    "ja": "審査後に公開されます"
+  },
+  "回复 {0}": {
+    "en": "Reply to {0}",
+    "ja": "{0} さんに返信"
+  },
+  "取消回复": {
+    "en": "Cancel reply",
+    "ja": "返信をやめる"
+  },
+  "这幅画里，哪里最打动你？": {
+    "en": "What caught your eye?",
+    "ja": "どこが一番心に残りましたか？"
+  },
+  "发送中…": {
+    "en": "Sending…",
+    "ja": "送信中…"
+  },
+  "发表回复": {
+    "en": "Reply",
+    "ja": "返信する"
+  },
+  "发表评论": {
+    "en": "Post comment",
+    "ja": "投稿する"
+  },
+  "登录后发表评论": {
+    "en": "Sign in to comment",
+    "ja": "ログインしてコメント"
+  },
+  "审核中": {
+    "en": "In review",
+    "ja": "審査中"
+  },
+  "删除这条评论？": {
+    "en": "Delete this comment?",
+    "ja": "このコメントを削除しますか？"
+  },
+  "确认删除": {
+    "en": "Delete",
+    "ja": "削除する"
+  },
+  "正在加载评论…": {
+    "en": "Loading comments…",
+    "ja": "コメントを読み込み中…"
+  },
+  "查看更多评论": {
+    "en": "Show older comments",
+    "ja": "以前のコメントを表示"
+  },
+  "还没有评论，来聊聊这张图吧。": {
+    "en": "What do you think of this picture? Your comment could be the first.",
+    "ja": "まだコメントはありません。感想を聞かせてください。"
+  },
+  "插画": {
+    "en": "Art",
+    "ja": "イラスト"
+  },
+  "场景": {
+    "en": "Scenes",
+    "ja": "風景"
+  },
+  "剧照": {
+    "en": "Stills",
+    "ja": "場面写"
+  },
+  "月读画廊": {
+    "en": "Gallery",
+    "ja": "月読画廊"
+  },
+  "管理": {
+    "en": "Manage",
+    "ja": "管理"
+  },
+  "幻灯大图": {
+    "en": "Slideshow",
+    "ja": "スライド"
+  },
+  "默认排序": {
+    "en": "Sort",
+    "ja": "標準順"
+  },
+  "我的收藏": {
+    "en": "Saved",
+    "ja": "お気に入り"
+  },
+  "取消收藏": {
+    "en": "Remove bookmark",
+    "ja": "保存を解除"
+  },
+  "收藏图片": {
+    "en": "Save image",
+    "ja": "画像を保存"
+  },
+  "点赞：{0}": {
+    "en": "Like {0}",
+    "ja": "「{0}」にいいね"
+  },
+  "图片评论 {0} 条": {
+    "en": "View {0} image comments",
+    "ja": "画像のコメント {0} 件"
+  },
+  "正在加载原图…": {
+    "en": "Loading original…",
+    "ja": "原寸画像を読み込み中…"
+  },
+  "适应窗口": {
+    "en": "Fit to window",
+    "ja": "画面に合わせる"
+  },
+  "放大图片": {
+    "en": "Zoom in",
+    "ja": "拡大"
+  },
+  "{0} 条评论": {
+    "en": "{0} comments",
+    "ja": "コメント {0} 件"
+  },
+  "无效的图片编号": {
+    "en": "Invalid image ID",
+    "ja": "画像 ID が無効です"
+  },
+  "图片评论": {
+    "en": "Image comments",
+    "ja": "画像コメント"
+  },
+  "{0} 评论了你的图片": {
+    "en": "{0} commented on your image",
+    "ja": "{0}さんがあなたの画像にコメントしました"
+  },
+  "{0} 回复了你的图片评论": {
+    "en": "{0} replied to your image comment",
+    "ja": "{0}さんがあなたの画像コメントに返信しました"
+  },
+  "打开画廊查看这张图片下的讨论。": {
+    "en": "Open the gallery to read the discussion.",
+    "ja": "ギャラリーでこの画像のコメントを確認できます。"
+  },
+  "删除这条图片评论？其他人的回复会保留。": {
+    "en": "Delete this image comment? Other replies will stay visible.",
+    "ja": "このコメントを削除しますか？他の人の返信は残ります。"
+  },
+  "查看原图": {
+    "en": "View original",
+    "ja": "元の画像を見る"
+  },
+  "评论已删除": {
+    "en": "Comment deleted",
+    "ja": "コメントを削除しました"
+  },
   "与八千代聊天": {
     "en": "Chat with Yachiyo",
     "ja": "ヤチヨと話す"

@@ -18,21 +18,23 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
             await login(page.request, 'reply-reader');
             await page.goto('/drift');
             await expect(page.locator('#boot-splash')).toHaveCount(0);
-            await expect(page.getByRole('tab')).toHaveCount(3);
-            const mine = page.getByRole('tab', { name: '我的瓶子', exact: true });
+            const filters = page.locator('.drift-filters');
+            await expect(filters.getByRole('button')).toHaveCount(3);
+            const mine = filters.getByRole('button', { name: '收到的', exact: true });
+            await expect(mine).toHaveAttribute('aria-pressed', 'true');
             await expect(mine).toBeInViewport();
             await mine.click();
             await expect(page.locator('#drift-panel-bottles')).toBeVisible();
             await expect(page.locator('#drift-draft')).toBeHidden();
             expect(await page.evaluate(() => window.scrollY)).toBeLessThan(170);
-            await page.getByRole('tab', { name: '海边', exact: true }).click();
-            const backgroundWidth = await page.locator('.drift-lake-picture img').evaluate(async image => {
+            await expect(page.locator('.drift-lake-scene')).toHaveCount(0);
+            const backgroundWidth = await page.locator('.tide-cover img').evaluate(async image => {
                 await image.decode();
                 return image.naturalWidth;
             });
             expect(backgroundWidth).toBeGreaterThanOrEqual(760);
             await page.screenshot({ path: `/tmp/drift-shore-${viewport.name}.png`, fullPage: true });
-            await page.getByRole('button', { name: '捡一个', exact: true }).click();
+            await page.getByRole('button', { name: '拾一封', exact: true }).click();
             const dialog = page.getByRole('dialog');
             await expect(dialog).toBeVisible();
             await expect(dialog.getByRole('heading')).toHaveText('你捡到了一个漂流瓶');
@@ -49,7 +51,7 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
             await expect(dialog).not.toBeVisible();
             await expect(page.getByRole('status')).toContainText('瓶子已回到海里');
             expect((await page.request.get(`/api/drift/${bottleId}`)).status()).toBe(404);
-            await page.getByRole('button', { name: '捡一个', exact: true }).click();
+            await page.getByRole('button', { name: '拾一封', exact: true }).click();
             await dialog.getByRole('button', { name: '打开瓶子', exact: true }).click();
             await dialog.getByRole('button', { name: '回应', exact: true }).click();
             await page.locator('#drift-reply').fill('谢谢，我也在看月亮');
@@ -60,6 +62,8 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
             await expect(receipt).toBeFocused();
             await expect(dialog.locator('.drift-reply')).toContainText('谢谢，我也在看月亮');
             await expect(returnBottle).toBeHidden();
+            await dialog.getByRole('button', { name: '收藏来信' }).click();
+            await expect(dialog.getByRole('button', { name: '收藏来信' })).toHaveAttribute('aria-pressed', 'true');
             await dialog.screenshot({ path: `/tmp/drift-reply-sent-${viewport.name}.png` });
             await page.reload();
             await expect(page.locator('#boot-splash')).toHaveCount(0);
@@ -99,7 +103,18 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844 }, { name: 'de
                 await page.screenshot({ path: `/tmp/drift-letter-${viewport.name}.png` });
             } finally { await sender.close(); }
             await dialog.getByRole('button', { name: '关闭纸条', exact: true }).click();
+            const stars = filters.getByRole('button', { name: '收藏', exact: true });
+            await stars.click();
+            await expect(stars).toHaveAttribute('aria-pressed', 'true');
+            const saved = page.locator('.drift-list-item').filter({ hasText: marker });
+            await expect(saved).toHaveCount(1);
+            await saved.click();
+            await dialog.getByRole('button', { name: '收藏来信' }).click();
+            await expect(dialog.getByRole('button', { name: '收藏来信' })).toHaveAttribute('aria-pressed', 'false');
+            await dialog.getByRole('button', { name: '关闭纸条', exact: true }).click();
+            await expect(saved).toHaveCount(0);
             await mine.click();
+            await expect(saved).toHaveCount(1);
             await expect(page.locator('#drift-panel-bottles')).toBeVisible();
             expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
             await page.screenshot({ path: `/tmp/drift-bottles-${viewport.name}.png`, fullPage: true });

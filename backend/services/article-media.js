@@ -304,7 +304,7 @@ async function saveUserImageAsset(dataUrl, { ownerId, alt = '', fileName = '', s
     `).get(asset.id);
 }
 
-async function saveUserFileAsset({ buffer, ownerId, mimeType = 'application/octet-stream', fileName = '', alt = '', storage = 'auto', uploadPath = '', collection = '' } = {}) {
+async function saveUserFileAsset({ buffer, ownerId, mimeType = 'application/octet-stream', fileName = '', alt = '', storage = 'auto', uploadPath = '', collection = '', galleryDetails } = {}) {
     if (!ownerId || !Buffer.isBuffer(buffer) || !buffer.length) return null;
     const id = crypto.randomUUID();
     const inspection = validateUserUpload({ buffer, fileName, claimedMimeType: mimeType });
@@ -322,7 +322,10 @@ async function saveUserFileAsset({ buffer, ownerId, mimeType = 'application/octe
         fileName,
         size: buffer.length,
         folder: managedUploadPath,
-        ...(isGallery ? { collection: 'gallery', gallery: true, visibility: 'public' } : {})
+        ...(isGallery ? { collection: 'gallery', gallery: true, visibility: 'public' } : {}),
+        ...(isGallery && galleryDetails ? {
+            title: galleryDetails.title, description: galleryDetails.description, category: galleryDetails.category
+        } : {})
     };
     const settings = objectStorage.getSettings();
     const storageMode = objectStorage.resolveUploadStorage(settings);

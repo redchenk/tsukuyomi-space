@@ -74,7 +74,34 @@ function publicViewCounters() {
     return { today, week, total };
 }
 
-function adminViewCounters() {
+function adminViewCounters({ trend = false, now = Date.now() } = {}) {
+    if (trend) {
+        // Same daily deduplication as the public counters, including old visits
+        // without a key. Never send visitor IDs, paths or raw events to the UI.
+        const days = db.prepare(`${VIEW_DAYS}
+            SELECT day, visits FROM daily WHERE day IS NOT NULL ORDER BY day`).all();
+        const registrations = db.prepare(`
+            SELECT date(created_at, '+8 hours') AS day, COUNT(*) AS accounts
+            FROM users WHERE role = 'user' GROUP BY day ORDER BY day
+        `).all();
+        const visits = new Map(days.map(row => [row.day, Number(row.visits)]));
+        const accounts = new Map(registrations.map(row => [row.day, Number(row.accounts)]));
+        const today = now + 8 * 3600000;
+        const daily = Array.from({ length: 28 }, (_, i) => {
+            const day = new Date(today - (27 - i) * 86400000).toISOString().slice(0, 10);
+            // Growth history has no observations on missing visit days. Only
+            // show zero signups after account coverage actually begins.
+            return {
+                day, visits: visits.get(day) ?? null,
+                accounts: accounts.get(day) ?? (registrations[0]?.day <= day ? 0 : null)
+            };
+        });
+        return {
+            today: daily.at(-1).visits ?? 0,
+            total: days.reduce((sum, row) => sum + Number(row.visits), 0),
+            daily
+        };
+    }
     const { today, total } = viewCounters();
     return { today, total };
 }

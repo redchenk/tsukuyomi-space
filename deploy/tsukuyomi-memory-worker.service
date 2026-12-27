@@ -10,7 +10,8 @@ Group=www-data
 Slice=tsukuyomi-memory.slice
 EnvironmentFile=/etc/tsukuyomi-space/tsukuyomi-space.env
 WorkingDirectory=/var/www/tsukuyomi-space
-ExecStart=/usr/bin/node --max-old-space-size=96 backend/workers/room-memory-worker.js
+# pg-native and libpq are shipped with the same runtime used by the API.
+ExecStart=/var/www/tsukuyomi-space/node_modules/.tsukuyomi-runtime/bin/node --max-old-space-size=96 backend/workers/room-memory-worker.js
 Restart=on-failure
 RestartSec=30
 MemoryHigh=112M

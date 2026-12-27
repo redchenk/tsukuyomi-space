@@ -3,11 +3,11 @@ const { defineConfig, devices } = require('@playwright/test');
 // Keep the mobile baseline in one place. WebKit additionally exercises
 // provider integrations and the navigation/keyboard behavior specific to iOS.
 const mobile = [
-    /(?:restricted-browser|ui-primitives|like-burst|notification-badge|community-chat|vendor-browser-compat)\.spec\.js/,
-    /(?:room-mobile-(?:keyboard|scene)|room-deepseek|room-dialogue-architecture|room-affection|room-entry|room-feedback)\.spec\.js/,
+    /(?:restricted-browser|ui-primitives|like-burst|notification-badge|account-suite|friend-directory|community-chat|vendor-browser-compat)\.spec\.js/,
+    /(?:room-mobile-(?:keyboard|scene)|room-deepseek|room-dialogue-architecture|room-affection|room-entry|room-feedback|room-scenery)\.spec\.js/,
     /(?:terminal-official-(?:usage|services)|drift-keyboard|drift-themes|drift-daily|drift-send-film|mobile-jingyue|scroll-motion)\.spec\.js/,
     /(?:access-transition|hub-feedback|stage-pagination|article-loading|site-knowledge|article-sharing|pixel-mobile-canvas)\.spec\.js/,
-    /(?:game-center|kaguya-ride|upload-ui|attachment-upload)\.spec\.js/
+    /(?:game-center|kaguya-ride|upload-ui|attachment-library|attachment-upload)\.spec\.js/
 ];
 
 module.exports = defineConfig({
@@ -46,7 +46,7 @@ module.exports = defineConfig({
             name: 'webkit-mobile',
             testMatch: [
                 ...mobile,
-                /(?:design-system|growth-report|github-oauth|google-oauth|qq-binding|partner-oauth|route-return|access-i18n|gallery-liked-feedback)\.spec\.js/,
+                /(?:design-system|growth-report|github-oauth|google-oauth|qq-binding|partner-oauth|route-return|access-i18n|gallery-liked-feedback|gallery-comments|plaza-cards)\.spec\.js/,
                 /(?:room-oneclick-tts|room-gpt-sovits-remote|room-season-scene|room-settings-(?:redesign|hub)|room-model-catalog|room-model-runtime)\.spec\.js/,
                 /(?:room-reading-recording|room-images-article-replies|article-jump|unified-navigation|directed-replies)\.spec\.js/,
                 /(?:content-translation-drafts|user-nickname|search-password-forms|netease-music)\.spec\.js/

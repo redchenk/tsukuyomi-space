@@ -1,3 +1,4 @@
+import { galleryRevision } from '../services/galleryRevision';
 import { useAsyncState } from '@vueuse/core';
 import { computed, nextTick, onActivated, ref, watch } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
@@ -59,7 +60,14 @@ export function useHubContent(language) {
     if (next?.content !== previous?.content) noticeExpanded.value = false;
   });
   const content = preview.state;
-  const featured = computed(() => content.value?.article || listing.state.value[0]);
+  const featured = computed(() => {
+    const story = content.value?.article;
+    if (!story) return listing.state.value[0];
+    const details = listing.state.value.find(item => String(item.id) === String(story.id));
+    // The public list may still hold the previous headline as the entrance fades.
+    // Keep the live preview and supplement it with counts from the list.
+    return details ? { ...details, ...story } : story;
+  });
   const latest = computed(() => listing.state.value.filter(item => String(item.id) !== String(featured.value?.id)).slice(0, 4));
   const messages = computed(() => Array.isArray(content.value?.messages) ? content.value.messages.slice(0, 3) : []);
   const storiesLoading = computed(() => !featured.value && (preview.isLoading.value || listing.isLoading.value));
@@ -67,9 +75,11 @@ export function useHubContent(language) {
 
   let loadedAt = Date.now();
   let refreshOnReturn = false;
+  let revision = galleryRevision.value;
   function refresh() {
     loadedAt = Date.now();
     refreshOnReturn = false;
+    revision = galleryRevision.value;
     void preview.execute();
     void listing.execute();
     void announcement.execute();
@@ -77,7 +87,7 @@ export function useHubContent(language) {
   useContentTranslationRefresh(refresh);
   watch(language, refresh);
   onBeforeRouteLeave(to => { refreshOnReturn = to.path === '/pixel'; });
-  onActivated(() => { if (refreshOnReturn || Date.now() - loadedAt > 30000) refresh(); });
+  onActivated(() => { if (refreshOnReturn || revision !== galleryRevision.value || Date.now() - loadedAt > 30000) refresh(); });
 
   return {
     content, featured, latest, messages, storiesLoading, messagesLoading,

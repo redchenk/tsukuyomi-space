@@ -14,7 +14,7 @@ function release(tag) {
 }
 const body = releases => ({ success: true, data: { releases, source: 'distribution', stale: false } });
 
-test('signed-in visitors can open App downloads directly from the header on desktop and small phones', async ({ page, baseURL }) => {
+test('signed-in visitors reach App downloads from More on desktop and small phones', async ({ page, baseURL }) => {
   await page.route('**/api/app/releases', route => route.fulfill({ json: body([snapshot]) }));
   const login = await page.request.post('/api/auth/login', {
     headers: { Origin: baseURL, 'X-Requested-With': 'XMLHttpRequest' },
@@ -22,23 +22,30 @@ test('signed-in visitors can open App downloads directly from the header on desk
   });
   expect((await login.json()).success).toBe(true);
   await page.goto('/hub');
-  const link = page.locator('.site-header a[href="/download"]:visible');
-  await expect(link).toHaveAttribute('href', '/download');
+  const menu = page.locator('.desktop-nav button:visible, .header-more:visible');
+  const link = page.locator('#site-navigation a[href="/download"]:visible');
   for (const width of [320, 332, 390, 861, 1280, 1440]) {
     await page.setViewportSize({ width, height: 844 });
+    await expect(menu).toBeVisible();
+    await menu.click();
     await expect(link).toBeVisible();
+    await link.scrollIntoViewIfNeeded();
     const box = await link.boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(28);
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     expect(await page.locator('.site-header').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    const account = await page.locator('.header-account').boundingBox();
-    expect(box.x + box.width).toBeLessThanOrEqual(account.x);
+    await page.keyboard.press('Escape');
+    await expect(link).toBeHidden();
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await menu.click();
   await link.click();
   await expect(page).toHaveURL(/\/download$/);
+  await menu.click();
   await expect(link).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', {name:'Android', exact:true}).click();
   await expect(page.locator('[data-platform="android"] > .download-button')).toBeVisible();
 });
 
@@ -139,4 +146,27 @@ test('an initial outage keeps the verified fallback, guide, checksums and a work
   await expect(page.locator('.download-version strong')).toHaveText('v0.9.1');
   await expect(page.locator('.download-version button')).toHaveCount(0);
   await expect(page.locator('.download-status')).toHaveCount(0);
+});
+
+test('switches devices, shows the selected package checksum and opens both full previews', async ({ page }) => {
+  await page.route('**/api/app/releases', route => route.fulfill({ json: body([snapshot]) }));
+  await page.goto('/download');
+  for (const name of ['查看桌面端对比图', '查看移动端对比图']) {
+    await page.getByRole('button', {name}).click();
+    const dialog = page.getByRole('dialog', {name});
+    await expect(dialog).toBeVisible();
+    await expect.poll(() => dialog.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+  }
+  await page.getByRole('button', {name: 'HarmonyOS', exact:true}).click();
+  const current = page.locator('.download-platform:visible');
+  await expect(current).toHaveAttribute('data-platform','ohos');
+  await current.getByText('文件校验',{exact:true}).click();
+  const hap = snapshot.assets.find(asset => asset.name.endsWith('.hap'));
+  await expect(current.locator('.download-file details code')).toContainText(hap.digest.slice(7));
+  await page.getByRole('button',{name:'全部文件'}).click();
+  await expect(current).toHaveCount(6);
+  await page.getByRole('button',{name:'按设备选择'}).click();
+  await expect(current).toHaveAttribute('data-platform','ohos');
 });

@@ -45,7 +45,7 @@ for (const width of [1280, 390]) {
       await search.fill('安全');
       await expect(page.locator('.uc-tabs button.tab-btn')).toHaveCount(1);
       await search.press('Enter');
-      await expect(page).toHaveURL(/\/user-center$/);
+      await expect(page).toHaveURL(/\/user-center\?tab=security$/);
       await expect(page.locator('#ucCurrentPassword')).toHaveValue('');
       expect(updates).toEqual([]);
     }

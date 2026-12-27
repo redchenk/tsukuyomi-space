@@ -14,10 +14,11 @@ const {
 } = require('../middleware/auth');
 const assetRepository = require('../repositories/asset-repository');
 const articleMedia = require('../services/article-media');
-const { previewWidth, localPreview } = require('../services/image-previews');
+const { previewWidth, localPreview, publicPreview } = require('../services/image-previews');
 const objectStorage = require('../services/object-storage');
 const responseCache = require('../services/response-cache');
 const userGrowth = require('../services/user-growth');
+const { reviewMessageContent } = require('../services/message-moderation');
 const { setGalleryLike } = require('../services/gallery-likes');
 const uploads = require('../services/asset-uploads');
 const { validateUploadSizeForOwner } = require('../services/attachment-policy');
@@ -79,6 +80,8 @@ function fail(res, status, message) {
 
 function clearPublicGalleryCache() {
     responseCache.delPrefix('public:gallery');
+    responseCache.delPrefix('seo:');
+    responseCache.delPrefix('public:plaza-messages');
     responseCache.delPrefix('public:site-feed');
 }
 
@@ -108,9 +111,9 @@ function durableAssetUrl(assetId) {
     return `/api/assets/proxy/${encodeURIComponent(assetId)}`;
 }
 
-function currentOssPublicUrl(asset) {
+function currentOssPublicUrl(asset, settings) {
     if (!asset?.storage_key) return asset?.url || '';
-    return objectStorage.publicUrlForKey(asset.storage_key) || asset.url || '';
+    return objectStorage.publicUrlForKey(asset.storage_key, settings) || asset.url || '';
 }
 
 function hasValidAssetSignature(assetId, query = {}) {
@@ -129,27 +132,37 @@ function hasOriginImageFallback(asset) {
         && cleanMime(asset.mime_type).startsWith('image/');
 }
 
-function normalizeAsset(row, { signUrl = false } = {}) {
+function normalizeGallery(signUrl = false) {
+    let settings;
+    return asset => {
+        if (asset.metadata?.storage === 'oss') settings ??= objectStorage.getSettings();
+        return normalizeAsset(asset, { signUrl, settings });
+    };
+}
+
+function normalizeAsset(row, { signUrl = false, settings } = {}) {
     if (!row) return row;
     const asset = {
         ...row,
         metadata: typeof row.metadata === 'string' ? safeJson(row.metadata) : (row.metadata || {})
     };
     if (asset.metadata?.storage === 'oss') {
-        asset.url = currentOssPublicUrl(asset);
+        settings ??= objectStorage.getSettings();
+        asset.url = currentOssPublicUrl(asset, settings);
         asset.markdown_url = durableAssetUrl(asset.id);
         asset.access_url = signUrl ? signedAssetUrl(asset.id) : durableAssetUrl(asset.id);
         asset.display_url = asset.access_url;
         asset.preview_url = isBrowserPreviewMedia(asset)
             ? objectStorage.aliyunV1SignatureUrl(asset.storage_key, {
                 expiresSeconds: 6 * 60 * 60,
-                preferPublicBase: true
+                preferPublicBase: true, settings
             }) || asset.access_url
             : asset.access_url;
-        if (process.env.OSS_IMAGE_RESIZE === 'true' && hasOriginImageFallback(asset)) {
-            asset.thumbnail_url = objectStorage.aliyunV1SignatureUrl(asset.storage_key, {
-                preferPublicBase: true, thumbnailWidth: 640
-            }) || asset.preview_url;
+        const preview = publicPreview(asset, 640, settings);
+        if (preview) {
+            asset.thumbnail_url = preview;
+            asset.thumbnail_small_url = publicPreview(asset, 320, settings);
+            asset.thumbnail_large_url = publicPreview(asset, 960, settings);
         }
         if (hasOriginImageFallback(asset)) asset.fallback_url = `/api/assets/gallery-fallback/${encodeURIComponent(asset.id)}`;
     } else {
@@ -394,7 +407,10 @@ async function streamLocalAsset(req, res, asset, metadata = {}) {
 
 async function streamOssAsset(req, res, asset, metadata, originFallback = false) {
     if (hasPublicVisibility(asset) && isBrowserPreviewMedia(asset) && !originFallback) {
-        const redirectUrl = objectStorage.aliyunV1SignatureUrl(asset.storage_key, {
+        const width = previewWidth(req, asset);
+        const settings = objectStorage.getSettings();
+        const redirectUrl = (width && publicPreview(asset, width, settings)) || objectStorage.aliyunV1SignatureUrl(asset.storage_key, {
+            settings,
             expiresSeconds: 6 * 60 * 60,
             preferPublicBase: true,
             thumbnailWidth: process.env.OSS_IMAGE_RESIZE === 'true' ? previewWidth(req, asset) : 0
@@ -529,7 +545,7 @@ router.get('/gallery/public', optionalAuth, (req, res) => {
             const assets = (random
                 ? assetRepository.listRandomGalleryAssets({ limit, viewerId: req.user?.id || '' })
                 : assetRepository.listGalleryAssets({ limit, offset: 0, viewerId: req.user?.id || '' }))
-                .map((asset) => normalizeAsset(asset));
+                .map(normalizeGallery());
             return { success: true, message: 'OK', data: { assets } };
         };
         res.json(req.user ? read() : responseCache.remember(key, random ? 5000 : 20000, read));
@@ -545,22 +561,25 @@ router.get('/gallery', optionalAuth, (req, res) => {
         const limit = Math.min(parsePositiveInt(req.query.limit, 48), 120);
         const offset = (page - 1) * limit;
         const search = String(req.query.search || '').trim().slice(0, 80);
-        const category = ['wallpaper', 'screenshot', 'character'].includes(req.query.category) ? req.query.category : '';
+        const category = ['illustration', 'scene', 'still', 'wallpaper', 'screenshot', 'character'].includes(req.query.category) ? req.query.category : '';
         const sort = req.query.sort === 'oldest' ? 'oldest' : 'latest';
         const requestedScope = String(req.query.scope || '').trim().toLowerCase();
         if (requestedScope === 'all' && !isAdminUser(req.user)) {
             return fail(res, 403, 'Forbidden');
         }
-        if (requestedScope === 'mine' && !req.user?.id) {
+        if (['mine', 'saved'].includes(requestedScope) && !req.user?.id) {
             return fail(res, 401, '请先登录');
         }
+        const management = requestedScope === 'mine' || requestedScope === 'all';
+        const listing = management && ['listed', 'hidden'].includes(req.query.listing) ? req.query.listing : management ? 'all' : 'listed';
         const ownerId = requestedScope === 'mine' ? req.user.id : '';
+        const savedBy = requestedScope === 'saved' ? req.user.id : '';
         const cacheablePublicList = !req.user && !requestedScope && !search;
         if (cacheablePublicList) setPublicReadCache(res, { maxAge: 15, stale: 30 });
         const payload = cacheablePublicList
             ? responseCache.remember(`public:gallery:list:${page}:${limit}:${category}:${sort}`, 15000, () => {
-                const assets = assetRepository.listGalleryAssets({ limit, offset, search, ownerId, category, sort }).map((asset) => normalizeAsset(asset));
-                const total = assetRepository.countGalleryAssets({ search, ownerId, category });
+                const assets = assetRepository.listGalleryAssets({ limit, offset, search, ownerId, category, sort }).map(normalizeGallery());
+                const total = assetRepository.countGalleryAssets({ search, ownerId, category, savedBy, listing });
                 return {
                     assets,
                     pagination: {
@@ -572,8 +591,8 @@ router.get('/gallery', optionalAuth, (req, res) => {
                 };
             })
             : (() => {
-                const assets = assetRepository.listGalleryAssets({ limit, offset, search, ownerId, category, sort, viewerId: req.user?.id || '' }).map((asset) => normalizeAsset(asset, { signUrl: Boolean(req.user) }));
-                const total = assetRepository.countGalleryAssets({ search, ownerId, category });
+                const assets = assetRepository.listGalleryAssets({ limit, offset, search, ownerId, category, sort, savedBy, listing, viewerId: req.user?.id || '' }).map(normalizeGallery(Boolean(req.user)));
+                const total = assetRepository.countGalleryAssets({ search, ownerId, category, savedBy, listing });
                 return {
                     assets,
                     pagination: {
@@ -601,12 +620,14 @@ router.get('/gallery-likes', optionalAuth, (req, res) => {
     if (!ids.length || ids.length > 24 || ids.some(id => !id || id.length > 200)) return fail(res, 400, '图片参数无效');
     try {
         setPublicReadCache(res);
-        ok(res, assetRepository.galleryLikeStates(ids, req.user?.id || ''));
+        ok(res, assetRepository.galleryLikeStates(ids, req.user?.id || '', req.query.details === '1'));
     } catch (error) {
         console.error('Read gallery likes failed:', error);
         fail(res, 500, '无法读取点赞状态');
     }
 });
+
+router.use('/gallery', require('./gallery-comments').galleryRouter);
 
 router.get('/gallery/:id', optionalAuth, (req, res) => {
     try {
@@ -633,6 +654,49 @@ function updateGalleryLike(req, res) {
         fail(res, 500, '点赞操作失败，请稍后重试');
     }
 }
+const listingLimit = createRateLimiter({ windowMs: 60000, max: 40, keyPrefix: 'gallery-listing', keyGenerator: req => req.user.id });
+function artworkDetails(input) {
+    if (typeof input?.title !== 'string' || typeof input.description !== 'string') return null;
+    const title = input.title.trim();
+    const description = input.description.trim();
+    if (!title || /[\r\n]/.test(title) || Array.from(title).length > 60 || Array.from(description).length > 300) return null;
+    if (!['illustration', 'scene', 'still'].includes(input.category)) return null;
+    // Captions have no moderation queue. A review-required caption must
+    // be revised, never published as an unreviewed comment.
+    if (reviewMessageContent(title + '\n' + description).status !== 'approved') return null;
+    return { title, description, category: input.category };
+}
+router.post('/gallery/:id/details', authenticateToken, listingLimit, (req, res) => {
+    try {
+        const details = artworkDetails(req.body);
+        if (!details) return fail(res, 422, '请检查作品标题、分类与说明，移除外链或不适合公开的内容。');
+        const updated = assetRepository.setGalleryDetails(req.params.id, details, {
+            actorId: req.user.id, admin: isAdminUser(req.user)
+        });
+        if (!updated) return fail(res, 404, '图片不存在或状态已更改');
+        clearPublicGalleryCache();
+        return ok(res, updated);
+    } catch (error) {
+        console.error('Update gallery details failed:', error);
+        return fail(res, 500, '作品资料更新失败');
+    }
+});
+router.post('/gallery/:id/listing', authenticateToken, listingLimit, (req, res) => {
+    const listing = req.body?.listing;
+    if (!['hidden', 'listed'].includes(listing)) return fail(res, 400, '无效的展示状态');
+    try {
+        const updated = assetRepository.setGalleryListing(req.params.id, listing, {
+            actorId: req.user.id, admin: isAdminUser(req.user)
+        });
+        if (!updated) return fail(res, 404, '图片不存在或状态已更改');
+        clearPublicGalleryCache();
+        return ok(res, updated);
+    } catch (error) {
+        console.error('Update gallery listing failed:', error);
+        return fail(res, 500, '展示状态更新失败');
+    }
+});
+
 router.post('/gallery/:id/like', authenticateToken, galleryLikeLimiter, updateGalleryLike);
 router.delete('/gallery/:id/like', authenticateToken, galleryLikeLimiter, updateGalleryLike);
 
@@ -763,7 +827,11 @@ router.post('/', authenticateToken, async (req, res) => {
         if (targetCollection === 'gallery' && !String(mimeType || parsed.mimeType || '').startsWith('image/')) {
             return fail(res, 400, '图库只支持图片文件');
         }
+        const galleryDetails = targetCollection === 'gallery' && req.body.artwork !== undefined
+            ? artworkDetails(req.body.artwork) : undefined;
+        if (galleryDetails === null) return fail(res, 422, '请检查作品标题、分类与说明，移除外链或不适合公开的内容。');
         const asset = await articleMedia.saveUserFileAsset({
+            galleryDetails,
             buffer: parsed.buffer,
             ownerId: req.user.id,
             mimeType: String(mimeType || parsed.mimeType || 'application/octet-stream').trim().slice(0, 120),

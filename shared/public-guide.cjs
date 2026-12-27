@@ -12,6 +12,9 @@ const destinations = [
     ]],
     ['社区与创作', 'Community and creation', [
         ['/hub', '月读空间大厅', 'Community hub'],
+        ['/pages', '全部页面', 'Site directory'],
+        ['/about', '关于月读', 'About the fan community'],
+        ['/picks', '月下精选', 'Featured writing and artwork'],
         ['/stage', '主舞台公开文章', 'Public articles on the Stage'],
         ['/gallery', '公开图库', 'Public gallery'],
         ['/pixel', '月光像素画工坊', 'Pixel art studio'],

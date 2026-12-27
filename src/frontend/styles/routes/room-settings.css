@@ -1,4 +1,5 @@
 @import url("../room-settings.css") layer(pages);
+@import "../jingyue/preferences.css";
 
 @layer pages {
   .room-settings-page .settings-providers .ghost-btn,

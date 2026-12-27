@@ -23,6 +23,34 @@ test('Live2D discovery destination supports direct loads and explains action fee
   const response = await page.goto('/live2d');
   expect(response.status()).toBe(200);
   await expect(page.locator('.live2d-start-help')).toBeVisible();
+  const model = page.locator('.live2d-stage');
+  await expect(model.getByRole('button', { name: '预览日景' })).toBeVisible();
+  await model.getByRole('button', { name: '预览日景' }).click();
+  await expect(model.getByRole('button', { name: '预览夜景' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('tsukuyomi_room_display_v1'))).toBeNull();
+  await model.getByRole('button', { name: '放大模型' }).click();
+  await expect(model.getByRole('button', { name: '复位模型' })).toHaveText('108%');
+  const controls = page.locator('.live2d-control-panel');
+  await controls.getByText('微笑', { exact: true }).click();
+  await controls.getByText('左倾', { exact: true }).click();
+  await controls.locator('#studio-intensity').press('ArrowRight');
+  await controls.locator('#studio-duration').press('ArrowLeft');
+  await page.evaluate(() => window.addEventListener('tsukuyomi:room-act', e => { window.lastPose = e.detail; }));
+  await controls.getByRole('button', { name: '试演组合' }).click();
+  await expect.poll(() => page.evaluate(() => window.lastPose)).toMatchObject({
+    // The actuator consumes normalized behavior actions. Legacy bodyPose is
+    // deliberately cleared so the same motion cannot play a second time.
+    behaviorActions: expect.arrayContaining([expect.objectContaining({ type: 'lean_left', intensity: 0.71, durationMs: 2200 })]),
+    expression: 'smile', intensity: 0.71, durationMs: 2200
+  });
+  await page.reload();
+  await expect(controls.getByText('左倾', { exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(controls.getByText('微笑', { exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(controls.locator('#studio-intensity')).toHaveValue('71');
+  await expect(controls.locator('#studio-duration')).toHaveValue('2200');
+  await expect(model.getByRole('button', { name: '复位模型' })).toHaveText('108%');
+  await model.getByRole('button', { name: '复位模型' }).click();
+  await expect(model.getByRole('button', { name: '复位模型' })).toHaveText('100%');
   await expect(page.getByRole('button', { name: '试试点头', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: '试试点头', exact: true }).click();
   await expect(page.locator('.live2d-start-help')).toContainText('点头指令已发送');
@@ -107,3 +135,20 @@ for (const width of [390, 1280]) {
     expect(await page.evaluate(() => localStorage.getItem('roomLLMSettings'))).toBeNull();
   });
 }
+
+test('Live2D shows a still and retries the model without leaving the studio', async ({ page }) => {
+  await fixtures(page);
+  let unavailable = true;
+  await page.route('**/*live2d-room-neuro-live*.js', route => unavailable ? route.abort() : route.fallback());
+  await page.goto('/live2d');
+  const stage = page.locator('.live2d-stage');
+  await expect(stage.getByRole('alert')).toContainText('静态预览');
+  await expect.poll(() => stage.locator('.studio-portrait').evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+  const play = page.getByRole('button', { name: '试演组合' });
+  await expect(play).toBeDisabled();
+  unavailable = false;
+  await stage.getByRole('button', { name: '重试' }).click();
+  await expect(play).toBeEnabled();
+  await expect(stage.locator('.studio-portrait')).toHaveCount(0);
+  await expect(stage.getByRole('alert')).toHaveCount(0);
+});

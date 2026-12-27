@@ -121,6 +121,73 @@ class DeploymentSafetyTest(unittest.TestCase):
             self.addCleanup(context.stop)
         return home, self.frontend_args(site='overseas', frontend_only=False, translation_source=PROJECT)
 
+    def english_route_fixture(self):
+        _, args = self.renderer_fixture()
+        vhost = self.base.resolve() / 'conf.d/tsukuyomi-space.com.conf'
+        original = (PROJECT / 'deploy/overseas-openresty.conf').read_text()
+        self.assertEqual(original.count(release.ENGLISH_LOCATIONS), 1)
+        text = original.replace(release.ENGLISH_LOCATIONS, '    # Local issuer and callback configuration')
+        self.write(vhost, text)
+        os.chmod(vhost, 0o640)
+        for name, value in [('ENGLISH_ROOT', self.front.resolve()), ('ENGLISH_VHOST', vhost)]:
+            context = patch.object(release, name, value)
+            context.start()
+            self.addCleanup(context.stop)
+        return args, vhost, text
+
+    def test_only_reviewed_english_locations_are_added_and_restored_with_the_renderer(self):
+        args, host, original = self.english_route_fixture()
+        with patch.object(release, 'validate_openresty') as validate, \
+                patch.object(release.subprocess, 'check_call'), patch.object(release, 'fetch', side_effect=self.mock_fetch):
+            state = release.prepare(args)
+            self.assertEqual(host.read_text(), original)
+            release.activate(state)
+            self.assertEqual(host.read_text().replace('\n\n' + release.ENGLISH_LOCATIONS, ''), original)
+            self.assertEqual(host.stat().st_mode & 0o777, 0o640)
+            self.assertEqual(release.english_vhost_text(host.read_text()), host.read_text())
+            validate.assert_called_with(release.sha(host), reload=True)
+            release.rollback(state)
+            self.assertEqual(host.read_text(), original)
+            validate.assert_called_with(release.sha(host), reload=True)
+
+    def test_english_config_validation_failure_immediately_restores_previous_routes(self):
+        args, host, original = self.english_route_fixture()
+        with patch.object(release, 'validate_openresty', side_effect=[None, RuntimeError('invalid config'), None]), \
+                patch.object(release.subprocess, 'check_call'), patch.object(release, 'fetch', side_effect=self.mock_fetch):
+            state = release.prepare(args)
+            with self.assertRaisesRegex(RuntimeError, 'invalid config'):
+                release.activate(state)
+            self.assertEqual(host.read_text(), original)
+            release.rollback(state)
+
+    def test_existing_english_route_or_target_drift_fails_closed(self):
+        args, host, original = self.english_route_fixture()
+        with self.assertRaisesRegex(RuntimeError, 'manual reconciliation'):
+            release.english_vhost_text(original + '\n    location = /mine { return 444; }\n')
+        with patch.object(release, 'validate_openresty'):
+            state = release.prepare(args)
+            self.write(host, original + '\n# operator edit\n')
+            with self.assertRaisesRegex(RuntimeError, 'outside release'):
+                release.activate(state)
+            self.assertEqual(host.read_text(), original + '\n# operator edit\n')
+            host.unlink()
+            host.symlink_to(self.front / 'index.html')
+            with self.assertRaisesRegex(RuntimeError, 'regular overseas'):
+                release.check_english_routes(state, 'before')
+
+    def test_english_config_requires_the_correct_mount_and_successful_syntax_check(self):
+        with patch.object(release.subprocess, 'check_output') as output, patch.object(release.subprocess, 'run') as run:
+            output.side_effect = [b'1Panel-openresty-TEST', b'other  file']
+            with self.assertRaisesRegex(RuntimeError, 'mount changed'):
+                release.validate_openresty('known', reload=True)
+            run.assert_not_called()
+            output.side_effect = [b'1Panel-openresty-TEST', b'known  file']
+            run.return_value.returncode = 1
+            with self.assertRaisesRegex(RuntimeError, 'validate or reload'):
+                release.validate_openresty('known', reload=True)
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_args.args[0][-1], '-t')
+
     def test_renderer_upgrade_and_rollback_preserve_cache_and_permissions(self):
         home, args = self.renderer_fixture()
         state = release.prepare(args)
@@ -896,6 +963,67 @@ class DeploymentSafetyTest(unittest.TestCase):
             release.activate(state)
             release.rollback(state)
         self.assertEqual((room.read_bytes(), room.stat().st_mtime_ns), original)
+
+    def install_discussion_fixture(self):
+        for name, digest in release.DISCUSSION_RELEASE.items():
+            self.assertEqual(release.sha(PROJECT / name), digest)
+            self.write(self.root / name, (PROJECT / name).read_text())
+        self.git('add', 'backend/db')
+        self.git('commit', '-qm', 'reviewed 062 files')
+
+    def test_only_the_reviewed_complete_062_files_can_adopt_a_preinstalled_schema(self):
+        self.install_discussion_fixture()
+        paths = release.check_git(self.root, self.before, 'HEAD')
+        self.assertEqual(set(paths), set(release.DISCUSSION_RELEASE))
+        sql = 'backend/db/postgres/062_gallery_discussion.sql'
+        for name in release.DISCUSSION_RELEASE:
+            with self.subTest(name=name):
+                self.write(self.root / name, 'unreviewed')
+                self.git('commit', '-qam', 'different content')
+                with self.assertRaisesRegex(RuntimeError, 'migration release'):
+                    release.check_git(self.root, self.before, 'HEAD')
+                self.write(self.root / name, (PROJECT / name).read_text())
+        self.git('rm', '-f', sql)
+        self.git('commit', '-qam', 'partial set')
+        with self.assertRaisesRegex(RuntimeError, 'migration release'):
+            release.check_git(self.root, self.before, 'HEAD')
+
+    def test_check_062_twice_and_refuse_to_switch_after_database_drift(self):
+        self.install_discussion_fixture()
+        with patch.object(release, 'verify_postgres') as verify:
+            state = self.prepare()
+            verify.assert_called_once_with(self.root, discussion=True)
+            verify.side_effect = RuntimeError('database no longer ready')
+            with self.assertRaisesRegex(RuntimeError, 'database no longer ready'):
+                release.activate(state)
+            self.assertEqual(verify.call_count, 2)
+            self.assertTrue(verify.call_args.kwargs['discussion'])
+        self.assertEqual(self.git('rev-parse', 'HEAD').decode().strip(), self.before)
+        self.assertEqual((self.root / 'backend/server.js').read_text(), 'old code')
+        self.assertEqual(state['status'], 'prepared')
+
+    def test_missing_discussion_schema_blocks_preparation(self):
+        self.install_discussion_fixture()
+        with patch.object(release, 'verify_postgres', side_effect=RuntimeError('missing 062')):
+            with self.assertRaisesRegex(RuntimeError, 'missing 062'):
+                self.prepare()
+        self.assertEqual(self.git('rev-parse', 'HEAD').decode().strip(), self.before)
+
+    def test_gallery_preflight_is_read_only_and_checks_the_runtime_grants(self):
+        with patch.object(release, 'active_interpreter', return_value='/node'), \
+                patch.object(release.subprocess, 'run') as run:
+            for status in (1, 41, 42, 43, 44, 45):
+                run.return_value.returncode = status
+                with self.assertRaises(RuntimeError):
+                    release.verify_postgres(self.root, discussion=True)
+            run.return_value.returncode = 0
+            release.verify_postgres(self.root, discussion=True)
+            query = run.call_args.args[0][-1]
+            for text in ('BEGIN READ ONLY', 'ROLLBACK', 'gallery_comments', 'drift_bookmarks', 'plaza_bookmarks',
+                         'gallery_comment_likes', 'plaza_cards', 'gallery_bookmarks', 'has_sequence_privilege',
+                         'has_table_privilege', 'has_column_privilege', '061-pg-1', '062', 'gallery_discussion'):
+                self.assertIn(text, query)
+            self.assertNotRegex(query, r'COMMIT|ALTER TABLE|CREATE TABLE|DROP TABLE|INSERT INTO|DELETE FROM')
 
     def test_postgres_alignment_fails_closed_on_missing_or_wrong_baseline(self):
         with patch.object(release, 'active_interpreter', return_value='/node'), \

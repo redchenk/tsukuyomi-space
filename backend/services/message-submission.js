@@ -31,6 +31,10 @@ function notifyMentions(message, actor) {
 function commitMessage(args, user) {
     const message = db.transaction(() => {
         const created = messages.createMessage(args);
+        if (args.card && !created.article_id && !created.parent_id) {
+            db.prepare('INSERT INTO plaza_cards(message_id, category, has_title, asset_id) VALUES(?,?,?,?)')
+                .run(created.id, args.card.category, args.card.hasTitle ? 1 : 0, args.card.assetId);
+        }
         if (created.status === 'approved') {
             notifyApprovedMessage(created.id);
             notifyMentions(created, user);

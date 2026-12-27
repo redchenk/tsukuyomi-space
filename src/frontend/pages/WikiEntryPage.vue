@@ -2,6 +2,15 @@
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import KaguyaSourceArticle from '../components/KaguyaSourceArticle.vue';
+import { useStorage } from '@vueuse/core';
+import ArchiveActions from '../components/ArchiveActions.vue';
+import TsIconButton from '../components/TsIconButton.vue';
+import TsButtonLink from '../components/TsButtonLink.vue';
+import TsExhibit from '../components/TsExhibit.vue';
+import kaguya from '../assets/portraits/still-kaguya.webp';
+import iroha from '../assets/portraits/still-iroha.webp';
+import yachiyo from '../assets/portraits/still-yachiyo.webp';
+import akira from '../assets/portraits/still-akira.webp';
 import TsIcon from '../components/TsIcon.vue';
 import {
   entrySongs,
@@ -9,7 +18,7 @@ import {
   relatedWikiEntries,
   wikiEntryPath
 } from '../data/cosmicKaguyaWikiEntries';
-import { interfaceLanguage } from '../i18n/runtime';
+import { interfaceLanguage, uiText } from '../i18n/runtime';
 import { localizeWikiData } from '../services/wikiLocalization';
 import wikiMetadata from '../../../shared/wiki-search.cjs';
 import { applySeo } from '../utils/seo';
@@ -29,7 +38,21 @@ const trustedSourceLinks = computed(() => (entry.value?.sourceLinks || [])
   .map((source) => ({ ...source, url: trustedWikiSourceUrl(source.url) }))
   .filter((source) => source.url));
 const activeImageVariantId = ref(null);
-const imageVariants = computed(() => entry.value?.imageVariants || []);
+const scenes = { kaguya, iroha, yachiyo, akira };
+const scene = computed(() => scenes[entry.value?.slug]);
+const savedSize = useStorage('tsukuyomi_reading_size_v1', 17, undefined, { writeDefaults: false });
+const size = computed({
+  get: () => [15,17,19,21,23].includes(savedSize.value) ? savedSize.value : 17,
+  set: n => { savedSize.value = n; }
+});
+const imageVariants = computed(() => {
+  const current = entry.value, choices = [...(current?.imageVariants || [])];
+  if (choices.length && current.guide) {
+    choices.push({ ...current.guide, id: 'guide', label: uiText('设定图'), imageAlt: current.title + ' · ' + uiText('设定图') });
+  }
+  if (scene.value) choices.push({ id: 'frame', label: uiText('剧照'), imageAlt: current.title + ' · ' + uiText('剧照') });
+  return choices;
+});
 const activeImage = computed(() => {
   if (!entry.value) return null;
   const variant = imageVariants.value.find((item) => item.id === activeImageVariantId.value) || imageVariants.value[0];
@@ -40,11 +63,13 @@ const activeImage = computed(() => {
     imageSource: entry.value.imageSource
   };
 });
+const artUrl = computed(() => activeImage.value?.id === 'frame' ? scene.value : trustedWikiAssetPath(activeImage.value?.image));
 const sectionLinks = computed(() => {
   if (!entry.value) return [];
   const links = entry.value.sourceSectionLinks
     ? [...entry.value.sourceSectionLinks]
     : entry.value.sections.map((section, index) => ({ id: `section-${index + 1}`, label: section[0] }));
+  if (!entry.value.sourceArticle) links.unshift({ id: 'basic-profile', label: '基本资料' });
   if (!entry.value.sourceArticle && entry.value.spoiler.length) links.push({ id: 'spoiler', label: '剧透经历' });
   if (related.value.length) links.push({ id: 'related', label: '关联词条' });
   if (entry.value.kind === 'character') links.push({ id: 'moegirl', label: '萌娘百科' });
@@ -114,7 +139,7 @@ function focusInitialHash() {
 }
 
 watch(entry, () => {
-  activeImageVariantId.value = entry.value?.imageVariants?.[0]?.id || null;
+  activeImageVariantId.value = imageVariants.value.find(pic => pic.id === 'tsukuyomi')?.id || imageVariants.value[0]?.id || null;
   applyEntrySeo();
   nextTick(focusInitialHash);
 }, { immediate: true });
@@ -128,68 +153,92 @@ onUnmounted(() => document.body.classList.remove('wiki-entry-open'));
 </script>
 
 <template>
-  <main data-ui-layout="content" class="page wiki-entry-page">
+  <main data-ui-layout="content" class="page wiki-entry-page edition-page archive-entry">
     <div v-if="entry" class="wiki-entry-shell">
-      <nav class="wiki-entry-breadcrumb" aria-label="面包屑导航">
-        <RouterLink to="/wiki">超辉夜姬！Wiki</RouterLink>
-        <TsIcon name="arrowRight" :size="14" />
-        <span>{{ $ui(entry.kindLabel) }}</span>
-        <TsIcon name="arrowRight" :size="14" />
-        <strong>{{ entry.title }}</strong>
+      <nav class="wiki-entry-breadcrumb archive-crumbs" aria-label="面包屑导航">
+        <RouterLink to="/wiki"><TsIcon name="arrowLeft" :size="16" />{{ uiText('月读百科') }}</RouterLink>
+        <TsIcon name="chevronRight" :size="13" />
+        <RouterLink :to="entry.kind === 'character' ? '/wiki?chapter=characters' : '/wiki?chapter=world'">
+          {{ entry.kind === 'character' ? uiText('登场人物') : uiText('世界观与术语') }}
+        </RouterLink>
+        <TsIcon name="chevronRight" :size="13" /><b>{{ entry.title }}</b>
+        <ArchiveActions />
       </nav>
-
-      <header class="wiki-entry-hero" data-material="content">
-        <div class="wiki-entry-hero-copy">
-          <p>{{ entry.kind === 'character' ? 'CHARACTER ARCHIVE' : 'TSUKUYOMI GLOSSARY' }}</p>
-          <span v-if="!entry.sourceArticle">{{ $ui(entry.kindLabel) }}</span>
-          <h1 class="ui-page-title">{{ entry.title }}</h1>
-          <div class="wiki-entry-original">{{ entry.original }}</div>
-          <p class="wiki-entry-headline">{{ entry.headline }}</p>
-          <div class="wiki-entry-tags"><span v-for="tag in entry.tags" :key="tag">{{ tag }}</span></div>
-        </div>
+      <div class="entry-spread" :style="{ '--wiki-size': size / 16 + 'rem' }">
         <figure
           class="wiki-entry-hero-visual"
-          :class="`wiki-entry-image-${activeImage?.imageLayout?.mode || 'placeholder'}`"
+          :class="{ 'is-cutout': ['reality','tsukuyomi'].includes(activeImage?.id), 'is-scene': activeImage?.id === 'frame' }"
+          :data-entry="entry.slug" :data-kind="entry.kind"
           :style="{
             '--entry-image-ratio': activeImage?.imageLayout?.ratio || '4 / 5',
             '--entry-image-fit': activeImage?.imageLayout?.fit || 'cover',
             '--entry-image-position': activeImage?.imageLayout?.position || 'center center'
           }"
         >
-          <ToggleGroupRoot v-if="imageVariants.length > 1" class="wiki-entry-image-variants" type="single" aria-label="辉夜形象切换"
-            :model-value="activeImageVariantId" @update:model-value="value => { if (value) activeImageVariantId = value }">
-            <ToggleGroupItem v-for="variant in imageVariants" :key="variant.id" :value="variant.id" data-ui="choice">
-              {{ $ui(variant.label) }}
-            </ToggleGroupItem>
-          </ToggleGroupRoot>
           <div class="wiki-entry-image-frame">
-            <img v-if="trustedWikiAssetPath(activeImage?.image)" :key="activeImage.image" :src="trustedWikiAssetPath(activeImage.image)" :alt="activeImage.imageAlt" decoding="async" data-image-bloom>
+            <TsExhibit v-if="artUrl" :label="uiText('放大查看{0}', [activeImage.imageAlt])" :caption="activeImage.imageAlt" :src="artUrl">
+              <span v-if="['reality','tsukuyomi'].includes(activeImage?.id)" class="entry-orbit" aria-hidden="true"></span>
+              <img :key="artUrl" :src="artUrl" :alt="activeImage.imageAlt" decoding="async" fetchpriority="high" data-image-bloom>
+            </TsExhibit>
             <div v-else class="wiki-entry-image-placeholder" role="img" :aria-label="`${entry.title}图片预留位置`">
               <TsIcon :name="entry.kind === 'character' ? 'user' : 'image'" :size="38" />
               <strong>{{ entry.title }}</strong>
               <span>{{ $ui('暂无可用图片') }}</span>
             </div>
           </div>
+          <ToggleGroupRoot v-if="imageVariants.length > 1" class="wiki-entry-image-variants edition-segment" type="single"
+            :aria-label="uiText('{0}形象切换',[entry.title])"
+            :model-value="activeImageVariantId" @update:model-value="value => { if (value) activeImageVariantId = value }">
+            <ToggleGroupItem v-for="variant in imageVariants" :key="variant.id" :value="variant.id" data-ui="choice">
+              {{ variant.id === 'tsukuyomi' ? uiText('月读') : $ui(variant.label) }}
+            </ToggleGroupItem>
+          </ToggleGroupRoot>
+          <div class="entry-shortcuts">
+            <TsButtonLink v-if="entry.slug === 'yachiyo'" to="/room" variant="ghost"><TsIcon name="message" :size="15" />{{ uiText('进入八千代房间') }}</TsButtonLink>
+            <TsExhibit v-if="scene" :src="scene" :caption="entry.title" :label="uiText('查看主视觉')"><TsIcon name="image" :size="16" />{{ uiText('查看主视觉') }}</TsExhibit>
+            <TsButtonLink v-else :to="entry.kind === 'character' ? '/wiki?chapter=characters' : '/wiki?chapter=world'" variant="ghost">
+              <TsIcon name="list" :size="16" />{{ entry.kind === 'character' ? uiText('登场人物') : uiText('全部术语') }}
+            </TsButtonLink>
+          </div>
           <figcaption v-if="activeImage?.imageSource && !entry.sourceArticle">
             图源：{{ activeImage.imageSource.title }}<template v-if="activeImage.imageSource.page"> {{ $ui('第 {0} 页', [activeImage.imageSource.page]) }}</template>
           </figcaption>
         </figure>
-      </header>
 
       <div class="wiki-entry-layout" :class="{ 'wiki-entry-layout-source': entry.sourceArticle }">
+        <header class="wiki-entry-hero-copy">
+          <div class="entry-overline">
+            <p><span v-if="!entry.sourceArticle">{{ $ui(entry.kindLabel) }}</span><template v-else>{{ $ui(entry.kindLabel) }}</template>　/　{{ entry.original }}</p>
+            <div role="group" :aria-label="uiText('字体与字号')">
+              <TsIconButton icon="minus" :label="uiText('缩小字号')" :disabled="size <= 15" @click="size -= 2" />
+              <output aria-live="polite">{{ size }}</output>
+              <TsIconButton icon="plus" :label="uiText('增大字号')" :disabled="size >= 23" @click="size += 2" />
+            </div>
+          </div>
+          <h1 class="ui-page-title">{{ entry.title }}</h1>
+          <div class="entry-tags"><strong v-if="entry.cv">CV　{{ entry.cv }}</strong>{{ entry.tags.join(' ／ ') }}</div>
+          <p class="wiki-entry-headline">{{ entry.summary || entry.headline }}</p>
+        </header>
         <details ref="mobileContents" class="wiki-mobile-contents"><summary>本页目录</summary>
           <nav aria-label="词条章节"><a v-for="link in sectionLinks" :key="link.id" :href="'#' + link.id" @click="scrollToSection(link.id, $event)">{{ $ui(link.label) }}</a></nav>
         </details>
         <aside class="wiki-entry-toc" data-material="sidebar">
-          <strong>本页目录</strong>
           <nav aria-label="词条目录">
-            <a v-for="(link, index) in sectionLinks" :key="link.id" :href="`#${link.id}`" @click="scrollToSection(link.id, $event)">
-              <span>{{ String(index + 1).padStart(2, '0') }}</span>{{ $ui(link.label) }}
+            <a v-for="link in sectionLinks" :key="link.id" :href="`#${link.id}`" @click="scrollToSection(link.id, $event)">
+              {{ $ui(link.label) }}
             </a>
           </nav>
-          <RouterLink class="wiki-entry-back" to="/wiki"><TsIcon name="arrowLeft" :size="15" /> 返回 Wiki 总览</RouterLink>
         </aside>
 
+        <aside v-if="!entry.sourceArticle" class="wiki-entry-infobox" id="basic-profile" tabindex="-1" data-material="sidebar" aria-label="词条基本资料">
+          <div><small>BASIC PROFILE</small><strong>基本资料</strong></div>
+          <dl>
+            <div><dt>名称</dt><dd>{{ entry.title }}</dd></div>
+            <div><dt>原名／别名</dt><dd>{{ entry.aliases.join('／') }}</dd></div>
+            <div v-for="([label, value]) in entry.facts" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+          </dl>
+          <span>非官方粉丝整理</span>
+        </aside>
         <article class="wiki-entry-article" data-material="content">
           <div v-if="!entry.sourceArticle" class="wiki-entry-notice" role="note">
             <TsIcon name="note" :size="20" />
@@ -275,15 +324,7 @@ onUnmounted(() => document.body.classList.remove('wiki-entry-open'));
           </section>
         </article>
 
-        <aside v-if="!entry.sourceArticle" class="wiki-entry-infobox" data-material="sidebar" aria-label="词条基本资料">
-          <div><small>BASIC PROFILE</small><strong>基本资料</strong></div>
-          <dl>
-            <div><dt>名称</dt><dd>{{ entry.title }}</dd></div>
-            <div><dt>原名／别名</dt><dd>{{ entry.aliases.join('／') }}</dd></div>
-            <div v-for="([label, value]) in entry.facts" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
-          </dl>
-          <span>非官方粉丝整理</span>
-        </aside>
+      </div>
       </div>
     </div>
 

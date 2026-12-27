@@ -10,7 +10,8 @@ import './utils/assetUrl';
 import { initializePerformanceProfile } from './utils/performance';
 import { uiText, prepareInterfaceLanguage } from './i18n/runtime';
 import { initializeSeasonTheme } from './composables/useSeasonTheme';
-import firstPortrait from './assets/portraits/still-yachiyo.webp';
+import { firstPortrait } from './data/heroPortraits';
+import { compactPortrait, largePortrait, portraitSize } from './utils/portraitSource';
 import './styles/global.css';
 
 initializePerformanceProfile();
@@ -22,7 +23,7 @@ if (/^\/hub\/?$/i.test(window.location.pathname)) {
   hero.rel = 'preload';
   hero.as = 'image';
   hero.fetchPriority = 'high';
-  hero.href = firstPortrait;
+  hero.href = firstPortrait[portraitSize(matchMedia(compactPortrait).matches, matchMedia(largePortrait).matches)];
   document.head.append(hero);
 }
 

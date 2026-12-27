@@ -1,0 +1,159 @@
+/* Full-height writing surface. The splitter owns the column widths and
+   keyboard resizing. Only its two panes scroll. */
+:root body .page.editor-page.writing-desk {
+  --edpad: clamp(20px,3.4vw,64px);
+  width: 100%; max-width: 2080px; padding: 0; margin: 0 auto;
+  height: calc(var(--ts-visual-height,100dvh) - var(--mast) - var(--safe-t,0px) - 1px); min-height: 280px;
+  display: block; background: var(--card); color: var(--print);
+}
+:root body .app-shell.content-shell.writing-shell { padding-bottom: 0; }
+.writing-desk .editor-container { padding-top: 0; width: 100%; height: 100%; min-height: 0; overflow: hidden; }
+.writing-desk .editor-container:has(> .editor-header) { display: grid; align-content: center; max-width: min(var(--spread),540px); margin-inline: auto; gap: 22px; }
+.writing-desk :is(.editor-status,.editor-login-notice) { box-shadow: none; padding: 24px; background: var(--mist); border-radius: var(--cut); }
+.writing-desk .editor-login-notice p { margin: 0 0 20px; }
+.writing-desk .editor-form {
+  display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0;
+  margin: 0; padding: 0; background: var(--card); border: 0; border-radius: 0; box-shadow: none;
+}
+.desk-head,.desk-heading,.desk-actions,.draft-state,.desk-format,.desk-category,.writing-desk .editor-meta-actions,.writing-desk .editor-preview-head,.editor-preview-head strong,.desk-load { display: flex; align-items: center; }
+.desk-head { position: relative; z-index: 2; min-height: 73px; padding: 10px clamp(20px,3.5vw,68px); justify-content: space-between; gap: 18px; border-bottom: var(--hairline); }
+.desk-actions,.desk-heading { gap: 13px; min-width: 0; }
+.desk-heading { margin-left: -9px; }
+:root .desk-heading h1 { font-size: 1.125rem; line-height: 1.4; font-weight: 670; letter-spacing: .02em; margin: 0; white-space: nowrap; }
+.draft-state { gap: 6px; font-size: var(--hint-type); color: var(--print-muted); }
+.draft-warning { display: flex; align-items: center; gap: 12px; color: var(--coral); padding-inline: var(--edpad); font-size: var(--link-type); }
+.desk-head .editor-view-switch { position: absolute; left: 50%; transform: translateX(-50%); }
+:root .desk-head .editor-view-switch [data-ui="choice"]:not([data-ui-part]) { font-size: var(--link-type); min-height: 36px; padding-inline: 16px; }
+:root .desk-actions [data-ui="primary"] { box-shadow: none; padding: 0 20px; font-size: var(--link-type); min-height: 43px; border-radius: var(--pill); }
+:root .desk-actions [data-ui="primary"]:disabled { background: var(--mist); color: var(--print-muted); opacity: 1; }
+.writing-desk .editor-workbench { display: block; flex: 1; min-height: 0; min-width: 0; margin: 0; }
+.writing-desk .editor-workbench .editor-panes { border: 0; border-radius: 0; min-height: 0; }
+.writing-desk .editor-panes:has(#editorContent:focus-visible) { outline: 1px solid var(--lagoon); outline-offset: -1px; }
+.writing-desk .editor-panes > .editor-source-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; }
+.writing-desk .editor-workbench[data-view=preview] .editor-source-pane,
+.writing-desk .editor-workbench[data-view=write] .editor-preview-pane { display: none; }
+.writing-desk .editor-workbench:not([data-view=split]) .editor-panes > [data-panel] { flex-basis: 100%; }
+.writing-desk .desk-sheet,.writing-desk .editor-preview-pane {
+  min-width: 0; min-height: 0; max-height: none; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain;
+  container-type: inline-size;
+}
+.desk-sheet { display: flex; flex-direction: column; flex: 1; }
+.writing-desk .desk-sheet .editor-title-row {
+  padding: clamp(24px,4.2vh,48px) var(--edpad) 21px; display: grid;
+  grid-template-columns: minmax(0,1fr); align-items: start; gap: 16px; flex: none;
+}
+:root .writing-desk #editorTitle,:root .writing-desk #editorContent {
+  display: block; width: 100%; min-width: 0; border: 0; border-radius: 0; background: transparent;
+  color: var(--print); margin: 0; padding: 0; box-shadow: none; outline: none;
+}
+:root .writing-desk #editorTitle { height: auto; font: 720 clamp(25px,4.9cqw,40px)/1.35 var(--edition-font); letter-spacing: .015em; }
+:root .writing-desk #editorTitle::placeholder { color: color-mix(in srgb,var(--print-muted) 72%,var(--card)); opacity: 1; }
+:root .writing-desk #editorTitle:focus-visible { box-shadow: 0 2px color-mix(in srgb,var(--lagoon) 25%,transparent); }
+.writing-desk .desk-sheet .editor-meta-actions { justify-content: flex-start; flex-wrap: wrap; gap: 10px 23px; border: 0; margin: 0; padding: 0; }
+.writing-desk label.desk-category { display: inline-flex; position: relative; margin: 0; color: var(--lagoon); }
+.desk-category svg { position: absolute; right: 9px; pointer-events: none; }
+:root .writing-desk #editorCategory { color: var(--lagoon); background: color-mix(in srgb,var(--lagoon) 10%,var(--card)); padding: 5px 30px 6px 13px; min-height: 34px; height: 34px; min-width: 0; max-width: 170px; width: auto; border-radius: var(--pill); font: 590 .875rem/1.4 var(--edition-font); border: 0; appearance: none; field-sizing: content; }
+.desk-category option { background: var(--card); color: var(--print); }
+:root .writing-desk .editor-meta-actions [data-ui] { padding: 0; min-height: 34px; min-width: 0; gap: 7px; font-size: .875rem; font-weight: 490; color: var(--print-muted); background: none; }
+:root .writing-desk .editor-meta-actions [data-ui]:is(:hover,[aria-expanded=true]) { color: var(--lagoon); }
+.writing-desk .editor-details { display: grid; grid-template-columns: 1fr; margin: 0; }
+.writing-desk .editor-details > div { min-width: 0; }
+.writing-desk .desk-format { flex: none; position: sticky; top: 0; z-index: 1; border-block: var(--hairline); padding: 6px calc(var(--edpad) - 9px); background: var(--card); }
+.writing-desk .desk-format .markdown-toolbar { display: flex; flex: 1; flex-wrap: nowrap; align-items: center; min-width: 0; overflow: auto; gap: 1px; margin: 0; padding: 0; scrollbar-width: thin; border: 0; border-radius: 0; background: transparent; }
+:root .writing-desk .desk-format [data-ui] {
+  --icon-width: clamp(34px,5.53cqw,42px); flex: none; width: var(--icon-width); height: 39px; min-width: var(--icon-width); min-height: 39px;
+  padding: 0; border: none; border-radius: 10px; box-shadow: none; background: transparent; color: var(--print-2);
+}
+:root .writing-desk .desk-format [data-ui]:hover { background: var(--mist); color: var(--lagoon); }
+:root .writing-desk .desk-format .desk-plus { color: var(--lagoon); margin-left: 5px; }
+:root .writing-desk .desk-format .desk-plus svg { border: 1.5px solid currentColor; border-radius: 50%; width: 17px; height: 17px; }
+:root .writing-desk #editorContent { min-height: 240px; flex: 1; resize: none; padding: 20px var(--edpad); font: 440 1.0625rem/2 var(--edition-font); }
+:root .writing-desk #editorContent:focus-visible { box-shadow: inset 0 2px color-mix(in srgb,var(--lagoon) 20%,transparent); }
+.writing-desk .editor-divider { position: relative; flex: 0 0 1px; width: 1px; overflow: visible; border: 0; background: var(--rule); }
+.writing-desk .editor-divider::before { position: absolute; content: ''; inset: 0 -6px; z-index: 1; }
+.writing-desk .editor-divider::after { position: absolute; content: ''; top: 50%; left: -1px; z-index: 1; width: 3px; height: 42px; transform: translateY(-50%); background: var(--rule-strong); border-radius: var(--pill); }
+.writing-desk .editor-divider:is(:hover,:focus-visible)::after { background: var(--lagoon); }
+.writing-desk .editor-divider svg { display: none; }
+.writing-desk .editor-writing-status { display: flex; flex-direction: row; flex: none; align-items: center; flex-wrap: nowrap; justify-content: start; gap: 5px; border-top: var(--hairline); font-size: var(--hint-type); line-height: 1.4; color: var(--print-muted); padding: 5px calc(var(--edpad) - 8px) max(5px,env(safe-area-inset-bottom)); }
+.writing-desk .editor-writing-status > span { margin-left: auto; }
+:root .writing-desk .editor-writing-status [data-ui] { padding: 0; min-height: 38px; font-size: var(--hint-type); background: transparent; color: var(--print-soft); }
+:root .writing-desk [data-ui].desk-load { display: flex; gap: 14px; padding: 14px; height: auto; margin: 0 var(--edpad) 18px; align-items: center; justify-content: start; border-radius: var(--cut); background: var(--mist); color: var(--print); white-space: normal; }
+.desk-load img { width: 70px; height: 56px; border-radius: 10px; object-fit: cover; }
+.desk-load > span { display: grid; gap: 4px; text-align: left; font-size: var(--link-type); }
+.desk-load small { font-size: .75rem; color: var(--print-muted); }
+.desk-load > svg { margin-left: auto; }
+
+.writing-desk .editor-preview-pane { padding: 0 var(--edpad) 52px; background: var(--canvas); }
+.desk-proof { margin: 0 auto; max-width: 760px; }
+.writing-desk .desk-proof .editor-preview-head { justify-content: space-between; flex-wrap: wrap; color: var(--print-muted); font-weight: 530; font-size: .875rem; padding-block: 14px; margin: 0 0 25px; min-height: 70px; border-bottom: var(--hairline); }
+.writing-desk .desk-proof .editor-preview-head strong { color: inherit; gap: 8px; font-weight: 530; }
+:root .writing-desk .editor-preview-head [data-ui] { font-size: .875rem; color: var(--lagoon); padding: 0; background: transparent; }
+.writing-desk .editor-preview-intro { gap: 16px; margin: 0 0 30px; }
+.writing-desk .editor-preview-intro h2 { color: var(--print); font-size: clamp(24px,5.5cqw,36px); line-height: 1.45; overflow-wrap: anywhere; }
+.writing-desk .editor-preview-intro p { color: var(--print-muted); font-size: var(--body-type); line-height: 1.8; margin: 0; padding-left: 14px; border-left: 2px solid var(--coral); }
+.writing-desk .editor-preview-intro img { display: block; aspect-ratio: 2.24; width: 100%; height: auto; margin-top: 8px; border-radius: var(--cut); object-fit: cover; }
+.writing-desk .editor-markdown-preview { font: 435 1.0625rem/1.95 var(--edition-font); color: var(--print-2); padding: 0; overflow-wrap: anywhere; }
+.writing-desk .editor-markdown-preview h2 { font-size: 1.375rem; margin: 0 0 18px; }
+.writing-desk .editor-markdown-preview p { font: inherit; margin: 18px 0; }
+.writing-desk .editor-markdown-preview blockquote { margin: 22px 0; border-left: 3px solid var(--lagoon); background: color-mix(in srgb,var(--lagoon) 9%,var(--card)); border-radius: 0 12px 12px 0; padding: 14px 20px; }
+.writing-desk .editor-markdown-preview blockquote p { margin: 0; }
+.desk-tools { display: grid; gap: 12px; border: 0; padding: 0; margin: 0; overflow-wrap: anywhere; }
+.desk-tools :is(span,p) { color: var(--print-soft); font-size: var(--link-type); margin: 0; }
+.desk-tools label { display: grid; gap: 8px; }
+.desk-tools select { min-width: 0; min-height: 44px; background: var(--mist); border: var(--hairline); padding: 0 12px; border-radius: 12px; color: var(--print); }
+.desk-tools .editor-syntax-grid { grid-template-columns: minmax(0,1fr); }
+@media (max-width: 1000px) {
+  .draft-state { display: none; }
+  :root .writing-desk .editor-meta-actions [data-ui] { font-size: .8125rem; }
+  .writing-desk .desk-sheet .editor-meta-actions { gap: 8px 15px; }
+}
+@media (max-width: 760px) {
+  .desk-head { min-height: 60px; gap: 5px; padding: 8px var(--edge); }
+  .desk-heading,.desk-actions { gap: 4px; }
+  .desk-heading h1 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .desk-head .editor-view-switch { position: static; transform: none; }
+  :root .desk-head .editor-view-switch [data-ui="choice"]:not([data-ui-part]) { padding-inline: 9px; min-height: 33px; font-size: .8125rem; }
+  :root .desk-actions [data-ui="primary"] { padding-inline: 12px; min-height: 38px; gap: 5px; font-size: .8125rem; }
+  .desk-actions .primary-btn svg { display: none; }
+  .writing-desk .desk-sheet .editor-title-row { padding: 19px var(--edpad) 13px; gap: 10px; }
+  .writing-desk .desk-sheet .editor-meta-actions { gap: 4px 12px; }
+  :root .writing-desk .editor-meta-actions [data-ui] { gap: 4px; font-size: .78rem; }
+  :root .writing-desk #editorCategory { max-width: min(44vw, 156px); font-size: 1rem; min-height: 40px; }
+  :root .writing-desk #editorContent { min-height: 160px; padding-top: 16px; font-size: 1rem; }
+  .writing-desk .editor-writing-status { gap: 0; flex-wrap: nowrap; font-size: .75rem; }
+  .writing-desk .editor-panes[data-orientation=vertical][data-panel-group] { overflow: auto; }
+  .writing-desk .editor-workbench[data-view=split] .editor-panes { display: grid; grid-template-rows: 56% 44%; }
+  .writing-desk .editor-workbench[data-view=split] .editor-panes > [data-panel] { min-height: 0; }
+  .writing-desk .editor-preview-pane { padding-bottom: 22px; }
+  .writing-desk .desk-proof .editor-preview-head { padding-block: 9px; margin-bottom: 20px; min-height: 52px; }
+}
+@media (max-width: 360px) {
+  .desk-head { padding-inline: 10px; }
+  :root .desk-head .editor-view-switch [data-ui="choice"]:not([data-ui-part]) { padding-inline: 6px; font-size: .75rem; }
+  :root .desk-actions [data-ui=primary] { padding-inline: 9px; }
+  .writing-desk .desk-sheet .editor-meta-actions { gap: 4px 9px; }
+  .writing-desk .editor-meta-actions [aria-controls] svg:first-child { display: none; }
+}
+
+@media (max-width: 760px) {
+  .writing-desk .editor-writing-status [data-ui=icon] { width: 34px; min-width: 34px; }
+  .writing-desk .editor-writing-status [data-ui=quiet] { gap: 4px; }
+  .writing-desk .editor-writing-status > span { flex-shrink: 1; }
+  .writing-desk .editor-workbench[data-view=split] .editor-panes > div { height: 50%; min-height: 0; }
+  .is-keyboard-open .writing-desk .editor-writing-status,.is-keyboard-open .writing-desk .desk-load { display: none; }
+  .is-keyboard-open .writing-desk .desk-sheet:has(#editorContent:focus) .editor-title-row { display: none; }
+}
+
+@media (max-width: 760px) {
+  .writing-desk .desk-format { padding-block: 2px; }
+  :root .writing-desk [data-view=split] #editorContent { min-height: 60px; height: auto; padding-block: 9px; }
+  .writing-desk [data-view=split] .editor-title-row { padding-block: 9px; gap: 5px; }
+  .writing-desk [data-view=split] .editor-writing-status { display: none; }
+  .writing-desk [data-view=split] .desk-sheet:has(#editorContent:focus) .editor-title-row { display: none; }
+  :root .desk-head .editor-view-switch { margin-left: auto; margin-right: auto; }
+  .writing-desk .desk-format .markdown-image-btn { order: -1; }
+  .writing-desk .desk-actions { gap: 1px; }
+}
+
+:root body .writing-shell.is-keyboard-open .page.editor-page.writing-desk { min-height: 178px; }
+:root .writing-shell.is-keyboard-open .writing-desk #editorContent { min-height: 56px; }

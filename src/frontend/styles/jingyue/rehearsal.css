@@ -1,0 +1,61 @@
+.studio-head h1 { font-size: 21px; letter-spacing: .02em; font-weight: 660; line-height: 1.4; }
+.studio-head a, .studio-head small, .studio-bottom a { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 550; color: var(--print-soft); }
+.studio-head a:hover, .studio-bottom a:hover, .live2d-start-help a { color: var(--lagoon); }
+.studio-head small { font-size: 13px; color: var(--print-muted); }
+.live2d-stage { background: #25304c var(--ts-room-bg-image, none) center / cover no-repeat; color: white; border-radius: 20px; }
+.live2d-stage::before { content: ''; position: absolute; inset: 0; background: linear-gradient(#1013286e,transparent 26%,transparent 70%,#0b132b99); pointer-events: none; }
+.live2d-page .live2d-model canvas { filter: drop-shadow(0 12px 16px #12213f38); }
+:root .live2d-page .live2d-stage :is(.studio-sky span,.studio-sky button,.model-zoom,.studio-caption,.studio-background-error,.live2d-error) { border-radius: var(--pill); background: #13162e80; color: white; backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px); border: 1px solid #fff3; }
+.studio-sky span, .studio-caption, .studio-background-error, .live2d-error { padding: 8px 14px; font-size: 14px; font-weight: 550; }
+.live2d-page :is(.studio-caption,.live2d-error) { background-color: #10162ccf; border-radius: var(--round); overflow-wrap: anywhere; }
+.live2d-page .live2d-error button { flex-shrink: 0; }
+.studio-caption p { max-height: 5lh; overflow-y: auto; }
+:root .live2d-page .model-zoom button.ts-button { --ui-fg: white; --ui-action-height: 40px; --ui-over: #fff3; background: transparent; color: white; font-size: 14px; min-height: 40px; min-width: 40px; padding: 0 4px; border-radius: var(--pill); }
+:root .live2d-page .studio-sky button.ts-button { --ui-fg: white; --ui-bg: #13162e80; --ui-edge: #fff3; --ui-over: #0c132ed9; --ui-action-height: 41px; width: 41px; height: 41px; }
+.live2d-page .studio-sky button:hover { background: #0c132ed9; }
+.live2d-page .model-zoom button:enabled:hover { background: #fff3; }
+.live2d-page :is(.live2d-control-panel,.live2d-start-help,.live2d-more-controls) { background: var(--card); color: var(--print); border-radius: var(--cut); border: 1px solid var(--rule); padding: 24px; }
+.studio-title h2 { font-size: 19px; font-weight: 665; }
+.studio-title span { font-size: 13px; font-weight: 550; color: var(--print-muted); padding: 5px 10px; border-radius: var(--pill); background: var(--mist); }
+.studio-title .ready { color: var(--lagoon); background: var(--lagoon-soft); }
+.live2d-control-panel h3,.studio-range label { font-size: 15px; font-weight: 610; line-height: 1.48; }
+.studio-title + h3 { margin-top: 20px; }
+:root .live2d-page .live2d-actions [data-ui=choice]:not([data-ui-part]) { --r-button: 10px; --ui-bg: var(--mist); --ui-fg: var(--print-soft); --ui-action-height: 41px; --ui-action-inset: 4px; min-width: 0; display: flex; justify-content: center; align-items: center; min-height: 41px; padding: 7px 4px; font-size: 14px; font-weight: 550; line-height: 1.45; overflow-wrap: anywhere; border-radius: 10px; background: var(--mist); border: 1px solid transparent; color: var(--print-soft); }
+:root .live2d-page .live2d-actions button:hover:enabled { color: var(--lagoon); }
+:root .live2d-page .live2d-actions [data-ui=choice][aria-pressed=true] { --ui-bg: var(--lagoon-soft); --ui-fg: var(--lagoon); color: var(--lagoon); border-color: color-mix(in srgb, var(--lagoon) 28%, transparent); background: var(--lagoon-soft); }
+.live2d-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.studio-range { border-top: 1px solid var(--rule); }
+.studio-range output { color: var(--lagoon); font-size: 14px; font-weight: 580; font-variant-numeric: tabular-nums; }
+.studio-range input,.live2d-toggle input { accent-color: var(--lagoon); cursor: pointer; }
+.live2d-page .studio-test { min-height: 44px; border-radius: var(--pill); }
+.studio-log summary { min-height: 30px; }
+.studio-log { margin-top: 15px; border-top: 1px solid var(--rule); padding-top: 13px; font-size: 14px; line-height: 1.55; color: var(--print-muted); }
+.live2d-page summary { cursor: pointer; }
+.live2d-page pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--mist); padding: 12px; border-radius: 12px; margin-top: 8px; font-size: 13px; max-height: 18rem; overflow: auto; }
+.studio-action-note { font-size: 14px; color: var(--lagoon); margin-top: 10px; }
+.studio-director { font-size: 14px; color: var(--print-soft); line-height: 1.75; overflow-wrap: anywhere; }
+.live2d-more-controls > summary, .live2d-start-help > strong { font-size: 17px; font-weight: 650; }
+.live2d-start-help p { margin: 8px 0; color: var(--print-soft); }
+.live2d-start-help details,.live2d-feed { margin-top: 16px; }
+.live2d-controls-body :is(input[type=text], textarea) { min-width: 0; width: 100%; padding: 9px 12px; color: var(--print); background: var(--canvas); border-radius: 12px; border: 1px solid var(--rule); }
+.live2d-controls-body textarea { resize: vertical; }
+.live2d-controls-body :is(.live2d-inline-error,.error) { color: var(--coral); }
+.live2d-on-air { border-top: 1px solid var(--rule); padding: 14px 0; color: var(--print-soft); }
+.live2d-on-air span { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.live2d-on-air.active { color: var(--lagoon); }
+.live2d-feed { max-height: 24rem; overflow: auto; }
+.live2d-feed-line { padding: 6px 0; }
+.live2d-feed-line strong { color: var(--lagoon); margin-right: 8px; }
+@media (prefers-reduced-motion:no-preference) {
+  .studio-focus { transition: transform .24s ease-out; }
+  :root .live2d-page .live2d-actions [data-ui=choice]:not([data-ui-part]) { --r-button: 10px; --ui-bg: var(--mist); --ui-fg: var(--print-soft); --ui-action-height: 41px; --ui-action-inset: 4px; transition: color .16s, background-color .16s, border-color .16s; }
+}
+@media (max-width: 1024px) {
+  .live2d-page :is(.live2d-control-panel,.live2d-start-help,.live2d-more-controls) { padding: 18px; }
+}
+@media (max-width: 760px) {
+  .studio-head h1 { font-size: 18px; }
+  .studio-sky span { font-size: 12px; padding: 6px 11px; }
+  .live2d-stage { border-radius: var(--cut); }
+  .live2d-controls-body :is(input[type=text],textarea) { font-size: 16px; }
+}

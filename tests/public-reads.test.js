@@ -29,6 +29,14 @@ test('visitor counters preserve day boundaries and legacy identity collisions', 
         assert.deepEqual(stats.analyticsViewCounters(), { today, week, month, total });
         assert.deepEqual(stats.publicViewCounters(), { today, week, total });
         assert.deepEqual(stats.adminViewCounters(), { today, total });
+        const dashboard = stats.adminViewCounters({ trend: true });
+        assert.equal(dashboard.today, today);
+        assert.equal(dashboard.total, total);
+        assert.equal(dashboard.daily.length, 28);
+        assert.equal(dashboard.daily.at(-1).visits, today || null);
+        assert.equal(dashboard.daily.at(-2).visits, null);
+        assert.equal(dashboard.daily.slice(-7).reduce((n, row) => n + (row.visits || 0), 0), week);
+        for (const row of dashboard.daily) assert.deepEqual(Object.keys(row), ['day', 'visits', 'accounts']);
     }
     check(0, 0, 0, 0);
     const insert = db.prepare(`INSERT INTO stats(event_type, visitor_key, visit_day, event_data)

@@ -25,10 +25,12 @@ import { useSpeechInput } from '../../composables/room/useSpeechInput';
 
 const props = defineProps({
   chat: { type: Object, required: true },
-  mobile: { type: Boolean, default: false }
+  mobile: { type: Boolean, default: false },
+  needsSetup: Boolean,
+  quick: { type: Boolean, default: true }
 });
 
-const emit = defineEmits(['close', 'share', 'growth', 'open-diary', 'help']);
+const emit = defineEmits(['close', 'share', 'growth', 'open-diary', 'help', 'setup']);
 const deepseekInput = computed(() => props.chat.deepseekInput);
 const selectImage = useUploadPicker('imageInputRef', 'image/*', file => props.chat.attachImage(file));
 const selectDocument = useUploadPicker('documentInputRef', () => deepseekInput.value?.supported() ? '*/*' : DOCUMENT_ACCEPT, attachDocument);
@@ -396,7 +398,7 @@ function isFreshMessage(message) {
 }
 const englishRoom = isEnglishSite();
 const quickMessages = computed(() => [
-  uiText('今天过得怎么样？'), uiText('想和你聊聊天'), uiText('给我一点鼓励')
+  uiText('想去川床散步'), uiText('聊聊彩叶'), uiText('辉夜在做什么'), uiText('今天有点累')
 ]);
 
 function useQuickMessage(message) {
@@ -477,7 +479,7 @@ function endChatStatusLabel() {
     :title="panelTitle"
     @close="emit('close')"
   >
-    <div ref="chatBody" class="panel-content chat-body">
+    <div ref="chatBody" class="panel-content chat-body" :class="{ 'is-empty': !hasConversation }">
       <div class="chat-session-header" role="group" aria-label="会话操作">
         <button data-ui-part="row" v-if="showDailyGrowthPrompt(chat)" class="room-growth-strip" type="button" aria-label="查看月契成长" @click="emit('growth')">
           <span class="room-growth-mobile-label">Lv.{{ chat.growth.value.level.level }}</span>
@@ -506,11 +508,12 @@ function endChatStatusLabel() {
       <div class="room-transcript-viewport">
         <div id="chatMessages" :ref="bindTranscript" class="room-chat-messages" role="region" style="overflow-anchor: none" tabindex="0" aria-label="聊天记录" :aria-busy="generationBusy" @scroll.passive="rememberTranscriptPosition">
           <div v-if="!hasConversation" class="room-chat-welcome">
-            <span class="room-chat-welcome-avatar" aria-hidden="true"></span>
-            <strong>这一刻，慢慢聊</strong>
-            <p>今天的小事、想说的话，都可以留在这里。</p>
-            <p class="field-hint">先完成聊天设置，再在下方发一句话。收到回复后，就可以继续聊了；语音可以稍后开启。</p>
-            <div class="room-chat-welcome-actions">
+            <p class="room-welcome-line">{{ uiText('欢迎回来。湖上的灯刚亮起来，要一起看一会儿吗？') }}</p>
+            <div v-if="needsSetup" class="room-chat-welcome-actions">
+              <TsButton variant="ghost" size="sm" @click="emit('setup')"><TsIcon name="settings" :size="15" />{{ uiText('设置聊天服务') }}</TsButton>
+              <TsButton variant="ghost" size="sm" @click="emit('help')">先看看能做什么</TsButton>
+            </div>
+            <div v-else class="room-chat-welcome-actions">
               <TsButton variant="primary" v-if="chat.canStartConversation()" class="chat-opener-btn" type="button"
                 :disabled="chat.sending.value || chat.resetting.value || endChatBusy" :title="`让${characterName}先开口`"
                 @click="chat.startConversation()"><TsIcon name="sparkles" :size="16" /><span>我先说</span></TsButton>
@@ -635,7 +638,7 @@ function endChatStatusLabel() {
         <div class="room-transcript-fade" aria-hidden="true"></div>
         <button data-ui-part="tool" v-if="readingHistory && hasConversation" class="room-return-latest" type="button" @click="returnToLatest"><TsIcon name="arrowDown" :size="16" /><span>回到最新消息</span></button>
       </div>
-      <ToolbarRoot v-if="!hasConversation" class="room-chat-suggestions" aria-label="聊天开场建议">
+      <ToolbarRoot v-if="!hasConversation && quick" class="room-chat-suggestions" aria-label="聊天开场建议">
         <ToolbarButton v-for="message in quickMessages" :key="message" as-child>
           <TsButton size="sm" @click="useQuickMessage(message)">{{ message }}</TsButton>
         </ToolbarButton>
@@ -801,7 +804,7 @@ function endChatStatusLabel() {
   overflow: auto;
   pointer-events: auto;
 }
-@media (max-width: 860px) {
+@media (max-width: 767px) {
   .room-image-upload.upload-progress-card { width: calc(100% - 24px); margin: 4px 12px; padding: 10px; gap: 6px; }
 }
 </style>

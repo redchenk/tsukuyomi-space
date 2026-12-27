@@ -4,13 +4,19 @@ import TsButton from '../components/TsButton.vue';
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { authFetch, parseResponse } from '../api/client';
 import TsIcon from '../components/TsIcon.vue';
-import appIcon from '../../../assets/icons/icon-512.png?app-badge';
+import TsSectionHeading from '../components/TsSectionHeading.vue';
 import policy from '../../../shared/play-testing.json';
 const props = defineProps({ lang: { type: String, default: 'zh' } });
 const tr = (zh, en) => props.lang === 'zh' ? zh : en;
 const form = reactive({ email: '', device: '', androidVersion: '', eligible: false, consent: false, website: '' });
 const config = ref(null), loading = ref(true), busy = ref(false), error = ref(''), received = ref(false), receipt = ref(null);
 let disposed = false;
+const guide = computed(() => [
+  tr('在 Google Play 确认正在使用的账号。', 'Check which account you use in Google Play.'),
+  tr('登记邮箱，等待测试邀请。', 'Apply with that email and wait for an invitation.'),
+  tr('用相同账号打开邀请，选择成为测试者。', 'Open your invitation with the same account and opt in.'),
+  tr('在 Google Play 安装测试版，按邀请里的方式反馈。', 'Install the test build in Google Play and send feedback as described in the invitation.')
+]);
 const feedback = computed(() => `mailto:${policy.contact}?subject=${encodeURIComponent(tr('月读空间 Google Play 测试反馈', 'Tsukuyomi Space Google Play test feedback'))}`);
 async function load() {
   loading.value = true; error.value = '';
@@ -51,23 +57,26 @@ onMounted(load); onUnmounted(() => { disposed = true; });
 </script>
 
 <template>
-  <main data-ui-layout="content" class="page apply-page">
+  <main data-ui-layout="content" class="page edition-page apply-page play-enroll">
+    <RouterLink class="inner-return" to="/download"><TsIcon name="arrowLeft" :size="16" />返回下载页</RouterLink>
+    <header class="section-heading">
+      <TsSectionHeading :title="$ui('封闭测试')" prefix="Google Play" section="Android" />
+    </header>
     <div class="apply-container">
       <section class="apply-hero" aria-labelledby="apply-title">
-        <div class="apply-intro ui-heading">
-          <p class="apply-eyebrow">TSUKUYOMI SPACE · GOOGLE PLAY</p>
-          <div class="apply-identity"><img :src="appIcon" alt="" width="56" height="56"><span>{{ tr('月读空间 · Android 封闭测试', 'Tsukuyomi Space · Android closed test') }}</span></div>
-          <h1 class="ui-page-title" id="apply-title">{{ tr('一起打磨\n八千代的日常对话', 'Help shape everyday\nconversations with Yachiyo') }}</h1>
-          <p class="apply-lead">{{ tr('从一句问候，到接得上前文的聊天。邀请你在自己的安卓手机上体验，把真实的感受告诉我们。', 'From a first hello to a conversation that stays connected. Try the app on your Android device and tell us how it feels.') }}</p>
-          <ul class="apply-points"><li><TsIcon name="smartphone" :size="18" />{{ tr('可使用 Google Play 的安卓设备', 'An Android device with Google Play') }}</li><li><TsIcon name="check" :size="18" />{{ tr('连续加入至少 14 天，实际体验', 'Stay opted in for 14 days and test the app') }}</li><li><TsIcon name="mail" :size="18" />{{ tr('真实反馈，不要求好评', 'Honest feedback, no positive-review requirement') }}</li></ul>
-          <a class="apply-text-link" href="#guide">{{ tr('先看加入教程', 'Read the joining guide') }} <span aria-hidden="true">↓</span></a>
+        <div class="apply-intro">
+          <h2 id="apply-title">一起打磨八千代的日常对话</h2>
+          <ol>
+            <li v-for="(line,i) in guide" :key="i"><b aria-hidden="true">0{{ i + 1 }}</b><p>{{ line }}</p></li>
+          </ol>
+          <p class="apply-callout"><TsIcon name="info" :size="16" />直接下载 APK 不会加入 Google Play 封闭测试。</p>
         </div>
         <section id="application" class="apply-card" aria-labelledby="form-title">
           <template v-if="received">
             <div ref="receipt" class="apply-receipt" tabindex="-1" role="status"><span class="apply-badge">{{ tr('申请已收到 · 等待邀请', 'Application received · Awaiting invitation') }}</span><h2 id="form-title">{{ tr('谢谢，接下来留意邮箱', 'Thank you. Watch your inbox.') }}</h2><p class="apply-email">{{ form.email.trim() }}</p><p>{{ tr('名单和测试版本就绪后，我们会通过邮箱发送加入链接和使用说明。同一邮箱重复申请会沿用已有记录。', 'We will email the joining link and setup guide once the tester list and release are ready. Repeat applications keep the existing record.') }}</p><p class="apply-note">{{ tr('申请成功还不等于成为 Google Play 测试者，也没有开始计算 14 天。请收到邀请后继续完成下方步骤。', 'Applying does not make you a Google Play tester or start the 14-day period. Follow the steps below when your invitation arrives.') }}</p><TsButtonLink variant="primary" href="#guide" class="apply-button">{{ tr('查看接下来的步骤', 'See the next steps') }}</TsButtonLink></div>
           </template>
           <template v-else>
-            <p class="apply-eyebrow">01 / {{ tr('先登记，再加入测试', 'APPLY, THEN JOIN') }}</p><h2 id="form-title">{{ tr('申请参与测试', 'Apply to test') }}</h2><p class="apply-card-intro">{{ tr('无需注册本站账号。请留下 Google Play 使用的邮箱。', 'No website account needed. Use the email signed in to Google Play.') }}</p>
+            <h2 id="form-title">{{ tr('申请参与测试', 'Apply to test') }}</h2>
             <p v-if="loading" role="status">{{ tr('正在读取报名信息…', 'Loading registration…') }}</p>
             <p v-else-if="config && !config.registrationOpen" class="apply-note" role="status">{{ tr('本轮报名暂时关闭。你仍可查看下方教程，稍后再来。', 'Registration is currently paused. You can still read the guide below.') }}</p>
             <form v-if="config?.registrationOpen" @submit.prevent="submit">
@@ -76,7 +85,8 @@ onMounted(load); onUnmounted(() => { disposed = true; });
               <div class="apply-trap" aria-hidden="true"><label>Website<input v-model="form.website" tabindex="-1" autocomplete="off"></label></div>
               <label class="apply-check"><input v-model="form.eligible" type="checkbox" required><span>{{ tr('我有可使用 Google Play 的安卓设备，愿意连续加入至少 14 天并实际体验。', 'I have an Android device with Google Play and intend to stay opted in for at least 14 days and test the app.') }}</span></label>
               <label class="apply-check"><input v-model="form.consent" type="checkbox" required><span>{{ tr('我同意将邮箱及选填的设备信息用于本次测试招募、邀请和反馈联络，并已阅读', 'I agree to use my email and optional device details for this test, invitations and feedback, and have read the') }} <a href="#data-use">{{ tr('资料使用说明', 'data-use notice') }}</a>{{ tr('与', ' and ') }}<RouterLink to="/privacy">{{ tr('隐私政策', 'Privacy Policy') }}</RouterLink>{{ tr('。', '.') }}</span></label>
-              <TsButton variant="primary" class="apply-button" type="submit" :disabled="busy || !form.eligible || !form.consent">{{ busy ? tr('正在提交…', 'Submitting…') : tr('提交测试申请', 'Submit application') }}<TsIcon name="chevronRight" :size="18" /></TsButton></fieldset>
+              <TsButton variant="primary" class="apply-button" type="submit" :disabled="busy || !form.email.trim() || !form.eligible || !form.consent">{{ busy ? tr('正在提交…', 'Submitting…') : tr('提交测试申请', 'Submit application') }}<TsIcon name="chevronRight" :size="18" /></TsButton></fieldset>
+              <a href="#guide" class="apply-text-link">我已收到邀请<TsIcon name="arrowUpRight" :size="15" /></a>
             </form>
           </template>
           <p v-if="error" class="apply-error" role="alert">{{ error }}</p><TsButton variant="primary" v-if="!loading && !config" class="apply-button" @click="load">{{ tr('重新加载', 'Retry') }}</TsButton>

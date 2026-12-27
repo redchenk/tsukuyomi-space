@@ -14,7 +14,9 @@ export function notificationTitle(item) {
     ],
     pixel_art_like: [[/^(.+) 点赞了你的像素画$/, '{0} 点赞了你的像素画']],
     bookmark: [[/^(.+) 收藏了你的文章$/, '{0} 收藏了你的文章']],
+    comment: [[/^(.+) 评论了你的图片$/, '{0} 评论了你的图片']],
     reply: [
+      [/^(.+) 回复了你的图片评论$/, '{0} 回复了你的图片评论'],
       [/^(.+) 回复了你的评论$/, '{0} 回复了你的评论'],
       [/^(.+) 回复了你的留言$/, '{0} 回复了你的留言'],
       [/^(.+) 评论了你的文章《([\s\S]+)》$/, '{0} 评论了你的文章《{1}》']
@@ -46,6 +48,7 @@ export function moderationReason(reason) {
 export function notificationContent(item) {
   if (item?.type === 'follow' && /^(.+) 关注了你$/.test(item.title || '') && item.content === '新的访客正在关注你的创作动态。') return uiText(item.content);
   if (item?.type === 'like' && item.metadata?.kind === 'gallery' && item.content === '你的图库图片收到了一个赞。') return uiText(item.content);
+  if (item?.metadata?.kind === 'gallery' && item.content === '打开画廊查看这张图片下的讨论。') return uiText(item.content);
   if (item?.type !== 'moderation') return String(item?.content || '');
   const content = String(item.content || '');
   const match = /^审核原因：([\s\S]+)。内容尚未公开，请登录后台核对完整内容。$/.exec(content);

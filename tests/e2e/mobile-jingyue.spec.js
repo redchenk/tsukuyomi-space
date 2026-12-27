@@ -29,18 +29,27 @@ for (const theme of ['light', 'dark']) for (const season of ['spring', 'summer',
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     for (const size of sizes) {
       await page.setViewportSize(size);
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      const dock = page.locator('.mobile-dock');
       await expect.poll(async () => {
-        const composer = await page.locator('.hero-composer').boundingBox(), dock = await page.locator('.mobile-dock').boundingBox();
-        return composer.y + composer.height <= dock.y - 8;
+        const actions = await page.locator('.hero-actions').boundingBox();
+        return actions.y > 0 && actions.y + actions.height <= (await dock.boundingBox()).y - 8;
       }).toBe(true);
-      const suggestions = await page.locator('.hero-suggestions').boundingBox(), dock = await page.locator('.mobile-dock').boundingBox();
-      expect(suggestions.y + suggestions.height).toBeLessThan(dock.y);
+      const description = await page.locator('.hero-description').boundingBox();
+      expect(description.y + description.height).toBeLessThan((await page.locator('.hero-actions').boundingBox()).y);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      for (const target of ['.header-download', '.header-search', '.header-account', '.hero-composer button']) {
+      for (const target of ['.header-more', '.header-search', '.header-account', '.hero-actions button', '.hero-actions a']) {
         const box = await page.locator(target).boundingBox();
         expect(box.width, target).toBeGreaterThanOrEqual(44); expect(box.height, target).toBeGreaterThanOrEqual(44);
       }
       await page.screenshot({ path: `output/mobile-ux/${info.project.name}-${season}-${theme}-${size.width}.png`, animations: 'disabled' });
+      await page.locator('.hero-composer').evaluate(node => node.scrollIntoView({block:'center',behavior:'instant'}));
+      await expect(page.locator('#home-chat')).toBeInViewport();
+      const send = await page.locator('.hero-composer button').boundingBox();
+      expect(send.width).toBeGreaterThanOrEqual(44);
+      expect(send.height).toBeGreaterThanOrEqual(44);
+      const suggestions = await page.locator('.hero-suggestions').boundingBox();
+      expect(suggestions.y + suggestions.height).toBeLessThan((await dock.boundingBox()).y);
     }
   });
 }
@@ -48,7 +57,7 @@ for (const theme of ['light', 'dark']) for (const season of ['spring', 'summer',
 test('exploration, account, sort and music share a dismissible sheet with focus restoration', async ({ page }) => {
   await page.setViewportSize(sizes[2]);
   await ready(page);
-  const trigger = page.locator('.mobile-dock > button'), sheet = page.locator('#site-navigation');
+  const trigger = page.locator('.header-more'), sheet = page.locator('#site-navigation');
   await trigger.click(); await sheetSettled(sheet);
   const tiles = sheet.locator('.explore-tiles a');
   await expect(tiles).toHaveCount(9);
@@ -120,14 +129,19 @@ test('safe area, reduced motion and an overlay keyboard preserve the mobile cont
   await ready(page);
   expect(await page.locator('meta[name="viewport"]').getAttribute('content')).toContain('viewport-fit=cover');
   await page.evaluate(() => { document.documentElement.style.setProperty('--safe-t', '44px'); document.documentElement.style.setProperty('--safe-b', '34px'); });
-  const dock = await page.locator('.mobile-dock').boundingBox(); expect(dock.y + dock.height).toBeLessThanOrEqual(844 - 34);
+  const dock = page.locator('.mobile-dock');
+  await expect(dock).toHaveCSS('padding-bottom', '34px');
+  for (const link of await dock.locator('a').all()) {
+    const button = await link.boundingBox();
+    expect(button.y + button.height).toBeLessThanOrEqual(844 - 34);
+  }
   await page.locator('.hero-composer input').fill('键盘测试');
   await page.evaluate(() => { visualViewport.height = 430; visualViewport.dispatchEvent(new Event('resize')); });
   await expect(page.locator('.mobile-dock')).toHaveCount(0);
   await page.locator('.hero-composer input').blur();
   await page.evaluate(() => { visualViewport.height = 844; visualViewport.dispatchEvent(new Event('resize')); });
   await expect(page.locator('.mobile-dock')).toBeVisible();
-  await page.locator('.mobile-dock > button').click();
+  await page.locator('.header-more').click();
   expect(await page.locator('#site-navigation').evaluate(node => node.getAnimations().length)).toBe(0);
 });
 
@@ -136,7 +150,7 @@ test('chat detents resize without hiding the input or moving the scene', async (
   await page.route('**/lib/live2dcubismcore-v5.min.js', route => route.fulfill({ status: 404, body: '' }));
   await ready(page, '/room');
   await page.getByRole('button', { name: '先进入房间', exact: true }).click();
-  await page.getByRole('button', { name: '稍后设置', exact: true }).click();
+  await expect(page.locator('.room-setup-dialog')).toHaveCount(0);
   const panel = page.locator('.room-conversation-surface'), handle = page.locator('.room-sheet-handle');
   const initialScene = await page.locator('.room-stage').boundingBox();
   for (const detent of ['peek', 'half', 'full', 'peek']) {

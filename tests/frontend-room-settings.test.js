@@ -7,7 +7,9 @@ const source = path => fs.readFileSync(path, 'utf8');
 const knowledgeCode = strip(source('src/frontend/constants/room/knowledgeEntries.js')) + '\n' + strip(source('src/frontend/services/room/roomKnowledge.js'));
 const domains = fs.readdirSync('src/frontend/composables/room/settings/').filter(name => /^use\w+Settings\.js$/.test(name))
   .map(name => strip(source('src/frontend/composables/room/settings/' + name))).join('\n');
-const pageCode = domains + '\n' + strip(source('src/frontend/services/room/gptSovitsControl.mjs')) + '\n' + strip(source('src/frontend/services/room/modelEndpoints.mjs')) + '\n' + strip(source('src/frontend/constants/room/settingsNavigation.js')) + '\n' + strip(source('src/frontend/services/room/roomStorage.js')) + '\n' + strip(source('src/frontend/services/room/localOllamaTransport.js')) + '\n' + strip(source('src/frontend/pages/RoomSettingsPage.vue').split('<script setup>')[1].split('</script>')[0]);
+const displayCode = ['seasonTheme.mjs','room/roomScene.mjs','room/roomDisplay.js']
+  .map(name => strip(source('src/frontend/services/' + name))).join('\n');
+const pageCode = displayCode + '\n' + domains + '\n' + strip(source('src/frontend/services/room/gptSovitsControl.mjs')) + '\n' + strip(source('src/frontend/services/room/modelEndpoints.mjs')) + '\n' + strip(source('src/frontend/constants/room/settingsNavigation.js')) + '\n' + strip(source('src/frontend/services/room/roomStorage.js')) + '\n' + strip(source('src/frontend/services/room/localOllamaTransport.js')) + '\n' + strip(source('src/frontend/pages/RoomSettingsPage.vue').split('<script setup>')[1].split('</script>')[0]);
 const ttsUsesProxy = vm.runInNewContext(strip(source('src/frontend/services/room/ttsTransport.js')) + '\nttsUsesProxy;', { URL });
 let validateMcpEndpoint;
 let catalog;
@@ -60,7 +62,7 @@ function setup(options = {}) {
     const { pickDiaryFile } = diarySettings.panel;
     const { storedUser } = memorySettings;
     const { clearMemory } = memorySettings.panel;
-    globalThis.api = { loadSettings, llm, tts, model, mcp, knowledge, diary, memory, activeSection, savingSettings, settingsSearch, filteredSettingsGroups, connectionCheck, testedConnectionStatus, toast, pendingSections, hasUnsavedSettings, storedUser, memorySourceMode, clearMemory,
+    globalThis.api = { updateDisplay, display, displayError, readRoomDisplay, roomDisplayKey, loadSettings, llm, tts, model, mcp, knowledge, diary, memory, activeSection, savingSettings, settingsSearch, filteredSettingsGroups, connectionCheck, testedConnectionStatus, toast, pendingSections, hasUnsavedSettings, storedUser, memorySourceMode, clearMemory,
       saveLLM, saveTTS, saveMCP, saveModel, saveKnowledge, saveKnowledgeEntry, discardSettings, testLLM, selectSettingsSection, saveAllSettings, finishLeave, chooseSetupLlmMode, setupLlmMode, officialSupply,
       pickDiaryFile, normalizeRoomKnowledge, knowledgeContext, applyKnowledgeDraft, defaultKnowledgeEntries, applyPreset, applyTtsPreset, modelCatalog, syncModelCatalog };
   `, ctx);
@@ -426,4 +428,23 @@ test('changing only public retrieval is tracked, saved, restored and discardable
   assert.equal(h.hasUnsavedSettings.value, false);
   h.knowledge.siteEnabled = true; h.loadSettings();
   assert.equal(h.knowledge.siteEnabled, false);
+});
+
+test('room appearance choices are device-local and independent of unsaved model settings', () => {
+  const a = setup();
+  assert.equal(a.display.scene, 'classic');
+  assert.equal(a.display.sky, 'night');
+  assert.equal(a.roomDisplayKey(a.display, 'autumn', new Date()), 'classic-night');
+  a.set('tsukuyomi_season_theme_v1', { version: 1, mode: 'autumn', hemisphere: 'north' });
+  assert.equal(a.readRoomDisplay().scene, 'site');
+  a.updateDisplay({ scene: 'winter', sky: 'day', character: 'off', quick: false, glass: 87 });
+  assert.equal(a.hasUnsavedSettings.value, false);
+  assert.equal(a.readRoomDisplay().character, 'off');
+  assert.equal(a.readRoomDisplay().quick, false);
+  assert.equal(a.roomDisplayKey(a.readRoomDisplay(), 'autumn', new Date()), 'winter-day');
+  a.fail();
+  a.updateDisplay({ sky: 'night' });
+  assert.equal(a.displayError.value, true);
+  assert.equal(a.display.sky, 'day');
+  assert.equal(a.readRoomDisplay().sky, 'day');
 });

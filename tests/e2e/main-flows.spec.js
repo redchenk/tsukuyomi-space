@@ -130,7 +130,7 @@ test('user can start a clean Room conversation without deleting long-term memory
     expect(saved.status()).toBe(201);
 
     await page.goto('/room');
-    await page.getByRole('button', { name: '稍后设置', exact: true }).click();
+    await expect(page.locator('.room-setup-dialog')).toHaveCount(0);
     await expect(page.getByText(oldQuestion, { exact: true })).toBeVisible();
     await page.evaluate((pendingTurnId) => {
         localStorage.setItem('roomChatPending:e2e-user-001', JSON.stringify([{
@@ -238,7 +238,7 @@ test('Room TTS plays through the saved direct provider transport', async ({ page
     });
 
     await page.goto('/room');
-    await page.getByRole('button', { name: '稍后设置', exact: true }).click();
+    await expect(page.locator('.room-setup-dialog')).toHaveCount(0);
     await page.locator('.chat-message.assistant').getByRole('button', { name: '播放语音', exact: true }).first().click();
     await expect.poll(() => providerRequests.length).toBe(1);
 
@@ -322,10 +322,11 @@ test('user can publish a plaza message', async ({ page }) => {
     await expect(page.locator('#boot-splash')).toHaveCount(0);
 
     const message = `E2E plaza message ${Date.now()}`;
+    await page.locator('.plaza-compose-trigger').click();
     await page.locator('.plaza-textarea').fill(message);
     await page.locator('.plaza-composer-actions').getByRole('button', { name: '发布' }).click();
 
-    await expect(page.getByText(message)).toBeVisible();
+    await expect(page.locator('.plaza-messages').getByText(message)).toBeVisible();
     const messageLikeButton = page.locator('.plaza-msg-card').filter({ hasText: message }).locator('.like-btn');
     await messageLikeButton.click();
     await expectLikedHeart(messageLikeButton);
@@ -466,7 +467,7 @@ test('mobile account security and music playlist remain readable', async ({ page
     expect(Math.abs(layout.formWidth - layout.cardWidth)).toBeLessThan(1);
     expect(layout.pageWidth).toBe(layout.viewportWidth);
 
-    await page.locator('.mobile-dock > button').click();
+    await page.locator('.header-more').click();
     await page.locator('#site-navigation .menu-music').click();
     await page.getByRole('button', { name: 'Playlist', exact: true }).click();
     const playlistStyle = await page.getByRole('combobox', { name: 'Track', exact: true }).evaluate((select) => {
@@ -478,8 +479,8 @@ test('mobile account security and music playlist remain readable', async ({ page
         };
     });
     expect(playlistStyle).toEqual({
-        color: 'rgb(237, 240, 247)',
-        backgroundColor: 'rgb(34, 40, 54)',
+        color: 'rgb(241, 243, 250)',
+        backgroundColor: 'rgb(25, 31, 44)',
         colorScheme: 'dark'
     });
 });
@@ -717,7 +718,7 @@ test('game leaderboard pages a large ranking in a bounded vertical scroll region
     }));
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/game/kaguya-run');
+    await page.goto('/game/kaguya-run?play=1');
 
     const list = page.locator('.game-rank-list');
     await expect(list.locator('li')).toHaveCount(50);

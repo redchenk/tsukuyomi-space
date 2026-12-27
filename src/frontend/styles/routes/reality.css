@@ -1,1 +1,54 @@
-@import url("../../../../assets/css/vue/pages/reality.css") layer(pages);
+:root .page.edition-page.reality-page { max-width: 1130px; }
+.heading-tools .inner-return { margin: 0; }
+.reality-grid {
+  display: grid; grid-template-columns: minmax(0,1.15fr) minmax(320px,1fr);
+  gap: clamp(34px,6vw,100px); align-items: start;
+}
+.reality-grid > img {
+  position: sticky; top: calc(var(--mast) + 24px); border-radius: var(--round); width: 100%;
+  height: clamp(435px,65dvh,784px); object-fit: cover; object-position: 41% center;
+}
+.reality-group { padding: 24px 0; border-bottom: var(--hairline); scroll-margin-top: calc(var(--mast) + 10px); }
+.reality-group:first-child { padding-top: 0; }
+:root .reality-page h2 { font: 660 1.25rem/1.5 var(--edition-font); margin: 0; color: var(--print); }
+.reality-page p, .reality-page li, .reality-page td { line-height: 1.82; color: var(--print-soft); font-size: var(--link-type); }
+.reality-page p { margin: 8px 0 0; }
+.project-links { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 6px; }
+.reality-page :is(.project-links,.reality-extra) a { color: var(--lagoon); font-weight: 570; text-underline-offset: .25em; }
+.project-links a { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; font-size: var(--link-type); }
+.reality-page a:hover { text-decoration: underline; }
+.project-links a[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.reality-more { margin-top: 28px; }
+.reality-extra {
+  border-bottom: var(--hairline); color: var(--print); overflow-wrap: anywhere;
+  scroll-margin-top: calc(var(--mast) + 20px);
+}
+.reality-extra summary {
+  display: flex; justify-content: space-between; align-items: center; width: 100%; padding-block: 16px;
+  cursor: pointer; font-weight: 650; list-style: none;
+}
+.reality-extra summary::-webkit-details-marker { display: none; }
+.reality-extra[open] { padding-bottom: 20px; }
+.reality-extra[open] summary svg { transform: rotate(180deg); }
+.reality-extra h2 { margin-top: 25px; }
+.reality-extra h3 { font-size: var(--card-type); line-height: 1.6; }
+.reality-support-card, .reality-card-grid { display: grid; margin: 18px 0; gap: 18px; }
+.reality-support-card { grid-template-columns: minmax(0, 40%) 1fr; align-items: center; }
+.reality-support-image { width: 100%; height: auto; border-radius: var(--round); }
+.reality-support-copy a { display: inline-block; padding-block: 10px; }
+.reality-support-copy small { display: block; color: var(--print-muted); line-height: 1.6; }
+.reality-card-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.reality-card { padding: 20px; border-radius: var(--cut); background: var(--card); border: var(--hairline); }
+.reality-card ul { padding-left: 20px; }
+.reality-data-table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: start; margin: 16px 0; }
+.reality-data-table :is(td,th) { padding: 12px; text-align: start; vertical-align: top; border: var(--hairline); }
+.reality-data-table th { background: var(--mist); }
+.reality-source-note { margin-top: 24px; }
+.reality-source-note a { text-decoration: underline; }
+@media (max-width: 895px) { .reality-grid { gap: 26px; } }
+@media (max-width: 720px) {
+  .reality-grid, .reality-card-grid { grid-template-columns: minmax(0,1fr); }
+  .reality-grid > img { position: static; height: 200px; }
+  .reality-data-table :is(td,th) { padding: 7px; font-size: var(--hint-type); }
+}
+@media (max-width: 440px) { .reality-support-card { grid-template-columns: minmax(0, 1fr); } }

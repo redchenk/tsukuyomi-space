@@ -1,6 +1,7 @@
 <script setup>
 import { Toggle, ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import TsButton from '../components/TsButton.vue';
+import TsSectionHeading from '../components/TsSectionHeading.vue';
 import AuthFrame from '../components/AuthFrame.vue';
 import AuthProviders from '../components/AuthProviders.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -482,14 +483,14 @@ onMounted(() => {
     <AuthFrame>
       <section class="auth-card" :class="{ 'oauth-panel': hasOAuthTicket }" data-material="content" :aria-busy="activeForm.submitting || (hasOAuthTicket && oauth.loading)">
         <div class="auth-card-head">
-          <span class="auth-kicker"><TsIcon :name="hasOAuthTicket ? 'shield' : 'moon'" :size="14" /> {{ hasOAuthTicket ? 'OAuth' : 'Tsukuyomi Space' }}</span>
-          <h1 class="ui-page-title">{{ authTitle }}</h1>
+          <TsSectionHeading :title="authTitle" :section="hasOAuthTicket ? 'OAuth' : forgotMode ? 'Recover' : 'Sign In'" />
           <p v-if="hasOAuthTicket || forgotMode" class="panel-subtitle">{{ authSubtitle }}</p>
         </div>
 
         <div class="auth-feedback">
-          <p v-if="!hasOAuthTicket && !forgotMode && !activeForm.message && !activeForm.submitting"
-            class="panel-subtitle">{{ authSubtitle }}</p>
+          <p v-if="!hasOAuthTicket && !forgotMode && !activeForm.message && !activeForm.submitting" class="panel-links">
+            {{ t.noAccount }} <a :href="registerPath" @click.prevent="go(registerPath)">{{ uiText('注册月读空间') }} <TsIcon name="arrowRight" :size="14" /></a>
+          </p>
           <div
             role="status" aria-atomic="true"
             :class="activeForm.message && ['form-message', activeForm.type]"
@@ -613,7 +614,6 @@ onMounted(() => {
           </template>
 
           <TsButton variant="secondary" class="ghost-btn oauth-back-btn" type="button" @click="clearOAuthFlow">返回普通登录</TsButton>
-          <a class="auth-home-link" href="/" @click.prevent="go('/')">返回首页</a>
         </template>
         <form v-field-validation v-else-if="forgotMode" class="forgot-password-form" :aria-busy="forgot.submitting" @submit.prevent="submitForgotPassword">
           <div class="form-group ui-field-group">
@@ -681,7 +681,6 @@ onMounted(() => {
             </div>
             <div class="auth-form-tools">
               <TsButton variant="quiet" class="auth-inline-link" type="button" @click="openForgotPassword">
-                <TsIcon name="keyRound" :size="14" />
                 <span>{{ t.forgotPassword }}</span>
               </TsButton>
             </div>
@@ -701,13 +700,9 @@ onMounted(() => {
             <!-- Keep the password mode's recovery-action row in the layout. -->
             <div class="auth-form-tools" aria-hidden="true"></div>
           </div>
-          <TsButton variant="primary" size="lg" type="submit" :loading="login.submitting">{{ t.login }}</TsButton>
+          <TsButton variant="primary" size="lg" type="submit" :loading="login.submitting">{{ t.login }}<TsIcon name="arrowRight" :size="16" /></TsButton>
         </form>
         <AuthProviders :redirect="authRedirect" @error="showMessage('error', $event)" />
-        <div class="auth-card-footer"><RouterLink to="/privacy">隐私政策</RouterLink>
-          <div class="panel-links">{{ t.noAccount }} <a :href="registerPath" @click.prevent="go(registerPath)">{{ t.register }}</a></div>
-          <a class="auth-home-link" href="/" @click.prevent="go('/')">返回首页</a>
-        </div>
         </template>
 
         <div v-if="forgotMode && !hasOAuthTicket" class="auth-card-footer forgot-password-footer">
@@ -715,7 +710,6 @@ onMounted(() => {
             <TsIcon name="arrowLeft" :size="14" />
             <span>{{ t.backToLogin }}</span>
           </TsButton>
-          <a class="auth-home-link" href="/" @click.prevent="go('/')">返回首页</a>
         </div>
       </section>
     </AuthFrame>

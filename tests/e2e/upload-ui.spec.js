@@ -96,6 +96,7 @@ test('gallery and avatar show server processing before success',async({page},inf
     await page.goto(path);
     await expect(page.locator(input)).toBeAttached();
     await page.locator(input).setInputFiles({name:'头像和图库图片排版验证.png',mimeType:'image/png',buffer:IMAGE});
+    if (path.includes('gallery')) await page.locator('.art-edit-form button[type=submit]').click();
     const card=page.locator('.upload-progress-card');
     await expect(card).toHaveAttribute('data-stage','processing');
     await expect(card).toContainText('等待服务器确认');
@@ -108,6 +109,7 @@ test('gallery and avatar show server processing before success',async({page},inf
 test('cover preparation stays distinct from article upload and publication waits for confirmation',async({page},info)=>{
   await login(page);await page.goto('/editor');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
+  await page.locator('[aria-controls="editor-details"]').click();
   await page.locator('.editor-cover-upload input[type=file]').setInputFiles({name:'文章封面.png',mimeType:'image/png',buffer:IMAGE});
   const cover=page.locator('.upload-progress-card').filter({hasText:'文章封面.png'});
   await expect(cover).toHaveAttribute('data-stage','complete');

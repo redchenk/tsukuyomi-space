@@ -17,31 +17,65 @@ import {
   streamingSpeechHoldMs
 } from '../services/room/live2dStreamingSpeechSession';
 
+import { uiText } from '../i18n/runtime';
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import { useRoomBackdrop } from '../composables/room/useRoomBackdrop';
+import TsIconButton from '../components/TsIconButton.vue';
+import portrait from '../assets/room/portrait.webp';
+import { readPreference, writePreference } from '../services/preferences.mjs';
+
 const props = defineProps({ lang: { type: String, default: 'zh' } });
 const stageCopy = (zh, en, ja) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
 const stageLabels = {
-  Neutral: ['自然','自然'], Smile: ['微笑','笑顔'], Shy: ['害羞','照れる'], Tears: ['流泪','涙'],
-  Nod: ['点头','うなずく'], Shake: ['摇头','首を振る'], Lean: ['前倾','前傾'], Sway: ['摇晃','揺れる'],
+  Neutral: ['自然','自然'], Smile: ['微笑','笑顔'], Shy: ['害羞','照れる'], Tears: ['泪光','涙'],
+  Nod: ['点头','うなずく'], Shake: ['摇头','首を振る'], Lean: ['靠近','前傾'], Sway: ['轻晃','揺れる'],
   Left: ['左倾','左へ'], Right: ['右倾','右へ'], Bounce: ['轻跳','弾む'], Hit: ['强调','強調']
 };
 const live2d = useLive2D();
-const wideControls = window.matchMedia('(min-width: 861px) and (min-height: 760px)').matches;
+const backdrop = useRoomBackdrop();
+const { scene, style: backdropStyle } = backdrop;
+const studioKey = 'tsukuyomi.studio.controls';
+function savedControls() {
+  try { return JSON.parse(readPreference(studioKey)) || {}; }
+  catch { return {}; }
+}
+const initial = savedControls();
+const inRange = (n, low, high, fallback) => Number.isInteger(n) && n >= low && n <= high ? n : fallback;
+const scale = ref(inRange(initial.scale, 66, 145, 100));
+const intensity = ref(inRange(initial.intensity, 10, 100, 70));
+const hold = ref(inRange(initial.hold, 1000, 8000, 2400));
+const rehearsals = ref(0);
+const saved = ref(null);
+const openDirector = ref(false);
+const day = computed(() => scene.value.time === 'day');
+function switchSky() {
+  backdrop.display.value.sky = day.value ? 'night' : 'day';
+}
+function remember() {
+  saved.value = writePreference(studioKey, JSON.stringify({
+    scale: scale.value, intensity: intensity.value, hold: hold.value,
+    expression: expression.value, pose: pose.value
+  }));
+}
+function zoom(value) {
+  scale.value = Math.max(66, Math.min(145, value));
+  remember();
+}
 function actionLabel(label) {
   const pair = stageLabels[label];
   return pair ? stageCopy(pair[0], label, pair[1]) : label;
 }
 const booted = ref(false);
-const prompt = ref('Say hello to the audience and choose a bright expression.');
-const liveTopic = ref('late-night AI VTuber test stream');
+const prompt = ref(stageCopy('向观众打个招呼，露出明亮的笑容。','Say hello to the audience and smile.','観客に明るい笑顔で挨拶して。'));
+const liveTopic = ref(stageCopy('八千代的深夜电台', 'Yachiyo after midnight', 'ヤチヨの深夜ラジオ'));
 const audienceInput = ref('');
 const audienceQueue = ref([]);
 const showLog = ref([]);
 const stagePose = ref('');
 const actionNotice = ref('');
 function checkStageAction() {
-  if (!live2d.ready.value) { actionNotice.value = '角色还未就绪，请先等待加载完成。'; return; }
-  const result = dispatchRoomLive2D({ bodyPose: 'nod', durationMs: 2600, intensity: 0.85 });
-  actionNotice.value = result ? '点头指令已发送，请观察上方角色。如果没有动作，请重新进入舞台后重试。' : '动作暂时不可用，请重试。';
+  pose.value = 'nod';
+  preview();
 }
 const llmState = ref({
   loading: false,
@@ -68,13 +102,8 @@ let liveTurnInFlight = false;
 let speechPlayer = null;
 let streamingSpeechSession = null;
 
-const statusLabel = computed(() => {
-  if (live2d.error.value) return 'ERROR';
-  if (live2d.ready.value) return 'READY';
-  if (live2d.loading.value) return 'LOADING';
-  return 'STANDBY';
-});
-
+const statusLabel = computed(() => live2d.error.value ? uiText('静态预览')
+  : live2d.ready.value ? uiText('模型已就绪') : uiText('载入中…'));
 const liveStateLabel = computed(() => {
   if (liveDirector.error) return 'ERROR';
   if (liveDirector.running && liveDirector.status === 'speaking') return 'SPEAKING';
@@ -106,6 +135,33 @@ const bodyActions = [
   { label: 'Hit', bodyPose: 'emphasis' }
 ];
 
+const expression = ref(testActions.find(item => item.expression === initial.expression)?.expression || 'neutral');
+const pose = ref(bodyActions.find(item => item.bodyPose === initial.pose)?.bodyPose || 'nod');
+const sample = computed(() => ({
+  expression: expression.value,
+  bodyPose: pose.value,
+  intensity: intensity.value / 100,
+  durationMs: hold.value
+}));
+
+function preview(faceOnly = false) {
+  remember();
+  if (!live2d.ready.value) return;
+  const intent = { ...sample.value, expressionMix: [{ expression: expression.value, weight: 1 }] };
+  if (faceOnly) delete intent.bodyPose;
+  const result = dispatchRoomLive2D(intent);
+  if (result) rehearsals.value++;
+  actionNotice.value = !result ? uiText('动作暂时不可用，请重试。')
+    : faceOnly ? uiText('已发送表情指令') : pose.value === 'nod' ? uiText('点头指令已发送') : uiText('动作指令已发送');
+}
+function chooseExpression(value) {
+  expression.value = value;
+  preview(true);
+}
+function choosePose(value) {
+  pose.value = value;
+  preview();
+}
 function uid(prefix = 'line') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
@@ -196,22 +252,6 @@ async function init() {
     }
   });
   await live2d.init();
-}
-
-function runExpression(expression) {
-  dispatchRoomLive2D({
-    expression,
-    expressionMix: [{ expression, weight: 1 }],
-    durationMs: 4200
-  });
-}
-
-function runBodyPose(bodyPose) {
-  dispatchRoomLive2D({
-    bodyPose,
-    intensity: 0.85,
-    durationMs: 2600
-  });
 }
 
 function runGreeting() {
@@ -533,139 +573,162 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main data-ui-layout="workspace" class="live2d-page" :data-live-state="liveDirector.running ? 'on' : 'off'" :aria-busy="live2d.loading.value || llmState.loading" aria-label="Live2D preview">
-    <div class="live2d-backdrop" aria-hidden="true"></div>
-    <section class="live2d-stage" aria-label="Yachiyo Live2D stage">
-      <div
-        id="live2d-container"
-        class="live2d-model"
-        :data-pose="stagePose || undefined"
-        :data-speaking="speechState.status === 'playing' ? 'true' : undefined"
-      ></div>
-      <div v-if="live2d.error.value" class="live2d-error" role="alert">{{ live2d.error.value }}</div>
-    </section>
-
-    <section class="live2d-broadcast-hud" aria-label="Live broadcast state">
-      <div class="live2d-on-air" :class="{ active: liveDirector.running }">
-        <span></span>
-        <strong>{{ liveStateLabel }}</strong>
-        <small>#{{ liveDirector.turn }}</small>
-      </div>
-      <div v-if="latestCaption" class="live2d-caption">
-        {{ latestCaption }}
-      </div>
-      <div v-if="showLog.length" class="live2d-feed" aria-live="polite">
-        <article v-for="line in showLog" :key="line.id" class="live2d-feed-line" :class="line.role">
-          <strong>{{ line.role === 'yachiyo' ? 'Yachiyo' : line.role === 'audience' ? 'Chat' : 'System' }}</strong>
-          <span>{{ line.text }}</span>
-        </article>
-      </div>
-    </section>
-
-    <aside class="live2d-control-panel" aria-label="Live2D test controls">
-      <div class="live2d-status-row">
-        <span class="live2d-status-dot" :class="{ ready: live2d.ready.value, error: live2d.error.value }"></span>
-        <strong>{{ statusLabel }}</strong>
-      </div>
-
-      <section class="live2d-start-help" aria-label="舞台使用指引">
+  <main data-ui-layout="workspace" class="page edition-page live2d-page" :data-live-state="liveDirector.running ? 'on' : 'off'">
+    <header class="studio-head">
+      <RouterLink to="/room/settings?section=debug"><TsIcon name="arrowLeft" :size="16" />房间设置</RouterLink>
+      <h1>Live2D 工作室</h1>
+      <small role="status"><TsIcon :name="saved === false ? 'info' : 'check'" :size="14" />
+        {{ saved === false ? $ui('仅本次有效') : saved ? $ui('参数已保存') : $ui('本机预览') }}
+      </small>
+    </header>
+    <div class="studio-desk">
+      <section class="live2d-stage" :style="backdropStyle" :aria-busy="live2d.loading.value" :aria-label="$ui('Live2D 工作室')">
+        <div class="studio-focus" :style="{ '--studio-scale': scale / 100 }">
+          <img v-if="live2d.error.value" class="studio-portrait" :src="portrait" decoding="async" alt="">
+          <div id="live2d-container" class="live2d-model" :data-pose="stagePose || undefined"
+            :data-speaking="speechState.status === 'playing' ? 'true' : undefined" />
+        </div>
+        <div class="studio-sky">
+          <span>{{ scene.title }}</span>
+          <TsIconButton :icon="day ? 'moon' : 'sun'" :label="day ? $ui('预览夜景') : $ui('预览日景')" @click="switchSky" />
+        </div>
+        <div v-if="live2d.loading.value" class="studio-loader" aria-busy="true"><StatusLoader :label="$ui('正在加载角色…')" /></div>
+        <div v-if="live2d.error.value && !live2d.loading.value" class="live2d-error" role="alert">
+          <span>角色加载失败，已切换到静态预览。</span>
+          <TsButton size="sm" @click="live2d.init"><TsIcon name="refresh" :size="14" />重试</TsButton>
+        </div>
+        <div class="model-zoom">
+          <TsIconButton icon="minus" :label="$ui('缩小模型')" :disabled="scale <= 66" @click="zoom(scale - 8)" />
+          <TsButton variant="quiet" :aria-label="$ui('复位模型')" @click="zoom(100)">{{ scale }}%</TsButton>
+          <TsIconButton icon="plus" :label="$ui('放大模型')" :disabled="scale >= 145" @click="zoom(scale + 8)" />
+        </div>
+        <span v-if="backdrop.failed.value" class="studio-background-error" role="alert">场景暂时无法加载</span>
+        <div v-if="showLog.length || latestCaption || liveDirector.running" class="studio-caption">
+          <span v-if="liveDirector.running">{{ liveStateLabel }} · {{ liveDirector.turn }}</span>
+          <p v-if="latestCaption">{{ latestCaption }}</p>
+        </div>
+      </section>
+      <aside class="live2d-control-panel">
+        <div class="studio-title">
+          <h2>表情与动作</h2>
+          <span role="status" :class="{ ready: live2d.ready.value }">{{ statusLabel }}</span>
+        </div>
+        <h3 id="expression-label">表情</h3>
+        <ToggleGroupRoot class="live2d-actions" type="single" aria-labelledby="expression-label" :model-value="expression">
+          <ToggleGroupItem v-for="action in testActions" :key="action.expression" data-ui="choice"
+            :value="action.expression" :disabled="!live2d.ready.value" @click="chooseExpression(action.expression)">
+            {{ actionLabel(action.label) }}
+          </ToggleGroupItem>
+        </ToggleGroupRoot>
+        <h3 id="pose-label">动作</h3>
+        <ToggleGroupRoot class="live2d-actions live2d-body-actions" type="single" aria-labelledby="pose-label" :model-value="pose">
+          <ToggleGroupItem v-for="action in bodyActions" :key="action.bodyPose" data-ui="choice"
+            :value="action.bodyPose" :disabled="!live2d.ready.value" @click="choosePose(action.bodyPose)">
+            {{ actionLabel(action.label) }}
+          </ToggleGroupItem>
+        </ToggleGroupRoot>
+        <div class="studio-range">
+          <label for="studio-intensity">动作强度</label><output for="studio-intensity">{{ intensity }}%</output>
+          <input id="studio-intensity" v-model.number="intensity" type="range" min="10" max="100" @change="remember">
+          <label for="studio-duration">表情持续时间</label><output for="studio-duration">{{ (hold / 1000).toFixed(1) }} {{ $ui('秒') }}</output>
+          <input id="studio-duration" v-model.number="hold" type="range" min="1000" max="8000" step="200" @change="remember">
+        </div>
+        <TsButton variant="primary" class="studio-test" :disabled="!live2d.ready.value" @click="preview()">
+          <TsIcon name="play" :size="16" />试演组合
+        </TsButton>
+        <details class="studio-log">
+          <summary>{{ $ui('动作参数') }} · {{ rehearsals }} {{ $ui('次试演') }}</summary>
+          <pre>{{ JSON.stringify(sample,null,2) }}</pre>
+        </details>
+        <p v-if="actionNotice" role="status" class="studio-action-note">{{ actionNotice }}</p>
+      </aside>
+    </div>
+    <div class="studio-bottom">
+      <RouterLink to="/room">返回房间<TsIcon name="arrowRight" :size="16" /></RouterLink>
+      <a href="#director" @click="openDirector = true"><TsIcon name="sliders" :size="16" />{{ stageCopy('演出控制','Performance controls','演出コントロール') }}</a>
+    </div>
+    <section id="director" class="studio-director">
+      <section class="live2d-start-help" :aria-label="$ui('舞台使用指引')">
         <strong>第一次玩舞台？</strong><p>① 等待角色就绪 → ② 点一次“试试点头” → ③ 再尝试 AI 演出。</p>
-        <p role="status">{{ live2d.error.value ? '角色加载失败，请重新进入舞台重试。文字输出不代表动作已执行。' : live2d.ready.value ? '角色已就绪，可以试表情和动作。' : '正在加载角色，动作按钮将在就绪后开放。' }}</p>
+        <p role="status">{{ live2d.error.value ? '角色加载失败，已切换到静态预览。' : live2d.ready.value ? '角色已就绪，可以试表情和动作。' : '正在加载角色，动作按钮将在就绪后开放。' }}</p>
         <TsButton variant="secondary" class="live2d-action-btn" type="button" :disabled="!live2d.ready.value" @click="checkStageAction">试试点头</TsButton>
         <p v-if="actionNotice" role="status">{{ actionNotice }}</p>
         <details><summary>有文字，却没动作或声音？</summary><p>文字、动作与语音分别运行。先用点头按钮检查角色；AI 演出需要配置聊天模型，声音还需要语音服务。没有声音时也可以先试动作。</p><a href="/room/settings?setup=1">配置聊天模型</a> · <a href="/room/settings">语音与其他设置</a></details>
       </section>
-      <details class="live2d-more-controls" :open="wideControls">
+      <details class="live2d-more-controls" :open="openDirector" @toggle="openDirector = $event.target.open">
         <summary>{{ stageCopy('演出控制','Performance controls','演出コントロール') }}</summary>
         <div class="live2d-controls-body">
-      <section class="live2d-live-director" :aria-busy="llmState.loading" aria-label="Live director">
-        <input v-model="liveTopic" :aria-label="stageCopy('直播主题','Stream topic','配信テーマ')" type="text" spellcheck="false" :placeholder="stageCopy('直播主题','Stream topic','配信テーマ')">
-        <div class="live2d-live-actions">
-          <TsButton variant="secondary"
-            class="live2d-action-btn live2d-run-btn"
-            type="button"
-            :disabled="!live2d.ready.value || (!liveDirector.running && llmState.loading)"
-            :aria-busy="llmState.loading"
-            @click="liveDirector.running ? stopLiveDirector() : startLiveDirector()"
-          >
-            <TsIcon :name="liveDirector.running ? 'pause' : 'play'" :size="16" />
-            <span>{{ liveDirector.running ? stageCopy('停止','Stop','停止') : stageCopy('开始演出','Start','開始') }}</span>
-          </TsButton>
-          <label class="live2d-toggle">
-            <input v-model="liveDirector.autoVoice" type="checkbox">
-            <span>{{ stageCopy('语音','Voice','音声') }}</span>
-          </label>
-        </div>
-        <div class="live2d-audience-row">
-          <input v-model="audienceInput" :aria-label="stageCopy('观众发言','Audience line','観客のメッセージ')" type="text" spellcheck="false" :placeholder="stageCopy('观众发言','Audience line','観客のメッセージ')" @keydown.enter="sendAudienceLine">
-          <TsButton variant="icon" class="live2d-icon-btn" type="button" title="Send audience line" aria-label="Send audience line" @click="sendAudienceLine">
-            <TsIcon name="send" :size="17" />
-          </TsButton>
-        </div>
-        <p v-if="liveDirector.error || speechState.error" class="live2d-inline-error">
-          {{ liveDirector.error || speechState.error }}
-        </p>
-      </section>
-
-      <div class="live2d-actions">
-        <TsButton variant="secondary"
-          v-for="action in testActions"
-          :key="action.expression"
-          class="live2d-action-btn"
-          type="button"
-          :disabled="!live2d.ready.value"
-          @click="runExpression(action.expression)"
-        >
-          {{ actionLabel(action.label) }}
-        </TsButton>
-      </div>
-      <div class="live2d-actions live2d-body-actions">
-        <TsButton variant="secondary"
-          v-for="action in bodyActions"
-          :key="action.bodyPose"
-          class="live2d-action-btn"
-          type="button"
-          :disabled="!live2d.ready.value"
-          @click="runBodyPose(action.bodyPose)"
-        >
-          {{ actionLabel(action.label) }}
-        </TsButton>
-      </div>
-      <div class="live2d-icon-actions">
-        <TsButton variant="icon" class="live2d-icon-btn" type="button" :disabled="!live2d.ready.value" title="Greeting" aria-label="Greeting" @click="runGreeting">
-          <TsIcon name="star" :size="20" />
-        </TsButton>
-        <TsButton variant="icon" class="live2d-icon-btn" type="button" :disabled="!live2d.ready.value" title="Speak caption" aria-label="Speak caption" @click="speak">
-          <TsIcon name="audioLines" :size="20" />
-        </TsButton>
-      </div>
-      <form class="live2d-llm-form" :aria-busy="llmState.loading" @submit.prevent="runLLMControl">
-        <textarea v-model="prompt" rows="3" spellcheck="false" placeholder="Ask LLM to control Live2D"></textarea>
-        <div class="live2d-llm-actions">
-          <TsButton variant="secondary" class="live2d-action-btn live2d-run-btn" type="submit" :disabled="!live2d.ready.value || llmState.loading" :aria-busy="llmState.loading">
-            {{ llmState.loading ? stageCopy('思考中','Thinking','思考中') : stageCopy('AI 演出','LLM Act','AI 演出') }}
-          </TsButton>
-          <TsButton variant="icon" class="live2d-icon-btn" type="button" title="Clear history" aria-label="Clear history" @click="resetLLMHistory">
-            <TsIcon name="trash" :size="18" />
-          </TsButton>
-        </div>
-      </form>
-      <StatusLoader v-if="llmState.loading" label="Waiting for LLM result" compact />
-      <div v-else-if="llmState.error || llmState.live2d" class="live2d-llm-result" :class="{ error: llmState.error }" :role="llmState.error ? 'alert' : 'status'">
-        <strong>{{ llmState.error ? 'ERROR' : 'ACT' }}</strong>
-        <p v-if="llmState.error">{{ llmState.error }}</p>
-        <pre v-if="llmState.live2d">{{ JSON.stringify(llmState.live2d, null, 2) }}</pre>
-      </div>
+          <section class="live2d-live-director" :aria-busy="llmState.loading" :aria-label="$ui('演出控制')">
+            <input v-model="liveTopic" :aria-label="stageCopy('直播主题','Stream topic','配信テーマ')" type="text" spellcheck="false" :placeholder="stageCopy('直播主题','Stream topic','配信テーマ')">
+            <div class="live2d-live-actions">
+              <TsButton variant="secondary"
+                class="live2d-action-btn live2d-run-btn"
+                type="button"
+                :disabled="!live2d.ready.value || (!liveDirector.running && llmState.loading)"
+                :aria-busy="llmState.loading"
+                @click="liveDirector.running ? stopLiveDirector() : startLiveDirector()"
+              >
+                <TsIcon :name="liveDirector.running ? 'pause' : 'play'" :size="16" />
+                <span>{{ liveDirector.running ? stageCopy('停止','Stop','停止') : stageCopy('开始演出','Start','開始') }}</span>
+              </TsButton>
+              <label class="live2d-toggle">
+                <input v-model="liveDirector.autoVoice" type="checkbox">
+                <span>{{ stageCopy('语音','Voice','音声') }}</span>
+              </label>
+            </div>
+            <div class="live2d-audience-row">
+              <input v-model="audienceInput" :aria-label="stageCopy('观众发言','Audience line','観客のメッセージ')" type="text" spellcheck="false" :placeholder="stageCopy('观众发言','Audience line','観客のメッセージ')" @keydown.enter="sendAudienceLine">
+              <TsButton variant="icon" class="live2d-icon-btn" type="button" :title="$ui('发送观众发言')" :aria-label="$ui('发送观众发言')" @click="sendAudienceLine">
+                <TsIcon name="send" :size="17" />
+              </TsButton>
+            </div>
+            <p v-if="liveDirector.error || speechState.error" class="live2d-inline-error">
+              {{ liveDirector.error || speechState.error }}
+            </p>
+          </section>
+          <div class="live2d-icon-actions">
+            <TsButton variant="icon" class="live2d-icon-btn" type="button" :disabled="!live2d.ready.value" :title="$ui('问候')" :aria-label="$ui('问候')" @click="runGreeting">
+              <TsIcon name="star" :size="20" />
+            </TsButton>
+            <TsButton variant="icon" class="live2d-icon-btn" type="button" :disabled="!live2d.ready.value" :title="$ui('朗读字幕')" :aria-label="$ui('朗读字幕')" @click="speak">
+              <TsIcon name="audioLines" :size="20" />
+            </TsButton>
+          </div>
+          <form class="live2d-llm-form" :aria-busy="llmState.loading" @submit.prevent="runLLMControl">
+            <textarea v-model="prompt" rows="3" spellcheck="false" :aria-label="$ui('演出指令')" :placeholder="$ui('输入演出指令')"></textarea>
+            <div class="live2d-llm-actions">
+              <TsButton variant="secondary" class="live2d-action-btn live2d-run-btn" type="submit" :disabled="!live2d.ready.value || llmState.loading" :aria-busy="llmState.loading">
+                {{ llmState.loading ? stageCopy('思考中','Thinking','思考中') : stageCopy('AI 演出','LLM Act','AI 演出') }}
+              </TsButton>
+              <TsButton variant="icon" class="live2d-icon-btn" type="button" :title="$ui('清除历史')" :aria-label="$ui('清除历史')" @click="resetLLMHistory">
+                <TsIcon name="trash" :size="18" />
+              </TsButton>
+            </div>
+          </form>
+          <StatusLoader v-if="llmState.loading" :label="$ui('等待模型响应')" compact />
+          <div v-else-if="llmState.error || llmState.live2d" class="live2d-llm-result" :class="{ error: llmState.error }" :role="llmState.error ? 'alert' : 'status'">
+            <strong>{{ llmState.error ? 'ERROR' : 'ACT' }}</strong>
+            <p v-if="llmState.error">{{ llmState.error }}</p>
+            <pre v-if="llmState.live2d">{{ JSON.stringify(llmState.live2d, null, 2) }}</pre>
+          </div>
+        <section class="live2d-broadcast-hud" :aria-label="$ui('直播状态')">
+          <div class="live2d-on-air" :class="{ active: liveDirector.running }">
+            <span></span>
+            <strong>{{ liveStateLabel }}</strong>
+            <small>#{{ liveDirector.turn }}</small>
+          </div>
+          <div v-if="latestCaption" class="live2d-caption">
+            {{ latestCaption }}
+          </div>
+          <div v-if="showLog.length" class="live2d-feed" aria-live="polite">
+            <article v-for="line in showLog" :key="line.id" class="live2d-feed-line" :class="line.role">
+              <strong>{{ line.role === 'yachiyo' ? 'Yachiyo' : line.role === 'audience' ? 'Chat' : 'System' }}</strong>
+              <span>{{ line.text }}</span>
+            </article>
+          </div>
+        </section>
         </div>
       </details>
-    </aside>
-
-    <div v-if="live2d.loading.value" class="live2d-loading" aria-busy="true">
-      <StatusLoader label="Loading Live2D" />
-    </div>
+    </section>
   </main>
 </template>
-
-<style scoped>
-.live2d-start-help{font-size:13px;line-height:1.7;padding:12px;border:1px solid #ffffff35;border-radius:14px;margin:12px 0}.live2d-start-help p{margin:8px 0}.live2d-start-help a{color:inherit;text-decoration:underline}.live2d-start-help summary{cursor:pointer}
-</style>

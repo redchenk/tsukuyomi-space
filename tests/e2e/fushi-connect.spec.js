@@ -42,6 +42,9 @@ for (const width of [390, 1280]) {
         });
         await page.goto(connectPath);
         const confirm = page.getByRole('button', { name: '确认连接', exact: true });
+        await expect(confirm).toBeDisabled();
+        await page.getByRole('checkbox', { name: '已了解上述权限范围' }).check();
+        await expect(confirm).toBeEnabled();
         await confirm.click();
         await expect(page.getByRole('alert')).toHaveText('请使用 Fushi 专属普通账号登录，再确认授权。');
         await expect(confirm).toBeEnabled();
@@ -92,4 +95,19 @@ test('AstrBot callback rejects duplicate parameters and error/code mixtures', as
     await page.goto(`/fushi/astrbot/callback?${query}`);
     await expect(page.getByRole('heading',{name:'已取消连接'})).toBeVisible();
     await expect(page.getByRole('textbox')).toHaveCount(0);
+});
+
+test('the consent sheet only describes requested privileges and requires a client request', async ({ page }) => {
+    const query = new URLSearchParams(params);
+    query.set('scope', 'fushi:read');
+    await page.goto('/fushi/connect?' + query.toString());
+    const permits = page.locator('.permit-list');
+    await expect(permits.getByRole('listitem')).toHaveCount(2);
+    await expect(permits).toContainText('读取与 Fushi');
+    await expect(permits).toContainText('查询回复');
+    await expect(permits).not.toContainText('提交普通回复');
+    await expect(permits).not.toContainText('订阅');
+    await page.goto('/fushi/connect');
+    await expect(page.locator('.pairing-hint')).toContainText('没有待确认的连接');
+    await expect(page.getByRole('button', { name: '确认连接', exact: true })).toHaveCount(0);
 });

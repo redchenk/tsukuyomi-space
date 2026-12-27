@@ -64,13 +64,13 @@ async function verifyKeyboardCycle(page, input, draft, info) {
 test('bottle draft and actions remain reachable through portrait and wide touch landscape keyboards', async ({ page, baseURL }, info) => {
     await installViewport(page);
     await login(page.request, baseURL, `drift-keyboard-owner-${info.project.name}`);
-    await page.goto('/drift');
+    await page.goto('/drift?tab=write');
     await expect(page.locator('#boot-splash')).toHaveCount(0);
     const input = page.locator('#drift-draft');
     const draft = '转动手机时，长纸条与发送按钮都应该留在可见区域。\n'.repeat(30);
     await verifyKeyboardCycle(page, input, draft, info);
-    await page.getByRole('tab', { name: '海边', exact: true }).click();
-    await page.getByRole('button', { name: '再发一封', exact: true }).click();
+    await page.locator('.drift-panel-heading button').click();
+    await page.getByRole('button', { name: '写一封', exact: true }).click();
     await expect(input).toHaveValue(draft);
 });
 

@@ -1,0 +1,87 @@
+/* The studio has its own canvas and focus mode. Keep the display colour of
+   painted pixels independent from theme changes around the canvas. */
+:root[data-theme] .pixel-studio.ps-theme, :root[data-theme] .ps-theme[role=dialog] {
+  --ps-app: var(--card); --ps-panel: var(--card);
+  --ps-raised: var(--mist); --ps-raised-2: var(--mist-hover);
+  --ps-hover: var(--mist); --ps-press: var(--mist-hover);
+  --ps-line: var(--rule); --ps-line-strong: var(--rule-strong);
+  --ps-text: var(--print); --ps-muted: var(--print-soft); --ps-faint: var(--print-muted);
+  --ps-accent: var(--lagoon); --ps-accent-line: transparent;
+  --ps-accent-soft: color-mix(in srgb,var(--lagoon) 10%,var(--card));
+  --ps-board: #e9ecf2; --ps-dot: #afb7c377; --ps-strip: #f7f8fa;
+  --ps-canvas-shadow: 0 14px 38px #26374d29,0 2px 6px #26374d18;
+  font-family: var(--edition-font);
+}
+:root[data-theme=dark] .pixel-studio.ps-theme { --ps-board: #101521; --ps-dot: #5b697475; --ps-strip: #171d28; }
+:root .pixel-studio .ps-app { border: var(--hairline); border-radius: 16px; box-shadow: none; }
+:root .pixel-studio .ps-brand { font-size: 1rem; font-weight: 680; }
+:root .pixel-studio .ps-brand-mark { height: 29px; width: 29px; color: #07555b; border-radius: 8px; background: linear-gradient(135deg,#bdeae8,#e7f9ec); }
+:root .pixel-studio .ps-options-tool { gap: 6px; font-size: var(--link-type); }
+:root .pixel-studio .ps-doc-tab { background: var(--card); padding-inline: 18px; border-radius: 0; font-size: var(--link-type); }
+:root .pixel-studio .ps-doc-tabs { background: var(--ps-strip); height: 43px; }
+:root .pixel-studio .ps-range::-webkit-slider-thumb { background: var(--lagoon); box-shadow: 0 1px 3px #0a313630; }
+:root .pixel-studio .ps-viewport { background: radial-gradient(circle at 1px 1px,var(--ps-dot) .65px,transparent .85px) 0 0/9px 9px,var(--ps-board); }
+:root .pixel-studio .ps-swatch { border-radius: 7px; }
+:root .pixel-studio .ps-swatch[aria-pressed=true] { box-shadow: 0 0 0 2px var(--ps-panel),0 0 0 3.5px var(--lagoon); }
+.ps-mixed-palette summary { display: flex; justify-content: space-between; cursor: pointer; align-items: center; min-height: 32px; }
+.ps-mixed-palette summary::after { content: '+'; color: var(--lagoon); }
+.ps-mixed-palette[open] summary::after { content: '−'; }
+:root .pixel-studio .ps-bar-actions > [data-ui=primary] { border-radius: var(--pill); }
+:root .pixel-studio .ps-bar-actions [data-ui] { font-family: var(--edition-font); gap: 8px; font-size: var(--link-type); font-weight: 580; }
+@media (min-width: 761px) {
+  .ps-fast-colors, .ps-canvas-shortcuts, .ps-stage .ps-ink { display: none; }
+  :root body .page.arena-page.pixel-studio:not(.is-focus-mode) { padding: clamp(12px,1.4vw,24px); }
+  :root .pixel-studio .ps-bar { height: 60px; padding: 8px 13px 8px 17px; gap: 8px; }
+  :root .pixel-studio .ps-bar-actions > [data-ui=secondary] { border-radius: 10px; border: var(--hairline); min-height: 37px; background: var(--card); padding-inline: 14px; }
+  :root .pixel-studio .ps-bar-actions > [data-ui=secondary]:hover { background: var(--mist); }
+  :root .pixel-studio .ps-bar-actions > [data-ui=primary] { min-height: 39px; padding-inline: 18px; }
+  :root .pixel-studio .ps-bar-actions { gap: 9px; }
+  :root .pixel-studio .ps-doc-status,:root .pixel-studio .ps-statusbar { font-size: .75rem; }
+  :root .pixel-studio .ps-statusbar { height: 40px; padding: 0 12px; }
+  :root .pixel-studio .ps-tool { width: 40px; height: 40px; border-radius: 11px; }
+  :root .pixel-studio .ps-toolbar { padding-block: 11px; gap: 8px; }
+  :root .pixel-studio .ps-world { padding: 44px; }
+  :root .pixel-studio .ps-options .ps-check { display: none; }
+  :root .pixel-studio .ps-panel-head { height: 43px; font-size: var(--link-type); }
+  :root .pixel-studio .ps-panel-body { padding: 3px 16px 16px; }
+}
+@media (min-width: 1101px) {
+  :root .pixel-studio.is-panels-open .ps-body { grid-template-columns: 60px minmax(0,1fr) clamp(276px,21vw,342px); }
+}
+@media (min-width:761px) and (max-width:1100px) {
+  :root .pixel-studio .ps-bar-actions > [data-ui=secondary] { padding-inline: 9px; }
+  :root .pixel-studio .ps-bar-actions { gap: 6px; }
+}
+@media (max-width:760px) {
+  :root body .page.arena-page.pixel-studio:not(.is-focus-mode) { padding: 0; }
+  :root .pixel-studio .ps-app { border: 0; border-radius: 0; }
+  :root .pixel-studio .ps-bar { height: 54px; padding: 0 9px; }
+  :root .pixel-studio .ps-bar-actions > [data-ui=primary] { padding-inline: 16px; font-size: .8125rem; }
+  :root .pixel-studio .ps-doc-name { font-size: .875rem; font-weight: 630; }
+  :root .pixel-studio .ps-world { padding: 55px 16px; }
+  :root .pixel-studio .ps-toolbar { order: 3; padding-bottom: max(6px,env(safe-area-inset-bottom)); }
+  .ps-fast-colors { display: grid; flex: none; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 8px; padding: 9px 14px; order: 2; background: var(--card); border-top: var(--hairline); }
+  :root .pixel-studio .ps-fast-colors .ps-swatch { width: 100%; height: 34px; min-height: 30px; aspect-ratio: auto; border-radius: 9px; }
+  .ps-canvas-shortcuts { position: absolute; z-index: 2; left: 14px; right: 14px; top: 10px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+  .ps-canvas-shortcuts span,.pixel-studio .ps-canvas-shortcuts [data-ui],:root .ps-stage .ps-ink,:root .ps-stage .ps-statusbar {
+    color: var(--print); background: color-mix(in srgb,var(--card) 91%,transparent); box-shadow: 0 4px 17px #182c4610; border-radius: var(--pill); border: 0;
+  }
+  .ps-canvas-shortcuts span { font: .75rem/1.5 var(--ps-mono); margin-right: auto; padding: 6px 10px; }
+  .ps-canvas-shortcuts [data-ui] { pointer-events: auto; }
+  :root .ps-stage .ps-statusbar { bottom: 13px; right: 14px; }
+  :root .ps-stage .ps-ink { position: absolute; display: flex; align-items: center; gap: 7px; bottom: 13px; left: 14px; min-height: 44px; padding: 0 15px; z-index: 4; font-size: .8125rem; }
+  :root .pixel-studio .ps-stage .ps-zoom > .ps-icon-btn:last-child { display: grid; }
+  :root .pixel-studio .ps-stage .ps-zoom { gap: 0; }
+}
+@media (max-width:359px) {
+  .ps-fast-colors { gap: 7px; padding-inline: 10px; }
+  :root .ps-stage .ps-ink { padding-inline: 11px; left: 10px; }
+  :root .ps-stage .ps-statusbar { right: 10px; }
+  :root .pixel-studio .ps-bar { padding-inline: 4px; }
+  :root .pixel-studio .ps-bar-actions > [data-ui=primary] { padding-inline: 10px; }
+}
+@media (max-height:550px) and (max-width:760px) {
+  .ps-fast-colors { display: none; }
+  .ps-canvas-shortcuts { top: 4px; }
+  :root .ps-stage .ps-ink,:root .ps-stage .ps-statusbar { bottom: 4px; }
+}

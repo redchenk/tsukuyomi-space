@@ -1,0 +1,76 @@
+/* Short posts use the same measure as the main stage. Only the top-level
+   post occupies the cover grid, leaving complete, threaded replies below. */
+.plaza-feed-controls {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; margin-bottom: 24px;
+}
+.plaza-filters.edition-segment { width: fit-content; min-width: 0; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+:root .plaza-filters [data-ui="choice"] { flex: none; white-space: nowrap; }
+.plaza-side { display: grid; gap: 18px; }
+.plaza-page .plaza-layout { gap: 42px clamp(30px,4.5vw,64px); }
+.plaza-trending, .plaza-side > *, .plaza-topic-list { min-width: 0; }
+.plaza-trending .plaza-topic-list { padding: 0; }
+.plaza-trending .edition-bar { justify-content: space-between; margin: 0 0 14px; }
+.plaza-topic-list .edition-ranking { grid-template-columns: minmax(0,1fr); }
+.plaza-topic-list .edition-ranking > * { min-width: 0; }
+.plaza-topic-list .edition-ranking [aria-pressed=true] { color: var(--lagoon); }
+.plaza-side .plaza-disclosure-heading { font: 650 var(--body-type)/1.6 var(--edition-font); color: var(--print-2); }
+.plaza-side .plaza-info { padding: 0; background: none; border: 0; box-shadow: none; }
+.plaza-side .plaza-discovery, .plaza-side .plaza-info { border-top: var(--hairline); padding-top: 10px; border-radius: 0; }
+.plaza-msg-card { min-width: 0; }
+.plaza-messages > .plaza-msg-card:first-child { padding-top: 0; }
+.plaza-entry.edition-row { padding: 0; align-items: start; }
+.plaza-entry.edition-row.has-media { row-gap: 0; }
+.plaza-entry .entry-byline { margin: 0 0 8px; }
+.plaza-entry .journal-author { padding: 0; color: var(--print-2); }
+.plaza-entry .journal-author:hover { color: var(--lagoon); }
+.plaza-entry .edition-topic[data-hue=neutral] { background: var(--mist); color: var(--print-soft); }
+.plaza-entry .plaza-msg-content { display: block; color: var(--print-2); margin: 0; font-size: var(--body-type); line-height: 1.75; }
+.plaza-entry h3 + .plaza-msg-content { margin-top: 7px; color: var(--print-soft); }
+.plaza-entry .plaza-msg-content.single-thought { font: 690 clamp(1.0625rem,1.38vw,1.31rem)/1.55 var(--edition-font); line-break: strict; color: var(--print); }
+.plaza-entry .entry-reactions { margin-top: 12px; align-self: end; }
+.plaza-entry .entry-cover { grid-area: 1 / 2 / 3 / 3; align-self: center; }
+.plaza-entry .entry-save { margin-left: auto; }
+.plaza-entry .plaza-copy-action { color: var(--print-muted); }
+.plaza-entry .plaza-copy-action:hover { color: var(--lagoon); }
+.plaza-messages .plaza-replies { border-radius: var(--round); background: var(--mist); }
+.plaza-messages .plaza-reply-form { color: var(--print); }
+.plaza-writing { display: grid; gap: 12px; min-width: 0; }
+.plaza-writing .edition-segment { width: fit-content; }
+.plaza-writing .post-title-field { border: 0; border-radius: 0; border-bottom: var(--hairline); background: transparent; width: 100%; font: 680 1.2rem/1.6 var(--edition-font); padding-inline: 0; }
+.plaza-writing .plaza-char-count.over-limit { color: var(--danger); }
+.plaza-writing .plaza-composer-top, .plaza-writing .plaza-composer-actions, .post-paging { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.plaza-writing .plaza-moods, .plaza-writing .plaza-composer-actions { margin-top: 0; }
+.plaza-writing > * { min-width: 0; }
+.plaza-writing .plaza-textarea { resize: vertical; font-size: 1rem; }
+.post-pictures { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 9px; margin-block: 10px; }
+.post-pictures > button, .post-illustration .ui-actions img {
+  width: 100%; padding: 0; aspect-ratio: 1.36; overflow: hidden; border-radius: 10px; background: var(--mist);
+}
+.post-pictures img { width: 100%; height: 100%; object-fit: cover; }
+.post-illustration .ui-actions img { width: 88px; height: auto; object-fit: cover; }
+@media(max-width: 767px) {
+  .plaza-page .plaza-feed-controls { margin-bottom: 18px; }
+  .plaza-messages > .plaza-msg-card { padding-block: 16px; }
+  .plaza-messages > .plaza-msg-card:first-child { padding-top: 0; }
+  .plaza-entry.edition-row.has-media .entry-reactions { grid-column: 1 / -1; margin: 5px 0 0; }
+  .plaza-entry .entry-cover { grid-row-end: 2; }
+  .plaza-entry .plaza-msg-content { font-size: var(--link-type); }
+  .plaza-entry .plaza-msg-content.single-thought { font-size: 1.04rem; }
+  .plaza-entry .entry-reactions { margin-top: 5px; }
+  .plaza-side .edition-invite { min-height: 110px; }
+  .plaza-messages .plaza-replies { padding-inline: 12px; }
+}
+@media(max-width: 420px) {
+  :root .plaza-filters.edition-segment [data-ui="choice"] { padding-inline: 10px; font-size: var(--hint-type); }
+}
+
+/* A display name may be a long handle, an emoji or unspaced CJK. Give it a
+   full row when needed rather than clipping the interactive text at 200%. */
+:root .plaza-entry .entry-byline button.journal-author {
+  flex: 0 1 auto; width: fit-content; max-width: 100%; height: auto; min-height: 30px;
+  line-height: 1.5; padding-block: 2px; justify-content: flex-start; text-align: left;
+}
+.plaza-entry .journal-author > span:last-child {
+  min-width: 0; white-space: normal; word-break: normal; overflow-wrap: anywhere;
+}
+.plaza-entry .journal-avatar { font-size: min(15px,1rem); line-height: 1; }

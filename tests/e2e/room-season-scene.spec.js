@@ -45,6 +45,9 @@ for (const width of [1440, 390]) {
     await waitForLive2D(page);
     const canvas = page.locator('#live2d-container canvas').first();
     await expect(canvas).toBeVisible();
+    if (width === 1440 && await page.evaluate(() => window.devicePixelRatio >= 2.5)) {
+      await expect(room.locator('.room-conversation-surface')).toHaveCSS('backdrop-filter', 'none');
+    }
     const initialGeometry = await page.locator('.room-stage').boundingBox();
     const initialRequests = [...requests];
     expect(initialRequests).toHaveLength(1);

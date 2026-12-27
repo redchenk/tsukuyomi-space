@@ -85,7 +85,7 @@ test(`all Room settings categories fit the mobile ${theme} layout`, async ({ pag
       });
     }
     const save = await page.locator('.settings-savebar').boundingBox();
-    await expect(page.locator('.mobile-bottom-nav')).toHaveCount(0);
+    await expect(page.locator('.mobile-dock')).toBeHidden();
     await expect(page.locator('.site-music-drawer')).not.toBeVisible();
     expect(save.y + save.height).toBeCloseTo(844, 0);
     expect(save.height).toBeLessThanOrEqual(65);
@@ -102,7 +102,7 @@ test(`all Room settings categories fit the mobile ${theme} layout`, async ({ pag
     await expect(drawer.locator('[data-modal-close]')).toBeInViewport();
     await drawer.locator('[data-modal-close]').click();
     await expect(page.getByRole('button', { name: '打开音乐', exact: true })).toBeFocused();
-    await expect(page.locator('.settings-savebar').getByRole('button', { name: '保存修改', exact: true })).toHaveCSS('border-radius', '8px');
+    await expect(page.locator('.settings-savebar').getByRole('button', { name: '保存修改', exact: true })).toHaveCSS('border-radius', await page.locator('.settings-page-heading a[href="/room"]').evaluate(node => getComputedStyle(node).borderRadius));
 });
 }
 

@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import afdianSupportImage from '../../../assets/images/support/afdian-redchenk.jpg';
 
 const props = defineProps({
@@ -7,7 +7,15 @@ const props = defineProps({
   t: { type: Object, required: true }
 });
 
-const emit = defineEmits(['go']);
+import { useRoute } from 'vue-router';
+import TsSectionHeading from '../components/TsSectionHeading.vue';
+import TsIcon from '../components/TsIcon.vue';
+import train from '../assets/commons/train.webp';
+
+const route = useRoute();
+const expanded = ref('');
+const repo = 'https://github.com/redchenk/tsukuyomi-space';
+watch(() => route.hash, hash => { expanded.value = hash.slice(1); }, { immediate: true });
 
 const isJa = computed(() => props.lang === 'ja');
 const isEnglish = computed(() => props.lang === 'en');
@@ -153,38 +161,94 @@ const noticePrefixes = computed(() => isEnglish.value ? { virtual: 'Virtual char
       links: '\u5916\u90e8\u94fe\u63a5\uff1a',
       update: '\u58f0\u660e\u66f4\u65b0\uff1a'
     });
-
-function go(path) {
-  emit('go', path);
-}
 </script>
 
 <template>
-  <main data-ui-layout="content" class="page reality-page">
-    <div class="reality-container">
-      <section class="reality-hero">
-        <div class="reality-hero-kicker">{{ t.realityEyebrow }}</div>
-        <h1 class="ui-page-title">{{ t.realityTitle }}</h1>
-        <p class="reality-hero-copy">{{ t.realitySubtitle }}</p>
-        <div class="reality-hero-actions">
-          <a class="reality-btn" href="#contact">{{ t.realityContactTitle }}</a>
-          <a class="reality-btn secondary" href="#support">{{ t.realitySupportTitle }}</a>
-          <a class="reality-btn secondary" href="#privacy">{{ t.realityPrivacyTitle }}</a>
-        </div>
-        <nav class="ui-actions" :aria-label="t.realityPrivacyTitle">
-          <RouterLink class="text-link" to="/privacy">隐私政策 / Privacy</RouterLink>
-          <RouterLink class="text-link" to="/delete-account">申请注销账号 / Delete account</RouterLink>
-        </nav>
-      </section>
-
-      <section id="contact" class="reality-section">
-        <div class="reality-section-head">
-          <div class="reality-eyebrow">Contact</div>
-          <div>
-            <h2>{{ t.realityContactTitle }}</h2>
-            <p class="reality-section-lead">{{ t.realityContactLead }}</p>
+  <main data-ui-layout="content" class="page edition-page reality-page">
+    <header class="section-heading">
+      <TsSectionHeading :title="t.realityTitle" prefix="Project" section="Reality" />
+      <div class="heading-tools"><RouterLink class="inner-return" to="/hub"><TsIcon name="home" :size="16" />回到大厅</RouterLink></div>
+    </header>
+    <div class="reality-grid">
+      <img :src="train" width="920" height="980" fetchpriority="high" decoding="async" :alt="$ui('樱花树下的湖畔车站')">
+      <div>
+        <section id="contact" class="reality-group">
+          <h2>联系项目</h2>
+          <p>项目反馈请附上页面、设备和复现步骤，记得隐藏个人信息。</p>
+          <div class="project-links">
+            <a :href="repo" target="_blank" rel="noopener noreferrer"><TsIcon name="code" :size="16" />源代码<TsIcon name="arrowUpRight" :size="14" /></a>
+            <a :href="repo + '/issues'" target="_blank" rel="noopener noreferrer"><TsIcon name="message" :size="16" />提交反馈<TsIcon name="arrowUpRight" :size="14" /></a>
+            <RouterLink to="/plaza"><TsIcon name="messages" :size="16" />社区讨论</RouterLink>
           </div>
-        </div>
+        </section>
+        <section id="support" class="reality-group">
+          <h2>支持月读</h2>
+          <p>分享作品、整理资料，或者从项目里认领一个小问题。</p>
+          <div class="project-links">
+            <RouterLink to="/editor"><TsIcon name="penLine" :size="16" />写一篇文章</RouterLink>
+            <RouterLink :to="{ hash: expanded === 'support' ? '' : '#support' }" :aria-expanded="expanded === 'support'" aria-controls="support-info">
+              <TsIcon name="heart" :size="16" />查看支持方式<TsIcon name="chevronDown" :size="14" />
+            </RouterLink>
+          </div>
+          <div id="support-info" v-if="expanded === 'support'" class="reality-extra">
+            <div class="reality-support-card">
+              <a
+                class="reality-support-image-link"
+                href="https://www.ifdian.net/a/redchenk?utm_source=copylink&utm_medium=link"
+                target="_blank"
+                rel="noopener noreferrer"
+                :aria-label="t.realitySupportAction"
+              >
+                <img
+                  class="reality-support-image"
+                  :src="afdianSupportImage"
+                  :alt="t.realitySupportImageAlt"
+                  width="750"
+                  height="1032"
+                  loading="lazy"
+                  decoding="async"
+                  data-image-bloom
+                >
+              </a>
+              <div class="reality-support-copy">
+                <h3>{{ t.realitySupportTitle }}</h3>
+                <p>{{ t.realitySupportLead }}</p>
+                <a
+                  class="reality-btn"
+                  href="https://www.ifdian.net/a/redchenk?utm_source=copylink&utm_medium=link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >{{ t.realitySupportAction }}</a>
+                <small>{{ t.realitySupportNote }}</small>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section id="privacy" class="reality-group">
+          <h2>隐私与权利</h2>
+          <p>查阅数据使用范围，管理自己的信息和作品。</p>
+          <div class="project-links">
+            <RouterLink to="/privacy"><TsIcon name="shield" :size="16" />隐私政策</RouterLink>
+            <RouterLink to="/user-center"><TsIcon name="user" :size="16" />账号中心</RouterLink>
+            <RouterLink to="/delete-account"><TsIcon name="lock" :size="16" />申请注销</RouterLink>
+          </div>
+        </section>
+        <section id="notice" class="reality-group">
+          <h2>站点说明</h2>
+          <p>《超时空辉夜姬！》非官方同人社区。素材权利归原权利人所有。</p>
+          <div class="project-links">
+            <RouterLink :to="{ hash: expanded === 'project-info' ? '' : '#project-info' }" :aria-expanded="expanded === 'project-info'" aria-controls="project-info">
+              <TsIcon name="info" :size="16" />关于月读
+            </RouterLink>
+            <a href="https://www.cho-kaguyahime.com/" target="_blank" rel="noopener noreferrer"><TsIcon name="compass" :size="16" />作品官网<TsIcon name="arrowUpRight" :size="14" /></a>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div class="reality-more">
+      <details class="reality-extra" :open="expanded === 'contact'">
+        <summary>{{ t.realityContactTitle }}<TsIcon name="chevronDown" :size="16" /></summary>
+        <p>{{ t.realityContactLead }}</p>
         <div class="reality-card-grid reality-3col">
           <article class="reality-card">
             <h3>{{ t.realityContactRepo }}</h3>
@@ -199,57 +263,10 @@ function go(path) {
             <p>{{ t.realityContactPlazaDesc }}</p>
           </article>
         </div>
-      </section>
-
-      <section id="support" class="reality-section">
-        <div class="reality-section-head">
-          <div class="reality-eyebrow">Support</div>
-          <div>
-            <h2>{{ t.realitySupportTitle }}</h2>
-            <p class="reality-section-lead">{{ t.realitySupportLead }}</p>
-          </div>
-        </div>
-        <div class="reality-support-card">
-          <a
-            class="reality-support-image-link"
-            href="https://www.ifdian.net/a/redchenk?utm_source=copylink&utm_medium=link"
-            target="_blank"
-            rel="noopener noreferrer"
-            :aria-label="t.realitySupportAction"
-          >
-            <img
-              class="reality-support-image"
-              :src="afdianSupportImage"
-              :alt="t.realitySupportImageAlt"
-              width="750"
-              height="1032"
-              loading="eager"
-              decoding="async"
-              data-image-bloom
-            >
-          </a>
-          <div class="reality-support-copy">
-            <h3>{{ t.realitySupportTitle }}</h3>
-            <p>{{ t.realitySupportLead }}</p>
-            <a
-              class="reality-btn"
-              href="https://www.ifdian.net/a/redchenk?utm_source=copylink&utm_medium=link"
-              target="_blank"
-              rel="noopener noreferrer"
-            >{{ t.realitySupportAction }}</a>
-            <small>{{ t.realitySupportNote }}</small>
-          </div>
-        </div>
-      </section>
-
-      <section id="privacy" class="reality-section">
-        <div class="reality-section-head">
-          <div class="reality-eyebrow">Privacy</div>
-          <div>
-            <h2>{{ t.realityPrivacyTitle }}</h2>
-            <p class="reality-section-lead">{{ t.realityPrivacyLead }}</p>
-          </div>
-        </div>
+      </details>
+      <details class="reality-extra" :open="expanded === 'privacy'">
+        <summary>{{ t.realityPrivacyTitle }}<TsIcon name="chevronDown" :size="16" /></summary>
+        <p>{{ t.realityPrivacyLead }}</p>
         <table class="reality-data-table">
           <thead>
             <tr>
@@ -264,16 +281,8 @@ function go(path) {
             </tr>
           </tbody>
         </table>
-      </section>
-
-      <section class="reality-section">
-        <div class="reality-section-head">
-          <div class="reality-eyebrow">Rights</div>
-          <div>
             <h2>{{ t.realityRightsTitle }}</h2>
             <p class="reality-section-lead">{{ t.realityRightsLead }}</p>
-          </div>
-        </div>
         <div class="reality-card-grid reality-3col">
           <article v-for="card in rightsCards" :key="card.title" class="reality-card">
             <h3>{{ card.title }}</h3>
@@ -282,16 +291,11 @@ function go(path) {
             </ul>
           </article>
         </div>
-      </section>
-
-      <section class="reality-section">
-        <div class="reality-section-head">
-          <div class="reality-eyebrow">Notice</div>
-          <div>
-            <h2>{{ t.realityNoticeTitle }}</h2>
+      </details>
+      <details id="project-info" class="reality-extra" :open="expanded === 'project-info'">
+        <summary>{{ t.realityNoticeTitle }}<TsIcon name="chevronDown" :size="16" /></summary>
+        <p>{{ t.realitySubtitle }}</p>
             <p class="reality-section-lead">{{ t.realityNoticeLead }}</p>
-          </div>
-        </div>
         <div class="reality-statement">
           <p><strong>{{ noticePrefixes.virtual }}</strong>{{ t.realityNoticeVirtual }}</p>
           <p><strong>{{ noticePrefixes.links }}</strong>{{ t.realityNoticeLinks }}</p>
@@ -364,14 +368,7 @@ function go(path) {
             <strong>アイコン：</strong>一部のUIアイコンには <a href="https://lucide.dev/" target="_blank" rel="noopener noreferrer">Lucide</a> のオープンソースアイコンを使用しています。
           </p>
         </div>
-      </section>
-
-      <div class="reality-footer">
-        <span>{{ t.realityFooterBrand }}</span>
-        <span>
-          <a class="reality-btn secondary" href="/hub" @click.prevent="go('/hub')">{{ t.realityFooterBack }}</a>
-        </span>
-      </div>
+      </details>
     </div>
   </main>
 </template>

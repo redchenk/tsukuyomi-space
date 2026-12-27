@@ -1,4 +1,6 @@
 <script setup>
+import { useRoute } from 'vue-router';
+import MoonPractice from '../components/MoonPractice.vue';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
 import { reportSignal } from '../services/growthSignals';
@@ -15,6 +17,8 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['go']);
+// This route remounts on query changes. Do not fetch the engine or ranks on a practice visit.
+const fullGame = useRoute().query.play === '1';
 const defaultGameUrl = '/game-runtime/kaguya-run-ef04c26b4900-r10.html';
 const GAME_URL = String(import.meta.env.VITE_KAGUYA_GAME_URL || defaultGameUrl).trim();
 const USE_ENGINE_READINESS = /\/kaguya-run-ef04c26b4900-r(?:8|9|10)\.html(?:[?#]|$)/.test(GAME_URL);
@@ -208,6 +212,7 @@ async function enterFullscreen() {
 }
 
 onMounted(() => {
+  if (!fullGame) return;
   resumeSiteMusic = Boolean(siteMusic?.playing?.value);
   if (resumeSiteMusic) siteMusic.togglePlay?.();
   window.addEventListener('message', handleGameScore);
@@ -217,6 +222,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  if (!fullGame) return;
   // The authenticated request keeps its CSRF headers and can finish while navigating away.
   flushScore();
   disposed = true;
@@ -231,7 +237,7 @@ onBeforeUnmount(() => {
 });
 
 watch(currentUserId, (nextUserId, previousUserId) => {
-  if (nextUserId === previousUserId) return;
+  if (!fullGame || nextUserId === previousUserId) return;
   accountGeneration += 1;
   window.clearTimeout(scoreSaveTimer);
   scoreSaveTimer = 0;
@@ -245,8 +251,9 @@ watch(currentUserId, (nextUserId, previousUserId) => {
 </script>
 
 <template>
-  <main data-ui-layout="scene" class="page game-page">
-    <section class="game-shell" :aria-label="copy.title">
+  <main data-ui-layout="scene" class="page game-page" :class="fullGame ? 'online-game' : 'practice-game'">
+    <MoonPractice v-if="!fullGame" :title="copy.title" />
+    <section v-else class="game-shell" :aria-label="copy.title">
       <header class="game-toolbar">
         <div class="game-heading">
           <TsButtonLink variant="icon" class="game-icon-button" href="/game" :aria-label="props.t.game" @click.prevent="emit('go', '/game')"><TsIcon name="arrowLeft" :size="18" /></TsButtonLink>

@@ -18,7 +18,14 @@ test('a direct visit preloads only the first portrait and fetches seasonal artwo
   expect(images.filter(url => url === src)).toHaveLength(1);
 
   expect(src).toContain('still-yachiyo');
-  await page.locator('.hero-caption button').click();
+  await page.locator('.hero-expand').click();
+  const expanded = page.locator('dialog.hero-lightbox');
+  await expect(expanded).toBeVisible();
+  await expanded.getByRole('button', { name: '查看季节插画' }).click();
+  await expect(expanded.locator('img')).not.toHaveAttribute('src', /still-yachiyo/);
+  await page.keyboard.press('Escape');
+  await expect(expanded).toHaveCount(0);
+  await expect(page.locator('.hero-expand')).toBeFocused();
   await expect(hero).toHaveCount(1);
   await expect(hero).not.toHaveAttribute('src', new RegExp('still-yachiyo'));
   const seasonal = await hero.evaluate(img => img.currentSrc);
@@ -71,7 +78,7 @@ test('Hub preserves available stories and restores keyboard focus after retrying
   await retry.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.home-message')).toContainText('晚安');
-  await expect(page.locator('#community-title')).toBeFocused();
+  await expect(page.locator('#journal-title')).toBeFocused();
   await expect(page.locator('.home-error')).toHaveCount(0);
   expect(requests).toBe(2);
 });
@@ -121,4 +128,52 @@ test('four portraits link to the matching Wiki and switching never loses a draft
   await page.locator('.hero-profile').click();
   await expect(page).toHaveURL(/\/wiki\/characters\/akira$/);
   await expect(page.locator('main h1')).toContainText('帝アキラ');
+});
+
+test('home paints its public selection while a private reaction read stalls and can retry without a second shelf fetch', async ({ page, baseURL }, info) => {
+  test.skip(!['127.0.0.1', 'localhost'].includes(new URL(baseURL).hostname), 'Local fixture account only.');
+  const login = await page.request.post('/api/auth/login', {
+    headers: { Origin: baseURL, 'X-Requested-With': 'XMLHttpRequest' },
+    data: { username: 'badge-' + info.project.name, password: 'e2e-password' }
+  });
+  expect(login.ok()).toBe(true);
+  // Let the fixture finish the initial session change before entering the
+  // account-scoped route cache, just like the sign-in screen.
+  await page.goto('/user-center');
+  await expect(page.locator('#ucBio')).toBeEnabled();
+  const photo = { id: 'longshore', url: '/shore-photo.svg', title: '春潮', author: 'Moon', username: 'Moon', comment_count: 7, like_count: 8 };
+  await page.route('**/shore-photo.svg', route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="300"><rect width="512" height="300" fill="#176869"/></svg>'
+  }));
+  let list = 0, calls = 0, release;
+  const pending = new Promise(resolve => { release = resolve; });
+  page.on('request', request => { if (/\/assets\/gallery\?/.test(request.url())) list++; });
+  await page.route(preview, route => route.fulfill({ json: {
+    success: true, data: { article: null, messages: [], gallery: photo, highlights: [photo] }
+  } }));
+  await page.route('**/api/assets/gallery-likes?*', async route => {
+    if (++calls === 1) {
+      await pending;
+      return route.fulfill({ status: 503, json: { success: false } });
+    }
+    return route.fulfill({ json: { success: true, data: [{ id: photo.id, viewer_liked: true, viewer_bookmarked: true, like_count: 11 }] } });
+  });
+  await page.goto('/hub');
+  const card = page.locator('#picks .gallery-card').filter({ hasText: '春潮' });
+  const saved = card.locator('.gallery-save');
+  try {
+    await page.locator('#picks').scrollIntoViewIfNeeded();
+    await expect.poll(() => calls).toBe(1);
+    const artwork = card.locator('.artwork-frame img');
+    await expect(artwork).toHaveAttribute('src', '/shore-photo.svg');
+    await expect.poll(() => artwork.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+    await expect(card.locator('.photo-count')).toHaveText('7');
+    await expect(saved).toBeDisabled();
+  } finally { release(); }
+  await page.getByRole('button', { name: '重新同步点赞与收藏' }).click();
+  await expect(saved).toBeEnabled();
+  await expect(saved).toHaveAttribute('aria-pressed', 'true');
+  await expect(card.locator('.gallery-like-count')).toHaveText('11');
+  expect(list).toBe(0);
 });

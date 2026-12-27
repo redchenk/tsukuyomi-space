@@ -10,13 +10,18 @@ const variants = new Map([
   ['share-cover', { width: 1200, quality: 85 }],
   ['app-badge', { width: 320, quality: 90 }],
   ['room-guide', { width: 800, quality: 86 }],
+  ['scene-tile', { width: 240, quality: 78 }],
   ['auth-cover', { width: 880, height: 1080, quality: 84 }],
   // Provider buttons use 18–20 CSS pixels. Bundle the 3x icon with that
   // optional module, without adding a separate image request on sign-in.
   ['provider-icon', { width: 60, lossless: true, inline: true }],
   // Seasonal paper is behind an 83–92% opaque veil.
   ['paper', { width: 960, quality: 70 }],
-  ['banner', { width: 832, quality: 82 }]
+  ['banner', { width: 832, quality: 82 }],
+  // The historic comparison plates have browser and app side-by-side.
+  // Serve only the native half until someone opens the full comparison.
+  ['native-desktop', { extract: { left: 1450, top: 46, width: 1400, height: 960 }, width: 1240, quality: 86 }],
+  ['native-mobile', { extract: { left: 406, top: 46, width: 390, height: 844 }, width: 390, quality: 86 }]
 ]);
 
 // Generate only explicitly requested sizes. Keep the original imports for
@@ -33,8 +38,10 @@ export function artworkSizes() {
       try { sharp = require('sharp'); }
       catch { return null; }
       this.addWatchFile(file);
-      const { quality, lossless, inline, ...size } = variants.get(key);
-      const source = await sharp(file).resize({ ...size, withoutEnlargement: true })
+      const { quality, lossless, inline, extract, ...size } = variants.get(key);
+      const image = sharp(file);
+      if (extract) image.extract(extract);
+      const source = await image.resize({ ...size, withoutEnlargement: true })
         .webp({ quality, lossless, effort: 5 }).toBuffer();
       if (inline) return 'export default "data:image/webp;base64,' + source.toString('base64') + '";';
       const name = path.parse(file).name + '-' + key + '.webp';

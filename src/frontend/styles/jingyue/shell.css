@@ -93,24 +93,14 @@
 .account-menu { max-width: 520px; }
 .menu-preferences { display: flex; flex-wrap: wrap; gap: 10px 24px; border-top: 1px solid var(--line); margin-top: 24px; padding-top: 18px; }
 .site-preference-button { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; }
-.site-footer { border-top: 1px solid var(--line); padding: 28px max(var(--gutter), calc((100% - 980px) / 2)) 22px; font-size: 12px; line-height: 1.5; }
-.footer-top { padding-bottom: 28px; }
-.footer-intro { display: flex; align-items: center; gap: 24px; padding-bottom: 20px; margin-bottom: 24px; border-bottom: 1px solid var(--line); }
-.footer-brand { flex-shrink: 0; width: 112px; }
-.footer-intro p { color: var(--muted); }
-.footer-top nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
-.footer-link-group summary { display: flex; align-items: center; justify-content: space-between; list-style: none; cursor: default; margin-bottom: 8px; }
-.footer-link-group summary::-webkit-details-marker { display: none; }
-.footer-link-group summary > svg { display: none; }
-.footer-link-group h3 { color: var(--ink); font-size: 12px; font-weight: 600; line-height: 1.5; }
-.footer-link-group ul { list-style: none; padding: 0; margin: 0; }
-.footer-link { display: inline-flex; align-items: center; min-height: 28px; color: var(--muted); font-weight: 400; }
-.site-footer a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.footer-bottom { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 28px; border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); }
-.footer-copyright, .footer-legal a { white-space: nowrap; }
-.footer-legal { display: flex; align-items: center; margin-left: auto; color: var(--ink); }
-.footer-legal a + a { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--line-strong); }
-.footer-bottom > .beian-links { flex-basis: 100%; }
+.site-footer { border-top: 1px solid var(--rule); padding: 36px 0 40px; color: var(--print-muted); background: var(--card); font: 400 13px/1.65 var(--edition-font); }
+.footer-inner { width: var(--spread); margin-inline: auto; display: flex; align-items: center; flex-wrap: wrap; gap: 14px 24px; }
+.footer-inner p { margin-right: auto; }
+.footer-inner nav { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; }
+.footer-inner nav a { display: flex; align-items: center; min-height: 40px; color: var(--print-soft); font-weight: 520; }
+.footer-inner nav a:hover { color: var(--lagoon); }
+.footer-inner .beian-links { flex-basis: 100%; font-size: 12px; color: var(--print-muted); }
+.footer-inner .beian-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* Search is lazy-mounted; the native dialog owns focus and Escape. */
 .site-search-dialog { width: min(680px, calc(100vw - 32px)); padding: 0; }
 .site-nav-drawer-head { display: flex; align-items: center; gap: 14px; padding: 20px; border-bottom: 1px solid var(--line); }
@@ -144,20 +134,10 @@
 @media (max-width: 600px) {
   .site-header { gap: clamp(4px, 100vw - 320px, 8px); }
   .header-actions :is(.site-tool-button, .header-search) { width: 36px; height: 44px; padding: 0; flex-shrink: 0; justify-content: center; }
-  .site-footer { padding-top: 24px; }
-  .footer-top { padding-bottom: 20px; }
-  .footer-intro { display: grid; gap: 8px; margin-bottom: 0; padding-bottom: 20px; }
-  .footer-top nav { display: block; }
-  .footer-link-group { border-bottom: 1px solid var(--line); }
-  .footer-link-group summary { min-height: 46px; margin: 0; cursor: pointer; }
-  .footer-link-group h3 { font-size: 13px; font-weight: 500; }
-  .footer-link-group summary > svg { display: block; color: var(--muted); }
-  .footer-link-group[open] summary > svg { transform: rotate(180deg); }
-  .footer-link-group ul { padding: 0 12px 12px; }
-  .footer-link { min-height: 40px; font-size: 13px; }
-  .footer-bottom { border-top: 0; padding-top: 0; flex-direction: column; align-items: start; gap: 12px; }
-  .footer-legal { margin-left: 0; }
-  .footer-bottom > .beian-links { flex-basis: auto; }
+  .site-footer { padding: 26px 0 32px; }
+  .footer-inner { align-items: flex-start; gap: 12px 20px; }
+  .footer-inner p, .footer-inner nav { width: 100%; }
+  .footer-inner nav { gap: 2px 16px; }
 }
 
 @media (min-width: 1081px) and (max-width: 1600px) {

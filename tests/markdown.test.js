@@ -126,3 +126,15 @@ test('all insertable templates render and list continuation respects fences and 
   assert.equal(continueMarkdownList('```text\n- Item', 14, 14), null);
   assert.equal(continueMarkdownList('```text\n- Item\n```\n- Next', 24, 24).text, '\n- ');
 });
+
+test('article-only lazy rendering preserves escaped alt text, original links and static reader URLs', () => {
+    const core = require('../shared/markdown-core.cjs');
+    const content = '[![湖边 "风"](/api/assets/proxy/shore)](/wiki)';
+    const interactive = core.renderMarkdown(content, { deferImages: true });
+    assert.match(interactive, /data-reader-src="\/api\/assets\/proxy\/shore"/);
+    assert.doesNotMatch(interactive, /\ssrc=/);
+    assert.match(interactive, /alt="湖边 &quot;风&quot;"/);
+    for (const markup of [interactive, renderMarkdown(content)]) assert.match(markup, /<a href="\/wiki"/);
+    assert.match(renderMarkdown(content), /<img src="\/api\/assets\/proxy\/shore"/);
+    assert.doesNotMatch(core.renderMarkdown('![bad](javascript:alert(1))', { deferImages: true }), /<img /);
+});

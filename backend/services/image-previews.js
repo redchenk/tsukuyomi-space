@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const { promisify } = require('node:util');
 const read = promisify(fs.read);
 
-const WIDTHS = new Set(['320', '640', '960']);
+const WIDTHS = new Set(['320', '640', '960', '1200']);
 const INPUT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_PIXELS = 16 * 1024 * 1024;
@@ -89,4 +89,16 @@ function localPreview(fd, stat, width) {
     return request;
 }
 
-module.exports = { previewWidth, localPreview };
+function publicPreview(asset, width, settings) {
+    if (asset.metadata?.visibility !== 'public' || asset.metadata?.storage !== 'oss'
+        || !WIDTHS.has(String(width)) || !INPUT_TYPES.has(String(asset.mime_type || '').split(';')[0].trim().toLowerCase())) return '';
+    if (process.env.OSS_IMAGE_RESIZE === 'false') return '';
+    // Custom CDNs may discard x-oss-process. Use the storage origin for
+    // transformed images only. Original and download addresses stay intact.
+    const url = require('./object-storage').aliyunV1SignatureUrl(asset.storage_key, {
+        settings, thumbnailWidth: width, webpPreview: true
+    });
+    return url && /^https:\/\/[^/]+\.aliyuncs\.com\//i.test(url) ? url : '';
+}
+
+module.exports = { previewWidth, localPreview, publicPreview };

@@ -152,6 +152,10 @@ md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
 const normalImage = md.renderer.rules.image;
 md.renderer.rules.image = (tokens, idx, options, env, self) => {
     tokens[idx].attrSet('loading', 'lazy'); tokens[idx].attrSet('decoding', 'async'); tokens[idx].attrSet('data-image-bloom', '');
+    // Only the interactive article reader supplies its own viewport boundary.
+    // Crawlers, non-JS readers, feeds and the editor retain the normal src.
+    const source = tokens[idx].attrIndex('src');
+    if (env.deferImages && source >= 0) tokens[idx].attrs[source][0] = 'data-reader-src';
     return normalImage(tokens, idx, options, env, self);
 };
 md.renderer.rules.table_open = () => '<div class="markdown-table-scroll" tabindex="0" role="region" aria-label="Table"><table>\n';
@@ -180,7 +184,7 @@ md.core.ruler.after('block', 'article_heading_levels', state => {
     }
 });
 
-function renderMarkdown(source, { lang = 'zh', math, highlight } = {}) {
-    return md.render(String(source || ''), { lang, math, highlight });
+function renderMarkdown(source, { lang = 'zh', math, highlight, deferImages = false } = {}) {
+    return md.render(String(source || ''), { lang, math, highlight, deferImages });
 }
 module.exports = { renderMarkdown };

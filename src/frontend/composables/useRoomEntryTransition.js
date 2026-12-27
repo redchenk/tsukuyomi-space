@@ -1,10 +1,14 @@
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { animateCircleReveal } from '../utils/circleReveal';
-import { until, useEventListener } from '@vueuse/core';
+import { promiseTimeout, until, useEventListener } from '@vueuse/core';
 import { lockPageScroll } from '../utils/pageScrollLock';
 import { preloadRoomBinary } from '../services/room/roomModelPreload';
+import { readRoomDisplay } from '../services/room/roomDisplay';
 import { readJson } from '../services/room/roomStorage';
 import { routeViewKey } from '../utils/routeNavigation';
+
+const SCRIPT_GRACE = 1200;
+const IMAGE_GRACE = 1800;
 
 export const isRoom = route => route.name === 'room' || (route.name === 'roomShared' && route.query.continue === '1');
 
@@ -59,7 +63,7 @@ export function useRoomEntryTransition({ route, router }) {
     const key = routeViewKey(to);
     // Direct visits can start fetching alongside the route. In-app navigation
     // must first resolve RoomPage, since a failed import retries in a new document.
-    if (!route.matched.length || key === routeViewKey(route)) preloadRoomBinary({ early: true });
+    if ((!route.matched.length || key === routeViewKey(route)) && readRoomDisplay().character === 'live') preloadRoomBinary({ early: true });
     if (pendingKey === key) return;
     reset();
     const run = revision;
@@ -88,17 +92,24 @@ export function useRoomEntryTransition({ route, router }) {
           if (run === revision && cinematic.value) intro.value = component;
           return nextTick();
         });
+        // A late script may use the remaining artwork budget while Room is
+        // loading. Give way as soon as Room is ready if it missed its grace.
+        const late = ref(false);
+        const timer = window.setTimeout(() => { late.value = true; }, SCRIPT_GRACE);
+        const cancelled = until(() => !cinematic.value || (late.value && loaded.value))
+          .toBe(true, { timeout: SCRIPT_GRACE + IMAGE_GRACE }).then(() => null);
         const modules = await Promise.race([
           Promise.all([import('../utils/moonlightEntryMotion'), scene]),
-          until(cinematic).toBe(false, { timeout: 1200 }).then(() => null)
-        ]);
+          cancelled
+        ]).finally(() => window.clearTimeout(timer));
         if (run !== revision || !cinematic.value) return;
         if (!modules) { stopFilm(); return; }
         // Never open onto a blank corridor or let a missing portrait block entry.
         const [motion] = modules;
         const painted = await Promise.race([
           motion.decodeMoonlightEntry(element).then(() => true),
-          until(cinematic).toBe(false, { timeout: 1800 }).then(() => false)
+          cancelled,
+          promiseTimeout(IMAGE_GRACE)
         ]);
         if (run !== revision || !cinematic.value) return;
         if (!painted) { stopFilm(); return; }

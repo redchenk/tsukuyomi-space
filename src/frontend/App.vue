@@ -45,9 +45,15 @@ const theme = ref(readPreference('tsukuyomi_theme') === 'dark' ? 'dark' : 'light
 let stopSeasonTracking;
 const user = ref(null);
 const routeCacheIdentity = computed(() => `${user.value?.scope || 'user'}:${user.value?.id || 'guest'}:${user.value?.role || ''}`);
+const profileDraft = shallowRef(null);
+provide('account-profile-draft', profileDraft);
+watch(() => route.name, name => {
+  if (!['userCenter', 'mine'].includes(name)) profileDraft.value = null;
+});
 const routeCacheInclude = ref(['CachedRouteFrame']);
 let routeCacheRevision = 0;
 watch(routeCacheIdentity, async () => {
+  profileDraft.value = null;
   const revision = ++routeCacheRevision;
   // Prune cached account views without destroying a login/callback in progress.
   routeCacheInclude.value = [];
@@ -82,7 +88,7 @@ const entryActive = computed(() => entryPhase.value !== 'idle');
 const isAuthRoute = computed(() => route.name === 'login' || route.name === 'register');
 const isLive2DRoute = computed(() => route.name === 'live2d');
 const isRoomRoute = computed(() => isRoom(route));
-const isImmersiveRoute = computed(() => isAccessRoute.value || isAuthRoute.value || isLive2DRoute.value || isRoomRoute.value || route.name === 'chatroom');
+const isImmersiveRoute = computed(() => isAccessRoute.value || isAuthRoute.value || isRoomRoute.value || route.name === 'chatroom');
 const guideRequested = ref(false);
 const showSitePet = computed(() => route.name === 'gomoku' || (guideRequested.value && route.name !== 'chatroom'));
 const performanceProfile = ref(getPerformanceProfile());
@@ -348,6 +354,7 @@ function handlePerformanceProfile(event) {
 }
 
 provide('siteMusic', music);
+provide('siteTheme', { theme, toggleTheme });
 // Pages can lend their current interaction to the one global pet. The page
 // retains ownership of requests and clears the session when it leaves.
 provide('sitePetInteraction', shallowRef(null));
@@ -365,7 +372,8 @@ watch(isLive2DRoute, (next) => {
 
 watch(lang, setLang, { immediate: true });
 watch(theme, setTheme, { immediate: true });
-watch(() => route.fullPath, () => {
+// Account tabs share the profile and its in-progress security forms.
+watch(() => ['userCenter', 'mine'].includes(route.name) ? route.path : route.fullPath, () => {
   if (initialRouteReady) refreshUser();
 });
 

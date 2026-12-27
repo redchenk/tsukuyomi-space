@@ -1,7 +1,7 @@
 <script setup>
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
-import { useEventListener, useIntervalFn, useMediaQuery, useWindowScroll, watchDebounced } from '@vueuse/core';
+import { useEventListener, useIntervalFn, useWindowScroll, watchDebounced } from '@vueuse/core';
 import { computed, defineAsyncComponent, nextTick, onUnmounted, ref, watch } from 'vue';
 import { authFetch, authHeaders, noStoreUrl, parseResponse } from '../api/client';
 import { NOTIFICATION_BADGE_EVENT, inboxVisitKey, lastInboxVisit, normalizeNotificationCount, publishNotificationBadge } from '../services/notificationBadge';
@@ -11,9 +11,9 @@ import { useMobileKeyboard } from '../composables/useMobileKeyboard';
 import PaymentCenterLink from '../components/PaymentCenterLink.vue';
 import TsIcon from '../components/TsIcon.vue';
 import NotificationIcon from '../components/NotificationIcon.vue';
-import ThemeLens from '../components/ThemeLens.vue';
+import visitorAvatar from '../assets/portraits/fushi.webp';
+import TsIconButton from '../components/TsIconButton.vue';
 import BeianLink from '../components/BeianLink.vue';
-import yachiyoAvatar from '../assets/entry/yachiyo-welcome.webp?dock-avatar';
 import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
 const SiteNavigationSheet = defineAsyncComponent(() => import('../components/SiteNavigationSheet.vue'));
 const SiteSearch = defineAsyncComponent(() => import('../components/SiteSearch.vue'));
@@ -33,8 +33,10 @@ const overlay = ref(null);
 const searchOpen = computed(() => overlay.value === 'search');
 const navOpen = computed(() => overlay.value === 'account' || overlay.value === 'explore');
 const menuMode = computed(() => overlay.value === 'account' ? 'account' : 'explore');
-const dockLayout = useMediaQuery('(max-width: 1080px)');
-const compactFooter = useMediaQuery('(max-width: 600px)');
+function toTop() {
+  document.querySelector('#site-content')?.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+}
 const { y: scrollY } = useWindowScroll();
 const scrolled = computed(() => scrollY.value > 24);
 const { keyboardOpen, viewportStyle } = useMobileKeyboard();
@@ -57,12 +59,17 @@ const navItems = computed(() => [
   ...editorialLinks(props.lang, props.t, props.routeName),
   { path: '/chatroom', key: 'chatroom', label: tr('月读聊天室', 'Moon Chat', '月読チャット'), dockLabel: tr('聊天室', 'Chat', 'チャット'), icon: 'message', active: props.routeName === 'chatroom', spa: true },
   { path: '/drift', key: 'drift', label: props.lang === 'en' ? 'Starlit Letters' : props.lang === 'ja' ? '星の海からの手紙' : '星海来信', icon: 'moonStar', active: props.routeName === 'drift', spa: true },
+  { path: '/editor', key: 'editor', label: tr('文章编辑器', 'Article editor', '記事エディター'), icon: 'penLine', active: props.routeName === 'editor', spa: true },
+  { path: '/room/settings', key: 'roomSettings', label: tr('房间设置', 'Room settings', 'ルーム設定'), icon: 'settings', active: props.routeName === 'roomSettings', spa: true },
   { path: '/pixel', key: 'pixel', label: props.t.arena, icon: 'palette', active: props.routeName === 'pixel', spa: true },
   { path: '/game', key: 'game', label: tr('游戏', 'Play', 'ゲーム'), icon: 'gamepad', active: ['game', 'gomoku', 'kaguyaRun'].includes(props.routeName), spa: true },
   ...(props.isAuthed ? [{ path: '/growth', key: 'growth', label: growthLabel.value, icon: 'sparkles', active: props.routeName === 'growth', spa: true }] : []),
   { path: '/friend-links', key: 'friendLinks', label: copy.value.friendLinks, icon: 'external', active: ['friendLinks', 'friendLinkApply'].includes(props.routeName), spa: true },
   { path: '/payments', key: 'payments', label: copy.value.payments, icon: 'creditCard', active: props.routeName === 'payments', spa: true },
   { path: '/download', key: 'download', label: copy.value.download, icon: 'download', active: props.routeName === 'download', spa: true },
+  { path: '/pages', key: 'pages', label: tr('全部页面', 'All pages', 'すべてのページ'), icon: 'grid', active: props.routeName === 'pages', spa: true },
+  { path: '/picks', key: 'picks', label: tr('月下精选', 'Moonlit picks', '月下のおすすめ'), icon: 'sparkles', active: props.routeName === 'picks', spa: true },
+  { path: '/about', key: 'about', label: tr('关于月读', 'About', '月読について'), icon: 'info', active: props.routeName === 'about', spa: true },
   { path: '/reality', key: 'reality', label: props.t.reality, icon: 'compass', active: props.routeName === 'reality', spa: true },
   { path: '/', key: 'opening', label: tr('重看开场', 'Revisit the entrance', 'オープニングを見る'), icon: 'play', active: false, spa: true },
   ...(import.meta.env.VITE_SITE_LANGUAGE === 'en' ? [] : [
@@ -73,24 +80,33 @@ const navItems = computed(() => [
 ]);
 
 
-const onHero = computed(() => props.routeName === 'hub' && !scrolled.value);
-const desktopItems = computed(() => ['chatroom', 'stage', 'gallery', 'plaza', 'wiki', 'game', 'download'].map(key => navItems.value.find(item => item.key === key)));
-const dockItems = computed(() => ['hub', 'stage', 'chatroom', 'room', 'plaza'].map(key => navItems.value.find(item => item.key === key)));
-const dockIndex = computed(() => {
-  const active = dockItems.value.findIndex(item => item.active);
-  return navOpen.value && menuMode.value === 'explore' || active < 0 ? dockItems.value.length : active;
-});
+const primaryItems = computed(() => ['hub', 'stage', 'plaza', 'gallery', 'wiki'].map(key => {
+  const item = navItems.value.find(entry => entry.key === key);
+  const labels = {
+    hub: [tr('中枢大厅', 'Home', '中央広場'), tr('大厅', 'Home', 'ホーム')],
+    stage: [tr('主舞台', 'Stage', 'ステージ')],
+    plaza: [tr('月读广场', 'Plaza', '月読広場'), tr('广场', 'Plaza', '広場')],
+    gallery: [tr('画廊', 'Gallery', '画廊')],
+    wiki: [tr('百科', 'Wiki', '百科')]
+  };
+  const icons = { hub: 'home', stage: 'book', plaza: 'message', gallery: 'image', wiki: 'book' };
+  return { ...item, icon: icons[key], label: labels[key][0], dockLabel: labels[key][1] || labels[key][0] };
+}));
+const useDock = computed(() => props.showChrome && !readingPage.value && !['pixel', 'editor', 'terminal', 'kaguyaRun', 'live2d'].includes(props.routeName));
+const dockIndex = computed(() => primaryItems.value.findIndex(item => item.active));
 const tileItems = computed(() => ['stage', 'gallery', 'wiki', 'plaza', 'chatroom', 'drift', 'pixel', 'game', 'room'].map(key => navItems.value.find(item => item.key === key)));
-const footerGroups = computed(() => [
-  { title: tr('发现', 'Discover'), keys: ['stage', 'gallery', 'wiki'] },
-  { title: tr('相遇', 'Connect'), keys: ['room', 'chatroom', 'plaza', 'drift'] },
-  { title: tr('关于', 'About'), keys: ['reality', 'download', 'rss'] }
-].map(group => ({ title: group.title, items: group.keys.map(key => ({
-  ...navItems.value.find(item => item.key === key),
-  ...({ room: { label: tr('八千代的房间', 'Yachiyo’s room') }, plaza: { label: tr('月读广场', 'Plaza') }, reality: { label: tr('关于本站', 'About us') } }[key])
-})) })));
+const footerLinks = computed(() => [
+  { path: '/pages', label: tr('全部页面', 'All pages', 'すべてのページ') },
+  { path: '/download', label: tr('下载应用', 'Get the app', 'アプリ') },
+  { path: '/', label: tr('回到入口', 'Entrance', '入口') },
+  { path: '/about', label: tr('关于与致谢', 'About & credits', 'このサイトについて') },
+  { path: '/privacy', label: tr('隐私政策', 'Privacy', 'プライバシー') },
+  { path: '/delete-account', label: tr('账号注销', 'Delete account', '退会') },
+  { path: '/rss.xml', label: 'RSS', spa: false }
+]);
 const accountItems = computed(() => props.isAuthed ? [
   { key: 'account', path: '/user-center', label: props.t.ucTitle, icon: 'user' },
+  { key: 'mine', path: '/mine', label: tr('我的月读', 'My library', 'マイライブラリ'), icon: 'bookmark' },
   { key: 'notifications', path: '/notifications', label: props.t.notifications, icon: 'bell' },
   { key: 'attachments', path: '/attachments', label: props.t.attachments, icon: 'image' },
   { key: 'growth', path: '/growth', label: growthLabel.value, icon: 'sparkles' }
@@ -102,7 +118,7 @@ const searchItems = computed(() => [...navItems.value, ...accountItems.value.fil
 const exploreGroups = computed(() => [
   { title: tr('阅读与发现', 'Discover'), keys: ['stage', 'gallery', 'wiki', 'plaza'] },
   { title: tr('创作与陪伴', 'Create & connect'), keys: ['room', 'chatroom', 'drift', 'pixel', 'game'] },
-  { title: tr('更多空间', 'More spaces'), keys: ['roam', 'opening', 'download', 'agentOs', 'friendLinks', 'reality', 'rss'] }
+  { title: tr('更多空间', 'More spaces'), keys: ['pages', 'editor', 'roomSettings', 'download', 'roam', 'opening', 'agentOs', 'friendLinks', 'reality', 'rss'] }
 ].map(group => ({ ...group, items: group.keys.map(key => navItems.value.find(item => item.key === key)).filter(Boolean) })));
 function navigate(event, item) {
   if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0)) return;
@@ -116,7 +132,7 @@ function openNavigation(mode, event) {
 }
 function openSearch() { overlay.value = 'search'; }
 function shortcut(event) {
-  if (props.showChrome && !event.isComposing && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openSearch(); }
+  if ((props.showChrome || props.routeName === 'room') && !event.isComposing && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openSearch(); }
 }
 async function openMusic() {
   overlay.value = null;
@@ -205,36 +221,44 @@ onUnmounted(() => unreadRequest?.abort());
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'content-shell': showChrome, 'site-background-shell': showChrome || ['login', 'register'].includes(routeName), 'room-shell': isRoom, 'chatroom-shell': routeName === 'chatroom', 'pixel-shell': routeName === 'pixel', 'drift-scene-shell': routeName === 'drift', 'hub-shell': routeName === 'hub', 'is-keyboard-open': keyboardOpen, 'has-mini-player': miniPlayer, 'reading-shell': readingPage }" :style="viewportStyle">
+  <div class="app-shell" :class="{ 'content-shell': showChrome, 'site-background-shell': showChrome || ['login', 'register'].includes(routeName), 'room-shell': isRoom, 'chatroom-shell': routeName === 'chatroom', 'pixel-shell': routeName === 'pixel', 'writing-shell': routeName === 'editor', 'drift-scene-shell': routeName === 'drift', 'hub-shell': routeName === 'hub', 'is-keyboard-open': keyboardOpen, 'has-mini-player': miniPlayer, 'reading-shell': readingPage }" :style="viewportStyle">
     <TsButtonLink v-if="showChrome" class="ts-skip-link" data-native-navigation href="#site-content">{{ tr('跳至主要内容', 'Skip to main content', 'メインコンテンツへ移動') }}</TsButtonLink>
-    <header v-if="showChrome" class="site-header" :class="{ 'on-hero': onHero }">
-      <a href="/hub" class="site-brand" @click="navigate($event, { path: '/hub' })"><img :src="brandLogo" width="36" height="36" alt="" data-image-bloom="off"><span class="site-wordmark">{{ t.brand }}</span></a>
-      <nav class="desktop-nav" :aria-label="t.navigation">
-        <a v-for="item in desktopItems" :key="item.key" :href="item.path" :aria-current="item.active ? 'page' : undefined" @pointerenter="warmRoutePath(item.path)" @click="navigate($event, item)">
-          <span v-if="item.key === 'chatroom'" class="nav-chatroom-label"><TsIcon :name="item.icon" :size="16" />{{ item.label }}</span>
-          <template v-else>{{ item.key === 'download' ? tr('下载', 'Download', 'ダウンロード') : item.label }}</template>
+    <header v-if="showChrome || (['room','chatroom'].includes(routeName) && !keyboardOpen)" class="site-header" :class="{ 'is-scrolled': scrolled, 'over-room': routeName === 'room' }">
+      <div class="mast-row">
+        <a href="/hub" class="site-brand" @click="navigate($event, { path: '/hub' })">
+          <img :src="brandLogo" width="43" height="43" alt="" data-image-bloom="off">
+          <span class="site-wordmark">{{ t.brand }}</span>
         </a>
-        <button data-ui-part="navigation" type="button" :aria-expanded="navOpen && menuMode === 'explore'" aria-haspopup="dialog"
-          :aria-controls="navOpen && menuMode === 'explore' ? 'site-navigation' : undefined" @click="openNavigation('explore', $event)">{{ tr('更多', 'More', 'もっと') }}<TsIcon name="chevronDown" :size="13" /></button>
-      </nav>
-      <div class="header-actions">
-        <div class="header-payment">
-          <PaymentCenterLink :lang="lang" variant="ghost" />
+        <nav class="desktop-nav" :aria-label="t.navigation">
+          <a v-for="item in primaryItems" :key="item.key" :href="item.path" :aria-current="item.active ? 'page' : undefined"
+            @pointerenter="warmRoutePath(item.path)" @focus="warmRoutePath(item.path)" @click="navigate($event,item)">{{ item.label }}</a>
+          <button data-ui-part="navigation" type="button" :aria-expanded="navOpen && menuMode === 'explore'" aria-haspopup="dialog"
+            :aria-controls="navOpen && menuMode === 'explore' ? 'site-navigation' : undefined"
+            @click="openNavigation('explore', $event)">{{ tr('更多', 'More', 'もっと') }}<TsIcon name="chevronDown" :size="14" /></button>
+        </nav>
+        <div class="header-actions">
+          <TsButton variant="icon" class="site-tool-button header-theme" :aria-label="themeLabel" @click="$emit('toggle-theme', $event)">
+            <TsIcon :name="theme === 'dark' ? 'sun' : 'moon'" :size="18" />
+          </TsButton>
+          <button data-ui-part="navigation" class="header-search" aria-haspopup="dialog" :aria-controls="searchOpen ? 'site-search' : undefined"
+            :aria-expanded="searchOpen" :aria-label="copy.search" @click="openSearch">
+            <TsIcon name="search" :size="16" /><span>{{ tr('搜索', 'Search', '検索') }}</span><kbd>⌘K</kbd>
+          </button>
+          <TsButtonLink class="header-compose" variant="primary" size="sm" to="/editor" @pointerenter="warmRoutePath('/editor')">
+            <TsIcon name="penLine" :size="15" />{{ tr('创作', 'Create', '創作') }}
+          </TsButtonLink>
+          <TsButton variant="icon" class="site-tool-button header-account" aria-haspopup="dialog"
+            :aria-label="copy.account" :aria-describedby="showNotificationDot ? 'account-unread-status' : undefined"
+            :aria-controls="navOpen && menuMode === 'account' ? 'site-navigation' : undefined" :aria-expanded="navOpen && menuMode === 'account'" @click="openNavigation('account', $event)">
+            <span v-if="showNotificationDot" id="account-unread-status" class="sr-only">{{ newNotificationLabel }}</span>
+            <NotificationIcon :active="showNotificationDot">
+              <img :src="(isAuthed && user?.avatar) || visitorAvatar" :class="{ visitor: !user?.avatar }" alt="" width="34" height="34" decoding="async">
+            </NotificationIcon>
+          </TsButton>
+          <button class="header-more" data-ui-part="navigation" type="button" :aria-expanded="navOpen && menuMode === 'explore'"
+            aria-haspopup="dialog" :aria-label="copy.explore" :aria-controls="navOpen && menuMode === 'explore' ? 'site-navigation' : undefined"
+            @click="openNavigation('explore', $event)"><TsIcon name="menu" :size="20" /></button>
         </div>
-        <a class="site-tool-button header-download" href="/download" :aria-label="copy.download" :title="copy.download" :aria-current="routeName === 'download' ? 'page' : undefined" @pointerenter="warmRoutePath('/download')" @click="navigate($event, { path: '/download' })"><TsIcon name="download" :size="19" /></a>
-        <button data-ui-part="navigation" class="header-search" aria-haspopup="dialog" :aria-controls="searchOpen ? 'site-search' : undefined" :aria-expanded="searchOpen" :aria-label="copy.search" @click="openSearch"><TsIcon name="search" :size="19" /><span>{{ tr('搜索', 'Search', '検索') }}</span><kbd>⌘ K</kbd></button>
-        <TsButton variant="icon" v-if="music" class="site-tool-button header-music" :class="{ active: music.playing.value }" :aria-label="tr('站内音乐', 'Music')" :aria-expanded="music.drawer.open" @click="music.toggleShell"><TsIcon name="audioLines" :size="19" /></TsButton>
-        <TsButton variant="icon" class="site-tool-button header-theme" :aria-label="themeLabel" @click="$emit('toggle-theme', $event)"><ThemeLens :dark="theme === 'dark'" /></TsButton>
-        <TsButton variant="icon" class="site-tool-button header-account" aria-haspopup="dialog"
-          :aria-label="copy.account" :aria-describedby="showNotificationDot ? 'account-unread-status' : undefined"
-          :aria-controls="navOpen && menuMode === 'account' ? 'site-navigation' : undefined" :aria-expanded="navOpen && menuMode === 'account'" @click="openNavigation('account', $event)">
-          <span v-if="showNotificationDot" id="account-unread-status" class="sr-only">{{ newNotificationLabel }}</span>
-          <NotificationIcon :active="showNotificationDot">
-            <img v-if="isAuthed && user?.avatar" :src="user.avatar" alt="" width="28" height="28">
-            <TsIcon v-else name="user" :size="19" />
-          </NotificationIcon>
-        </TsButton>
-        <TsButtonLink variant="secondary" class="header-room" href="/room" @pointerenter="warmRoutePath('/room')" @click="navigate($event, { path: '/room' })">{{ copy.enterRoom }}<TsIcon name="arrowUpRight" :size="16" /></TsButtonLink>
       </div>
     </header>
     <SiteNavigationSheet v-if="navOpen" :return-focus="navigationTrigger" :mode="menuMode" :lang="lang" :theme="theme"
@@ -245,9 +269,9 @@ onUnmounted(() => unreadRequest?.abort());
         <div data-menu-item class="explore-mobile">
           <button data-ui-part="navigation" class="sheet-search" type="button" @click="openSearch"><TsIcon name="search" :size="19" />{{ tr('搜索文章、人物和空间', 'Search stories and spaces', '記事と空間を検索') }}</button>
           <nav class="explore-tiles" :aria-label="copy.explore"><a v-for="item in tileItems" :key="item.key" :href="item.path" :aria-current="item.active ? 'page' : undefined" @click="navigate($event, item)"><TsIcon :name="item.icon" :size="25" /><span>{{ item.label }}</span></a></nav>
-          <div class="explore-more"><a v-for="item in exploreGroups[2].items" :key="item.key" :href="item.path" class="menu-link" @click="navigate($event, item)"><TsIcon :name="item.icon" :size="20" /><span>{{ item.label }}</span><TsIcon name="arrowUpRight" :size="16" /></a></div>
+          <div class="explore-more"><a v-for="item in exploreGroups[2].items" :key="item.key" :href="item.path" class="menu-link" :aria-current="item.active ? 'page' : undefined" @click="navigate($event, item)"><TsIcon :name="item.icon" :size="20" /><span>{{ item.label }}</span><TsIcon name="arrowUpRight" :size="16" /></a></div>
         </div>
-        <div class="explore-groups"><section data-menu-item v-for="group in exploreGroups" :key="group.title"><h3>{{ group.title }}</h3><a v-for="item in group.items" :key="item.key" :href="item.path" class="menu-link" @click="navigate($event, item)"><TsIcon :name="item.icon" :size="20" /><span><strong>{{ item.label }}</strong><small>{{ copy.descriptions[item.key] }}</small></span><TsIcon name="arrowRight" :size="15" /></a></section></div>
+        <div class="explore-groups"><section data-menu-item v-for="group in exploreGroups" :key="group.title"><h3>{{ group.title }}</h3><a v-for="item in group.items" :key="item.key" :href="item.path" class="menu-link" :aria-current="item.active ? 'page' : undefined" @click="navigate($event, item)"><TsIcon :name="item.icon" :size="20" /><span><strong>{{ item.label }}</strong><small>{{ copy.descriptions[item.key] }}</small></span><TsIcon name="arrowRight" :size="15" /></a></section></div>
       </template>
       <div data-menu-item v-else class="account-menu">
         <TsButtonLink v-for="item in accountItems" :key="item.key" :href="item.path" class="menu-link"
@@ -263,26 +287,25 @@ onUnmounted(() => unreadRequest?.abort());
         </TsButton>
       </div>
       <div data-menu-item class="menu-utilities">
+        <PaymentCenterLink :lang="lang" variant="ghost" @click="overlay = null" />
         <button data-ui-part="navigation" v-if="music" class="menu-link menu-music" type="button" @click="openMusic"><TsIcon name="audioLines" :size="20" /><span>{{ tr('站内音乐', 'Music', '音楽') }}</span><TsIcon name="arrowRight" :size="15" /></button>
         <button data-ui-part="navigation" class="menu-link" type="button" @click="overlay = null; emit('open-guide')"><TsIcon name="helpCircle" :size="20" /><span>{{ tr('八千代使用向导', 'Yachiyo guide', '八千代ガイド') }}</span><TsIcon name="arrowRight" :size="15" /></button>
       </div>
     </SiteNavigationSheet>
     <SiteSearch v-if="searchOpen" :items="searchItems" :lang="lang" @close="overlay = null" @go="emit('go', $event)" />
-    <SiteMusicDrawer v-if="routeName !== 'chatroom' && music?.drawer.open" :music="music" :lang="lang" />
+    <SiteMusicDrawer v-if="music?.drawer.open" :music="music" :lang="lang" />
     <slot />
-    <footer v-if="showChrome && routeName !== 'pixel'" class="site-footer">
-      <div class="footer-top">
-        <div class="footer-intro"><a href="/hub" class="footer-brand" @click="navigate($event, { path: '/hub' })"><img :src="brandLogo" width="36" height="36" alt="" data-image-bloom="off"><span class="site-wordmark">{{ t.brand }}</span></a><p>{{ tr('在月光下相遇，把喜欢的事慢慢写下来。', 'A little moonlight. A place to belong.') }}</p></div>
-        <nav :aria-label="tr('页脚导航', 'Footer')">
-          <details v-for="group in footerGroups" :key="group.title" class="footer-link-group" :open="!compactFooter">
-            <summary :tabindex="compactFooter ? 0 : -1" @click="!compactFooter && $event.preventDefault()"><h3>{{ group.title }}</h3><TsIcon name="chevronDown" :size="14" /></summary>
-            <ul><li v-for="item in group.items" :key="item.key"><a :href="item.path" class="footer-link" @click="navigate($event, item)">{{ item.label }}</a></li></ul>
-          </details>
+    <footer v-if="showChrome && !['pixel','editor'].includes(routeName)" class="site-footer">
+      <div class="footer-inner">
+        <a href="/hub" class="footer-brand" @click="navigate($event, { path: '/hub' })">
+          <img :src="brandLogo" width="36" height="36" alt="" loading="lazy" decoding="async" data-image-bloom="off">
+          <span class="site-wordmark">{{ t.brand }}</span>
+        </a>
+        <p>{{ tr('《超时空辉夜姬！》非官方同人社区', 'An unofficial Cosmic Princess Kaguya! fan community', '「超かぐや姫！」非公式ファンコミュニティ') }}</p>
+        <nav :aria-label="tr('页脚导航', 'Footer', 'フッター')">
+          <a v-for="item in footerLinks" :key="item.path" :href="item.path" @click="navigate($event, item)">{{ item.label }}</a>
+          <TsIconButton icon="arrowUp" :label="tr('回到顶部', 'Back to top', 'ページの先頭へ')" @click="toTop" />
         </nav>
-      </div>
-      <div class="footer-bottom">
-        <span class="footer-copyright">© {{ new Date().getFullYear() }} {{ t.brand }}</span>
-        <div class="footer-legal"><a href="/privacy">{{ tr('隐私政策', 'Privacy') }}</a><a href="/delete-account">{{ tr('账号注销', 'Delete account') }}</a></div>
         <BeianLink />
       </div>
     </footer>
@@ -291,11 +314,14 @@ onUnmounted(() => unreadRequest?.abort());
       <button data-ui-part="navigation" class="mini-player-open" type="button" :aria-label="tr('打开站内音乐', 'Open music')" @click="openMusic"><span class="mini-player-cover" :style="music.coverUrl.value ? { backgroundImage: `url(${JSON.stringify(music.coverUrl.value)})` } : null"><TsIcon v-if="!music.coverUrl.value" name="music" :size="20" /></span><span class="mini-player-copy"><strong>{{ music.currentTrack.value?.title || 'Music' }}</strong><small>{{ music.currentLabel.value }} · {{ tr('正在播放', 'Now playing') }}</small></span></button>
       <TsButton variant="icon" class="icon-button" type="button" :aria-label="tr('暂停音乐', 'Pause music')" @click="music.togglePlay"><TsIcon name="pause" :size="20" /></TsButton>
     </div>
-    <nav v-if="showChrome && !keyboardOpen && !readingPage" class="mobile-dock" :class="{ 'is-hidden': dockHidden }" :style="{ '--dock-index': dockIndex, '--dock-count': dockItems.length + 1 }" :aria-label="t.mobilePrimaryNavigation">
-      <span class="dock-indicator" aria-hidden="true"></span>
-      <a v-for="item in dockItems" :key="item.key" :href="item.path" :class="{ 'dock-room': item.key === 'room' }" :aria-current="item.active ? 'page' : undefined" @click="navigate($event, item)"><span class="dock-icon"><img v-if="dockLayout && item.key === 'room'" class="dock-avatar" :src="yachiyoAvatar" alt="" width="28" height="28"><TsIcon v-else :name="item.icon" :size="22" /></span><span class="dock-label">{{ item.dockLabel || item.label }}</span></a>
-      <button data-ui-part="navigation" :aria-expanded="navOpen && menuMode === 'explore'" aria-haspopup="dialog"
-          :aria-controls="navOpen && menuMode === 'explore' ? 'site-navigation' : undefined" @click="openNavigation('explore', $event)"><span class="dock-icon"><TsIcon name="compass" :size="22" /></span><span class="dock-label">{{ copy.explore }}</span></button>
+    <nav v-if="useDock && !keyboardOpen" class="mobile-dock" :class="{ 'is-hidden': dockHidden }"
+      :style="{ '--dock-index': dockIndex, '--dock-count': primaryItems.length }" :aria-label="t.mobilePrimaryNavigation">
+      <span v-if="dockIndex >= 0" class="dock-indicator" aria-hidden="true"></span>
+      <a v-for="item in primaryItems" :key="item.key" :href="item.path"
+        :aria-current="item.active ? 'page' : undefined" @click="navigate($event, item)">
+        <span class="dock-icon"><TsIcon :name="item.icon" :size="19" :stroke-width="1.7" /></span>
+        <span class="dock-label">{{ item.dockLabel }}</span>
+      </a>
     </nav>
   </div>
 </template>

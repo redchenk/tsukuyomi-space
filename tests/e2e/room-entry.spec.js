@@ -106,10 +106,27 @@ test('direct loads and reloads hand off to Room, and skipping still waits for re
   }
 });
 
+// Drive the optional import and its deadlines independently of Playwright's
+// tracing cost. Network responses for the room and locale remain independent.
+async function holdEntryScene(page) {
+  const now = Date.now();
+  await page.clock.install({ time: new Date(now - 60_000) });
+  await page.clock.pauseAt(new Date(now));
+  const { promise, resolve } = Promise.withResolvers();
+  let requested = false;
+  await page.route('**/MoonlightEntry-*.js', async route => {
+    requested = true;
+    await promise;
+    await route.continue();
+  });
+  return { wait: () => expect.poll(() => requested).toBe(true), release: resolve };
+}
+
 test('the direct English door can open or skip while the locale and Room route are still in flight', async ({ page }) => {
   await configureRoomFixture(page);
   await controlledRenderer(page);
   await page.addInitScript(() => localStorage.setItem('lang', 'en'));
+  const scene = await holdEntryScene(page);
   let release;
   const blocked = new Promise(resolve => { release = resolve; });
   const pending = new Set();
@@ -123,6 +140,9 @@ test('the direct English door can open or skip while the locale and Room route a
   try {
     await page.goto('/room', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => pending.size).toBe(2);
+    await scene.wait();
+    await page.clock.fastForward(1500);
+    scene.release();
     await expect(page.locator('#boot-splash')).toHaveCount(0);
     await expect(page.locator('.app-shell')).toHaveAttribute('inert', '');
     await expect(page.locator('.moon-entry-words')).toContainText('I saved you a seat.');
@@ -138,9 +158,32 @@ test('the direct English door can open or skip while the locale and Room route a
     await expect(page.locator('.moonlight-entry')).toHaveCount(0);
     await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'loading');
   } finally {
+    scene.release();
     release();
+    await page.clock.resume();
   }
   await completeRenderer(page);
+  await waitForRoom(page);
+  await expect(page.locator('#chatInput')).toBeEditable();
+});
+
+test('an overdue scene script cannot keep a ready Room waiting for artwork', async ({ page }) => {
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  const scene = await holdEntryScene(page);
+  try {
+    await page.goto('/room', { waitUntil: 'domcontentloaded' });
+    await scene.wait();
+    await completeRenderer(page);
+    await expect(page.locator('.room-page')).toHaveAttribute('aria-busy', 'false');
+    await page.clock.fastForward(1199);
+    await expect(page.locator('.moonlight-entry')).toHaveCount(1);
+    await page.clock.fastForward(1);
+    await expect(page.locator('.moonlight-entry')).toHaveCount(0);
+  } finally {
+    scene.release();
+    await page.clock.resume();
+  }
   await waitForRoom(page);
   await expect(page.locator('#chatInput')).toBeEditable();
 });
@@ -243,6 +286,8 @@ test('failed renderer offers recovery or an explicit room fallback', async ({ pa
   await expect(splash.getByRole('button', { name: '重新加载' })).toBeVisible();
   await splash.getByRole('button', { name: '先进入房间' }).click();
   await expect(splash).toHaveCount(0);
+  await expect(page.locator('.room-setup-dialog')).toHaveCount(0);
+  await page.getByRole('button',{ name: '设置聊天服务', exact: true }).click();
   await expect(page.locator('.room-setup-dialog')).toBeVisible();
   await page.getByRole('button', { name: '稍后设置', exact: true }).click();
   await page.locator('#chatInput').fill('入场失败后仍然可以输入');
@@ -262,9 +307,9 @@ test('translated room prompts remain usable after renderer failure on a short ph
   await expect(failure.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
   await expect(page.locator('.chat-message.system').filter({ hasText: /Live2D/ })).toHaveCount(0);
   const suggestion = page.locator('.room-chat-suggestions button').first();
-  await expect(suggestion).toHaveText('How was your day?');
+  await expect(suggestion).toHaveText('Walk by the water');
   await page.evaluate(() => document.fonts.ready);
-  const links = await page.locator('.room-site-links').boundingBox();
+  const links = await page.locator('.site-header').boundingBox();
   const alert = await failure.boundingBox();
   const chat = await page.locator('.room-conversation-surface').boundingBox();
   expect(alert.y).toBeGreaterThanOrEqual(links.y + links.height);
@@ -275,7 +320,7 @@ test('translated room prompts remain usable after renderer failure on a short ph
   expect(empty).toBe(44);
   expect(await input.evaluate(node => node.scrollHeight)).toBe(empty);
   await suggestion.click();
-  await expect(input).toHaveValue('How was your day?');
+  await expect(input).toHaveValue('Walk by the water');
   await input.fill('This message should wrap across several lines on a narrow screen. '.repeat(4));
   await expect.poll(height).toBeGreaterThan(empty);
   expect(await input.evaluate(node => node.scrollHeight > node.clientHeight && node.scrollWidth <= node.clientWidth)).toBe(true);
@@ -422,6 +467,26 @@ test('shared room links open the reader before the same readiness and reveal flo
   await expect(reader).toContainText(publicTurn.assistantMessage);
   await expect(page.locator('.room-entry-splash, .room-page')).toHaveCount(0);
   expect(await page.evaluate(() => window.roomInitCount || 0)).toBe(0);
+  expect(requests).toBe(1);
+  const mask = reader.getByRole('checkbox', { name: '隐藏署名' });
+  const search = reader.getByRole('searchbox');
+  await expect(mask).toBeChecked();
+  await expect(reader).not.toContainText(publicTurn.author);
+  await mask.uncheck();
+  await expect(reader).toContainText(publicTurn.author);
+  await mask.check();
+  await search.fill('没有这条消息');
+  await expect(reader).toContainText('没有匹配的消息');
+  await expect(reader.getByRole('button', { name: '下载文本' })).toHaveCount(0);
+  await search.fill('今晚');
+  const [exported] = await Promise.all([
+    page.waitForEvent('download'),
+    reader.getByRole('button', { name: '下载文本' }).click()
+  ]);
+  const text = await require('node:fs/promises').readFile(await exported.path(), 'utf8');
+  expect(text).toBe('访客\n' + publicTurn.userMessage);
+  await search.clear();
+  await expect(reader).toContainText(publicTurn.assistantMessage);
   expect(requests).toBe(1);
   await reader.getByRole('link', { name: '在房间继续对话' }).click();
   await expect(page).toHaveURL(/\/room\/shared\/entry-fixture\?continue=1$/);
@@ -660,6 +725,8 @@ test('a live WebGL reset keeps the draft and a second loss leaves text chat usab
   await completeRenderer(page, false, 2);
   await expect(page.locator('.room-companion-identity')).toHaveClass(/is-ready/);
   await expect(canvas).toHaveCount(1);
+  await expect(page.locator('.room-page')).toHaveAttribute('data-room-rebuilt', 'true');
+  await expect(page.locator('.room-conversation-surface')).toHaveCSS('backdrop-filter', 'none');
   await expect(draft).toHaveValue('留下这一条消息');
   await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
   await expect(page.locator('.room-stage-error')).toBeVisible();
@@ -676,6 +743,39 @@ test('a live WebGL reset keeps the draft and a second loss leaves text chat usab
   await expect(canvas).toHaveCount(1);
   await expect(draft).toHaveValue('留下这一条消息');
   expect(errors).toEqual([]);
+});
+
+test('a reset before the replacement canvas is ready retries once without taking focus from chat', async ({ page }) => {
+  await configureRoomFixture(page);
+  await controlledRenderer(page);
+  await page.goto('/room');
+  await completeRenderer(page);
+  await waitForRoom(page);
+  const draft = page.locator('#chatInput');
+  const canvas = page.locator('#live2d-container canvas');
+  const indicator = page.locator('.room-companion-identity');
+  await draft.fill('等月亮出来');
+
+  // The GPU can reject the smaller replacement immediately, before it draws.
+  await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
+  await expect.poll(() => page.evaluate(() => window.roomInitCount)).toBe(2);
+  await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
+  await expect(canvas).toHaveCount(0);
+  await expect(draft).toBeFocused();
+  await draft.press('End');
+  await page.keyboard.insertText('再出发');
+  await expect(page.locator('#sendChatBtn')).toBeEnabled();
+  await completeRenderer(page, false, 3);
+  await expect(indicator).toHaveClass(/is-ready/);
+  await expect(canvas).toHaveCount(1);
+  await expect(draft).toHaveValue('等月亮出来再出发');
+  await expect(draft).toBeFocused();
+
+  // A new failure after a successful recovery still requires manual reconnect.
+  await canvas.dispatchEvent('webglcontextlost', { bubbles: false });
+  await expect(page.getByRole('button', { name: '重连角色' })).toBeEnabled();
+  await expect(draft).toHaveValue('等月亮出来再出发');
+  expect(await page.evaluate(() => window.roomInitCount)).toBe(3);
 });
 
 test('leaving during WebGL recovery cancels the pending rebuild', async ({ page }) => {

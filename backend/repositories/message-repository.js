@@ -1,4 +1,5 @@
 const db = require('../db');
+const assets = require('./asset-repository');
 const { INLINE_AVATAR_TEXT_LIMIT, publicAvatarUrl } = require('../utils/avatar');
 
 // The public URL only needs the presence of an inline image, the author's
@@ -90,10 +91,19 @@ function plazaReplyTree(root) {
 
 const PLAZA_REPLY_COUNT = `(${plazaReplyTree('m.id')} SELECT COUNT(*) FROM reply_tree)`;
 
-function plazaFilter({ sort, search, userId }) {
+function plazaFilter({ sort, search, userId, category }) {
     let where = "m.article_id IS NULL AND m.parent_id IS NULL AND COALESCE(m.status, 'approved') = 'approved'";
     const params = [];
     if (sort === 'mine') { where += ' AND m.user_id = ?'; params.push(userId); }
+    if (sort === 'saved') {
+        where += ' AND EXISTS (SELECT 1 FROM plaza_bookmarks saved WHERE saved.message_id = m.id AND saved.user_id = ?)';
+        params.push(userId);
+    }
+    // Historic text messages are conversations. Classify only explicit creations.
+    if (category) {
+        const creative = "EXISTS (SELECT 1 FROM plaza_cards card WHERE card.message_id = m.id AND card.category = 'creative')";
+        where += category === 'creative' ? ' AND ' + creative : ' AND NOT ' + creative;
+    }
     // Every visible descendant has a visible immediate ancestor, so existence
     // needs only the parent index rather than a full recursive count per root.
     if (sort === 'replied') where += ` AND EXISTS (SELECT 1 FROM messages child
@@ -112,8 +122,8 @@ function plazaFilter({ sort, search, userId }) {
     return { where, params };
 }
 
-function listPlazaPage({ page = 1, limit = 8, sort = 'latest', search = '', userId = '', anchorId = null } = {}) {
-    const { where, params } = plazaFilter({ sort, search, userId });
+function listPlazaPage({ page = 1, limit = 8, sort = 'latest', search = '', userId = '', category = '', anchorId = null } = {}) {
+    const { where, params } = plazaFilter({ sort, search, userId, category });
     const userJoin = search ? ' LEFT JOIN users u ON u.id = m.user_id' : '';
     const total = db.prepare(`SELECT COUNT(*) AS count FROM messages m${userJoin} WHERE ${where}`).get(...params).count;
     const totalPages = Math.max(1, Math.ceil(total / limit));
@@ -145,6 +155,18 @@ function listPlazaPage({ page = 1, limit = 8, sort = 'latest', search = '', user
             AND COALESCE(older.status, 'approved') = 'approved' AND (older.created_at, older.id) <= (m.created_at, m.id)) AS floor_number, m.id,`)}
         JOIN selected ON selected.id = m.id ORDER BY ${order}`)
         .all(...params, limit, (currentPage - 1) * limit).map(compactMessageRow);
+    if (rows.length) {
+        const cards = db.prepare(`SELECT message_id, category, has_title, asset_id FROM plaza_cards
+            WHERE message_id IN (${rows.map(() => '?').join(',')})`).all(...rows.map(row => row.id));
+        const publicIds = assets.publicGalleryIds([...new Set(cards.map(card => card.asset_id).filter(Boolean))]);
+        for (const card of cards) {
+            const root = rows.find(row => row.id === card.message_id);
+            if (!root) continue;
+            root.category = card.category;
+            root.has_title = Boolean(card.has_title);
+            if (publicIds.has(card.asset_id)) root.gallery_id = card.asset_id;
+        }
+    }
     const messages = [...rows];
     for (const message of rows) {
         if (!message.reply_count) continue;
@@ -292,6 +314,21 @@ function listMessageLikeIds(userId, ids = null) {
     `).all(userId, ...(ids || [])).map(row => row.message_id);
 }
 
+function savedMessageIds(userId, ids) {
+    if (!ids?.length) return [];
+    return db.prepare(`SELECT b.message_id FROM plaza_bookmarks b JOIN messages m ON b.message_id = m.id
+        WHERE b.user_id = ? AND m.article_id IS NULL AND m.parent_id IS NULL AND COALESCE(m.status,'approved') = 'approved'
+          AND b.message_id IN (${ids.map(() => '?').join(',')})`).all(userId, ...ids).map(row => row.message_id);
+}
+
+const setPlazaBookmark = db.transaction((userId, messageId, save) => {
+    const post = findApprovedMessageById(messageId);
+    if (!post || post.parent_id != null || post.article_id != null) return false;
+    db.prepare(save ? 'INSERT OR IGNORE INTO plaza_bookmarks (user_id, message_id) VALUES (?,?)'
+        : 'DELETE FROM plaza_bookmarks WHERE user_id = ? AND message_id = ?').run(userId, messageId);
+    return true;
+});
+
 function likeMessage(messageId, userId) {
     const tx = db.transaction(() => {
         db.prepare('INSERT INTO message_likes (message_id, user_id) VALUES (?, ?)').run(messageId, userId);
@@ -326,6 +363,8 @@ module.exports = {
     deleteUserMessage,
     findMessageLike,
     listMessageLikeIds,
+    savedMessageIds,
+    setPlazaBookmark,
     likeMessage,
     unlikeMessage
 };

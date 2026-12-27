@@ -1,4 +1,5 @@
 <script setup>
+import { uiText } from '../i18n/runtime';
 import TsButton from '../components/TsButton.vue';
 import {
   RovingFocusGroup,
@@ -56,7 +57,6 @@ const MAX_CUSTOM_COLORS = 52;
 const MAX_IMAGE_COLORS = 32;
 const SIGN_IN_DRAFT_KEY = 'tsukuyomi-pixel-sign-in-draft-v1';
 const PANEL_STATE_KEY = 'tsukuyomi-pixel-panels-v1';
-const GESTURE_HINT_KEY = 'tsukuyomi-pixel-gesture-hint-v1';
 // A second finger this soon after a touch stroke starts means "gesture", so
 // the stroke is withdrawn instead of leaving a stray dot (Procreate-style).
 const TOUCH_STROKE_GRACE_MS = 420;
@@ -228,7 +228,6 @@ const focusMode = ref(false);
 watch(focusMode, value => { document.documentElement.classList.toggle('pixel-focus-mode', value); });
 onBeforeUnmount(() => document.documentElement.classList.remove('pixel-focus-mode'));
 const pickPulse = ref(0);
-const gestureHintVisible = ref(false);
 // The existing preference stores *collapsed* sections. Mobile sheets always show their contents.
 const panelDefaults = { color: false, swatches: false, brush: false, navigator: false, canvas: true, notes: true };
 const panelNames = Object.keys(panelDefaults);
@@ -249,6 +248,12 @@ const newSize = ref('192x108');
 const coordinates = ref(null);
 const hoverPointerType = ref('mouse');
 const recentColors = ref([]);
+// Keep hit targets in place as the selected swatch changes.
+const quickColors = computed(() => {
+  const basics = presetPalette.slice(0, 7);
+  return [...basics, recentColors.value.find(color => !basics.includes(color)) || presetPalette[7]];
+});
+const initialArt = ref(null);
 const draftSaved = ref(false);
 const draftSaveFailed = ref(false);
 const draftOwner = session.value?.user?.id || 'guest';
@@ -311,7 +316,6 @@ let isPicking = false;
 let touchStrokeGuard = null;
 let pinch = null;
 let navigatorDrag = false;
-let gestureHintTimer = 0;
 const touchPoints = new Map();
 
 const isAuthed = computed(() => Boolean(session.value));
@@ -367,7 +371,7 @@ const toolHint = computed(() => ({
   picker: copy.value.pickerHint,
   move: copy.value.moveHint
 })[activeTool.value] || copy.value.brushHint);
-const saveStateText = computed(() => draftSaveFailed.value ? copy.value.saveFailed : draftSaved.value ? copy.value.saved : copy.value.saving);
+const saveStateText = computed(() => initialArt.value ? uiText('可直接绘制') : draftSaveFailed.value ? copy.value.saveFailed : draftSaved.value ? copy.value.saved : copy.value.saving);
 const saveState = computed(() => draftSaveFailed.value ? 'is-failed' : draftSaved.value ? 'is-saved' : 'is-saving');
 const panelsVisible = computed(() => isMobileLayout.value ? Boolean(sheet.value) : panelsOpen.value && !focusMode.value);
 const navigatorStyle = computed(() => ({
@@ -484,8 +488,16 @@ function chooseColor(color) {
   recentColors.value = [normalized, ...recentColors.value.filter(c => c !== normalized)].slice(0, 8);
 }
 
-function saveSelectedColor() {
-  addCustomColor(selectedColor.value);
+const mixedPalette = ref(null);
+async function saveSelectedColor() {
+  const color = selectedColor.value;
+  if (initialArt.value && !activePalette.value.includes(color) && customColors.value.length < MAX_CUSTOM_COLORS) initialArt.value = null;
+  addCustomColor(color);
+  if (!customColors.value.includes(color)) return;
+  await nextTick();
+  if (!mixedPalette.value) return;
+  mixedPalette.value.open = true;
+  mixedPalette.value.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
 }
 
 function trackCoordinates(event) {
@@ -509,6 +521,7 @@ function createCanvas() {
   if (!findCanvasPreset(width, height)) return;
   endPaint();
   pushHistory();
+  if (initialArt.value === pixels.value) customColors.value = [];
   canvasWidth.value = width;
   canvasHeight.value = height;
   pixels.value = blankPixels(width, height);
@@ -521,6 +534,7 @@ function createCanvas() {
 
 function saveLocalDraft() {
   clearTimeout(draftTimer);
+  if (draftSaved.value && !strokePixels) return;
   // Never move another signed-in user's draft into the current account.
   if ((getSession()?.user?.id || 'guest') !== draftOwner) return;
   try {
@@ -548,6 +562,7 @@ function restoreLocalDraft() {
     // A local drawing is a draft, not authorization to update an existing post.
     editingArtwork.value = null;
     draftSaved.value = true;
+    return true;
   } catch (_) { /* Ignore damaged or unavailable browser storage. */ }
 }
 
@@ -717,6 +732,7 @@ function restoreDraftAfterSignIn() {
     brushSize.value = clampBrushSize(draft.brushSize);
     window.sessionStorage.removeItem(SIGN_IN_DRAFT_KEY);
     showToast(copy.value.draftRestored);
+    return true;
   } catch (_) {
     // Ignore damaged drafts instead of blocking the workspace.
   }
@@ -803,7 +819,7 @@ function fitCanvasToViewport(force = false) {
   const height = viewport.clientHeight - padding.y;
   if (width <= 0 || height <= 0) return;
   const scale = Math.min(width / canvasBaseWidth.value, height / canvasBaseHeight.value);
-  const fittedZoom = clampZoom(Math.floor((scale * 100) / 5) * 5);
+  const fittedZoom = clampZoom(Math.floor(scale * 100));
   if (Number.isFinite(fittedZoom) && Math.abs(fittedZoom - zoom.value) >= 1) {
     zoom.value = fittedZoom;
   }
@@ -1060,7 +1076,6 @@ function beginPaint(payload) {
   const source = normalizePaintSamples(payload);
   if (!source.length || activeTool.value === 'move') return;
   if (isMobileLayout.value && sheet.value) closeSheet();
-  hideGestureHint();
   if (activeTool.value === 'picker') {
     isPicking = true;
     pickColorAt(source[0].index);
@@ -1166,7 +1181,6 @@ function beginPinch() {
   const { mid, distance } = touchPair();
   const fraction = surfaceFraction(mid.x, mid.y) || { fx: 0.5, fy: 0.5 };
   pinch = { startDistance: Math.max(distance, 1), startZoom: zoom.value, ...fraction, startMid: mid, moved: 0, startedAt: performance.now(), fingers: 2 };
-  hideGestureHint();
 }
 
 function handleViewportPointerDownCapture(event) {
@@ -1248,22 +1262,6 @@ function preventSafariGesture(event) {
   event.preventDefault();
 }
 
-function showGestureHint() {
-  if (!window.matchMedia('(pointer: coarse)').matches) return;
-  try {
-    const seen = Number(localStorage.getItem(GESTURE_HINT_KEY) || 0);
-    if (seen >= 3) return;
-    localStorage.setItem(GESTURE_HINT_KEY, String(seen + 1));
-  } catch (_) { /* Still show the hint once when storage is unavailable. */ }
-  gestureHintVisible.value = true;
-  gestureHintTimer = window.setTimeout(hideGestureHint, 6500);
-}
-
-function hideGestureHint() {
-  clearTimeout(gestureHintTimer);
-  gestureHintVisible.value = false;
-}
-
 /* ---------- History ---------- */
 
 function undo() {
@@ -1289,11 +1287,14 @@ function clearCanvas() {
   pixels.value = blankPixels();
 }
 
-async function applyMoonPattern() {
+async function applyMoonPattern(initial = false) {
+  const pending = pixels.value;
   try {
     const image = await new Promise((resolve, reject) => {
       const item = new Image(); item.onload = () => resolve(item); item.onerror = reject; item.src = moonHouseUrl;
     });
+    // Decoding a template must never replace an edit, import or restored document.
+    if (!canvasViewportRef.value || pending !== pixels.value || strokePixels || (initial && (paintedCount.value || form.title || form.description))) return;
     const canvas = document.createElement('canvas'); canvas.width = 192; canvas.height = 108;
     const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
     const data = context.getImageData(0, 0, 192, 108).data;
@@ -1304,10 +1305,14 @@ async function applyMoonPattern() {
       if (index < 0) { index = colors.length; colors.push(color); }
       next.push(index);
     }
-    endPaint(); pushHistory();
+    if (colors.length > presetPalette.length + MAX_CUSTOM_COLORS) throw new Error('Invalid example palette');
+    if (!initial) { endPaint(); pushHistory(); }
     canvasWidth.value = 192; canvasHeight.value = 108;
     customColors.value = colors.slice(presetPalette.length);
     pixels.value = next; form.title = copy.value.exampleTitle;
+    form.description = uiText('月光落在湖面，小屋的窗户还亮着。');
+    editingArtwork.value = null;
+    if (initial) initialArt.value = next;
     setTool('brush'); closeSheet(); resetCanvasZoom();
   } catch (_) { showToast(copy.value.imageLoadFailed, 'error'); }
 }
@@ -1815,7 +1820,14 @@ function handleArenaKeydown(event) {
     if (key === '1') { event.preventDefault(); zoomTo(100); return; }
     if (key === '=' || key === '+') { event.preventDefault(); stepZoom(1); return; }
     if (key === '-' || key === '_') { event.preventDefault(); stepZoom(-1); return; }
-    if (key === 's') { event.preventDefault(); saveLocalDraft(); showToast(copy.value.savedLocal); return; }
+    if (key === 's') {
+      event.preventDefault();
+      initialArt.value = null;
+      draftSaved.value = false;
+      saveLocalDraft();
+      showToast(draftSaved.value ? copy.value.savedLocal : copy.value.saveFailed, draftSaved.value ? 'success' : 'error');
+      return;
+    }
     if (key === "'") { event.preventDefault(); showGrid.value = !showGrid.value; }
     return;
   }
@@ -1856,6 +1868,9 @@ watch(isMobileLayout, mobile => { if (!mobile) closeSheet(); });
 watch(wideLayout, wide => { panelsOpen.value = wide; });
 
 watch([pixels, () => form.title, () => form.description, backgroundColor, customColors, brushSize, selectedColor], () => {
+  if (initialArt.value === pixels.value && form.title === copy.value.exampleTitle
+    && form.description === uiText('月光落在湖面，小屋的窗户还亮着。')) return;
+  initialArt.value = null;
   draftSaved.value = false;
   clearTimeout(draftTimer);
   draftTimer = setTimeout(saveLocalDraft, 700);
@@ -1864,7 +1879,7 @@ watch(() => gallery.sort, () => loadArtworks(1));
 watch([canvasBaseWidth, canvasBaseHeight], () => scheduleCanvasFit());
 watch(zoom, () => scheduleViewRect());
 watch(sheet, async (value) => {
-  if (value) { sheetPanel.value = value; hideGestureHint(); }
+  if (value) sheetPanel.value = value;
   await nextTick();
   updateSheetShift();
 });
@@ -1882,11 +1897,11 @@ useResizeObserver(canvasViewportRef, handleCanvasViewportResize);
 onMounted(async () => {
   // Nothing is unsaved until the first edit (or a restored draft) changes the canvas.
   draftSaved.value = true;
-  restoreLocalDraft();
-  restoreDraftAfterSignIn();
+  const restored = restoreLocalDraft();
+  const returned = restoreDraftAfterSignIn();
+  if (!restored && !returned && !new URLSearchParams(location.search).has('edit')) void applyMoonPattern(true);
   await nextTick();
   scheduleCanvasFit(true);
-  showGestureHint();
   loadArtworks();
   loadArtworkForEdit();
 });
@@ -1897,7 +1912,6 @@ onBeforeUnmount(() => {
   if (canvasFitFrame) window.cancelAnimationFrame(canvasFitFrame);
   if (viewRectFrame) window.cancelAnimationFrame(viewRectFrame);
   clearTimeout(toastTimer);
-  clearTimeout(gestureHintTimer);
 });
 useContentTranslationRefresh(() => loadArtworks(gallery.page));
 </script>
@@ -1907,7 +1921,7 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
     <h1 class="ps-visually-hidden">{{ copy.pageTitle }}</h1>
     <section class="ps-app" :aria-label="copy.pageTitle">
       <header class="ps-bar">
-        <div class="ps-brand" aria-hidden="true"><span class="ps-brand-mark"><TsIcon name="moon" :size="15" /></span><span>{{ copy.appName }}</span></div>
+        <div class="ps-brand" aria-hidden="true"><span class="ps-brand-mark"><TsIcon name="grid" :size="15" /></span><span>{{ copy.appName }}</span></div>
         <button data-ui-part="canvas" class="ps-doc-button" type="button" :aria-label="copy.renameArtwork" @click="preparePublish">
           <span class="ps-doc-name">{{ form.title || copy.draftTitle }}</span>
           <span class="ps-save-dot" :class="saveState" :title="saveStateText"></span>
@@ -1943,6 +1957,11 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
       </header>
 
       <div class="ps-body">
+        <ToggleGroupRoot v-if="isMobileLayout" class="ps-fast-colors" type="single" :aria-label="uiText('常用色')"
+          :model-value="selectedColor" @update:model-value="color => { if (color) chooseColor(color) }">
+          <ToggleGroupItem v-for="color in quickColors" :key="color" class="ps-swatch" :value="color"
+            :style="{ '--swatch': color }" :aria-label="uiText('常用色') + ' ' + color" />
+        </ToggleGroupRoot>
         <nav class="ps-toolbar" :aria-label="copy.tools">
           <ToggleGroupRoot class="ps-tool-group" type="single" :aria-label="copy.tools"
             :orientation="isMobileLayout ? 'horizontal' : 'vertical'" :model-value="activeTool" @update:model-value="setTool">
@@ -1965,9 +1984,14 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
         </nav>
 
         <div class="ps-stage arena-canvas-panel">
+          <div v-if="isMobileLayout" class="ps-canvas-shortcuts">
+            <span>{{ canvasWidth }} × {{ canvasHeight }} {{ copy.pixels }}</span>
+            <TsButton variant="icon" :aria-label="copy.newCanvas" @click="openNewDialog"><TsIcon name="plus" :size="18" /></TsButton>
+            <TsButton variant="icon" :aria-label="copy.grid" @click="openSheet('canvas')"><TsIcon name="grid" :size="17" /></TsButton>
+          </div>
           <div class="ps-doc-tabs">
             <button data-ui-part="canvas" class="ps-doc-tab" type="button" :aria-label="copy.renameArtwork" @click="preparePublish">
-              <TsIcon name="image" :size="13" /><span class="ps-doc-name">{{ form.title || copy.draftTitle }}</span><small>@ {{ zoom }}%</small>
+              <TsIcon name="image" :size="13" /><span class="ps-doc-name">{{ form.title || copy.draftTitle }}</span><small v-if="initialArt">{{ uiText('示例') }}</small>
             </button>
             <span class="ps-doc-status"><span class="ps-save-dot" :class="saveState"></span>{{ saveStateText }}</span>
             <button data-ui-part="canvas" class="ps-icon-btn is-small ps-panels-toggle" type="button" :aria-expanded="panelsOpen && !focusMode" aria-controls="arena-controls-panel" :aria-label="panelsOpen ? copy.hidePanels : copy.showPanels" :data-tip="panelsOpen ? copy.hidePanels : copy.showPanels" @click="togglePanels"><TsIcon name="panelRight" :size="16" /></button>
@@ -1999,11 +2023,11 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
             </div>
           </div>
           <Transition name="ps-fade">
-            <p v-if="gestureHintVisible" class="ps-gesture-hint" role="status" @click="hideGestureHint"><TsIcon name="sparkles" :size="14" />{{ copy.gestureHint }}</p>
-          </Transition>
-          <Transition name="ps-fade">
             <div v-if="toast.visible" class="ps-toast" :class="toast.type" :role="toast.type === 'error' ? 'alert' : 'status'">{{ toast.text }}</div>
           </Transition>
+          <TsButton v-if="isMobileLayout" class="ps-ink" variant="secondary" @click="openSheet('color')">
+            <TsIcon name="palette" :size="16" />{{ copy.swatchesPanel }}
+          </TsButton>
           <footer class="ps-statusbar">
             <span class="ps-status-item">{{ canvasWidth }} × {{ canvasHeight }} {{ copy.pixels }}</span>
             <span class="ps-status-item ps-coords">X {{ coordinates?.x ?? '–' }}<span>Y {{ coordinates?.y ?? '–' }}</span></span>
@@ -2046,14 +2070,14 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
                     <ToggleGroupItem v-for="color in [...presetPalette, ...studioColors]" :key="color" class="ps-swatch" :value="color"
                       :style="{ '--swatch': color }" :aria-label="`${copy.presets} ${color}`" />
                   </ToggleGroupRoot>
-                  <template v-if="customColors.length">
-                    <p class="ps-panel-label">{{ copy.savedColors }} <span>{{ customColors.length }}</span></p>
+                  <details v-if="customColors.length" ref="mixedPalette" class="ps-mixed-palette" :open="customColors.length <= 12">
+                    <summary class="ps-panel-label">{{ copy.savedColors }} <span>{{ customColors.length }}</span></summary>
                     <ToggleGroupRoot class="ps-swatch-grid" type="single" :aria-label="copy.savedColors"
                       :model-value="selectedColor" @update:model-value="chooseColor">
                       <ToggleGroupItem v-for="color in customColors" :key="color" class="ps-swatch" :value="color"
                         :style="{ '--swatch': color }" :aria-label="`${copy.savedColors} ${color}`" />
                     </ToggleGroupRoot>
-                  </template>
+                  </details>
                   <template v-if="recentColors.length">
                     <p class="ps-panel-label">{{ copy.recent }}</p>
                     <ToggleGroupRoot class="ps-swatch-grid is-recent" type="single" :aria-label="copy.recent"
@@ -2099,7 +2123,7 @@ useContentTranslationRefresh(() => loadArtworks(gallery.page));
                   <label class="ps-switch-row ps-show-mobile"><span>{{ copy.grid }}</span><input v-model="showGrid" class="ps-switch" type="checkbox"></label>
                   <div class="ps-action-list">
                     <button data-ui-part="canvas" type="button" @click="openNewDialog"><TsIcon name="plus" :size="16" /><span>{{ copy.newCanvasAction }}</span><small>{{ canvasWidth }} × {{ canvasHeight }}</small></button>
-                    <button data-ui-part="canvas" type="button" @click="applyMoonPattern"><TsIcon name="moon" :size="16" /><span>{{ copy.example }}</span></button>
+                    <button data-ui-part="canvas" type="button" @click="applyMoonPattern()"><TsIcon name="moon" :size="16" /><span>{{ copy.example }}</span></button>
                     <button data-ui-part="canvas" type="button" class="is-danger" :disabled="!paintedCount" @click="clearCanvas"><TsIcon name="trash" :size="16" /><span>{{ copy.clear }}</span></button>
                   </div>
                 </PixelToolPanel>

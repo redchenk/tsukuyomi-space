@@ -5,20 +5,28 @@ import { computed, onMounted, reactive } from 'vue';
 import { apiFetch, noStoreUrl, parseResponse } from '../api/client';
 import TsIcon from '../components/TsIcon.vue';
 import { formatDateTime } from '../utils/time';
+import TsSectionHeading from '../components/TsSectionHeading.vue';
+import TsButtonLink from '../components/TsButtonLink.vue';
+import TsIconButton from '../components/TsIconButton.vue';
+import FriendSiteCard from '../components/FriendSiteCard.vue';
 
 const props = defineProps({
   lang: { type: String, required: true }
 });
 
-const emit = defineEmits(['go']);
 const state = reactive({
   links: [],
   loading: true,
   error: '',
-  avatarErrors: new Set(),
-  screenshotErrors: new Set()
+  query: ''
 });
-
+const found = computed(() => {
+  const words = state.query.trim().toLowerCase().split(/\s+/);
+  return state.links.filter(link => {
+    const text = [link.name, link.url, link.description].join(' ').toLowerCase();
+    return words.every(word => text.includes(word));
+  });
+});
 const isZh = computed(() => props.lang === 'zh');
 const copy = computed(() => props.lang === 'en' ? {
   eyebrow: 'Partner Sites',
@@ -44,7 +52,7 @@ const copy = computed(() => props.lang === 'en' ? {
   checked: 'Checked'
 } : isZh.value ? {
   eyebrow: 'Friend Links',
-  title: '友链',
+  title: '友情链接',
   subtitle: '一些值得顺路拜访的站点。',
   back: '返回广场',
   apply: '申请友链',
@@ -88,38 +96,6 @@ const copy = computed(() => props.lang === 'en' ? {
   checked: '確認日時'
 });
 
-function go(path) {
-  emit('go', path);
-}
-
-function initial(name) {
-  return String(name || '?').trim().slice(0, 1).toUpperCase();
-}
-
-function hostLabel(url) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch (_) {
-    return url;
-  }
-}
-
-function hasAvatar(link) {
-  return Boolean(link.avatar_url) && !state.avatarErrors.has(link.id);
-}
-
-function markAvatarFailed(id) {
-  state.avatarErrors.add(id);
-}
-
-function hasScreenshot(link) {
-  return Boolean(link.screenshot_url) && !state.screenshotErrors.has(link.id);
-}
-
-function markScreenshotFailed(id) {
-  state.screenshotErrors.add(id);
-}
-
 function monitorStatus(link) {
   return ['online', 'slow', 'restricted', 'offline'].includes(link.monitor_status)
     ? link.monitor_status
@@ -149,8 +125,6 @@ async function loadLinks() {
     if (revision !== linksRequestRevision) return;
     if (!response.ok || !result.success) throw new Error(result.message || copy.value.loadFailed);
     state.links = Array.isArray(result.data) ? result.data : [];
-    state.avatarErrors.clear();
-    state.screenshotErrors.clear();
   } catch (error) {
     if (revision !== linksRequestRevision) return;
     state.links = [];
@@ -163,128 +137,47 @@ async function loadLinks() {
 onMounted(loadLinks);
 useContentTranslationRefresh(loadLinks);
 </script>
-
 <template>
-  <main data-ui-layout="content" class="page friend-link-page friend-links-page" :aria-busy="state.loading">
-    <header class="friend-link-hero" data-material="content">
-      <TsButton variant="quiet" class="friend-link-back" type="button" @click="go('/plaza')">
-        <TsIcon name="arrowLeft" :size="18" />
-        <span>{{ copy.back }}</span>
-      </TsButton>
-      <div class="friend-link-hero-copy">
-        <span class="friend-link-eyebrow">{{ copy.eyebrow }}</span>
-        <h1 class="ui-page-title">{{ copy.title }}</h1>
-        <p>{{ copy.subtitle }}</p>
-      </div>
-      <div class="friend-links-hero-side">
-        <div class="friend-link-hero-icon" aria-hidden="true">
-          <TsIcon name="external" :size="30" :stroke-width="1.7" />
-        </div>
-        <TsButton variant="primary" class="primary-btn" type="button" @click="go('/friend-links/apply')">
-          <TsIcon name="send" :size="17" />
-          <span>{{ copy.apply }}</span>
-        </TsButton>
-      </div>
+  <main data-ui-layout="content" class="page edition-page friends-view friend-links-page">
+    <RouterLink class="inner-return" to="/plaza"><TsIcon name="arrowLeft" :size="16" />{{ copy.back }}</RouterLink>
+    <header class="section-heading">
+      <TsSectionHeading :title="copy.title" prefix="Moon" section="Friends" />
+      <div class="heading-tools"><TsButtonLink to="/friend-links/apply" variant="primary">
+        <TsIcon name="link" :size="16" />{{ copy.apply }}
+      </TsButtonLink></div>
     </header>
-
-    <section class="friend-links-directory" aria-labelledby="friend-links-heading">
-      <header class="friend-links-directory-head">
-        <div>
-          <span class="friend-link-eyebrow">Directory</span>
-          <h2 id="friend-links-heading">{{ copy.directory }}</h2>
+    <section :aria-busy="state.loading" aria-labelledby="friend-directory">
+      <div class="neighbor-directory">
+        <h2 id="friend-directory">{{ copy.directory }} <small aria-live="polite">{{ found.length }} {{ copy.count }}</small></h2>
+        <div class="neighbor-search edition-search full-search" role="search">
+          <TsIcon name="search" :size="16" />
+          <input v-model="state.query" type="search" maxlength="120" :aria-label="$ui('查找站点')" :placeholder="$ui('查找站点')" autocomplete="off" @keydown.esc.prevent="state.query = ''">
+          <TsIconButton v-if="state.query" icon="x" :label="$ui('清除搜索')" @click="state.query = ''" />
         </div>
-        <span v-if="!state.loading && !state.error" class="friend-links-count">{{ state.links.length }} {{ copy.count }}</span>
-      </header>
-
-      <div v-if="state.loading" class="friend-links-loading">
-        <StatusLoader :label="copy.loading" />
       </div>
-
-      <div v-else-if="state.error" class="friend-links-feedback" role="alert">
-        <TsIcon name="x" :size="22" />
-        <strong>{{ copy.loadFailed }}</strong>
-        <TsButton variant="secondary" class="ghost-btn" type="button" @click="loadLinks">{{ copy.retry }}</TsButton>
+      <LoadingSkeleton v-if="state.loading" variant="gallery" class="artwork-grid" :count="3" :label="copy.loading" />
+      <div v-else-if="state.error" class="neighbor-notice" role="alert">
+        <strong>{{ state.error }}</strong><TsButton @click="loadLinks"><TsIcon name="refresh" :size="16" />{{ copy.retry }}</TsButton>
       </div>
-
-      <div v-else-if="!state.links.length" class="friend-links-feedback">
-        <TsIcon name="external" :size="24" />
-        <strong>{{ copy.empty }}</strong>
-        <TsButton variant="primary" class="primary-btn" type="button" @click="go('/friend-links/apply')">{{ copy.emptyAction }}</TsButton>
+      <div v-else-if="!state.links.length" class="neighbor-notice">
+        <TsIcon name="link" :size="28" /><strong>{{ copy.empty }}</strong>
+        <TsButtonLink variant="primary" to="/friend-links/apply">{{ copy.emptyAction }}</TsButtonLink>
       </div>
-
+      <div v-else-if="!found.length" class="neighbor-notice" role="status">
+        <TsIcon name="search" :size="28" /><strong>找不到这个站点</strong><TsButton @click="state.query = ''">清除搜索</TsButton>
+      </div>
       <div v-else class="friend-links-grid">
-        <a
-          v-for="link in state.links"
-          :key="link.id"
-          class="friend-links-card"
-          :href="link.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          :aria-label="`${copy.visit}: ${link.name}`"
-        >
-          <div class="friend-links-card-preview" :class="{ 'has-image': hasScreenshot(link) }">
-            <img
-              v-if="hasScreenshot(link)"
-              class="friend-links-card-image"
-              :src="link.screenshot_url"
-              :alt="`${link.name} preview`"
-              loading="lazy"
-              decoding="async"
-              data-image-bloom
-              fetchpriority="low"
-              referrerpolicy="no-referrer"
-              @error="markScreenshotFailed(link.id)"
-            >
-            <span v-else class="friend-links-preview-fallback" aria-hidden="true">
-              <span class="friend-links-avatar is-large">
-                <img
-                  v-if="hasAvatar(link)"
-                  :src="link.avatar_url"
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  referrerpolicy="no-referrer"
-                  @error="markAvatarFailed(link.id)"
-                >
-                <span v-else>{{ initial(link.name) }}</span>
-              </span>
-            </span>
-            <span class="friend-links-monitor" :class="`is-${monitorStatus(link)}`">
-              <span aria-hidden="true"></span>
-              {{ monitorLabel(link) }}
-            </span>
-          </div>
-          <div class="friend-links-card-body">
-            <div class="friend-links-card-top">
-              <span class="friend-links-avatar" aria-hidden="true">
-                <img
-                  v-if="hasAvatar(link)"
-                  :src="link.avatar_url"
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  referrerpolicy="no-referrer"
-                  @error="markAvatarFailed(link.id)"
-                >
-                <span v-else>{{ initial(link.name) }}</span>
-              </span>
-              <div class="friend-links-card-title">
-                <h3>{{ link.name }}</h3>
-                <span>{{ hostLabel(link.url) }}</span>
-              </div>
-              <TsIcon name="external" :size="17" />
-            </div>
-            <div class="friend-links-card-copy">
-              <p>{{ link.description || hostLabel(link.url) }}</p>
-            </div>
-            <div class="friend-links-card-meta">
-              <span v-if="link.last_checked_at" :class="{ 'has-backlink': link.has_backlink }">
-                {{ link.has_backlink ? copy.backlink : copy.noBacklink }}
-              </span>
-              <span v-if="link.last_checked_at" :title="checkedLabel(link)">{{ checkedLabel(link) }}</span>
-            </div>
-          </div>
-        </a>
+        <FriendSiteCard v-for="(link, i) in found" :key="link.id" :link="link" :priority="i === 0" :label="copy.visit + ' ' + link.name">
+          <span class="friend-links-monitor">{{ monitorLabel(link) }}</span>
+          <template v-if="link.last_checked_at">
+            <span>{{ link.has_backlink ? copy.backlink : copy.noBacklink }}</span>
+            <span>{{ checkedLabel(link) }}</span>
+          </template>
+        </FriendSiteCard>
+      </div>
+      <div v-if="found.length && !state.error" class="neighbor-update">
+        <span>收录自月读空间公开友链</span>
+        <TsButton size="sm" variant="ghost" :disabled="state.loading" @click="loadLinks">刷新目录<TsIcon name="refresh" :size="14" /></TsButton>
       </div>
     </section>
   </main>

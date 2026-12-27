@@ -1,22 +1,47 @@
-@import url("../../../../assets/css/vue/pages/live2d.css") layer(pages);
+@import '../jingyue/rehearsal.css';
 
-@layer pages {
-  .live2d-control-panel {
-    max-height: calc(100dvh - 3rem - var(--safe-t) - var(--safe-b));
-    overflow: auto;
-    overscroll-behavior: contain;
-    border-radius: var(--r-media);
-    scrollbar-width: thin;
-  }
-  .live2d-controls-body { display: grid; gap: .875rem; }
-  .live2d-control-panel summary { min-height: var(--ui-touch); align-content: center; font-size: var(--ui-control-type); }
-  .live2d-control-panel .live2d-more-controls > summary { border-top: 1px solid var(--control-rim); font-weight: 600; }
-  .live2d-control-panel .live2d-start-help { padding: .75rem; }
-  .live2d-start-help p { margin: .375rem 0; }
-  @media (max-width: 860px) {
-    .live2d-page .live2d-control-panel { max-height: min(46dvh, 25rem); }
-    .live2d-start-help > strong, .live2d-start-help > p:first-of-type { display: none; }
-    .live2d-control-panel .live2d-start-help { padding-block: .375rem; }
-    .live2d-page .live2d-model { bottom: 23dvh; height: 76dvh; }
-  }
+.page.edition-page.live2d-page { padding-block: 0 calc(20px + env(safe-area-inset-bottom)); }
+.studio-head, .studio-bottom { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 83px; padding: 13px 0; }
+.studio-bottom { min-height: 68px; }
+.studio-desk { display: grid; grid-template-columns: minmax(0,1fr) minmax(350px,405px); gap: 22px; }
+.live2d-stage { position: relative; overflow: hidden; isolation: isolate; min-height: clamp(540px,100dvh - 250px,870px); }
+.studio-focus { position: absolute; inset: -3% -3% 1%; transform: scale(var(--studio-scale)); transform-origin: center 31%; }
+.studio-portrait { width: 100%; height: 95%; object-fit: contain; }
+.live2d-page .live2d-model { position: absolute; left: 50%; bottom: 0; width: 100%; height: 100%; transform: translateX(-50%); transform-origin: 50% 84%; }
+.live2d-page .live2d-model canvas { display: block; background: transparent; touch-action: pan-y; width: 100%; height: 100%; }
+.studio-sky { position: absolute; inset: 18px 18px auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
+.studio-sky button { pointer-events: auto; }
+.studio-loader { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.model-zoom, .studio-caption, .live2d-error { position: absolute; bottom: 20px; left: 50%; translate: -50% 0; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.studio-caption, .live2d-error { bottom: 76px; width: max-content; max-width: 90%; }
+.studio-background-error { position: absolute; top: 75px; left: 18px; }
+.live2d-page :is(.studio-title,.live2d-live-actions,.live2d-llm-actions,.live2d-toggle,.live2d-audience-row,.live2d-icon-actions,.live2d-on-air) { display: flex; align-items: center; gap: 12px; }
+.studio-title { justify-content: space-between; }
+.live2d-page .live2d-actions { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin: 10px 0 20px; }
+.studio-range { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; align-items: center; padding: 20px 0 8px; }
+.studio-range input { grid-column: 1/-1; width: 100%; min-width: 0; height: 26px; margin: 0 0 17px; }
+.studio-test { width: 100%; }
+.studio-director { scroll-margin-top: calc(var(--mast) + 12px); display: grid; align-items: start; grid-template-columns: minmax(250px, .8fr) minmax(0,1.5fr); gap: 22px; }
+.live2d-page :is(.live2d-control-panel,.live2d-start-help,.live2d-more-controls,.live2d-controls-body > *) { min-width: 0; }
+.live2d-controls-body, .live2d-live-director, .live2d-llm-form { display: grid; gap: 12px; }
+.live2d-controls-body { padding-top: 16px; }
+.live2d-live-director { grid-template-columns: minmax(0,1fr) auto; }
+.live2d-audience-row, .live2d-inline-error { grid-column: 1/-1; }
+.live2d-toggle { white-space: nowrap; }
+.live2d-llm-actions { justify-content: space-between; }
+
+@media (max-width: 1024px) {
+  .studio-desk { grid-template-columns: minmax(0,1fr) minmax(310px,44%); gap: 19px; }
+  .studio-director { grid-template-columns: 1fr; }
+  .studio-focus { inset: 2% -6%; }
+}
+@media (max-width: 760px) {
+  .studio-head { min-height: 67px; gap: 6px; }
+  .studio-focus { inset: -7% -22% -34%; }
+  .studio-head small { display: none; }
+  .studio-desk, .studio-director { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .live2d-stage { height: clamp(280px,47svh,430px); min-height: 0; }
+  .studio-sky { inset: 12px 12px auto; }
+  .live2d-page .live2d-actions { gap: 5px; }
+  .live2d-live-director { grid-template-columns: minmax(0,1fr); }
 }

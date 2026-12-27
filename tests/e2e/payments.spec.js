@@ -22,7 +22,8 @@ async function authenticate(page, administrator = false) {
 
 test('visitors can find payments in the header and return after sign-in', async ({ page }) => {
   await page.goto('/hub');
-  const entry = page.locator('.site-header a[href="/payments"]');
+  await page.locator('.desktop-nav button:visible, .header-more:visible').click();
+  const entry = page.locator('#site-navigation a[href="/payments"]:visible');
   await expect(entry).toBeVisible();
   await entry.click();
   await expect(page).toHaveURL(/\/payments$/);
@@ -75,7 +76,8 @@ for (const width of [1280, 390]) {
     await expect(page.locator('.payment-receipt h2')).toHaveText('待支付');
     await expect(page.getByRole('heading', { name: '我的订单', exact: true })).toBeVisible();
     await expect(page.locator('#boot-splash')).toHaveCount(0);
-    expect(await page.locator('.payments-heading h1').evaluate(node => node.getBoundingClientRect().top)).toBeGreaterThan(85);
+    const mastBottom = await page.locator('.site-header').evaluate(node => node.getBoundingClientRect().bottom);
+    expect(await page.locator('.payments-page .account-heading h1').evaluate(node => node.getBoundingClientRect().top)).toBeGreaterThan(mastBottom + 8);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)).toBe(false);
     fs.mkdirSync(output, { recursive: true });
     await page.screenshot({ path: path.join(output, `orders-${width}.png`), fullPage: true });

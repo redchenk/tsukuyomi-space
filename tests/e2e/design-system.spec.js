@@ -71,12 +71,12 @@ for (const language of (process.env.UI_ENGLISH_EDITION === '1' ? ['en'] : ['zh',
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const problems = await layout(page);
         if (route === '/hub' || route === '/stage') {
-          await expect(page.locator('.site-header a[href="/download"]:visible')).toHaveCount(1);
+          await expect(page.locator('.desktop-nav button:visible, .header-more:visible')).toHaveCount(1);
           if (width >= 1081) {
             const header = await page.locator('.site-header').boundingBox();
-            const entry = await page.locator('.header-room').boundingBox();
+            const entry = await page.locator('.header-compose').boundingBox();
             if (!entry || entry.y < header.y || entry.y + entry.height > header.y + header.height ||
-                entry.x + entry.width > width) problems.push('Room link outside header');
+                entry.x + entry.width > width) problems.push('Create link outside header');
           }
         }
         if (problems.length) errors.push(route + ' @' + width + ' ' + problems.join('; '));
@@ -272,7 +272,7 @@ test('Nova actions use native activation without inserting pointer effects', asy
   const panel = page.locator('.samples-page .ui-panel').filter({ has: page.locator('[data-ui="danger"]') }).first();
   for (const variant of ['primary', 'accent', 'secondary', 'choice', 'danger', 'ghost']) {
     const sample = page.locator(`.samples-page .ui-panel [data-ui="${variant}"]`).first();
-    await expect(sample).toHaveCSS('border-radius', '8px');
+    await expect(sample).toHaveCSS('border-radius', '9999px');
     await expect(sample).toHaveCSS('clip-path', 'none');
   }
   const target = panel.locator('button[data-slot="button"][data-ui="secondary"]:enabled').first();
@@ -313,7 +313,8 @@ test('season display follows the real preference and the payment control opens t
   await expect.poll(() => palette.locator('.plate-imprint').count()).toBe(1);
   await expect.poll(mark).not.toBe(initialMark);
   await expect(palette.locator('[data-ui="choice"][aria-pressed="true"]')).toHaveCount(1);
-  const link = page.locator('.payment-center-link:visible').first();
+  await page.locator('.desktop-nav button:visible, .header-more:visible').click();
+  const link = page.locator('#site-navigation a[href="/payments"]:visible');
   await expect(link).toHaveAttribute('href','/payments');
   await link.click();
   await expect(page).toHaveURL(/\/payments(?:[?#]|$)/);
@@ -432,7 +433,9 @@ test('account shelf follows its trigger on desktop and keeps mobile preferences 
       expect(bounds.x + bounds.width).toBeGreaterThan((await trigger.boundingBox()).x);
       expect(bounds.y).toBeLessThan(140);
     } else {
-      expect(Math.abs(bounds.y - (await trigger.boundingBox()).y)).toBeLessThan(5);
+      expect(bounds.y).toBeGreaterThanOrEqual(16);
+      expect(Math.abs(bounds.y + bounds.height - 820)).toBeLessThan(2);
+      expect(bounds.width).toBeLessThanOrEqual(width);
       await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     }
     const picker = dialog.locator('.site-season-picker');
