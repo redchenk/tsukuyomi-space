@@ -129,3 +129,41 @@ test('closing a download early releases its descriptor and leaves the next reque
     assert.equal(closed.length, 2);
     await closed[1];
 });
+
+test('a gallery page signs bounded public WebP previews once per request, keeps CDN originals and never resizes a GIF', async t => {
+    const storage = require('../backend/services/object-storage');
+    const settings = { ossProvider: 'aliyun', ossBucket: 'example', ossEndpoint: 'https://oss-cn-hongkong.aliyuncs.com',
+        ossAccessKeyId: 'fixture', ossAccessKeySecret: 'fixture-secret', ossPublicBaseUrl: 'https://static.example.test' };
+    const read = t.mock.method(storage, 'getSettings', () => settings);
+    const insert = db.prepare(`INSERT INTO article_assets(id,asset_type,mime_type,url,storage_key,metadata)
+        VALUES(?, 'gallery-image', ?, ?, ?, ?)`);
+    for (const type of ['jpeg','webp','gif']) {
+        const name = 'test.' + type;
+        insert.run(type, 'image/' + type, '/' + name, name, JSON.stringify({ collection:'gallery', visibility:'public', storage:'oss' }));
+    }
+    const server = app.listen(0, '127.0.0.1');
+    t.after(() => server.close());
+    await once(server,'listening');
+    const base = 'http://127.0.0.1:' + server.address().port;
+    const response = await fetch(base + '/api/assets/gallery?search=test.');
+    const { data } = await response.json();
+    assert.equal(data.assets.length, 3);
+    assert.equal(read.mock.callCount(), 1);
+    for (const item of data.assets) {
+        assert.equal(new URL(item.preview_url).hostname, 'static.example.test');
+        assert.ok(!item.preview_url.includes('x-oss-process'));
+        if (item.id === 'gif') {
+            assert.equal(item.thumbnail_url, undefined);
+            continue;
+        }
+        for (const [width, key] of [[320,'thumbnail_small_url'],[640,'thumbnail_url'],[960,'thumbnail_large_url']]) {
+            const preview = new URL(item[key]);
+            assert.equal(preview.hostname, 'example.oss-cn-hongkong.aliyuncs.com');
+            assert.equal(preview.searchParams.get('x-oss-process'), 'image/resize,m_lfit,w_' + width + ',limit_1/quality,q_82/format,webp');
+            assert.equal(Number(preview.searchParams.get('Expires')) % 3600, 0);
+        }
+    }
+    const thumb = await fetch(base + '/api/assets/proxy/jpeg?thumb=320', { redirect: 'manual' });
+    assert.equal(thumb.status, 302);
+    assert.equal(thumb.headers.get('location'), data.assets.find(item => item.id === 'jpeg').thumbnail_small_url);
+});

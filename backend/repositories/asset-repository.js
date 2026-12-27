@@ -19,7 +19,7 @@ function parseMetadata(row) {
 
 function parseGalleryAsset(row) {
     const asset = parseMetadata(row);
-    return asset ? { ...asset, owner_has_avatar: Boolean(asset.owner_has_avatar), viewer_liked: Boolean(asset.viewer_liked) } : asset;
+    return asset ? { ...asset, owner_has_avatar: Boolean(asset.owner_has_avatar), viewer_bookmarked: Boolean(asset.viewer_bookmarked), viewer_liked: Boolean(asset.viewer_liked) } : asset;
 }
 
 function normalizeTypeWhere(type, params) {
@@ -80,12 +80,15 @@ function countAssetsByOwner(ownerId, { type = '', search = '', includePublic = f
 }
 
 const galleryCategoryKeywords = Object.freeze({
+    illustration: ['illustration', '插画', '绘画', '同人绘', '立绘'],
+    scene: ['scene', 'scenery', '风景', '场景', '背景', '夜景'],
+    still: ['still', '剧照', '截图', '截屏', 'screenshot'],
     wallpaper: ['wallpaper', '壁纸'],
     screenshot: ['screenshot', '截图', '截屏'],
     character: ['character', '角色', '八千代', 'yachiyo']
 });
 
-function buildGalleryWhere({ search = '', ownerId = '', category = '' } = {}) {
+function buildGalleryWhere({ search = '', ownerId = '', category = '', savedBy = '' } = {}) {
     const params = [];
     let where = `
         (assets.mime_type LIKE 'image/%' OR (COALESCE(assets.mime_type, '') = '' AND assets.asset_type LIKE '%image%'))
@@ -97,6 +100,10 @@ function buildGalleryWhere({ search = '', ownerId = '', category = '' } = {}) {
         )
     `;
     where += ` AND CASE WHEN json_valid(assets.metadata) THEN COALESCE(json_extract(assets.metadata, '$.visibility'), 'public') <> 'private' ELSE 0 END`;
+    if (savedBy) {
+        where += ' AND EXISTS(SELECT 1 FROM gallery_bookmarks b WHERE b.asset_id = assets.id AND b.user_id = ?)';
+        params.push(savedBy);
+    }
     if (ownerId) {
         where += ' AND assets.owner_id = ?';
         params.push(ownerId);
@@ -127,12 +134,14 @@ const GALLERY_COLUMNS = `
                 ELSE ''
             END AS owner_avatar_url,
             COALESCE(owner.updated_at, owner.created_at) AS owner_avatar_updated_at,
+            (SELECT COUNT(*) FROM gallery_comments c WHERE c.asset_id = assets.id AND c.status = 'approved') AS comment_count,
+            EXISTS(SELECT 1 FROM gallery_bookmarks b WHERE b.asset_id = assets.id AND b.user_id = ?) AS viewer_bookmarked,
             (SELECT COUNT(*) FROM gallery_likes likes WHERE likes.asset_id = assets.id) AS like_count,
             EXISTS(SELECT 1 FROM gallery_likes likes WHERE likes.asset_id = assets.id AND likes.user_id = ?) AS viewer_liked
 `;
 
-function listGalleryAssets({ limit = 60, offset = 0, search = '', ownerId = '', category = '', sort = 'latest', viewerId = '' } = {}) {
-    const galleryFilter = buildGalleryWhere({ search, ownerId, category });
+function listGalleryAssets({ limit = 60, offset = 0, search = '', ownerId = '', category = '', sort = 'latest', viewerId = '', savedBy = '' } = {}) {
+    const galleryFilter = buildGalleryWhere({ search, ownerId, category, savedBy });
     const order = sort === 'oldest' ? 'ASC' : 'DESC';
     const rows = db.prepare(`
         SELECT ${GALLERY_COLUMNS}
@@ -141,7 +150,7 @@ function listGalleryAssets({ limit = 60, offset = 0, search = '', ownerId = '', 
         WHERE ${galleryFilter.where}
         ORDER BY assets.created_at ${order}, assets.id ${order}
         LIMIT ? OFFSET ?
-    `).all(viewerId, ...galleryFilter.params, limit, offset);
+    `).all(viewerId, viewerId, ...galleryFilter.params, limit, offset);
     return rows.map(parseGalleryAsset);
 }
 
@@ -154,7 +163,7 @@ function listRandomGalleryAssets({ limit = 1, search = '', ownerId = '', viewerI
         WHERE ${galleryFilter.where}
         ORDER BY RANDOM()
         LIMIT ?
-    `).all(viewerId, ...galleryFilter.params, limit);
+    `).all(viewerId, viewerId, ...galleryFilter.params, limit);
     return rows.map(parseGalleryAsset);
 }
 
@@ -165,23 +174,29 @@ function findGalleryAssetById(id, viewerId = '') {
         FROM article_assets AS assets
         LEFT JOIN users AS owner ON owner.id = assets.owner_id
         WHERE assets.id = ? AND ${filter.where}
-    `).get(viewerId, id, ...filter.params));
+    `).get(viewerId, viewerId, id, ...filter.params));
 }
 
-function galleryLikeStates(ids, viewerId = '') {
+function galleryLikeStates(ids, viewerId = '', details = false) {
     if (!ids.length) return [];
     const filter = buildGalleryWhere();
+    const extra = details ? `
+            (SELECT COUNT(*) FROM gallery_comments c WHERE c.asset_id = assets.id AND c.status='approved') AS comment_count,
+            EXISTS(SELECT 1 FROM gallery_bookmarks b WHERE b.asset_id = assets.id AND b.user_id = ?) AS viewer_bookmarked,` : '';
     return db.prepare(`
-        SELECT assets.id,
+        SELECT assets.id,${extra}
             (SELECT COUNT(*) FROM gallery_likes likes WHERE likes.asset_id = assets.id) AS like_count,
             EXISTS(SELECT 1 FROM gallery_likes likes WHERE likes.asset_id = assets.id AND likes.user_id = ?) AS viewer_liked
         FROM article_assets AS assets
         WHERE assets.id IN (${ids.map(() => '?').join(',')}) AND ${filter.where}
-    `).all(viewerId, ...ids, ...filter.params).map(row => ({ ...row, viewer_liked: Boolean(row.viewer_liked) }));
+    `).all(...(details ? [viewerId, viewerId] : [viewerId]), ...ids, ...filter.params).map(row => ({
+        ...row, viewer_liked: Boolean(row.viewer_liked),
+        ...(details ? { viewer_bookmarked: Boolean(row.viewer_bookmarked) } : {})
+    }));
 }
 
-function countGalleryAssets({ search = '', ownerId = '', category = '' } = {}) {
-    const galleryFilter = buildGalleryWhere({ search, ownerId, category });
+function countGalleryAssets({ search = '', ownerId = '', category = '', savedBy = '' } = {}) {
+    const galleryFilter = buildGalleryWhere({ search, ownerId, category, savedBy });
     return db.prepare(`SELECT COUNT(*) AS count FROM article_assets AS assets WHERE ${galleryFilter.where}`).get(...galleryFilter.params).count;
 }
 
@@ -282,6 +297,7 @@ function deleteAssetById(id) {
 
 module.exports = {
     countAssetsByOwner,
+    buildGalleryWhere,
     countGalleryAssets,
     createAsset,
     deleteAssetById,

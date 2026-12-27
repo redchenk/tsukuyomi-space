@@ -1,6 +1,7 @@
 {
   "admins": "id",
   "messages": "id",
+  "gallery_comments": "id",
   "friend_links": "id",
   "articles": "id",
   "stats": "id",

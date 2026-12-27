@@ -22,7 +22,8 @@ function importDatabase(file, url) {
     try {
         source.exec('BEGIN');
         const versions = source.prepare('SELECT version FROM schema_migrations ORDER BY version').pluck().all();
-        if (versions.length !== 61 || versions.some((v,i) => v !== String(i+1).padStart(3,'0'))) throw new Error('Source migrations differ from domestic baseline 001–061');
+        const withDiscussion = versions.length === 62;
+        if ((!withDiscussion && versions.length !== 61) || versions.some((v,i) => v !== String(i+1).padStart(3,'0'))) throw new Error('Source migrations differ from domestic baseline 001–061 or 001–062');
         if (source.pragma('foreign_key_check').length || source.pragma('integrity_check',{simple:true}) !== 'ok') throw new Error('Source integrity check failed');
         run('BEGIN');
         run("SET LOCAL statement_timeout=0; SET LOCAL lock_timeout='5s'");
@@ -30,7 +31,11 @@ function importDatabase(file, url) {
         if (run("SELECT 1 FROM pg_tables WHERE schemaname='public' LIMIT 1").length) throw new Error('Target must be an empty database');
         const [tables, finish] = fs.readFileSync(path.join(root,'schema.sql'),'utf8').split('-- Add foreign keys after snapshot data is loaded.');
         if (!finish) throw new Error('Incomplete schema definition');
+        const [discussion, relations] = fs.readFileSync(path.join(root,'062_gallery_discussion.sql'),'utf8')
+            .split('-- Apply relations after the snapshot rows are loaded.');
+        if (!relations) throw new Error('Incomplete gallery schema');
         run(tables);
+        if (withDiscussion) run(discussion);
         run(fs.readFileSync(path.join(root,'functions.sql'),'utf8'));
         const tableNames = source.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").pluck().all();
         const targetNames = run("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename").map(r=>r.tablename);
@@ -85,6 +90,11 @@ function importDatabase(file, url) {
         // Build derived search values before installing article change triggers.
         for (const row of run('SELECT id FROM articles')) target.refreshArticle(row.id);
         run(finish);
+        if (!withDiscussion) {
+            run(discussion);
+            run("INSERT INTO schema_migrations(version, name) VALUES ('062','gallery_discussion')");
+        }
+        run(relations);
         run("CREATE TABLE site_pg_baseline (version text PRIMARY KEY, installed_at timestamptz NOT NULL DEFAULT now()); INSERT INTO site_pg_baseline(version) VALUES ('061-pg-1')");
         run('COMMIT');
         console.log('Imported and verified '+tableNames.length+' tables, '+total+' rows and all foreign keys.');

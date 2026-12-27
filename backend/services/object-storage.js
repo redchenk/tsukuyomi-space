@@ -283,7 +283,7 @@ function publicRequestUrl(settings, objectKey) {
     }
 }
 
-function aliyunV1SignatureUrl(objectKey, { expiresSeconds = 21600, contentType = '', contentDisposition = '', preferPublicBase = false, thumbnailWidth = 0, settings: providedSettings = null } = {}) {
+function aliyunV1SignatureUrl(objectKey, { expiresSeconds = 21600, contentType = '', contentDisposition = '', preferPublicBase = false, thumbnailWidth = 0, webpPreview = false, settings: providedSettings = null } = {}) {
     const settings = providedSettings || getSettings();
     const key = normalizeObjectKey(objectKey);
     if (!hasUploadParams(settings) || !key || !isAliyunProvider(settings)) return '';
@@ -293,11 +293,17 @@ function aliyunV1SignatureUrl(objectKey, { expiresSeconds = 21600, contentType =
         url.protocol = 'https:';
     }
     if ([320, 640, 960].includes(thumbnailWidth)) {
-        url.searchParams.set('x-oss-process', 'image/resize,m_lfit,w_' + thumbnailWidth + ',limit_1');
+        const format = webpPreview ? '/quality,q_82/format,webp' : '';
+        url.searchParams.set('x-oss-process', 'image/resize,m_lfit,w_' + thumbnailWidth + ',limit_1' + format);
     }
     if (contentType) url.searchParams.set('response-content-type', contentType);
     if (contentDisposition) url.searchParams.set('response-content-disposition', contentDisposition);
-    const expiresAt = Math.floor(Date.now() / 1000) + Math.min(Math.max(Number(expiresSeconds) || 21600, 60), 604800);
+    let expiresAt = Math.floor(Date.now() / 1000) + Math.min(Math.max(Number(expiresSeconds) || 21600, 60), 604800);
+    // Public, transformed previews can reuse one browser cache key across page
+    // requests. Bucket down, never extending a signature beyond the requested TTL.
+    if (webpPreview && url.searchParams.has('x-oss-process') && expiresSeconds >= 7200) {
+        expiresAt -= expiresAt % 3600;
+    }
     const canonicalResource = canonicalAliyunV1Resource(settings, url);
     const stringToSign = ['GET', '', '', String(expiresAt), canonicalResource].join('\n');
     const signature = crypto.createHmac('sha1', settings.ossAccessKeySecret).update(stringToSign, 'utf8').digest('base64');

@@ -2142,6 +2142,17 @@ describe('social API', () => {
         assert.equal(status.response.status, 200);
         assert.equal(status.body.data.bookmarked, true);
 
+        const reactions = await request('/api/user/article-reactions?ids=' + articleId + ',' + articleId, {
+            headers: jsonHeaders(managedUserToken)
+        });
+        assert.equal(reactions.response.status, 200);
+        assert.match(reactions.response.headers.get('cache-control'), /private.*no-store/);
+        assert.equal(reactions.body.data.length, 1);
+        assert.equal(reactions.body.data[0].bookmarked, true);
+        assert.equal(typeof reactions.body.data[0].liked, 'boolean');
+        assert.equal((await request('/api/user/article-reactions?ids=' + articleId)).response.status, 401);
+        assert.equal((await request('/api/user/article-reactions?ids=bad', { headers: jsonHeaders(managedUserToken) })).response.status, 400);
+
         const bookmarks = await request('/api/user/bookmarks', {
             headers: jsonHeaders(managedUserToken)
         });

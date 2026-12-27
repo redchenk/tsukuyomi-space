@@ -9,7 +9,26 @@ const responseCache = require('../services/response-cache');
 const { articlePath } = require('../seo/render-article');
 const { authenticateToken } = require('../middleware/auth');
 
+const { setPrivateNoStore } = require('../services/public-cache');
+
 const router = express.Router();
+
+// One private, bounded read per set of visible stories. Public article pages
+// and translated copies must never be cached with account-specific state.
+router.get('/article-reactions', authenticateToken, (req, res) => {
+    setPrivateNoStore(res);
+    const raw = req.query.ids;
+    const ids = typeof raw === 'string' && raw.length <= 900 ? [...new Set(raw.split(','))] : [];
+    if (!ids.length || ids.length > 48 || ids.some(id => !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))) {
+        return res.status(400).json({ success: false, message: '无效的文章编号' });
+    }
+    try {
+        res.json({ success: true, data: socialRepository.articleReactions(req.user.id, ids.map(Number)) });
+    } catch (error) {
+        console.error('Article reactions unavailable', error.code || error.name);
+        res.status(500).json({ success: false, message: '点赞状态读取失败' });
+    }
+});
 
 router.get('/bookmarks', authenticateToken, (req, res) => {
     try {
