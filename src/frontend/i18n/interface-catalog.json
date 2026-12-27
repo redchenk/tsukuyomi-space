@@ -1,4 +1,48 @@
 {
+  "对话分享": {
+    "en": "Shared conversation",
+    "ja": "会話の共有"
+  },
+  "条消息": {
+    "en": "messages",
+    "ja": "件"
+  },
+  "隐藏署名": {
+    "en": "Hide author name",
+    "ja": "名前を隠す"
+  },
+  "筛选消息": {
+    "en": "Filter messages",
+    "ja": "メッセージを絞り込む"
+  },
+  "没有匹配的消息": {
+    "en": "No matching messages",
+    "ja": "一致するメッセージはありません"
+  },
+  "清空筛选": {
+    "en": "Clear filter",
+    "ja": "絞り込みを解除"
+  },
+  "复制所选内容": {
+    "en": "Copy selection",
+    "ja": "選択内容をコピー"
+  },
+  "下载文本": {
+    "en": "Download text",
+    "ja": "テキストをダウンロード"
+  },
+  "隐藏署名只影响本页显示和导出的文字，不会修改原分享。复制或下载前请检查正文中的个人信息。": {
+    "en": "Hiding the name only affects this view and your export. Check message text for personal information before copying or downloading.",
+    "ja": "名前を隠す設定は、この画面と出力するテキストにのみ適用されます。コピーまたは保存の前に、本文に個人情報が含まれていないか確認してください。"
+  },
+  "月读对话": {
+    "en": "Tsukuyomi conversation",
+    "ja": "月読の会話"
+  },
+  "无法自动复制，请手动选择正文或下载文本。": {
+    "en": "Select the text manually or download it instead.",
+    "ja": "本文を手動で選択するか、テキストをダウンロードしてください。"
+  },
   "读取与 Fushi 有关的公开回复与上下文": {
     "en": "Read public replies to Fushi and their context",
     "ja": "Fushi に関する公開返信と前後のやりとりの閲覧"

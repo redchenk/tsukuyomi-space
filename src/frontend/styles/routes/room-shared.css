@@ -1,21 +1,18 @@
-.share-reader {
-  max-inline-size: var(--ui-reading);
-  padding-block-start: var(--ui-page-start);
-}
-.share-reader article > section {
-  padding-block-start: var(--ui-stack);
-  border-block-start: 1px solid var(--ui-fine-rule);
-}
-.share-reader h2 {
-  margin-block-end: .5rem;
-  color: var(--muted);
-  font: 600 1rem/1.5 var(--sans);
-}
-.share-reader p {
-  white-space: pre-wrap;
-  font: 400 var(--ui-prose)/1.85 var(--sans);
-}
-.share-reader .ui-actions { margin-block-start: .5rem; }
-@media (max-width: 30rem) {
-  .share-reader .ui-actions > * { flex: 1 1 100%; }
+@import '../jingyue/transcript.css';
+
+.page.edition-page.share-reader { max-width: 850px; }
+.transcript-nav, .transcript-options, .transcript-nav a, .transcript-options label, .transcript-filter, .transcript-empty { display: flex; align-items: center; gap: 10px; }
+.transcript-nav, .transcript-options { justify-content: space-between; flex-wrap: wrap; }
+.transcript-nav { min-height: 48px; margin: 0 0 20px; }
+.transcript-sheet, .transcript-error { display: grid; grid-template-columns: minmax(0,1fr); gap: 22px; }
+.transcript-lines section, .transcript-warning { display: flex; align-items: flex-start; gap: 12px; }
+.transcript-lines section { padding: 13px 0; }
+.transcript-lines section > div, .transcript-filter input { min-width: 0; }
+.transcript-warning svg, .transcript-lines img { flex: none; }
+.transcript-empty { justify-content: center; min-height: 160px; }
+.share-reader .ui-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; }
+@media (max-width: 620px) {
+  .transcript-sheet { gap: 16px; }
+  .share-reader .ui-actions { gap: 8px; }
+  .share-reader .ui-actions > :is(a, button) { flex: 1 1 auto; }
 }

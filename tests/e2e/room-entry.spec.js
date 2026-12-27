@@ -468,6 +468,26 @@ test('shared room links open the reader before the same readiness and reveal flo
   await expect(page.locator('.room-entry-splash, .room-page')).toHaveCount(0);
   expect(await page.evaluate(() => window.roomInitCount || 0)).toBe(0);
   expect(requests).toBe(1);
+  const mask = reader.getByRole('checkbox', { name: '隐藏署名' });
+  const search = reader.getByRole('searchbox');
+  await expect(mask).toBeChecked();
+  await expect(reader).not.toContainText(publicTurn.author);
+  await mask.uncheck();
+  await expect(reader).toContainText(publicTurn.author);
+  await mask.check();
+  await search.fill('没有这条消息');
+  await expect(reader).toContainText('没有匹配的消息');
+  await expect(reader.getByRole('button', { name: '下载文本' })).toHaveCount(0);
+  await search.fill('今晚');
+  const [exported] = await Promise.all([
+    page.waitForEvent('download'),
+    reader.getByRole('button', { name: '下载文本' }).click()
+  ]);
+  const text = await require('node:fs/promises').readFile(await exported.path(), 'utf8');
+  expect(text).toBe('访客\n' + publicTurn.userMessage);
+  await search.clear();
+  await expect(reader).toContainText(publicTurn.assistantMessage);
+  expect(requests).toBe(1);
   await reader.getByRole('link', { name: '在房间继续对话' }).click();
   await expect(page).toHaveURL(/\/room\/shared\/entry-fixture\?continue=1$/);
   await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'loading');
