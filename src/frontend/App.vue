@@ -366,7 +366,8 @@ watch(isLive2DRoute, (next) => {
 
 watch(lang, setLang, { immediate: true });
 watch(theme, setTheme, { immediate: true });
-watch(() => route.fullPath, () => {
+// Account tabs share the profile and its in-progress security forms.
+watch(() => route.name === 'userCenter' ? route.path : route.fullPath, () => {
   if (initialRouteReady) refreshUser();
 });
 

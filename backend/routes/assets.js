@@ -14,7 +14,7 @@ const {
 } = require('../middleware/auth');
 const assetRepository = require('../repositories/asset-repository');
 const articleMedia = require('../services/article-media');
-const { previewWidth, localPreview } = require('../services/image-previews');
+const { previewWidth, localPreview, publicPreview } = require('../services/image-previews');
 const objectStorage = require('../services/object-storage');
 const responseCache = require('../services/response-cache');
 const userGrowth = require('../services/user-growth');
@@ -127,18 +127,6 @@ function hasOriginImageFallback(asset) {
     return asset.asset_type === 'gallery-image' && asset.metadata?.storage === 'oss'
         && asset.metadata?.visibility === 'public' && isBrowserPreviewMedia(asset)
         && cleanMime(asset.mime_type).startsWith('image/');
-}
-
-function publicPreview(asset, width, settings) {
-    if (asset.metadata?.visibility !== 'public' || asset.metadata?.storage !== 'oss'
-        || !isBrowserPreviewMedia(asset) || !['image/jpeg', 'image/png', 'image/webp'].includes(cleanMime(asset.mime_type))) return '';
-    if (process.env.OSS_IMAGE_RESIZE === 'false') return '';
-    // A custom CDN may discard x-oss-process in its cache key. Process on
-    // the storage service and leave public originals on their original CDN.
-    const url = objectStorage.aliyunV1SignatureUrl(asset.storage_key, {
-        settings, thumbnailWidth: width, webpPreview: true
-    });
-    return url && /^https:\/\/[^/]+\.aliyuncs\.com\//i.test(url) ? url : '';
 }
 
 function normalizeGallery(signUrl = false) {

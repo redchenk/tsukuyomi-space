@@ -1,4 +1,6 @@
 <script setup>
+import AccountFrame from '../components/AccountFrame.vue';
+import evening from '../assets/account/sakura.webp?banner';
 import TsButton from '../components/TsButton.vue';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
@@ -201,21 +203,14 @@ onUnmounted(() => window.removeEventListener(GROWTH_UPDATED_EVENT, handleGrowthU
 </script>
 
 <template>
-  <main data-ui-layout="content" class="page growth-page">
-    <section class="growth-shell" :aria-busy="page.loading">
-      <header class="growth-header">
-        <div>
-          <span class="growth-kicker"><TsIcon name="sparkles" :size="15" /> {{ copy.kicker }}</span>
-          <h1 class="ui-page-title">{{ copy.title }}</h1>
-          <p>{{ copy.subtitle }}</p>
-        </div>
-        <TsButtonLink variant="primary" class="growth-room-button" to="/room"
-          :aria-label="copy.openRoom">
-          <TsIcon name="moon" :size="18" />
-          <span>{{ copy.room }}</span>
+  <main data-ui-layout="content" class="page edition-page account-page growth-page">
+    <AccountFrame section="growth">
+      <template #actions>
+        <TsButtonLink variant="secondary" class="growth-room-button" to="/room" :aria-label="copy.openRoom">
+          <TsIcon name="moon" :size="18" /><span>{{ copy.room }}</span>
         </TsButtonLink>
-      </header>
-
+      </template>
+    <section class="growth-shell" :aria-busy="page.loading">
       <StatusLoader v-if="page.loading" :label="copy.loading" />
       <section v-else-if="!state" class="growth-error" role="alert">
         <p>{{ page.message }}</p>
@@ -224,6 +219,7 @@ onUnmounted(() => window.removeEventListener(GROWTH_UPDATED_EVENT, handleGrowthU
 
       <template v-else>
         <section class="growth-overview" data-material="content">
+          <img class="suite-background" :src="evening" alt="" fetchpriority="high" data-image-bloom="off" decoding="async">
           <div class="growth-level-mark" aria-hidden="true"><TsIcon name="crown" :size="30" /></div>
           <div class="growth-level-main">
             <span>Lv.{{ state.level.level }}</span>
@@ -313,5 +309,6 @@ onUnmounted(() => window.removeEventListener(GROWTH_UPDATED_EVENT, handleGrowthU
         </section>
       </template>
     </section>
+    </AccountFrame>
   </main>
 </template>

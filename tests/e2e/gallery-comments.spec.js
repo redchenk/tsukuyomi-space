@@ -67,7 +67,42 @@ test('a photograph owns its conversation, saved state and in-memory draft', asyn
   await expect(card.locator('.photo-count')).toHaveText('2');
   const data = (await (await page.request.get(endpoint)).json()).data;
   expect(data.total).toBe(2);
-  await page.goto('/gallery?image=' + image.id + '&comment=' + data.items[1].id);
+  const link = '/gallery?image=' + image.id + '&comment=' + data.items[1].id;
+  let unread = true;
+  let failRead = true;
+  await page.route('**/api/user/notifications?*', route => {
+    const scope = new URL(route.request().url()).searchParams.get('scope') || 'all';
+    const show = ['all', 'works'].includes(scope) || (scope === 'unread' && unread);
+    return route.fulfill({ json: {
+      success: true, unread: Number(unread),
+      data: show ? [{ id: 74, title: '花火 评论了你的图片', content: '打开画廊查看这张图片下的讨论。',
+        metadata: { kind: 'gallery' }, type: 'comment', unread, link, created_at: new Date().toISOString() }] : []
+    } });
+  });
+  await page.route('**/api/user/notifications/74/read', route => {
+    if (failRead) {
+      failRead = false;
+      return route.fulfill({ status: 503, json: { success: false } });
+    }
+    unread = false;
+    return route.fulfill({ json: { success: true, unread: 0 } });
+  });
+  await page.goto('/notifications');
+  const filters = page.locator('.inbox-filter');
+  const notice = page.locator('.notification-card');
+  await expect(notice).toContainText('花火');
+  await filters.getByText('系统').click();
+  await expect(page.locator('.notifications-empty')).toBeVisible();
+  await filters.getByText('未读').click();
+  await notice.getByText('标为已读').click();
+  await expect(page.locator('.notifications-shell [role=alert]')).toContainText('重试');
+  await expect(notice).toHaveClass(/unread/);
+  await notice.getByText('标为已读').click();
+  await expect(page.locator('.notifications-empty')).toContainText('消息都读完了');
+  await filters.getByText('作品').click();
+  await expect(notice).not.toHaveClass(/unread/);
+  await notice.getByRole('button', { name: '查看', exact: true }).click();
+  await expect(page).toHaveURL(new URL(link, baseURL).href);
   await expect(rows).toHaveCount(2);
   await expect(modal.locator('.note-target')).toContainText('喜欢湖面的火光');
   await expect(modal.locator('.gallery-viewer-actions [aria-label="取消收藏"]')).toHaveAttribute('aria-pressed', 'true');

@@ -1,309 +1,67 @@
-.attachments-page {
-    width: min(100%, 1280px);
-    max-width: none;
-    margin: 0 auto;
-    padding: 7.2rem clamp(1rem, 3vw, 2rem) 5rem;
+/* Asset Library. Keep the Markdown URL separate from the temporary display URL. */
+.attachments-page.edition-page { padding-inline: 0; color: var(--print); font-family: var(--body-type); }
+.attachments-page .attachments-hero { display: block; background: transparent; margin: 0; padding: 0; border: none; }
+.attachments-toolbar, .attachments-search-tools, .asset-search, .attachments-scope-tools, .attachments-pager, .attachments-upload-options summary {
+  display: flex; align-items: center; min-width: 0;
 }
-
-.attachments-hero {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1.2rem;
+.attachments-toolbar { gap: 16px; justify-content: space-between; flex-wrap: wrap; }
+.attachments-toolbar .asset-types { flex-wrap: wrap; max-width: 100%; }
+.attachments-toolbar .attachments-search-tools { gap: 12px; flex-wrap: nowrap; justify-content: flex-end; }
+.asset-search { background: var(--card); border: var(--hairline); padding-inline: 3px; border-radius: var(--pill); width: 284px; max-width: 100%; }
+.asset-search:focus-within { border-color: var(--lagoon); }
+.asset-search input[type="search"] { min-width: 0; flex: 1; padding-inline: 4px 12px; font: inherit; font-size: .9375rem; color: var(--print); background: none; border: none; box-shadow: none; }
+.asset-search input:focus-visible { outline: none; }
+.asset-search input::-webkit-search-cancel-button { display: none; }
+.attachments-scope-tools { flex-wrap: wrap; gap: 10px; }
+.attachments-page .attachments-hero p.asset-instructions { margin: 18px 0 4px; font-size: .875rem; color: var(--print-soft); line-height: 1.75; max-width: none; }
+.attachments-upload-options { font-size: .84375rem; line-height: 1.75; color: var(--print-muted); margin-bottom: 20px; }
+.attachments-upload-options summary { min-height: 38px; gap: 7px; cursor: pointer; width: fit-content; list-style: none; }
+.attachments-upload-options[open] summary, .attachments-upload-options summary:hover { color: var(--lagoon); }
+.attachments-upload-options p { margin: 2px 0; }
+.attachments-upload-options summary::-webkit-details-marker, .asset-details summary::-webkit-details-marker { display: none; }
+.attachments-status, .attachments-empty { display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; min-height: 290px; padding: 22px 14px; text-align: center; }
+.attachments-empty h2 { font: 640 1.12rem/1.5 var(--edition-font); margin: 0; }
+.attachments-page .attachments-grid {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 22px clamp(14px,1.55vw,22px);
 }
-
-.attachments-kicker {
-    display: block;
-    color: var(--muted);
-    font-size: 0.78rem;
-    font-weight: 900;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+.attachments-page .attachments-card { min-width: 0; padding: 0; border: 0; margin: 0; box-shadow: none; background: none; }
+.attachments-card :is(.asset-preview, video, audio, .attachments-file-preview) {
+  width: 100%; min-width: 0; display: grid; place-items: center; position: relative; margin: 0;
+  aspect-ratio: 1.65; padding: 0; border-radius: var(--cut); background: var(--mist); overflow: hidden; border: none;
 }
-
-.attachments-hero h1 {
-    margin: 0.2rem 0;
-    color: var(--text);
-    font-size: clamp(2rem, 4vw, 3.4rem);
-    line-height: 1.05;
+.attachments-card :is(audio,video) { display: block; object-fit: contain; }
+.attachments-card audio { height: auto; }
+.attachments-file-preview { align-content: center; gap: 10px; font-size: .875rem; color: var(--lagoon); }
+.attachments-card .asset-preview { cursor: copy; }
+.asset-preview img { display: block; width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+.asset-failed { display: grid; justify-items: center; font-size: .8125rem; gap: 8px; color: var(--print-muted); }
+.asset-copy { display: flex; align-items: center; gap: 8px; opacity: 0; font: 550 .84375rem/1.5 var(--body-type); background: var(--card); padding: 7px 13px; border-radius: var(--pill); z-index: 1; color: var(--print); transition: opacity .16s; }
+.asset-preview:is(:hover,:focus-visible) .asset-copy { opacity: 1; }
+.attachments-card-body { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; padding-top: 10px; font-size: .875rem; line-height: 1.65; }
+.attachments-card-body strong { color: var(--print); font-weight: 630; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.attachments-card-body > span { color: var(--print-muted); font: .8125rem/1.6 var(--edition-font); overflow-wrap: anywhere; }
+.attachments-page .attachments-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; position: relative; color: var(--print-soft); }
+.attachments-card-actions :is([data-ui="icon"],summary) { width: 38px; height: 40px; min-height: 40px; min-width: 34px; padding: 0; border: none; display: grid; cursor: pointer; place-items: center; list-style: none; border-radius: var(--pill); background: transparent; }
+.attachments-card-actions summary:hover { background: var(--mist); color: var(--lagoon); }
+.asset-details { margin-left: auto; }
+.asset-details > div { position: absolute; top: 100%; z-index: 2; left: 0; width: 100%; padding: 12px; color: var(--print-soft); background: var(--card); border: var(--hairline); border-radius: var(--cut); overflow-wrap: anywhere; }
+.asset-details code { display: block; font-size: .8125rem; }
+.attachments-pager { justify-content: center; gap: 14px; margin: 26px 0; }
+@media (max-width: 1000px) {
+  .attachments-page .attachments-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .attachments-toolbar .attachments-search-tools { width: 100%; flex-wrap: wrap; justify-content: space-between; }
+  .asset-search { flex: 1; min-width: min(100%, 185px); }
+  .asset-search input[type="search"] { font-size: 1rem; }
 }
-
-.attachments-hero p {
-    max-width: 620px;
-    margin: 0;
-    color: var(--muted);
-    overflow-wrap: anywhere;
+@media (max-width: 700px) {
+  .attachments-page .attachments-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .attachments-toolbar { gap: 8px; }
+  .attachments-card :is(.asset-preview, video, audio, .attachments-file-preview) { aspect-ratio: 1.2; }
+  .attachments-card-actions :is([data-ui="icon"],summary) { min-width: 32px; width: 34px; }
+  .attachments-page .attachments-card-actions { gap: 0; justify-content: space-between; }
+  .attachments-page .asset-details { margin: 0; }
+  .attachments-page .attachments-card:has(:is(audio,video)) { grid-column: 1 / -1; }
+  .attachments-card :is(video,audio) { aspect-ratio: 1.78; }
+  .attachments-card audio { height: 70px; }
+  .attachments-scope-tools { margin-bottom: 5px; }
 }
-
-.attachments-actions,
-.attachments-card-actions,
-.attachments-pager {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    flex-wrap: wrap;
-}
-
-.attachments-upload-progress {
-    width: min(100%, 760px);
-    margin: 0 0 1rem;
-    padding: 0.85rem 1rem;
-    border: 1px solid rgba(126, 219, 232, 0.22);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.08);
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.18);
-    backdrop-filter: blur(18px) saturate(1.12);
-}
-
-.attachments-upload-progress-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 0.55rem;
-    color: var(--text);
-    font-size: 0.86rem;
-    font-weight: 800;
-}
-
-.attachments-upload-progress-head span {
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.attachments-upload-progress-head strong {
-    color: rgba(126, 219, 232, 0.95);
-    font-variant-numeric: tabular-nums;
-}
-
-.attachments-upload-progress-track {
-    overflow: hidden;
-    height: 8px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
-}
-
-.attachments-upload-progress-track span {
-    display: block;
-    height: 100%;
-    border-radius: inherit;
-    background: linear-gradient(90deg, rgba(126, 219, 232, 0.95), rgba(255, 155, 205, 0.9));
-    transition: width 0.18s ease;
-}
-
-.attachments-toolbar {
-    display: grid;
-    width: 100%;
-    max-width: 760px;
-    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(120px, 170px)) auto auto;
-    align-items: center;
-    gap: 0.7rem;
-    margin-bottom: 1rem;
-    padding: 1rem;
-    overflow: visible;
-}
-
-.attachments-toolbar input {
-    width: 100%;
-    min-width: 0;
-}
-
-.attachments-toolbar select {
-    width: 100%;
-    min-width: 0;
-}
-
-.attachments-toolbar .ghost-btn {
-    justify-content: center;
-    min-width: 82px;
-    white-space: nowrap;
-}
-
-.attachments-upload-options {
-    display: grid;
-    width: 100%;
-    max-width: 760px;
-    grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
-    align-items: end;
-    gap: 0.9rem;
-    margin-bottom: 1rem;
-    padding: 1rem;
-    overflow: visible;
-}
-
-.attachments-upload-options label {
-    display: grid;
-    gap: 0.35rem;
-    color: var(--muted);
-    font-size: 0.82rem;
-    font-weight: 800;
-}
-
-.attachments-upload-options select,
-.attachments-upload-options input {
-    width: 100%;
-    min-width: 0;
-}
-
-.attachments-upload-options p {
-    grid-column: 1 / -1;
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.82rem;
-    line-height: 1.7;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-}
-
-.attachments-status,
-.attachments-empty {
-    padding: 2rem;
-    text-align: center;
-}
-
-.attachments-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 1rem;
-}
-
-.attachments-card {
-    overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--panel);
-    box-shadow: var(--shadow);
-}
-
-.attachments-card img,
-.attachments-card video,
-.attachments-card audio,
-.attachments-file-preview {
-    display: block;
-    width: 100%;
-    aspect-ratio: 4 / 3;
-    background: rgba(255, 255, 255, 0.12);
-}
-
-.attachments-card img,
-.attachments-card video {
-    object-fit: contain;
-}
-
-.attachments-card audio,
-.attachments-file-preview {
-    padding: 1rem;
-}
-
-.attachments-file-preview {
-    display: grid;
-    place-items: center;
-    color: var(--muted);
-    font-size: 0.9rem;
-    font-weight: 900;
-    text-transform: uppercase;
-}
-
-.attachments-card-body {
-    display: grid;
-    gap: 0.25rem;
-    padding: 0.85rem;
-}
-
-.attachments-card-body strong {
-    overflow: hidden;
-    color: var(--text);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.attachments-card-body span,
-.attachments-card-body code {
-    overflow: hidden;
-    color: var(--muted);
-    font-size: 0.8rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.attachments-card-actions {
-    padding: 0 0.85rem 0.9rem;
-}
-
-.attachments-card-actions .ghost-btn,
-.attachments-card-actions .danger-btn {
-    min-height: 34px;
-    padding: 0.45rem 0.65rem;
-    font-size: 0.82rem;
-}
-
-.attachments-pager {
-    justify-content: center;
-    margin-top: 1.2rem;
-}
-
-@media (max-width: 980px) {
-    .attachments-toolbar {
-        max-width: 100%;
-        grid-template-columns: minmax(0, 1fr) minmax(120px, 180px);
-    }
-
-    .attachments-toolbar .ghost-btn {
-        min-width: 0;
-        width: 100%;
-    }
-
-    .attachments-upload-options {
-        grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
-    }
-}
-
-@media (max-width: 760px) {
-    .attachments-page {
-        padding: 5.6rem 1rem 6rem;
-    }
-
-    .attachments-hero {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    .attachments-actions .primary-btn,
-    .attachments-actions .ghost-btn {
-        flex: 1;
-        justify-content: center;
-    }
-
-    .attachments-toolbar,
-    .attachments-upload-options {
-        grid-template-columns: 1fr;
-    }
-
-    .attachments-toolbar .ghost-btn {
-        width: 100%;
-    }
-
-}
-
-.attachments-hero>div:first-child{min-width:0;flex:1}
-.attachments-actions{flex:none}.attachments-actions button{white-space:nowrap;min-height:42px}
-.attachments-toolbar{max-width:none;grid-template-columns:minmax(0,1fr);padding:1rem}
-.attachments-search-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,160px) auto auto;gap:.7rem;align-items:center;min-width:0}
-.attachments-search-tools :is(input,select),.attachments-upload-options select{box-sizing:border-box;min-height:44px;padding:.6rem .85rem;font-size:1rem;line-height:1.5}
-.attachments-search-tools select,.attachments-upload-options select{appearance:none;-webkit-appearance:none;padding-inline-end:2.5rem;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 16px) calc(50% - 2px),calc(100% - 11px) calc(50% - 2px);background-size:5px 5px;background-repeat:no-repeat}
-.attachments-scope-tools{display:flex;flex-wrap:wrap;gap:.6rem}
-.attachments-upload-options{max-width:none;grid-template-columns:minmax(180px,260px) minmax(0,1fr);align-items:center}
-.attachments-upload-options p{grid-column:auto}
-.attachments-pending{padding:1rem;margin-block:1rem;min-width:0}
-.attachments-pending>p{margin:0 0 .8rem;line-height:1.7;overflow-wrap:anywhere}
-.attachments-pending-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:.8rem;padding:.8rem 0;border-top:1px solid var(--line)}
-.attachments-pending-info{min-width:0;display:grid;gap:.25rem;overflow-wrap:anywhere;line-height:1.6}
-.attachments-pending-info>span{color:var(--muted);font-size:.85rem}.attachments-pending-row button{white-space:nowrap}
-.attachments-card-body strong{white-space:normal;overflow-wrap:anywhere;line-height:1.6}
-@media(max-width:760px){.attachments-search-tools{grid-template-columns:repeat(2,minmax(0,1fr))}.attachments-search-tools input{grid-column:1/-1}.attachments-search-tools select{grid-column:1/-1}.attachments-upload-options{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:440px){.attachments-pending-row{grid-template-columns:minmax(0,1fr)}.attachments-pending-row button{justify-self:start}}
-
-.attachments-upload-options{grid-template-columns:minmax(0,1fr)}
-.attachments-upload-options>div{min-width:0}
-.attachments-upload-options strong{display:block;margin-bottom:.35rem;overflow-wrap:anywhere}

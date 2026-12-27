@@ -129,3 +129,51 @@ test('four portraits link to the matching Wiki and switching never loses a draft
   await expect(page).toHaveURL(/\/wiki\/characters\/akira$/);
   await expect(page.locator('main h1')).toContainText('帝アキラ');
 });
+
+test('home paints its public selection while a private reaction read stalls and can retry without a second shelf fetch', async ({ page, baseURL }, info) => {
+  test.skip(!['127.0.0.1', 'localhost'].includes(new URL(baseURL).hostname), 'Local fixture account only.');
+  const login = await page.request.post('/api/auth/login', {
+    headers: { Origin: baseURL, 'X-Requested-With': 'XMLHttpRequest' },
+    data: { username: 'badge-' + info.project.name, password: 'e2e-password' }
+  });
+  expect(login.ok()).toBe(true);
+  // Let the fixture finish the initial session change before entering the
+  // account-scoped route cache, just like the sign-in screen.
+  await page.goto('/user-center');
+  await expect(page.locator('#ucBio')).toBeEnabled();
+  const photo = { id: 'longshore', url: '/shore-photo.svg', title: '春潮', author: 'Moon', username: 'Moon', comment_count: 7, like_count: 8 };
+  await page.route('**/shore-photo.svg', route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="300"><rect width="512" height="300" fill="#176869"/></svg>'
+  }));
+  let list = 0, calls = 0, release;
+  const pending = new Promise(resolve => { release = resolve; });
+  page.on('request', request => { if (/\/assets\/gallery\?/.test(request.url())) list++; });
+  await page.route(preview, route => route.fulfill({ json: {
+    success: true, data: { article: null, messages: [], gallery: photo, highlights: [photo] }
+  } }));
+  await page.route('**/api/assets/gallery-likes?*', async route => {
+    if (++calls === 1) {
+      await pending;
+      return route.fulfill({ status: 503, json: { success: false } });
+    }
+    return route.fulfill({ json: { success: true, data: [{ id: photo.id, viewer_liked: true, viewer_bookmarked: true, like_count: 11 }] } });
+  });
+  await page.goto('/hub');
+  const card = page.locator('#picks .gallery-card').filter({ hasText: '春潮' });
+  const saved = card.locator('.gallery-save');
+  try {
+    await page.locator('#picks').scrollIntoViewIfNeeded();
+    await expect.poll(() => calls).toBe(1);
+    const artwork = card.locator('.artwork-frame img');
+    await expect(artwork).toHaveAttribute('src', '/shore-photo.svg');
+    await expect.poll(() => artwork.evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true);
+    await expect(card.locator('.photo-count')).toHaveText('7');
+    await expect(saved).toBeDisabled();
+  } finally { release(); }
+  await page.getByRole('button', { name: '重新同步点赞与收藏' }).click();
+  await expect(saved).toBeEnabled();
+  await expect(saved).toHaveAttribute('aria-pressed', 'true');
+  await expect(card.locator('.gallery-like-count')).toHaveText('11');
+  expect(list).toBe(0);
+});

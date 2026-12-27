@@ -129,7 +129,7 @@ function enterRoom(text = draft.value) {
           </RouterLink>
         </header>
         <LoadingSkeleton v-if="!showPicks || (messagesLoading && selection !== 'articles')" class="artwork-grid" variant="gallery" :count="4" :label="t.loading" />
-        <GallerySelection v-else-if="showArt" spotlight :user="user" :lang="lang" :selection="selection === 'mix' ? '' : selection"
+        <GallerySelection v-else-if="showArt" spotlight :highlights="content?.highlights" :user="user" :lang="lang" :selection="selection === 'mix' ? '' : selection"
           @reset="selection = 'mix'" @go="emit('go', $event)">
           <template v-if="selection === 'mix' && featured" #story>
             <StoryTile :article="featured" :actions="actions" :to="articlePath(featured)" @preview="peek = $event" />

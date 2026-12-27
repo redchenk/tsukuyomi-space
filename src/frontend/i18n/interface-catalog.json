@@ -1,4 +1,88 @@
 {
+  "返回编辑器": {
+    "en": "Back to editor",
+    "ja": "エディターに戻る"
+  },
+  "存储与权限": {
+    "en": "Storage and access",
+    "ja": "保存先とアクセス権"
+  },
+  "文件信息": {
+    "en": "File details",
+    "ja": "ファイル情報"
+  },
+  "图片加载失败": {
+    "en": "Image unavailable",
+    "ja": "画像を読み込めませんでした"
+  },
+  "重新同步点赞与收藏": {
+    "en": "Retry likes and bookmarks",
+    "ja": "いいねと保存を再同期"
+  },
+  "账号中心": {
+    "en": "Account",
+    "ja": "アカウント"
+  },
+  "我的月读": {
+    "en": "My library",
+    "ja": "マイ月読"
+  },
+  "消息通知": {
+    "en": "Inbox",
+    "ja": "お知らせ"
+  },
+  "账号功能": {
+    "en": "Account navigation",
+    "ja": "アカウント設定"
+  },
+  "前往房间": {
+    "en": "Go to room",
+    "ja": "部屋へ"
+  },
+  "显示余额": {
+    "en": "Show balance",
+    "ja": "残高を表示"
+  },
+  "隐藏余额": {
+    "en": "Hide balance",
+    "ja": "残高を隠す"
+  },
+  "编辑资料": {
+    "en": "Edit profile",
+    "ja": "プロフィールを編集"
+  },
+  "消息分类": {
+    "en": "Filter notifications",
+    "ja": "お知らせの種類"
+  },
+  "未读": {
+    "en": "Unread",
+    "ja": "未読"
+  },
+  "互动": {
+    "en": "Social",
+    "ja": "交流"
+  },
+  "作品": {
+    "en": "Works",
+    "ja": "作品"
+  },
+  "消息都读完了": {
+    "en": "All caught up",
+    "ja": "すべて既読です"
+  },
+  "查看全部消息": {
+    "en": "See all messages",
+    "ja": "すべて表示"
+  },
+  "这里暂时没有消息": {
+    "en": "No messages here yet",
+    "ja": "該当するメッセージはありません"
+  },
+  "未能标为已读，请重试。": {
+    "en": "Could not mark as read. Try again.",
+    "ja": "既読にできませんでした。もう一度お試しください。"
+  },
   "进入房间": {
     "en": "Enter room",
     "ja": "部屋に入る"

@@ -4,6 +4,8 @@ import { nameInitial } from '../utils/userName.mjs';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { authFetch, authHeaders, getSession, noStoreUrl, parseResponse } from '../api/client';
+import profileScene from '../assets/walk/town.webp?banner';
+import TsArtwork from '../components/TsArtwork.vue';
 import TsIcon from '../components/TsIcon.vue';
 import UserLevelBadge from '../components/UserLevelBadge.vue';
 import { useUserLevels } from '../composables/useUserLevels';
@@ -240,17 +242,26 @@ watch(username, loadProfile, { immediate: true });
 </script>
 
 <template>
-  <main data-ui-layout="content" class="page user-profile-page creator-page" :aria-busy="loading">
+  <main data-ui-layout="content" class="page edition-page user-profile-page creator-page" :aria-busy="loading">
+    <nav class="profile-actions" :aria-label="tr('主页导航', 'Profile navigation', 'プロフィールのナビゲーション')">
+      <TsButtonLink v-if="viewer.isSelf" to="/user-center" variant="ghost" class="profile-icon-action">
+        <TsIcon name="arrowLeft" :size="16" />{{ tr('账号中心', 'Account', 'アカウント') }}
+      </TsButtonLink>
+      <TsButtonLink v-else to="/stage" variant="ghost" class="profile-icon-action">
+        <TsIcon name="arrowLeft" :size="16" />{{ tr('回到主舞台', 'Back to Main Stage', 'メインステージへ') }}
+      </TsButtonLink>
+      <TsButtonLink to="/notifications" variant="ghost" class="profile-icon-action">
+        <TsIcon name="bell" :size="16" />{{ tr('消息通知', 'Inbox', '通知') }}
+      </TsButtonLink>
+    </nav>
     <LoadingSkeleton v-if="loading" variant="profile" :count="1" :label="tr('正在读取公开主页', 'Loading profile', 'プロフィールを読み込み中')" />
-    <div v-else-if="!profile" class="creator-panel creator-empty" role="alert">{{ message }}</div>
+    <div v-else-if="!profile" class="creator-panel creator-empty" role="alert">
+      <TsIcon name="user" :size="26" /><p>{{ message }}</p>
+      <TsButton variant="secondary" @click="loadProfile()"><TsIcon name="refresh" :size="16" />{{ $ui('重试') }}</TsButton>
+    </div>
     <template v-else>
       <header class="creator-panel creator-masthead">
-        <div class="creator-banner profile-actions">
-          <TsButtonLink to="/stage" size="sm" variant="secondary" class="profile-icon-action">
-            <TsIcon name="arrowLeft" :size="15" />{{ tr('回到主舞台', 'Back to Main Stage', 'メインステージへ') }}
-          </TsButtonLink>
-          <TsIcon name="moon" class="creator-emblem" :size="78" aria-hidden="true" />
-        </div>
+        <img class="creator-scenery" :src="profileScene" fetchpriority="high" width="832" height="190" decoding="async" alt="" data-image-bloom="off">
         <div class="creator-identity">
           <div class="creator-portrait">
             <img v-if="profileUser.avatar && !avatarFailed" :src="profileUser.avatar" alt="" @error="avatarFailed = true">
@@ -287,7 +298,7 @@ watch(username, loadProfile, { immediate: true });
       </header>
 
       <div class="creator-layout">
-        <section aria-labelledby="creator-works">
+        <section :class="{ 'creator-no-posts': !profileArticles.length }" aria-labelledby="creator-works">
           <div class="creator-section-head">
             <h2 id="creator-works">{{ tr('公开文章', 'Published articles', '公開記事') }}</h2>
             <span role="status" class="creator-count">{{ formatNumber(visibleArticles.length) }} / {{ formatNumber(profileStats.articles) }}</span>
@@ -319,7 +330,7 @@ watch(username, loadProfile, { immediate: true });
           <div v-else class="creator-stories">
             <article v-for="(article, i) in visibleArticles" :key="article.id" class="creator-story" :class="{ 'creator-lead': showLead && i === 0 }">
               <div class="creator-art" aria-hidden="true">
-                <img v-if="articleCover(article)" :src="articleCover(article)" alt="" :loading="i ? 'lazy' : 'eager'" @error="handleArticleCoverError(article)">
+                <TsArtwork v-if="articleCover(article)" :source="articleCover(article)" :sizes="showLead && i === 0 ? '(max-width:620px) 86vw, 360px' : '(max-width:620px) 26vw, 205px'" alt="" @failed="handleArticleCoverError(article)" />
                 <span v-else><TsIcon name="book" :size="34" /><b>{{ categoryLabel(articleCategory(article)) }}</b></span>
               </div>
               <div class="creator-story-copy">

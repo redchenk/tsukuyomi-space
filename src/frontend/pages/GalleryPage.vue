@@ -32,6 +32,7 @@ const emit = defineEmits(['go', 'reset']);
 const props = defineProps({
   user: Object,
   spotlight: Boolean,
+  highlights: Array,
   selection: { type: String, default: '' },
   routeName: { type: String, default: '' },
   lang: { type: String, default: 'zh' }
@@ -64,6 +65,8 @@ let linkedRequestId = 0;
 
 const state = reactive({
   loading: true,
+  readingReactions: false,
+  reactionsUnavailable: false,
   uploading: false,
   message: '',
   messageType: 'success',
@@ -342,14 +345,50 @@ function readGalleryImage(id) {
   return fetch(apiUrl(noStoreUrl(`/api/assets/gallery/${encodeURIComponent(id)}`)), { credentials: 'include', cache: 'no-store', headers: { Accept: 'application/json' } });
 }
 
-async function personalizeImages(assets) {
-  if (!englishSite || !isAuthed.value || !assets.length) return assets;
-  const ids = assets.map(asset => asset.id).join(',');
-  const result = await parseResponse(await authFetch(noStoreUrl(`/api/assets/gallery-likes?ids=${encodeURIComponent(ids)}&details=1`), { cache: 'no-store' }));
-  if (!result.success) throw new Error(result.message || 'Unable to read likes');
-  const states = new Map(result.data.map(item => [item.id, item]));
-  return assets.map(asset => ({ ...asset, ...states.get(asset.id) }));
+function highlightCards() {
+  return props.highlights.map(({ title, category, tags, author, username, avatar, ...item }) => ({
+    ...item, metadata: { title, category, tags },
+    owner_username: username, owner_nickname: author, owner_avatar_url: avatar
+  }));
 }
+
+async function reactionStates(assets) {
+  const ids = assets.map(asset => asset.id).join(',');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await authFetch(noStoreUrl(`/api/assets/gallery-likes?ids=${encodeURIComponent(ids)}&details=1`), {
+      cache: 'no-store', signal: controller.signal
+    });
+    const result = await parseResponse(response);
+    if (!result.success || !Array.isArray(result.data)) throw new Error('Unable to read reactions');
+    return result.data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Public artwork can paint before the private, per-account state is known.
+// A delayed read cannot reset a comment count, replace a different selection,
+// or undo a like that finished while these cards were being refreshed.
+async function readReactions(requestId, atStart = { ...state.likedResults }) {
+  state.readingReactions = true;
+  state.reactionsUnavailable = false;
+  try {
+    const results = await reactionStates(state.images);
+    if (requestId !== listRequestId) return;
+    for (const { id, viewer_liked, viewer_bookmarked, like_count } of results) {
+      const patch = applyImageLikes({ id, viewer_liked, like_count }, atStart);
+      if (!state.saving[id]) patch.viewer_bookmarked = viewer_bookmarked;
+      patchImage(id, patch);
+    }
+  } catch {
+    if (requestId === listRequestId) state.reactionsUnavailable = true;
+  } finally {
+    if (requestId === listRequestId) state.readingReactions = false;
+  }
+}
+const reactionsDisabled = computed(() => state.readingReactions || state.reactionsUnavailable);
 // Random browsing is requested by the user; there is no background image polling.
 async function browseRandom() {
   if (state.randomLoading) return;
@@ -360,7 +399,8 @@ async function browseRandom() {
     const response = await apiFetch('/api/assets/gallery/public?limit=1&random=1', { headers: { Accept: 'application/json' } });
     const result = await parseResponse(response);
     if (!result.success) throw new Error(result.message || t('无法读取随机图片', 'Unable to load a random image'));
-    const asset = (await personalizeImages(result.data?.assets || []))[0];
+    const asset = result.data?.assets?.[0];
+    if (asset && isAuthed.value) Object.assign(asset, (await reactionStates([asset]))[0]);
     if (!galleryActive || requestId !== randomRequestId) return;
     if (!asset) { showMessage(t('图库暂时还没有图片', 'No images in the gallery yet')); return; }
     state.selected = applyImageLikes(asset, atStart);
@@ -443,6 +483,7 @@ let galleryActive = true;
 let galleryWasDeactivated = false;
 async function loadImages(page = 1, { background = false, search = state.search.trim() } = {}) {
   const requestId = ++listRequestId;
+  state.readingReactions = state.reactionsUnavailable = false;
   const atStart = { ...state.likedResults };
   if (isManageMode.value && !isAuthed.value) {
     state.images = [];
@@ -470,7 +511,8 @@ async function loadImages(page = 1, { background = false, search = state.search.
     if (isManageMode.value) params.set('scope', canManageAllImages.value ? 'all' : 'mine');
     else if (state.savedOnly) params.set('scope', 'saved');
     const personal = isManageMode.value || state.savedOnly;
-    const response = personal
+    const fromHub = props.spotlight && page === 1 && !state.category && !search && Array.isArray(props.highlights);
+    const response = fromHub ? null : personal
       ? await fetch(apiUrl(noStoreUrl(`/api/assets/gallery?${params}`)), {
         credentials: 'include', headers: authHeaders(),
         cache: 'no-store'
@@ -478,9 +520,9 @@ async function loadImages(page = 1, { background = false, search = state.search.
       : await apiFetch(`/api/assets/gallery?${params}`, {
         headers: { Accept: 'application/json' }
       });
-    const result = await parseResponse(response);
+    const result = fromHub ? { success: true, data: { assets: highlightCards() } } : await parseResponse(response);
     if (!result.success) throw new Error(result.message || '图库读取失败');
-    const images = personal ? result.data.assets : await personalizeImages(result.data?.assets || []);
+    const images = result.data?.assets || [];
     if (requestId !== listRequestId) return;
     state.loadError = '';
     state.images = images.map(asset => applyImageLikes(asset, atStart));
@@ -489,6 +531,7 @@ async function loadImages(page = 1, { background = false, search = state.search.
     state.totalPages = result.data?.pagination?.totalPages || 1;
     state.total = result.data?.pagination?.total || state.images.length;
     galleryLoadedAt = Date.now();
+    if (images.length && !personal && isAuthed.value && (englishSite || fromHub)) readReactions(requestId, atStart);
   } catch (error) {
     if (requestId !== listRequestId) return;
     if (background) return;
@@ -620,13 +663,16 @@ onUnmounted(() => {
   ++randomRequestId;
   ++linkedRequestId;
 });
+watch(() => props.highlights, () => {
+  if (props.spotlight && !state.category && galleryActive) loadImages(1, { background: true });
+});
 watch(() => props.selection, value => { if (props.spotlight) selectFilter(value); });
 useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.page); });
 </script>
 
 <template>
   <component :is="spotlight ? 'div' : 'main'" data-ui-layout="content"
-    :class="[spotlight ? 'hub-spotlight' : 'page edition-page gallery-page', { 'gallery-page-manage': isManageMode }]" :aria-busy="state.loading || state.uploading">
+    :class="[spotlight ? 'hub-spotlight' : 'page edition-page gallery-page', { 'gallery-page-manage': isManageMode }]" :aria-busy="state.loading || state.uploading || state.readingReactions">
     <section v-if="isManageMode && !isAuthed" class="panel gallery-empty ui-empty ui-panel">
       <span class="gallery-kicker">GALLERY</span>
       <h1 class="ui-page-title">{{ t('我的图库', 'My gallery') }}</h1>
@@ -737,6 +783,9 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
           </TsButton>
         </div>
       </section>
+      <TsButton v-if="state.reactionsUnavailable" variant="quiet" @click="readReactions(listRequestId)">
+        <TsIcon name="refresh" :size="16" />{{ uiText('重新同步点赞与收藏') }}
+      </TsButton>
       <LoadingSkeleton v-if="state.loading" variant="gallery" class="gallery-grid artwork-grid" :class="{ 'gallery-grid-spacious': !spotlight && state.columns === 3 }" :count="spotlight ? 4 : 12" :label="t('正在读取图库…', 'Loading gallery…')" />
       <div v-else-if="state.loadError" class="panel gallery-empty ui-empty" role="alert">
         <TsIcon name="image" :size="30" />
@@ -762,7 +811,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
             <TsIcon class="gallery-placeholder" name="image" :size="28" />
             <TsButton data-ui-part="media" class="gallery-open artwork-hit"
               :aria-label="uiText('查看大图：{0}', [imageTitle(asset)])" @click="openPhoto(asset)" />
-            <TsToggle data-ui-part="media" class="gallery-save frame-action" :disabled="!!state.saving[asset.id]"
+            <TsToggle data-ui-part="media" class="gallery-save frame-action" :disabled="reactionsDisabled || !!state.saving[asset.id]"
               :pressed="!!asset.viewer_bookmarked" :aria-label="asset.viewer_bookmarked ? uiText('取消收藏') : uiText('收藏图片')"
               @update:pressed="bookmark(asset)"><TsIcon name="bookmark" :size="17" /></TsToggle>
           </div>
@@ -785,7 +834,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
               <time :datetime="imageDate(asset)">{{ imageDate(asset) }}</time>
               <LikeButton class="gallery-like-button photo-reaction" data-ui-part="media" :class="{ 'is-liked': asset.viewer_liked }"
                 :icon-size="16" :aria-label="uiText('点赞：{0}', [imageTitle(asset)])" :pressed="!!asset.viewer_liked"
-                :disabled="!!state.liking[asset.id]" :toggle="() => likeImage(asset)">
+                :disabled="reactionsDisabled || !!state.liking[asset.id]" :toggle="() => likeImage(asset)">
                 <span class="ts-visually-hidden">{{ asset.viewer_liked ? uiText('已赞') : uiText('点赞') }}</span>
                 <span class="gallery-like-count">{{ asset.like_count || 0 }}</span>
               </LikeButton>
@@ -852,6 +901,9 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
               :icon="zoom ? 'zoomOut' : 'zoomIn'" :label="zoom ? uiText('适应窗口') : uiText('放大图片')" @click="zoom = !zoom" />
           </div>
           <div class="gallery-viewer-footer" ref="photoPanel">
+            <TsButton v-if="state.reactionsUnavailable" variant="quiet" @click="readReactions(listRequestId)">
+              <TsIcon name="refresh" :size="16" />{{ uiText('重新同步点赞与收藏') }}
+            </TsButton>
             <p v-if="state.likeError" class="gallery-like-error" role="alert">{{ state.likeError }}</p>
             <div class="gallery-viewer-info">
               <span class="picture-number">{{ imageCategory(state.selected).text }} <template v-if="selectedIndex >= 0">/ {{ String(selectedIndex + 1).padStart(2,'0') }}</template></span>
@@ -877,11 +929,11 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
             <div class="gallery-viewer-actions">
               <LikeButton :key="state.selected.id" data-ui-part="media" :icon-size="16" class="gallery-like-button photo-reaction"
                 :class="{ 'is-liked': state.selected.viewer_liked }" :aria-label="uiText('点赞：{0}', [imageTitle(state.selected)])"
-                :pressed="!!state.selected.viewer_liked" :disabled="!!state.liking[state.selected.id]" :toggle="() => likeImage(state.selected)">
+                :pressed="!!state.selected.viewer_liked" :disabled="reactionsDisabled || !!state.liking[state.selected.id]" :toggle="() => likeImage(state.selected)">
                 <span class="ts-visually-hidden">{{ state.selected.viewer_liked ? uiText('已赞') : uiText('点赞') }}</span>
                 <span class="gallery-like-count">{{ state.selected.like_count || 0 }}</span>
               </LikeButton>
-              <TsToggle variant="icon" :pressed="!!state.selected.viewer_bookmarked" :disabled="!!state.saving[state.selected.id]"
+              <TsToggle variant="icon" :pressed="!!state.selected.viewer_bookmarked" :disabled="reactionsDisabled || !!state.saving[state.selected.id]"
                 :aria-label="state.selected.viewer_bookmarked ? uiText('取消收藏') : uiText('收藏图片')" @update:pressed="bookmark(state.selected)"><TsIcon name="bookmark" :size="17" /></TsToggle>
               <TsButtonLink variant="icon" :href="reliableImageUrl(state.selected)" target="_blank" rel="noopener noreferrer" :aria-label="uiText('打开原图')" :title="uiText('打开原图')">
                 <TsIcon name="external" :size="16" />

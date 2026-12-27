@@ -8,6 +8,8 @@ export function imagePreview(url, width = 640) {
 export function recoverImage(event, original, fallback) {
   const image = event.currentTarget;
   const url = image.getAttribute('src');
+  // WebKit may report an error for a removed src before the lazy boundary.
+  if (!url) return;
   if (original && url !== original && url !== fallback) image.src = original;
   else if (fallback && url !== fallback) {
     image.alt = '';

@@ -1835,6 +1835,20 @@ describe('pixel art API', () => {
                 assert.equal(Object.hasOwn(preview, field), false, `Hub preview must not expose ${field}`);
             }
         }
+        assert.equal(hubPreview.body.data.highlights, undefined);
+        const home = await request('/api/hub-preview?view=home');
+        assert.equal(home.response.status, 200);
+        assert.equal(home.body.data.stats, undefined);
+        const { highlights } = home.body.data;
+        assert.ok(Array.isArray(highlights) && highlights.length <= 3);
+        assert.equal(highlights[0]?.id, home.body.data.gallery?.id);
+        for (const card of highlights) {
+            assert.match(card.url, /^\/api\/assets\/proxy\//);
+            assert.ok(Number.isInteger(card.comment_count) && card.comment_count >= 0);
+            for (const field of ['owner_id', 'user_id', 'storage_key', 'metadata', 'viewer_liked', 'viewer_bookmarked']) {
+                assert.equal(Object.hasOwn(card, field), false);
+            }
+        }
         assert.ok(Array.isArray(hubPreview.body.data.messages));
         assert.ok(hubPreview.body.data.messages.every(item => Object.hasOwn(item, 'avatar') && !Object.hasOwn(item, 'user_id')));
         assert.doesNotMatch(JSON.stringify(hubPreview.body.data.messages), /data:image\//);
@@ -1986,6 +2000,42 @@ describe('notifications API', () => {
 
         const cleared = await postJson('/api/user/notifications/read-all', {}, userToken);
         assert.equal(cleared.response.status, 200);
+    });
+
+    it('filters server-side inbox pages without changing the global badge or exposing another user', async () => {
+        const insert = db.prepare('INSERT INTO notifications (user_id, actor_id, type, title, link) VALUES (?, ?, ?, ?, ?)');
+        const rows = [
+            ['user-001', 'user-002', 'reply', 'Gallery discussion', '/gallery?photo=7'],
+            ['user-001', 'user-002', 'follow', 'Following', '/users/test'],
+            ['user-001', null, 'system', 'Service update', ''],
+            ['user-002', 'user-001', 'follow', 'Another inbox', '/users/other']
+        ].map(row => insert.run(...row).lastInsertRowid);
+        try {
+            const get = async scope => {
+                const { body, response } = await request('/api/user/notifications?limit=50&scope=' + scope, { headers: jsonHeaders(userToken) });
+                assert.equal(response.status, 200);
+                assert.ok(body.data.every(item => item.user_id === 'user-001'));
+                return body;
+            };
+            const full = await get('all');
+            const scopes = ['works', 'social', 'system'];
+            let sum = 0;
+            for (const [index, key] of scopes.entries()) {
+                const part = await get(key);
+                assert.equal(part.unread, full.unread);
+                assert.ok(part.data.some(item => String(item.id) === String(rows[index])));
+                assert.ok(!part.data.some(item => rows.includes(item.id) && item.id !== rows[index]));
+                sum += part.pagination.total;
+            }
+            assert.equal(sum, full.pagination.total);
+            assert.equal((await get('unknown')).pagination.total, full.pagination.total);
+            const unread = await get('unread');
+            assert.equal(unread.pagination.total, full.unread);
+            assert.ok(unread.data.every(item => item.unread));
+        } finally {
+            const remove = db.prepare('DELETE FROM notifications WHERE id = ?');
+            for (const id of rows) remove.run(id);
+        }
     });
 
     it('paginates the inbox without loading every notification', async () => {

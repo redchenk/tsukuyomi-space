@@ -724,7 +724,7 @@ describe('unified async loading states', () => {
         const userCenter = source('src/frontend/pages/UserCenterPage.vue');
         const hub = source('src/frontend/pages/HubPage.vue');
 
-        assert.match(gallery, /:aria-busy="state\.loading \|\| state\.uploading"/);
+        assert.match(gallery, /:aria-busy="state\.loading \|\| state\.uploading \|\| state\.readingReactions"/);
         assert.match(gallery, /LoadingSkeleton v-if="state\.loading"[\s\S]*v-else-if="state\.loadError"[^>]*role="alert"[\s\S]*v-else-if="!shownImages\.length"/);
         assert.match(stage, /LoadingSkeleton v-if="loading"[\s\S]*v-else-if="!articles\.length && !error"[\s\S]*v-if="error"[^>]*role="alert"/);
         assert.match(notifications, /LoadingSkeleton v-if="inbox\.loading"[\s\S]*v-else-if="inbox\.message"[^>]*role="alert"[\s\S]*v-else-if="!inbox\.items\.length"/);

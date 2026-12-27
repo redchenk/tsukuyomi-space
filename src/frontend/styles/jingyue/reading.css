@@ -100,7 +100,7 @@ main:is(.fushi-connect, .fushi-callback)[data-ui-layout] {
   display: grid; gap: 1rem;
 }
 .growth-page :is(.growth-overview, .growth-task) { box-shadow: none; }
-.attachments-page .attachments-hero p { max-width: 42em; font-size: .9375rem; margin-top: .625rem; }
+.attachments-page:not(.edition-page) .attachments-hero p { max-width: 42em; font-size: .9375rem; margin-top: .625rem; }
 .attachments-page .attachments-search-tools :is(input, select) { min-height: var(--ui-touch); }
 /* Long-form policy headings need breathing room above the first panel. */
 body .page.privacy-page[data-ui-layout="content"] { padding-block-start: max(2.5rem, var(--ui-page-start)); }

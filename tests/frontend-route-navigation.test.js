@@ -48,6 +48,7 @@ test('delegates prose links without duplicating page handlers, preserves modifie
 test('anchors and Wiki section queries preserve instances while different articles and edit IDs do not', () => {
     const { routeViewKey } = loadModule('src/frontend/utils/routeNavigation.js', navigationExports);
     assert.equal(routeViewKey({ fullPath: '/articles/15/story#chapter' }), '/articles/15/story');
+    assert.equal(routeViewKey({ name: 'userCenter', path: '/user-center', fullPath: '/user-center?tab=bookmarks' }), '/user-center');
     assert.equal(routeViewKey({ name: 'wiki', path: '/wiki', fullPath: '/wiki?section=characters' }), '/wiki');
     assert.equal(routeViewKey({ name: 'plaza', path: '/plaza', fullPath: '/plaza?topic=moon#msg-4' }),
       routeViewKey({ name: 'plaza', path: '/plaza', fullPath: '/plaza' }));

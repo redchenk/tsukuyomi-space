@@ -100,6 +100,13 @@ for(const lang of ['en','ja'])test(`all public destinations render localized con
   await page.goto(url);
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   if(selector==='access-enter')await expect(page.locator('.access-enter')).toContainText(label);else await expect(page.locator(selector)).toBeVisible();
+  if(url==='/hub') {
+    // Let the dynamic gallery import and its first request finish before
+    // replacing the full document. WebKit reports a cancelled response as a page error.
+    await page.locator('#picks').scrollIntoViewIfNeeded();
+    await expect(page.locator('#picks .artwork-grid').first()).toBeVisible();
+    await expect(page.locator('#picks [aria-busy="true"],#picks .ts-skeleton')).toHaveCount(0);
+  }
   if(url==='/wiki')await expect(page.locator('.wiki-filter-bar').first()).toContainText(lang==='en'?'Main characters':'主人公');
  }
  await page.goto('/room/settings?section=llm');await expect(page.locator('.settings-main > .room-settings-card').first()).toContainText(lang==='en'?'Chat model':'チャットモデル');
@@ -112,6 +119,9 @@ for(const lang of ['en','ja'])test(`signed-in destinations retain translations a
  await expect(page.locator('#boot-splash')).toHaveCount(0);
  await page.locator('#loginAccount').fill('e2e-user');await page.locator('#loginPassword').fill('e2e-password');
  await page.locator('#loginPassword').press('Enter');await expect(page).toHaveURL(/\/hub$/);
+ await page.locator('#picks').scrollIntoViewIfNeeded();
+ await expect(page.locator('#picks .artwork-grid').first()).toBeVisible();
+ await expect(page.locator('#picks [aria-busy="true"],#picks .ts-skeleton')).toHaveCount(0);
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  for(const [url,selector]of [['/user-center','.uc-page'],['/growth','.growth-page'],['/attachments','.attachments-page'],['/notifications','.notifications-page'],['/editor','.editor-page'],['/gallery/manage','.gallery-page'],['/room','.room-page']]) {
   await page.goto(url);await expect(page.locator(selector)).toBeVisible();await expect(page.locator('html')).toHaveAttribute('lang',lang);

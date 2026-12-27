@@ -1,4 +1,6 @@
 <script setup>
+import AccountFrame from '../components/AccountFrame.vue';
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
 import { nameInitial } from '../utils/userName.mjs';
@@ -21,6 +23,9 @@ const NOTIFICATIONS_PAGE_SIZE = 12;
 
 const inbox = reactive({
   loading: true,
+  working: false,
+  actionError: '',
+  scope: 'all',
   initialized: false,
   attempted: false,
   message: '',
@@ -34,6 +39,14 @@ const inbox = reactive({
   totalPages: 1
 });
 
+const filters = computed(() => [
+  ['all', uiText('全部')], ['unread', uiText('未读')], ['social', uiText('互动')], ['system', uiText('系统')], ['works', uiText('作品')]
+]);
+function filterInbox(value) {
+  if (!value || value === inbox.scope || inbox.working || inbox.loading) return;
+  inbox.scope = value;
+  return loadNotifications(1);
+}
 const unreadLabel = computed(() => inbox.unread > 99 ? '99+' : String(inbox.unread || 0));
 const paginationCopy = computed(() => {
   if (props.lang === 'en') {
@@ -87,6 +100,7 @@ function formatDate(value) {
 function notificationIcon(type) {
   const icons = {
     like: 'heart',
+    comment: 'message',
     reply: 'message',
     mention: 'mail',
     follow: 'userPlus',
@@ -105,12 +119,14 @@ async function loadNotifications(page = inbox.requestedPage) {
   inbox.requestedPage = requestedPage;
   inbox.loading = true;
   inbox.message = '';
+  inbox.actionError = '';
   inbox.access = 0;
   try {
     const params = new URLSearchParams({
       page: String(requestedPage),
       limit: String(NOTIFICATIONS_PAGE_SIZE)
     });
+    if (inbox.scope !== 'all') params.set('scope', inbox.scope);
     const response = await authFetch(noStoreUrl(`/api/user/notifications?${params.toString()}`), {
       headers: authHeaders(),
       cache: 'no-store'
@@ -134,7 +150,7 @@ async function loadNotifications(page = inbox.requestedPage) {
       const first = inbox.items[0];
       setUnreadCount(result.unread, {
         userId: first?.user_id,
-        viewedId: inbox.page === 1 && first ? rememberInboxVisit(first.user_id, first.id) : undefined
+        viewedId: inbox.page === 1 && inbox.scope === 'all' && first ? rememberInboxVisit(first.user_id, first.id) : undefined
       });
     }
   } catch {
@@ -147,7 +163,7 @@ async function loadNotifications(page = inbox.requestedPage) {
 
 async function changePage(page) {
   const nextPage = Math.min(Math.max(Number(page) || 1, 1), inbox.totalPages);
-  if (inbox.loading || nextPage === inbox.page) return;
+  if (inbox.loading || inbox.working || nextPage === inbox.page) return;
   await loadNotifications(nextPage);
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   document.querySelector('.notifications-list')?.scrollIntoView({
@@ -160,31 +176,32 @@ function isPageGap(item) {
   return typeof item === 'string';
 }
 
-async function markRead(item) {
-  if (!item?.id || !item.unread) return;
-  const response = await authFetch(`/api/user/notifications/${item.id}/read`, {
-    method: 'POST',
-    headers: authHeaders()
-  });
-  const result = await parseResponse(response);
-  if (result.success) {
-    item.unread = false;
-    item.read_at = result.data?.read_at || new Date().toISOString();
-    setUnreadCount(result.unread ?? Math.max(0, inbox.unread - 1));
+async function readAction(item) {
+  if (inbox.working || inbox.loading || (item && !item.unread)) return;
+  inbox.working = true;
+  inbox.actionError = '';
+  try {
+    const path = item ? '/api/user/notifications/' + item.id + '/read' : '/api/user/notifications/read-all';
+    const response = await authFetch(path, { method: 'POST', headers: authHeaders() });
+    const result = await parseResponse(response);
+    if (!response.ok || !result.success) throw new Error('Unable to mark as read');
+    if (item) {
+      item.unread = false;
+      item.read_at = result.data?.read_at || new Date().toISOString();
+      setUnreadCount(result.unread ?? Math.max(0, inbox.unread - 1));
+    } else {
+      inbox.items = inbox.items.map(entry => ({ ...entry, unread: false, read_at: entry.read_at || new Date().toISOString() }));
+      setUnreadCount(result.data?.count);
+    }
+    if (inbox.scope === 'unread') await loadNotifications(item ? inbox.page : 1);
+  } catch {
+    inbox.actionError = uiText('未能标为已读，请重试。');
+  } finally {
+    inbox.working = false;
   }
 }
-
-async function markAllRead() {
-  const response = await authFetch('/api/user/notifications/read-all', {
-    method: 'POST',
-    headers: authHeaders()
-  });
-  const result = await parseResponse(response);
-  if (result.success) {
-    inbox.items = inbox.items.map(item => ({ ...item, unread: false, read_at: item.read_at || new Date().toISOString() }));
-    setUnreadCount(result.data?.count);
-  }
-}
+function markRead(item) { return readAction(item); }
+function markAllRead() { return readAction(null); }
 
 async function openNotification(item) {
   await markRead(item);
@@ -195,24 +212,25 @@ onMounted(loadNotifications);
 </script>
 
 <template>
-  <main data-ui-layout="content" class="page notifications-page">
+  <main data-ui-layout="content" class="page edition-page notifications-page account-page">
+    <AccountFrame section="inbox">
     <section class="notifications-shell" :aria-busy="inbox.loading">
       <header class="notifications-hero">
-        <div class="ui-heading">
-          <span class="notifications-kicker">Inbox</span>
-          <h1 class="ui-page-title">站内信</h1>
-          <p>这里会收纳你收到的回复、点赞和互动提醒。</p>
-        </div>
+        <ToggleGroupRoot v-if="inbox.initialized && !inbox.access" class="edition-segment inbox-filter" :model-value="inbox.scope" type="single"
+          :aria-label="$ui('消息分类')" :disabled="inbox.loading || inbox.working" @update:model-value="filterInbox">
+          <ToggleGroupItem v-for="entry in filters" :key="entry[0]" :value="entry[0]" as-child><TsButton variant="choice">{{ entry[1] }}</TsButton></ToggleGroupItem>
+        </ToggleGroupRoot>
         <div v-if="inbox.attempted && !inbox.access" class="notifications-actions ui-actions">
           <span v-if="inbox.initialized" class="notifications-count">{{ unreadLabel }}</span>
-          <TsButton variant="secondary" v-if="inbox.initialized" class="ghost-btn" type="button" :disabled="!inbox.unread || inbox.loading" @click="markAllRead">全部已读</TsButton>
-          <TsButton variant="primary" class="primary-btn" type="button" :disabled="inbox.loading" :aria-busy="inbox.loading" @click="loadNotifications()">
+          <TsButton variant="secondary" v-if="inbox.initialized" class="ghost-btn" type="button" :disabled="!inbox.unread || inbox.loading || inbox.working" @click="markAllRead">全部已读</TsButton>
+          <TsButton variant="primary" class="primary-btn" type="button" :disabled="inbox.loading || inbox.working" :aria-busy="inbox.loading" @click="loadNotifications()">
             <TsIcon name="refresh" :size="16" />
             {{ inbox.message ? $ui('重试') : $ui('刷新') }}
           </TsButton>
         </div>
       </header>
 
+      <p v-if="inbox.actionError" class="form-message error" role="alert">{{ inbox.actionError }}</p>
       <LoadingSkeleton v-if="inbox.loading" variant="list" :count="5" label="正在加载站内信" />
       <div v-else-if="inbox.access" class="notifications-empty ui-empty" role="status">
         <TsIcon name="mail" :size="28" />
@@ -225,8 +243,10 @@ onMounted(loadNotifications);
       </div>
       <div v-else-if="!inbox.items.length" class="notifications-empty ui-empty" role="status">
         <TsIcon name="mail" :size="28" />
-        <p>暂时没有新消息。等有人回应你的文字时，这里会亮起来。</p>
-        <RouterLink class="text-link" to="/plaza">前往广场</RouterLink>
+        <h2>{{ inbox.scope === 'unread' ? $ui('消息都读完了') : inbox.scope === 'all' ? $ui('还没有站内信') : $ui('这里暂时没有消息') }}</h2>
+        <p v-if="inbox.scope === 'all'">暂时没有新消息。等有人回应你的文字时，这里会亮起来。</p>
+        <TsButton v-if="inbox.scope !== 'all'" variant="secondary" @click="filterInbox('all')">查看全部消息</TsButton>
+        <RouterLink v-else class="text-link" to="/plaza">前往广场</RouterLink>
       </div>
 
       <div v-else class="notifications-list">
@@ -248,7 +268,7 @@ onMounted(loadNotifications);
             <p>{{ notificationContent(item) }}</p>
             <div class="notification-tools">
               <TsButton variant="primary" v-if="item.link" class="primary-btn compact" type="button" @click="openNotification(item)">查看</TsButton>
-              <TsButton variant="secondary" v-if="item.unread" class="ghost-btn compact" type="button" @click="markRead(item)">标为已读</TsButton>
+              <TsButton variant="secondary" v-if="item.unread" class="ghost-btn compact" type="button" :disabled="inbox.working" @click="markRead(item)">标为已读</TsButton>
               <span v-else>已读</span>
             </div>
           </div>
@@ -299,5 +319,6 @@ onMounted(loadNotifications);
         </div>
       </nav>
     </section>
+    </AccountFrame>
   </main>
 </template>

@@ -1,4 +1,7 @@
 <script setup>
+import AccountFrame from '../components/AccountFrame.vue';
+import { useRoute, useRouter } from 'vue-router';
+import accountCover from '../assets/walk/town.webp?banner';
 import { useUploadPicker } from '../composables/useUploadPicker';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
@@ -39,6 +42,7 @@ const sessionChecking = ref(!props.user);
 const ucToast = reactive({ text: '', type: 'success', visible: false });
 let ucToastTimer = 0;
 let loadedUserId = '';
+let profileLoadSequence = 0;
 let articleLoadSequence = 0;
 let articleLoadUserId = '';
 let lastArticleRefreshAt = 0;
@@ -191,7 +195,7 @@ function ucResetProfile() {
   uc.profileMsg = '';
 }
 async function ucOpenSecurity() {
-  uc.tab = 'security';
+  chooseTab('security');
   await nextTick();
   ucContentPanel.value?.scrollIntoView({ block: 'start', behavior: 'auto' });
   ucContentPanel.value?.focus({ preventScroll: true });
@@ -409,7 +413,21 @@ function pixelArtworkBackground(artwork) {
   return artwork?.background_color || artwork?.backgroundColor || '#0b1020';
 }
 
+// Returning to the account refreshes the session object. Never replace a live
+// form with that snapshot, or carry drafts over to a different account.
+function applyProfile(user) {
+  const editing = user.id && user.id === loadedUserId && user.id === ucUser.value?.id && ucProfileDirty.value;
+  ucUser.value = user;
+  if (!editing) {
+    uc.profileBio = user.bio || '';
+    uc.profileNickname = user.nickname || user.username || '';
+  }
+}
+
 async function ucLoadProfile() {
+  const run = ++profileLoadSequence;
+  const accountId = ucUser.value?.id;
+  const current = () => run === profileLoadSequence && accountId === ucUser.value?.id;
   uc.profileLoading = true;
   uc.profileError = '';
   if (!isAuthed.value) {
@@ -422,17 +440,17 @@ async function ucLoadProfile() {
       cache: 'no-store'
     });
     const result = await parseResponse(response);
-    if (!result.success) throw new Error(result.message || props.t.ucProfileLoadFailed);
-    ucUser.value = result.data;
-    uc.profileBio = result.data?.bio || '';
-    uc.profileNickname = result.data?.nickname || result.data?.username || '';
+    if (!current()) return;
+    if (!result.success || result.data?.id !== accountId) throw new Error(result.message || props.t.ucProfileLoadFailed);
+    applyProfile(result.data);
     loadedUserId = result.data?.id || '';
     updateStoredUser(result.data);
   } catch (error) {
+    if (!current()) return;
     uc.profileError = error.message || props.t.ucProfileLoadFailed;
     ucShowToast(error.message || props.t.ucProfileLoadFailed, 'error');
   } finally {
-    uc.profileLoading = false;
+    if (current()) uc.profileLoading = false;
   }
 }
 
@@ -581,6 +599,8 @@ async function ucEnsureSession() {
   }
 
   ucUser.value = null;
+  profileLoadSequence += 1;
+  uc.profileLoading = false;
   articleLoadSequence += 1;
   articleLoadUserId = '';
   loadedUserId = '';
@@ -843,6 +863,26 @@ async function ucDeletePixelArtwork(artwork) {
   }
 }
 
+const accountRoute = useRoute();
+const accountRouter = useRouter();
+const libraryTabs = ['bookmarks', 'articles', 'messages', 'pixelArt'];
+watch(() => accountRoute.query.tab, value => {
+  if (libraryTabs.includes(value) || value === 'security') uc.tab = value;
+  else uc.tab = 'profile';
+}, { immediate: true });
+function chooseTab(tab) {
+  uc.tab = tab;
+  const query = { ...accountRoute.query, tab: tab === 'profile' ? undefined : tab };
+  accountRouter.replace({ path: accountRoute.path, query });
+}
+function editAccount() {
+  chooseTab('profile');
+  nextTick(() => {
+    ucContentPanel.value?.scrollIntoView({ block: 'start' });
+    ucContentPanel.value?.querySelector('input:not([type=hidden])')?.focus({ preventScroll: true });
+  });
+}
+
 watch(() => uc.tab, (tab) => {
   if (tab === 'articles') ucLoadArticles();
 });
@@ -853,9 +893,10 @@ watch(() => props.user, (nextUser) => {
     return;
   }
   sessionChecking.value = false;
-  ucUser.value = nextUser;
-  uc.profileBio = nextUser.bio || '';
-  uc.profileNickname = nextUser.nickname || nextUser.username || '';
+  // The session also refreshes on window focus. Its smaller public user
+  // record does not carry the profile's complete provider bindings.
+  applyProfile(nextUser.id === loadedUserId && ucUser.value?.id === nextUser.id
+    ? { ...ucUser.value, ...nextUser } : nextUser);
   const nextUserId = nextUser.id || '';
   if (nextUserId && nextUserId !== loadedUserId) ucRefresh();
 });
@@ -895,13 +936,32 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main data-ui-layout="content" class="page uc-page" :aria-busy="sessionChecking">
+  <main data-ui-layout="content" class="page edition-page account-page uc-page" :aria-busy="sessionChecking">
+    <AccountFrame :section="libraryTabs.includes(uc.tab) ? 'mine' : 'account'">
+      <template v-if="isAuthed && !sessionChecking" #actions>
+        <TsButton variant="secondary" class="uc-nav-logout" type="button" @click="logout"><TsIcon name="logOut" :size="16" />{{ t.ucLogout }}</TsButton>
+      </template>
+      <template #navigation v-if="isAuthed && !sessionChecking">
+        <aside class="panel uc-tabs-panel">
+          <form id="uc-search-form" class="uc-navigation-search" role="search" autocomplete="off" @submit.prevent><TsIcon name="search" :size="16" /><input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="user-center-page-ucnavigationquery-query" v-model="ucNavigationQuery" type="search" :aria-label="ucCopy.search" :placeholder="ucCopy.search"></form>
+          <nav class="uc-tabs" :aria-label="ucCopy.navigation">
+            <section v-for="group in ucFilteredNavigation" :key="group.label" class="uc-nav-group">
+              <h2>{{ group.label }}</h2>
+              <template v-for="entry in group.entries" :key="entry.key">
+                <TsButtonLink variant="choice" v-if="entry.path" class="tab-btn uc-asset-tab" :href="entry.path" @click.prevent="go(entry.path)"><span><TsIcon :name="entry.icon" :size="18" />{{ entry.label }}</span><TsIcon name="chevronRight" :size="14" /></TsButtonLink>
+                <TsButton variant="choice" v-else class="tab-btn" :class="{active: uc.tab === entry.key}" type="button" :aria-current="uc.tab === entry.key ? 'page' : undefined" @click="chooseTab(entry.key)"><span><TsIcon :name="entry.icon" :size="18" />{{ entry.label }}</span><small v-if="entry.count !== undefined">{{ entry.count }}</small></TsButton>
+              </template>
+            </section>
+            <div v-if="!ucFilteredNavigation.length" class="uc-nav-empty"><p>{{ ucCopy.noSections }}</p><TsButton variant="secondary" class="ghost-btn" type="button" @click="ucNavigationQuery = ''">{{ ucCopy.clearSearch }}</TsButton></div>
+          </nav>
+        </aside>
+      </template>
     <LoadingSkeleton v-if="sessionChecking" variant="profile" :count="1" :label="t.ucLoadingArticles" />
 
     <div v-else-if="!isAuthed" class="panel uc-login-notice">
       <div class="uc-login-notice-body">
         <div class="uc-eyebrow">User Center</div>
-        <h1 class="ui-page-title">{{ t.ucNeedLogin }}</h1>
+        <h2 class="ui-page-title">{{ t.ucNeedLogin }}</h2>
         <p>{{ t.ucLoginPrompt }}</p>
         <TsButtonLink variant="primary" class="primary-btn" href="/login" @click.prevent="go('/login')">{{ t.ucGoLogin }}</TsButtonLink>
       </div>
@@ -913,6 +973,7 @@ onUnmounted(() => {
       <template v-else>
       <UploadProgress :state="avatarUpload.state" @dismiss="avatarUpload.clear" />
       <section class="uc-hero" :aria-busy="uc.avatarUploading">
+        <img class="profile-scenery" :src="accountCover" fetchpriority="high" width="832" height="180" alt="" decoding="async" data-image-bloom="off">
         <div class="uc-avatar-block">
           <TsButton variant="secondary" class="uc-avatar-upload" type="button" :disabled="uc.avatarUploading" :aria-label="ucCopy.avatarHint" :title="ucCopy.avatarHint" @click="selectAvatar()">
             <img :src="ucAvatarSrc" alt="">
@@ -921,9 +982,8 @@ onUnmounted(() => {
           <input ref="ucAvatarInput" type="file" hidden>
         </div>
         <div class="uc-hero-info ui-heading">
-          <div class="uc-eyebrow">YOUR SPACE</div>
           <div class="uc-identity-line">
-            <h1 class="uc-username ui-page-title">{{ ucUser?.nickname || ucUser?.username || '-' }}</h1>
+            <h2 class="uc-username ui-page-title">{{ ucUser?.nickname || ucUser?.username || '-' }}</h2>
             <a v-if="ucGrowth?.level" class="uc-level-link" href="/growth" @click.prevent="go('/growth')"><UserLevelBadge :level="ucGrowth.level" :lang="lang" /></a>
           </div>
           <p class="uc-bio-preview">{{ ucUser?.bio || t.ucNoBio }}</p>
@@ -934,6 +994,7 @@ onUnmounted(() => {
           </dl>
         </div>
         <div class="uc-hero-actions ui-actions">
+          <TsButton variant="secondary" class="uc-edit" @click="editAccount"><TsIcon name="penLine" :size="16" />编辑资料</TsButton>
           <TsButtonLink variant="secondary" class="ghost-btn uc-icon-action" :href="`/users/${encodeURIComponent(ucUser?.username || '')}`" @click.prevent="go(`/users/${encodeURIComponent(ucUser?.username || '')}`)"><TsIcon name="user" :size="17" /><span>{{ ucCopy.publicProfile }}</span></TsButtonLink>
           <TsButtonLink variant="primary" class="primary-btn uc-icon-action" href="/editor" @click.prevent="go('/editor')"><TsIcon name="penLine" :size="17" /><span>{{ t.ucNewPost }}</span></TsButtonLink>
           <TsButton variant="secondary" class="ghost-btn uc-refresh-action" type="button" :disabled="ucRefreshing || ucProfileDirty" :aria-busy="ucRefreshing" :aria-label="ucCopy.refresh" :title="ucCopy.refresh" @click="ucRefresh"><TsIcon :name="ucRefreshing ? 'loader' : 'refresh'" :size="17" /></TsButton>
@@ -942,23 +1003,9 @@ onUnmounted(() => {
       </template>
 
       <section class="uc-layout">
-        <aside class="panel uc-tabs-panel">
-          <form id="uc-search-form" class="uc-navigation-search" role="search" autocomplete="off" @submit.prevent><TsIcon name="search" :size="16" /><input autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="user-center-page-ucnavigationquery-query" v-model="ucNavigationQuery" type="search" :aria-label="ucCopy.search" :placeholder="ucCopy.search"></form>
-          <nav class="uc-tabs" :aria-label="ucCopy.navigation">
-            <section v-for="group in ucFilteredNavigation" :key="group.label" class="uc-nav-group">
-              <h2>{{ group.label }}</h2>
-              <template v-for="entry in group.entries" :key="entry.key">
-                <TsButtonLink variant="choice" v-if="entry.path" class="tab-btn uc-asset-tab" :href="entry.path" @click.prevent="go(entry.path)"><span><TsIcon :name="entry.icon" :size="18" />{{ entry.label }}</span><TsIcon name="chevronRight" :size="14" /></TsButtonLink>
-                <TsButton variant="choice" v-else class="tab-btn" :class="{active: uc.tab === entry.key}" type="button" :aria-current="uc.tab === entry.key ? 'page' : undefined" @click="uc.tab = entry.key"><span><TsIcon :name="entry.icon" :size="18" />{{ entry.label }}</span><small v-if="entry.count !== undefined">{{ entry.count }}</small></TsButton>
-              </template>
-            </section>
-            <div v-if="!ucFilteredNavigation.length" class="uc-nav-empty"><p>{{ ucCopy.noSections }}</p><TsButton variant="secondary" class="ghost-btn" type="button" @click="ucNavigationQuery = ''">{{ ucCopy.clearSearch }}</TsButton></div>
-          </nav>
-          <TsButton variant="secondary" class="ghost-btn uc-icon-action uc-nav-logout" type="button" @click="logout"><TsIcon name="logOut" :size="17" /><span>{{ t.ucLogout }}</span></TsButton>
-        </aside>
         <div class="uc-mobile-navigation">
           <label for="ucSection">{{ ucCopy.navigation }}</label>
-          <select id="ucSection" v-model="uc.tab">
+          <select id="ucSection" :value="uc.tab" @change="chooseTab($event.target.value)">
             <optgroup v-for="group in ucNavigationGroups.slice(0, 2)" :key="group.label" :label="group.label"><option v-for="entry in group.entries" :key="entry.key" :value="entry.key">{{ entry.label }}</option></optgroup>
           </select>
           <details v-menu-details class="uc-mobile-more"><summary>{{ ucCopy.materials }}<TsIcon name="chevronDown" :size="15" /></summary><div><a href="/gallery/manage" @click.prevent="go('/gallery/manage')"><TsIcon name="image" :size="17" />{{ ucCopy.gallery }}</a><a href="/attachments" @click.prevent="go('/attachments')"><TsIcon name="paperclip" :size="17" />{{ ucCopy.attachments }}</a><TsButton variant="secondary" type="button" @click="logout"><TsIcon name="logOut" :size="17" />{{ t.ucLogout }}</TsButton></div></details>
@@ -969,10 +1016,10 @@ onUnmounted(() => {
             <div class="uc-section-head"><div><h2 class="uc-section-title">{{ t.ucProfile }}</h2><p class="uc-section-intro">{{ ucCopy.profileHint }}</p></div><TsIcon name="user" :size="24" /></div>
             <div v-if="uc.profileMsg" class="form-message ui-inline-message" :class="uc.profileMsgType" :role="uc.profileMsgType === 'error' ? 'alert' : 'status'">{{ uc.profileMsg }}</div>
             <div class="form-grid">
-              <TsField id="ucNickname" name="nickname" v-model="uc.profileNickname" :label="t.ucNickname" :hint="t.ucNicknameHint" type="text" autocomplete="nickname" :disabled="uc.profileSaving" required />
+              <TsField id="ucNickname" name="nickname" v-model="uc.profileNickname" :label="t.ucNickname" :hint="t.ucNicknameHint" type="text" autocomplete="nickname" :disabled="uc.profileSaving || uc.profileLoading" required />
               <div class="form-group ui-field-group">
                 <label for="ucBio">{{ t.ucBio }}</label>
-                <textarea id="ucBio" v-model="uc.profileBio" class="uc-profile-bio ui-field" autocomplete="off" maxlength="300" :disabled="uc.profileSaving" :placeholder="t.ucBioPlaceholder" aria-describedby="ucBioCount"></textarea>
+                <textarea id="ucBio" v-model="uc.profileBio" class="uc-profile-bio ui-field" autocomplete="off" maxlength="300" :disabled="uc.profileSaving || uc.profileLoading" :placeholder="t.ucBioPlaceholder" aria-describedby="ucBioCount"></textarea>
                 <div id="ucBioCount" class="help-text uc-character-count">{{ uc.profileBio.length || 0 }} / 300</div>
               </div>
               <div class="uc-profile-footer">
@@ -1396,6 +1443,7 @@ onUnmounted(() => {
       </section>
     </template>
 
+    </AccountFrame>
     <div v-if="ucToast.visible" class="plaza-toast show" :class="ucToast.type" :role="ucToast.type === 'error' ? 'alert' : 'status'">{{ ucToast.text }}</div>
   </main>
 </template>

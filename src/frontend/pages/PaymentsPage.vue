@@ -1,7 +1,10 @@
 <script setup>
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
-import TsPageHeader from '../components/TsPageHeader.vue';
+import AccountFrame from '../components/AccountFrame.vue';
+import balanceCover from '../assets/account/sea.webp?banner';
+import TsIconButton from '../components/TsIconButton.vue';
+const masked = ref(false);
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { loadCurrentSession } from '../api/client';
@@ -86,8 +89,11 @@ onUnmounted(() => { disposed = true; window.clearTimeout(timer); });
 </script>
 
 <template>
-  <main data-ui-layout="content" class="page payments-page">
-    <TsPageHeader class="payments-heading" :title="$ui('支付中心')" :description="$ui('充值、订单与聊天用量，在这里一起查看。')" />
+  <main data-ui-layout="content" class="page edition-page account-page payments-page">
+    <AccountFrame section="payment">
+      <template #actions>
+        <TsButtonLink variant="ghost" to="/room"><span>{{ $ui('前往房间') }}</span><TsIcon name="arrowUpRight" :size="16" /></TsButtonLink>
+      </template>
     <p v-if="error" class="form-message error" role="alert">{{ error }}</p>
     <div v-if="loading" class="panel payment-access ui-panel" role="status">
       <p>正在读取支付中心…</p>
@@ -99,12 +105,15 @@ onUnmounted(() => { disposed = true; window.clearTimeout(timer); });
         <TsButtonLink variant="primary" class="primary-btn" to="/login?redirect=/payments">登录</TsButtonLink>
       </section>
       <template v-else>
-        <nav class="payment-section-nav" aria-label="支付中心导航"><TsButtonLink variant="choice" href="#topup">充值</TsButtonLink><TsButtonLink variant="choice" href="#orders">我的订单</TsButtonLink><TsButtonLink variant="choice" href="#models">直供模型</TsButtonLink><TsButtonLink variant="choice" href="#usage">用量账单</TsButtonLink></nav>
         <section v-if="wallet" class="panel payment-wallet ui-panel" aria-label="网站统一余额">
-          <div class="payment-wallet-main"><span class="eyebrow">网站可用余额</span><strong class="payment-balance">{{ wallet.unlimited ? '不限额度' : `¥${moneyAtoms(wallet.available_atoms)}` }}</strong><p v-if="wallet.unlimited" class="payment-muted">超级管理员免扣余额，用量照常记录。</p><p v-else class="payment-muted">充值到账后，可直接在 Room 使用站内直供。</p><TsButtonLink variant="primary" class="primary-btn" href="#topup">查看充值选项<TsIcon name="chevronRight" :size="16" /></TsButtonLink></div>
-          <dl class="payment-wallet-detail"><div><dt>账面余额</dt><dd>¥{{ moneyAtoms(wallet.balance_atoms) }}</dd></div><div><dt>待结算冻结</dt><dd>¥{{ moneyAtoms(wallet.held_atoms) }}</dd></div></dl>
+          <img class="suite-background" :src="balanceCover" alt="" fetchpriority="high" decoding="async" data-image-bloom="off">
+          <div class="payment-wallet-main"><div class="balance-label"><span class="eyebrow">网站可用余额</span>
+            <TsIconButton :icon="masked ? 'eyeOff' : 'eye'" :label="masked ? $ui('显示余额') : $ui('隐藏余额')" @click="masked = !masked" />
+          </div><strong class="payment-balance">{{ masked ? '••••••' : wallet.unlimited ? '不限额度' : `¥${moneyAtoms(wallet.available_atoms)}` }}</strong><p v-if="wallet.unlimited" class="payment-muted">超级管理员免扣余额，用量照常记录。</p><p v-else class="payment-muted">充值到账后，可直接在 Room 使用站内直供。</p><TsButtonLink variant="primary" class="primary-btn" href="#topup">查看充值选项<TsIcon name="chevronRight" :size="16" /></TsButtonLink></div>
+          <dl class="payment-wallet-detail"><div><dt>账面余额</dt><dd>{{ masked ? '••••••' : '¥' + moneyAtoms(wallet.balance_atoms) }}</dd></div><div><dt>待结算冻结</dt><dd>{{ masked ? '••••••' : '¥' + moneyAtoms(wallet.held_atoms) }}</dd></div></dl>
           <p class="payment-wallet-note">全站共用一份余额，冻结金额尚未扣费。</p>
         </section>
+        <nav class="payment-section-nav" aria-label="支付中心导航"><TsButtonLink variant="choice" href="#topup">充值</TsButtonLink><TsButtonLink variant="choice" href="#orders">我的订单</TsButtonLink><TsButtonLink variant="choice" href="#models">直供模型</TsButtonLink><TsButtonLink variant="choice" href="#usage">用量账单</TsButtonLink></nav>
         <section v-if="current" class="panel payment-receipt ui-panel" aria-live="polite">
           <h2>{{ paymentStatus(current) }}</h2><p>{{ current.title }} · ¥{{ current.amount }}</p><p class="payment-order-id">{{ current.id }}</p>
           <p v-if="current.status === 'pending'">付款后会自动核对结果。若状态未更新，可点击“核对支付结果”。</p>
@@ -124,5 +133,6 @@ onUnmounted(() => { disposed = true; window.clearTimeout(timer); });
         <OfficialTtsHistory v-if="siteUserId" :account="siteUserId" />
       </template>
     </template>
+    </AccountFrame>
   </main>
 </template>

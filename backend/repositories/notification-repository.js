@@ -54,24 +54,38 @@ function createNotification({
     })();
 }
 
-function listNotifications(userId, { limit = 50, offset = 0 } = {}) {
+// Reuse the same fixed predicates for page totals and rows. The header badge
+// always represents the whole inbox, even when a filter is active.
+const aboutWork = "(n.related_article_id IS NOT NULL OR n.type = 'pixel_art_like' OR COALESCE(n.link, '') LIKE '/gallery%')";
+const inboxFilters = Object.freeze({
+    all: '1 = 1',
+    unread: 'n.read_at IS NULL',
+    works: aboutWork,
+    social: 'n.actor_id IS NOT NULL AND NOT ' + aboutWork,
+    system: 'n.actor_id IS NULL AND NOT ' + aboutWork
+});
+function inboxCondition(scope) {
+    return typeof scope === 'string' && Object.hasOwn(inboxFilters, scope) ? inboxFilters[scope] : inboxFilters.all;
+}
+
+function listNotifications(userId, { limit = 50, offset = 0, scope = 'all' } = {}) {
     return db.prepare(`
         SELECT n.*, u.username AS actor_username, COALESCE(NULLIF(u.nickname, ''), u.username) AS actor_nickname, u.avatar AS actor_avatar
         FROM notifications n
         LEFT JOIN users u ON n.actor_id = u.id
-        WHERE n.user_id = ?
+        WHERE n.user_id = ? AND (${inboxCondition(scope)})
         ORDER BY n.created_at DESC, n.id DESC
         LIMIT ? OFFSET ?
     `).all(userId, limit, offset).map(normalizeNotification);
 }
 
-function notificationCounts(userId) {
+function notificationCounts(userId, scope = 'all') {
     const row = db.prepare(`
         SELECT
-            COUNT(*) AS total,
+            SUM(CASE WHEN (${inboxCondition(scope)}) THEN 1 ELSE 0 END) AS total,
             SUM(CASE WHEN read_at IS NULL THEN 1 ELSE 0 END) AS unread
-        FROM notifications
-        WHERE user_id = ?
+        FROM notifications n
+        WHERE n.user_id = ?
     `).get(userId);
     return {
         total: Number(row?.total || 0),

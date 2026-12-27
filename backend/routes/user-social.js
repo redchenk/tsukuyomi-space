@@ -11,7 +11,8 @@ const router = express.Router();
 router.get('/notifications', authenticateToken, (req, res) => {
     try {
         const limit = Math.min(parsePositiveInt(req.query.limit, 20), 50);
-        const counts = notificationRepository.notificationCounts(req.user.id);
+        const { scope } = req.query;
+        const counts = notificationRepository.notificationCounts(req.user.id, scope);
         const totalPages = Math.max(1, Math.ceil(counts.total / limit));
         const legacyOffset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
         const requestedPage = req.query.page === undefined
@@ -19,7 +20,7 @@ router.get('/notifications', authenticateToken, (req, res) => {
             : parsePositiveInt(req.query.page, 1);
         const page = Math.min(requestedPage, totalPages);
         const offset = (page - 1) * limit;
-        const notifications = notificationRepository.listNotifications(req.user.id, { limit, offset });
+        const notifications = notificationRepository.listNotifications(req.user.id, { limit, offset, scope });
         res.json({
             success: true,
             data: notifications,
