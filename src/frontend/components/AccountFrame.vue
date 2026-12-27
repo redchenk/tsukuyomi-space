@@ -5,9 +5,13 @@ import TsSectionHeading from './TsSectionHeading.vue';
 import TsIcon from './TsIcon.vue';
 import '../styles/jingyue/account.css';
 
-const props = defineProps({ section: { type: String, required: true } });
+const props = defineProps({
+  section: { type: String, required: true },
+  sections: { type: Array, default: null },
+  navLabel: { type: String, default: '' }
+});
 const nav = ref(null);
-const options = computed(() => [
+const options = computed(() => props.sections || [
   { key: 'account', label: uiText('账号中心'), icon: 'badge', url: '/user-center', prefix: 'My', name: 'Account' },
   { key: 'mine', label: uiText('我的月读'), icon: 'bookmark', url: '/mine', prefix: 'My', name: 'Library' },
   { key: 'growth', label: uiText('月契成长'), icon: 'sprout', url: '/growth', prefix: 'Moon', name: 'Bond' },
@@ -31,7 +35,7 @@ watch(() => props.section, () => nextTick(reveal));
   </header>
   <div class="account-layout">
     <aside class="account-rail">
-      <nav ref="nav" class="account-paths" :aria-label="$ui('账号功能')">
+      <nav ref="nav" class="account-paths" :aria-label="navLabel || $ui('账号功能')">
         <RouterLink v-for="item in options" :key="item.key" :to="item.url" custom v-slot="{ href, navigate }">
           <a :href="href" @click="navigate" :aria-current="item.key === section ? 'page' : undefined">
             <TsIcon :name="item.icon" :size="18" /><span>{{ item.label }}</span>

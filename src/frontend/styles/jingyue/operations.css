@@ -1,0 +1,48 @@
+.ops-page .account-panel { display: grid; gap: 22px; grid-template-columns: minmax(0,1fr); }
+.ops-page .account-layout { min-height: 65vh; }
+.ops-terminal, .ops-line, .ops-notice { display: flex; align-items: center; gap: 10px; }
+.ops-terminal { font-size: 14px; font-weight: 540; color: var(--print-soft); }
+.ops-terminal:hover { color: var(--lagoon); }
+.ops-line { flex-wrap: wrap; justify-content: space-between; }
+.ops-page .ops-notice { border-radius: 12px; color: var(--print-soft); padding: 12px 16px; background: var(--mist); font-size: 13px; line-height: 1.65; }
+.ops-notice > svg { flex-shrink: 0; }
+.ops-notice :is(p,span) { min-width: 0; overflow-wrap: anywhere; }
+.ops-notice button { margin-left: auto; flex-shrink: 0; }
+.ops-page .ops-sheet { display: grid; grid-template-columns: minmax(0,1fr); min-width: 0; padding: clamp(16px,2.2vw,32px); gap: 20px; background: var(--card); color: var(--print); border: 1px solid var(--rule); border-radius: var(--cut); overflow-wrap: anywhere; }
+:root body .ops-page .ops-line h2 { color: var(--print); font-size: 20px; line-height: 1.4; font-weight: 665; }
+.ops-line h2 small, .admin-pagination { color: var(--print-muted); font-size: 13px; margin-left: 6px; font-weight: 500; }
+.ops-page .edition-segment b { font-size: 12px; color: var(--print-muted); font-weight: 550; font-variant-numeric: tabular-nums; }
+.ops-page .edition-segment [data-state=on] b { color: var(--lagoon); }
+.ops-page .admin-search, .ops-page .admin-toolbar select {
+  border-radius: 12px; background: var(--card); color: var(--print-soft); min-height: 42px; padding: 0 12px; border: 1px solid var(--rule); font-size: 14px;
+}
+.ops-page .admin-search { border-radius: var(--pill); }
+.ops-page .admin-search:focus-within { outline: 2px solid var(--lagoon); outline-offset: 2px; }
+.ops-page .admin-search input { background: transparent; border: 0; padding: 0; height: 38px; outline: none; font: inherit; color: var(--print); }
+.admin-row { padding: 17px 0; font-size: 15px; }
+.admin-row + .admin-row { border-top: 1px solid var(--rule-soft); }
+.admin-row-main, .admin-media-card { color: var(--print); overflow-wrap: anywhere; }
+.admin-row-main > strong, .admin-media-card strong { line-height: 1.5; font-weight: 620; }
+.admin-row-main > span, .admin-media-card > div > span, .admin-queue-note { display: block; margin-top: 5px; font-size: 13px; line-height: 1.65; color: var(--print-muted); }
+.admin-row-main p { margin: 8px 0; white-space: pre-wrap; line-height: 1.75; }
+.admin-row-main a { color: var(--lagoon); }
+.admin-media-card img, .admin-asset-icon { border-radius: 12px; background: var(--mist); overflow: hidden; }
+.admin-badge { padding: 4px 10px; font-size: 13px; font-weight: 550; border-radius: var(--pill); background: var(--mist); color: var(--print-soft); }
+.admin-badge.ok { color: var(--lagoon); background: var(--lagoon-soft); }
+.admin-badge.hot { color: var(--honey); background: var(--honey-soft); }
+.admin-risk, .admin-message.error { color: var(--coral); font-size: 14px; }
+.admin-message.success { color: var(--lagoon); }
+.admin-empty { font-size: 15px; color: var(--print-muted); text-align: center; }
+.ops-page .privacy-admin .privacy-instruction { margin: 0; }
+.ops-page .privacy-admin .privacy-actions { margin-block: 16px; }
+.ops-page .play-admin-list article { background: var(--card); box-shadow: none; margin: 0; border-radius: 0; border: 0; padding: 18px 0; }
+.ops-page .play-admin-list article + article { border-top: 1px solid var(--rule); }
+:root .ops-page .play-admin-list article h2 { font-size: 16px; line-height: 1.65; color: var(--print); }
+.ops-page .play-admin-list article p { color: var(--print-soft); font-size: 14px; }
+.ops-page .play-invitation-settings { margin: 0; }
+.ops-page .apply-page :is(label, .apply-hint, .apply-note) { font-size: 14px; }
+@media (max-width: 760px) {
+  .ops-page .account-panel { gap: 16px; }
+  .ops-page .admin-search input, .ops-page .admin-toolbar select { font-size: 16px; }
+  .ops-page .admin-filter-group { flex-wrap: wrap; justify-content: flex-start; }
+}

@@ -1,4 +1,6 @@
 <script setup>
+import OperationsFrame from '../components/OperationsFrame.vue';
+import TsArtwork from '../components/TsArtwork.vue';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import TsButton from '../components/TsButton.vue';
@@ -26,6 +28,8 @@ const tabs = [
   { id: 'attachments', label: '附件', icon: 'paperclip' },
   { id: 'drift', label: '星海来信', icon: 'moonStar' }
 ];
+const contentTabs = tabs.filter(tab => tab.id !== 'drift');
+const activeLabel = computed(() => tabs.find(item => item.id === state.active)?.label);
 const messageFilters = [
   { id: 'all', label: '全部' },
   { id: 'pending', label: '待审核' },
@@ -42,6 +46,7 @@ const state = reactive({
   driftCount: null,
   search: '',
   messageFilter: 'all',
+  articleFilter: '',
   message: '',
   messageType: 'success',
   error: '',
@@ -134,6 +139,7 @@ function activeEndpoint(tab, page) {
   });
   if (state.search.trim()) query.set('search', state.search.trim());
 
+  if (tab === 'articles' && state.articleFilter) query.set('status', state.articleFilter);
   if (tab === 'articles') return `/api/moderation/articles?${query}`;
   if (tab === 'messages' || tab === 'galleryComments') {
     query.set('status', state.messageFilter);
@@ -226,11 +232,12 @@ async function verifyAccess() {
   }
 }
 
-function selectTab(tab) {
+function selectTab(tab, updateUrl = true) {
   if (!tabs.some(item => item.id === tab) || tab === state.active) return;
-  if (route.query.tab !== tab) router.replace({ query: { ...route.query, tab } });
+  if (updateUrl && route.query.tab !== tab) router.replace({ query: { ...route.query, tab } });
   window.clearTimeout(searchTimer);
   state.active = tab;
+  state.articleFilter = '';
   state.search = '';
   state.message = '';
   state.error = '';
@@ -381,7 +388,7 @@ function formatDate(value) {
 }
 
 watch(() => route.query.tab, tab => {
-  selectTab(tabs.some(item => item.id === tab) ? tab : 'articles');
+  selectTab(tabs.some(item => item.id === tab) ? tab : 'articles', false);
 });
 onMounted(verifyAccess);
 onUnmounted(() => {
@@ -391,7 +398,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main data-ui-layout="workspace" class="page admin-page" :aria-busy="state.checking || state.loading">
+  <main data-ui-layout="workspace" class="page edition-page ops-page admin-page" :aria-busy="state.checking || state.loading">
     <section v-if="state.checking" class="admin-access-state" aria-busy="true">
       <StatusLoader label="正在验证管理权限" compact />
     </section>
@@ -404,175 +411,166 @@ onUnmounted(() => {
       </TsButton>
     </section>
 
-    <template v-else>
-      <header class="admin-header">
-        <div>
-          <h1 class="ui-page-title">内容管理</h1>
-        </div>
-        <div class="admin-header-actions"><TsButtonLink variant="secondary" v-if="state.admin?.role === 'super_admin'" class="ghost-btn compact" to="/admin/account-deletions">注销申请</TsButtonLink>
-          <span class="admin-role"><TsIcon name="shield" :size="15" />{{ state.admin?.role }}</span>
-          <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="state.loading" @click="refreshWorkspace">
-            <TsIcon name="refresh" :size="16" />刷新
-          </TsButton>
-        </div>
-      </header>
-
-      <nav class="admin-tabs" aria-label="管理区域">
-        <TsButton variant="choice"
-          v-for="tab in tabs"
-          :key="tab.id"
-          type="button"
-          :class="{ active: state.active === tab.id }"
-          :aria-current="state.active === tab.id ? 'page' : undefined"
-          @click="selectTab(tab.id)"
-        >
-          <TsIcon :name="tab.icon" :size="17" />
-          <span>{{ tab.label }}</span>
-          <b v-if="tabCounts[tab.id] !== null">{{ tabCounts[tab.id] }}</b>
+    <OperationsFrame v-else :section="state.active === 'drift' ? 'drift' : 'content'" :limited="state.admin?.role !== 'super_admin'">
+      <div class="ops-notice">
+        <TsIcon name="shield" :size="16" />
+        <span>{{ state.admin?.role === 'super_admin' ? $ui('超级管理员') : $ui('管理员') }} · {{ state.admin?.username }}</span>
+        <TsButton variant="ghost" size="sm" :disabled="state.loading" @click="refreshWorkspace">
+          <TsIcon name="refresh" :size="16" />刷新
         </TsButton>
-      </nav>
-
-      <div class="admin-toolbar">
-        <label class="admin-search">
-          <TsIcon name="search" :size="17" />
-          <input autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="admin-page-state-search-query" v-model="state.search" type="search" autocomplete="off" placeholder="搜索" aria-label="搜索当前内容" @input="scheduleSearch">
-        </label>
-        <div class="admin-toolbar-actions">
-          <template v-if="state.active === 'articles'">
-            <TsButton variant="primary" class="primary-btn compact" type="button" @click="$emit('go', '/editor')"><TsIcon name="plus" :size="16" />新建</TsButton>
-          </template>
-          <template v-else-if="state.active === 'messages' || state.active === 'galleryComments'">
-            <ToggleGroupRoot class="admin-filter-group" aria-label="留言状态" type="single" :model-value="state.messageFilter"
-              @update:model-value="value => { if (value !== undefined) setMessageFilter(value) }">
-              <ToggleGroupItem data-ui="choice" :value="filter.id" v-for="filter in messageFilters" :key="filter.id" class="admin-filter-btn" :class="{ active: state.messageFilter === filter.id }">
-                {{ filter.label }} <b>{{ state.summary[state.active][filter.id] }}</b>
-              </ToggleGroupItem>
-            </ToggleGroupRoot>
-          </template>
-          <template v-else-if="state.active === 'gallery'">
-            <TsButton variant="primary" class="primary-btn compact" type="button" @click="$emit('go', '/gallery/manage?scope=all')"><TsIcon name="image" :size="16" />图库管理</TsButton>
-          </template>
-          <template v-else-if="state.active === 'attachments'">
-            <TsButton variant="primary" class="primary-btn compact" type="button" @click="$emit('go', '/attachments?scope=all')"><TsIcon name="paperclip" :size="16" />附件库</TsButton>
-          </template>
-        </div>
       </div>
-
-      <div v-if="state.message" class="form-message admin-message" :class="state.messageType" role="status">{{ state.message }}</div>
-      <div v-if="state.error" class="form-message error admin-message" role="alert">{{ state.error }}</div>
-
-      <LoadingSkeleton v-if="state.loading" :variant="state.active === 'gallery' ? 'gallery' : 'list'" :count="8" label="正在读取管理数据" />
-
-      <section v-else-if="state.active === 'articles'" class="admin-list" aria-label="文章管理">
-        <article v-for="item in state.articles" :key="item.id" class="admin-row">
-          <div class="admin-row-main">
-            <strong>{{ item.title }}</strong>
-            <span>{{ item.category }} · {{ formatDate(item.published_at || item.created_at) }}</span>
+      <div v-if="state.active !== 'drift'" class="ops-line">
+        <nav class="admin-tabs edition-segment" aria-label="内容类型">
+          <TsButton v-for="tab in contentTabs" :key="tab.id" variant="choice"
+            :data-state="state.active === tab.id ? 'on' : 'off'"
+            :aria-current="state.active === tab.id ? 'page' : undefined"
+            @click="selectTab(tab.id)">
+            {{ tab.label }} <b v-if="tabCounts[tab.id] !== null">{{ tabCounts[tab.id] }}</b>
+          </TsButton>
+        </nav>
+        <TsButton v-if="state.active === 'articles'" variant="ghost" @click="$emit('go', '/editor')"><TsIcon name="plus" :size="16" />新建文章</TsButton>
+        <TsButton v-else-if="state.active === 'gallery'" variant="ghost" @click="$emit('go', '/gallery/manage?scope=all')"><TsIcon name="image" :size="16" />图库管理</TsButton>
+        <TsButton v-else-if="state.active === 'attachments'" variant="ghost" @click="$emit('go', '/attachments?scope=all')"><TsIcon name="paperclip" :size="16" />附件库</TsButton>
+      </div>
+      <section class="ops-sheet">
+        <header class="ops-line">
+          <h2>{{ activeLabel }} <small>{{ currentPagination.total }} {{ $ui('条') }}</small></h2>
+          <div class="admin-toolbar">
+            <label class="admin-search">
+              <TsIcon name="search" :size="16" />
+              <input autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="admin-page-state-search-query" v-model="state.search" type="search" autocomplete="off" placeholder="搜索当前内容" aria-label="搜索当前内容" @input="scheduleSearch">
+            </label>
+            <select v-if="state.active === 'articles'" v-model="state.articleFilter" :aria-label="$ui('文章状态')" @change="state.pagination.articles.page = 1; loadActivePage()">
+              <option value="">全部</option>
+              <option value="published">已发布</option>
+              <option value="draft">草稿</option>
+            </select>
+            <template v-else-if="state.active === 'messages' || state.active === 'galleryComments'">
+                <ToggleGroupRoot class="admin-filter-group edition-segment" :aria-label="$ui('审核状态')" type="single" :model-value="state.messageFilter"
+                  @update:model-value="value => { if (value !== undefined) setMessageFilter(value) }">
+                  <ToggleGroupItem data-ui="choice" :value="filter.id" v-for="filter in messageFilters" :key="filter.id" class="admin-filter-btn" :class="{ active: state.messageFilter === filter.id }">
+                    {{ filter.label }} <b>{{ state.summary[state.active][filter.id] }}</b>
+                  </ToggleGroupItem>
+                </ToggleGroupRoot>
+            </template>
           </div>
-          <div class="admin-row-state">
-            <span class="admin-badge" :class="item.status === 'published' ? 'ok' : 'warn'">{{ item.status === 'published' ? '已发布' : '草稿' }}</span>
-            <span v-if="item.pinned_at" class="admin-badge hot">置顶</span>
+        </header>
+        <div v-if="state.message" class="form-message admin-message" :class="state.messageType" role="status">{{ state.message }}</div>
+        <div v-if="state.error" class="form-message error admin-message" role="alert">{{ state.error }}</div>
+
+        <LoadingSkeleton v-if="state.loading" :variant="state.active === 'gallery' ? 'gallery' : 'list'" :count="8" label="正在读取管理数据" />
+
+        <section v-else-if="state.active === 'articles'" class="admin-list" aria-label="文章管理">
+          <article v-for="item in state.articles" :key="item.id" class="admin-row">
+            <div class="admin-row-main">
+              <strong>{{ item.title }}</strong>
+              <span>{{ item.category }} · {{ formatDate(item.published_at || item.created_at) }}</span>
+            </div>
+            <div class="admin-row-state">
+              <span class="admin-badge" :class="item.status === 'published' ? 'ok' : 'warn'">{{ item.status === 'published' ? '已发布' : '草稿' }}</span>
+              <span v-if="item.pinned_at" class="admin-badge hot">置顶</span>
+            </div>
+            <div class="admin-row-actions">
+              <TsButton variant="icon" class="icon-btn" type="button" title="编辑" @click="editArticle(item)"><TsIcon name="penLine" :size="17" /></TsButton>
+              <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="isBusy(`article-status-${item.id}`)" @click="toggleArticleStatus(item)">{{ item.status === 'published' ? '下架' : '发布' }}</TsButton>
+              <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="isBusy(`article-pin-${item.id}`)" @click="toggleArticlePin(item)">{{ item.pinned_at ? '取消置顶' : '置顶' }}</TsButton>
+              <TsButton variant="danger" class="danger-btn compact" type="button" title="删除文章" :aria-label="`删除文章 ${item.title}`" :disabled="isBusy(`article-delete-${item.id}`)" @click="deleteArticle(item)"><TsIcon name="trash" :size="16" /></TsButton>
+            </div>
+          </article>
+          <div v-if="!state.articles.length" class="admin-empty">暂无文章</div>
+        </section>
+
+        <section v-else-if="state.active === 'messages' || state.active === 'galleryComments'" class="admin-list" aria-label="留言审核">
+          <article v-for="item in state.messages" :key="item.id" class="admin-row admin-message-row">
+            <div class="admin-row-main">
+              <strong>{{ item.nickname || item.username }}</strong>
+              <p>{{ item.content }}</p>
+              <span v-if="item.asset_id">
+                <TsButtonLink variant="ghost" size="sm" :to="{ path: '/gallery', query: { image: item.asset_id } }">查看原图</TsButtonLink>
+                {{ formatDate(item.created_at) }}
+              </span>
+              <span v-else>{{ item.article_title || '留言板' }} · {{ formatDate(item.created_at) }}</span>
+              <div v-if="messageRiskHosts(item).length" class="admin-risk" role="alert">外链：{{ messageRiskHosts(item).join('、') }}</div>
+              <div v-if="item.moderation?.blocked" class="admin-risk" role="alert">{{ item.moderation?.reasons?.join('、') || '内容未通过安全检查' }}</div>
+            </div>
+            <div class="admin-row-state">
+              <span class="admin-badge" :class="item.status === 'approved' ? 'ok' : 'warn'">{{ item.status === 'approved' ? '已通过' : '待审核' }}</span>
+            </div>
+            <div class="admin-row-actions">
+              <TsButton variant="primary" v-if="item.status !== 'approved' && !item.moderation?.blocked" class="primary-btn compact" type="button" :disabled="isBusy(`message-approve-${item.id}`)" @click="approveMessage(item)"><TsIcon name="userCheck" :size="16" />通过</TsButton>
+              <TsButton variant="danger" class="danger-btn compact" type="button" title="删除留言" :aria-label="`删除 ${item.nickname || item.username} 的留言`" :disabled="isBusy(`message-delete-${item.id}`)" @click="deleteMessage(item)"><TsIcon name="trash" :size="16" /></TsButton>
+            </div>
+          </article>
+          <div v-if="!state.messages.length" class="admin-empty">{{ state.messageFilter === 'all' ? '暂无留言' : '当前状态暂无留言' }}</div>
+        </section>
+
+        <section v-else-if="state.active === 'drift'" class="admin-list" aria-label="漂流瓶审核">
+          <p class="admin-queue-note">审核待处理的瓶子和回信。命中关键词不代表内容违规。</p>
+          <article v-for="row in state.drift" :key="`${row.kind}-${row.id}`" class="admin-row admin-message-row">
+            <div class="admin-row-main">
+              <strong>{{ row.kind === 'bottles' ? '漂流瓶' : '回信' }} #{{ row.id }}</strong>
+              <p v-if="row.dailyPrompt">{{ (driftCopy[lang] || driftCopy.zh).dailyResponse }}</p>
+              <p translate="no">{{ row.content }}</p>
+              <span>{{ row.user_id }} · {{ formatDate(row.created_at) }}<template v-if="row.bottle_id"> · 所属瓶子 #{{ row.bottle_id }}</template></span>
+              <div v-if="driftReview(row).matchedKeywords?.length" class="admin-risk">关键词：{{ driftReview(row).matchedKeywords.join('、') }}</div>
+              <div v-if="driftReview(row).externalHosts?.length" class="admin-risk">外链：{{ driftReview(row).externalHosts.join('、') }}</div>
+              <div v-if="driftReview(row).reason === 'user_report'" class="admin-risk">用户举报，原对话已关闭</div>
+            </div>
+            <div class="admin-row-state"><span class="admin-badge warn">待审核</span></div>
+            <div class="admin-row-actions">
+              <TsButton variant="primary" class="primary-btn compact" type="button" :disabled="Boolean(state.busyKey)" @click="moderateDrift(row, 'approved')"><TsIcon name="userCheck" :size="16" />通过</TsButton>
+              <TsButton variant="danger" class="danger-btn compact" type="button" :disabled="Boolean(state.busyKey)" @click="moderateDrift(row, 'rejected')">拒绝</TsButton>
+            </div>
+          </article>
+          <div v-if="!state.drift.length" class="admin-empty">{{ state.search ? '没有匹配的待审内容' : '暂无待审核的漂流瓶或回信' }}</div>
+        </section>
+
+        <section v-else-if="state.active === 'gallery'" class="admin-media-grid" aria-label="图库管理">
+          <article v-for="(asset, index) in state.gallery" :key="asset.id" class="admin-media-card">
+            <TsArtwork :source="asset" :alt="assetName(asset)" :priority="index === 0" sizes="(max-width: 660px) 42vw, 270px" />
+            <div>
+              <strong>{{ assetName(asset) }}</strong>
+              <span>{{ asset.owner_nickname || asset.owner_username || '站点资源' }} · {{ formatDate(asset.created_at) }}</span>
+            </div>
+            <div class="admin-media-actions">
+              <TsButtonLink variant="icon" class="icon-btn" :href="assetUrl(asset)" target="_blank" rel="noopener noreferrer" title="预览"><TsIcon name="eye" :size="17" /></TsButtonLink>
+              <TsButton variant="danger" class="danger-btn compact" type="button" title="删除图片" :aria-label="`删除图片 ${assetName(asset)}`" :disabled="isBusy(`asset-delete-${asset.id}`)" @click="deleteAsset(asset, 'gallery')"><TsIcon name="trash" :size="16" /></TsButton>
+            </div>
+          </article>
+          <div v-if="!state.gallery.length" class="admin-empty">暂无图片</div>
+        </section>
+
+        <section v-else class="admin-list" aria-label="附件管理">
+          <article v-for="asset in state.attachments" :key="asset.id" class="admin-row admin-asset-row">
+            <div class="admin-asset-icon">
+              <TsArtwork v-if="isImage(asset)" :source="asset" alt="" sizes="48px" />
+              <TsIcon v-else name="paperclip" :size="20" />
+            </div>
+            <div class="admin-row-main">
+              <strong>{{ assetName(asset) }}</strong>
+              <span>{{ asset.owner_nickname || asset.owner_username || '站点资源' }} · {{ asset.mime_type || asset.asset_type }} · {{ formatDate(asset.created_at) }}</span>
+            </div>
+            <div class="admin-row-actions">
+              <TsButtonLink variant="icon" class="icon-btn" :href="assetUrl(asset)" target="_blank" rel="noopener noreferrer" title="打开"><TsIcon name="external" :size="17" /></TsButtonLink>
+              <TsButton variant="danger" class="danger-btn compact" type="button" title="删除附件" :aria-label="`删除附件 ${assetName(asset)}`" :disabled="isBusy(`asset-delete-${asset.id}`)" @click="deleteAsset(asset, 'attachments')"><TsIcon name="trash" :size="16" /></TsButton>
+            </div>
+          </article>
+          <div v-if="!state.attachments.length" class="admin-empty">暂无附件</div>
+        </section>
+
+        <nav v-if="!state.loading && currentPagination.totalPages > 1" class="admin-pagination" aria-label="内容分页">
+          <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="currentPagination.page <= 1" @click="goToPage(currentPagination.page - 1)">
+            <TsIcon name="arrowLeft" :size="16" />上一页
+          </TsButton>
+          <div class="admin-page-numbers">
+            <TsButton variant="secondary" v-for="page in pageNumbers" :key="page" type="button" :class="{ active: page === currentPagination.page }" :aria-current="page === currentPagination.page ? 'page' : undefined" @click="goToPage(page)">{{ page }}</TsButton>
           </div>
-          <div class="admin-row-actions">
-            <TsButton variant="icon" class="icon-btn" type="button" title="编辑" @click="editArticle(item)"><TsIcon name="penLine" :size="17" /></TsButton>
-            <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="isBusy(`article-status-${item.id}`)" @click="toggleArticleStatus(item)">{{ item.status === 'published' ? '下架' : '发布' }}</TsButton>
-            <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="isBusy(`article-pin-${item.id}`)" @click="toggleArticlePin(item)">{{ item.pinned_at ? '取消置顶' : '置顶' }}</TsButton>
-            <TsButton variant="danger" class="danger-btn compact" type="button" title="删除文章" :aria-label="`删除文章 ${item.title}`" :disabled="isBusy(`article-delete-${item.id}`)" @click="deleteArticle(item)"><TsIcon name="trash" :size="16" /></TsButton>
-          </div>
-        </article>
-        <div v-if="!state.articles.length" class="admin-empty">暂无文章</div>
+          <span>共 {{ currentPagination.total }} 条</span>
+          <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="currentPagination.page >= currentPagination.totalPages" @click="goToPage(currentPagination.page + 1)">
+            下一页<TsIcon name="arrowRight" :size="16" />
+          </TsButton>
+        </nav>
       </section>
-
-      <section v-else-if="state.active === 'messages' || state.active === 'galleryComments'" class="admin-list" aria-label="留言审核">
-        <article v-for="item in state.messages" :key="item.id" class="admin-row admin-message-row">
-          <div class="admin-row-main">
-            <strong>{{ item.nickname || item.username }}</strong>
-            <p>{{ item.content }}</p>
-            <span v-if="item.asset_id">
-              <TsButtonLink variant="ghost" size="sm" :to="{ path: '/gallery', query: { image: item.asset_id } }">查看原图</TsButtonLink>
-              {{ formatDate(item.created_at) }}
-            </span>
-            <span v-else>{{ item.article_title || '留言板' }} · {{ formatDate(item.created_at) }}</span>
-            <div v-if="messageRiskHosts(item).length" class="admin-risk" role="alert">外链：{{ messageRiskHosts(item).join('、') }}</div>
-            <div v-if="item.moderation?.blocked" class="admin-risk" role="alert">{{ item.moderation?.reasons?.join('、') || '内容未通过安全检查' }}</div>
-          </div>
-          <div class="admin-row-state">
-            <span class="admin-badge" :class="item.status === 'approved' ? 'ok' : 'warn'">{{ item.status === 'approved' ? '已通过' : '待审核' }}</span>
-          </div>
-          <div class="admin-row-actions">
-            <TsButton variant="primary" v-if="item.status !== 'approved' && !item.moderation?.blocked" class="primary-btn compact" type="button" :disabled="isBusy(`message-approve-${item.id}`)" @click="approveMessage(item)"><TsIcon name="userCheck" :size="16" />通过</TsButton>
-            <TsButton variant="danger" class="danger-btn compact" type="button" title="删除留言" :aria-label="`删除 ${item.nickname || item.username} 的留言`" :disabled="isBusy(`message-delete-${item.id}`)" @click="deleteMessage(item)"><TsIcon name="trash" :size="16" /></TsButton>
-          </div>
-        </article>
-        <div v-if="!state.messages.length" class="admin-empty">{{ state.messageFilter === 'all' ? '暂无留言' : '当前状态暂无留言' }}</div>
-      </section>
-
-      <section v-else-if="state.active === 'drift'" class="admin-list" aria-label="漂流瓶审核">
-        <p class="admin-queue-note">审核待处理的瓶子和回信。命中关键词不代表内容违规。</p>
-        <article v-for="row in state.drift" :key="`${row.kind}-${row.id}`" class="admin-row admin-message-row">
-          <div class="admin-row-main">
-            <strong>{{ row.kind === 'bottles' ? '漂流瓶' : '回信' }} #{{ row.id }}</strong>
-            <p v-if="row.dailyPrompt">{{ (driftCopy[lang] || driftCopy.zh).dailyResponse }}</p>
-            <p translate="no">{{ row.content }}</p>
-            <span>{{ row.user_id }} · {{ formatDate(row.created_at) }}<template v-if="row.bottle_id"> · 所属瓶子 #{{ row.bottle_id }}</template></span>
-            <div v-if="driftReview(row).matchedKeywords?.length" class="admin-risk">关键词：{{ driftReview(row).matchedKeywords.join('、') }}</div>
-            <div v-if="driftReview(row).externalHosts?.length" class="admin-risk">外链：{{ driftReview(row).externalHosts.join('、') }}</div>
-            <div v-if="driftReview(row).reason === 'user_report'" class="admin-risk">用户举报，原对话已关闭</div>
-          </div>
-          <div class="admin-row-state"><span class="admin-badge warn">待审核</span></div>
-          <div class="admin-row-actions">
-            <TsButton variant="primary" class="primary-btn compact" type="button" :disabled="Boolean(state.busyKey)" @click="moderateDrift(row, 'approved')"><TsIcon name="userCheck" :size="16" />通过</TsButton>
-            <TsButton variant="danger" class="danger-btn compact" type="button" :disabled="Boolean(state.busyKey)" @click="moderateDrift(row, 'rejected')">拒绝</TsButton>
-          </div>
-        </article>
-        <div v-if="!state.drift.length" class="admin-empty">{{ state.search ? '没有匹配的待审内容' : '暂无待审核的漂流瓶或回信' }}</div>
-      </section>
-
-      <section v-else-if="state.active === 'gallery'" class="admin-media-grid" aria-label="图库管理">
-        <article v-for="asset in state.gallery" :key="asset.id" class="admin-media-card">
-          <img :src="assetUrl(asset)" :alt="assetName(asset)" loading="lazy" decoding="async" data-image-bloom>
-          <div>
-            <strong>{{ assetName(asset) }}</strong>
-            <span>{{ asset.owner_nickname || asset.owner_username || '站点资源' }} · {{ formatDate(asset.created_at) }}</span>
-          </div>
-          <div class="admin-media-actions">
-            <TsButtonLink variant="icon" class="icon-btn" :href="assetUrl(asset)" target="_blank" rel="noopener noreferrer" title="预览"><TsIcon name="eye" :size="17" /></TsButtonLink>
-            <TsButton variant="danger" class="danger-btn compact" type="button" title="删除图片" :aria-label="`删除图片 ${assetName(asset)}`" :disabled="isBusy(`asset-delete-${asset.id}`)" @click="deleteAsset(asset, 'gallery')"><TsIcon name="trash" :size="16" /></TsButton>
-          </div>
-        </article>
-        <div v-if="!state.gallery.length" class="admin-empty">暂无图片</div>
-      </section>
-
-      <section v-else class="admin-list" aria-label="附件管理">
-        <article v-for="asset in state.attachments" :key="asset.id" class="admin-row admin-asset-row">
-          <div class="admin-asset-icon">
-            <img v-if="isImage(asset)" :src="assetUrl(asset)" alt="" loading="lazy" decoding="async" data-image-bloom>
-            <TsIcon v-else name="paperclip" :size="20" />
-          </div>
-          <div class="admin-row-main">
-            <strong>{{ assetName(asset) }}</strong>
-            <span>{{ asset.owner_nickname || asset.owner_username || '站点资源' }} · {{ asset.mime_type || asset.asset_type }} · {{ formatDate(asset.created_at) }}</span>
-          </div>
-          <div class="admin-row-actions">
-            <TsButtonLink variant="icon" class="icon-btn" :href="assetUrl(asset)" target="_blank" rel="noopener noreferrer" title="打开"><TsIcon name="external" :size="17" /></TsButtonLink>
-            <TsButton variant="danger" class="danger-btn compact" type="button" title="删除附件" :aria-label="`删除附件 ${assetName(asset)}`" :disabled="isBusy(`asset-delete-${asset.id}`)" @click="deleteAsset(asset, 'attachments')"><TsIcon name="trash" :size="16" /></TsButton>
-          </div>
-        </article>
-        <div v-if="!state.attachments.length" class="admin-empty">暂无附件</div>
-      </section>
-
-      <nav v-if="!state.loading && currentPagination.totalPages > 1" class="admin-pagination" aria-label="内容分页">
-        <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="currentPagination.page <= 1" @click="goToPage(currentPagination.page - 1)">
-          <TsIcon name="arrowLeft" :size="16" />上一页
-        </TsButton>
-        <div class="admin-page-numbers">
-          <TsButton variant="secondary" v-for="page in pageNumbers" :key="page" type="button" :class="{ active: page === currentPagination.page }" :aria-current="page === currentPagination.page ? 'page' : undefined" @click="goToPage(page)">{{ page }}</TsButton>
-        </div>
-        <span>共 {{ currentPagination.total }} 条</span>
-        <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="currentPagination.page >= currentPagination.totalPages" @click="goToPage(currentPagination.page + 1)">
-          下一页<TsIcon name="arrowRight" :size="16" />
-        </TsButton>
-      </nav>
-    </template>
+    </OperationsFrame>
   </main>
 </template>

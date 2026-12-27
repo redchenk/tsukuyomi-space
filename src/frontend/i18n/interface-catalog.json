@@ -1,4 +1,20 @@
 {
+  "超级管理员": {
+    "en": "Super administrator",
+    "ja": "スーパー管理者"
+  },
+  "内容类型": {
+    "en": "Content type",
+    "ja": "コンテンツの種類"
+  },
+  "审核状态": {
+    "en": "Review status",
+    "ja": "審査状況"
+  },
+  "测试申请": {
+    "en": "Test applications",
+    "ja": "テスト申請"
+  },
   "对话分享": {
     "en": "Shared conversation",
     "ja": "会話の共有"
