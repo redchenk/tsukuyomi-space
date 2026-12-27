@@ -225,3 +225,15 @@ body { background: var(--canvas); font: 400 var(--body-type)/1.65 var(--edition-
   :root .edition-search input { font-size: max(16px,1rem); }
   .discovery-tools { gap: 1px; }
 }
+
+.inner-return {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; margin: 0 0 clamp(21px,2.25vw,32px);
+  color: var(--print-soft); font-size: var(--link-type); font-weight: 560;
+}
+.inner-return:hover, .inner-return:focus-visible { color: var(--lagoon); }
+:root .edition-search.full-search {
+  position: relative; inset: auto; width: min(100%, 265px); min-width: 0;
+  background: var(--card); border: var(--hairline); color: var(--print-muted);
+}
+:root .edition-search.full-search input { cursor: text; color: var(--print); }
+:root .edition-search.full-search input::placeholder { opacity: 1; color: var(--print-muted); }

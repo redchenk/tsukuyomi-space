@@ -1,4 +1,56 @@
 {
+  "收录自月读空间公开友链": {
+    "en": "Public links shared by Tsukuyomi Space",
+    "ja": "月読空間の公開リンク集より"
+  },
+  "刷新目录": {
+    "en": "Refresh directory",
+    "ja": "一覧を更新"
+  },
+  "一句话介绍": {
+    "en": "Short description",
+    "ja": "一言紹介"
+  },
+  "头像地址（选填）": {
+    "en": "Avatar URL (optional)",
+    "ja": "アイコンURL（任意）"
+  },
+  "我的小站": {
+    "en": "My site",
+    "ja": "自分のサイト"
+  },
+  "查找站点": {
+    "en": "Find a site",
+    "ja": "サイトを検索"
+  },
+  "找不到这个站点": {
+    "en": "No sites found",
+    "ja": "該当するサイトがありません"
+  },
+  "请填写完整的 http 或 https 网址。": {
+    "en": "Enter a complete http or https URL.",
+    "ja": "http または https で始まる完全な URL を入力してください。"
+  },
+  "头像链接必须是有效的 HTTPS 地址": {
+    "en": "Use a valid HTTPS URL for your avatar.",
+    "ja": "アイコンには有効な HTTPS アドレスを指定してください。"
+  },
+  "站点简介需为 6-160 个字符": {
+    "en": "Use 6–160 characters for your description.",
+    "ja": "サイトの説明は6～160文字で入力してください。"
+  },
+  "展示效果": {
+    "en": "Preview",
+    "ja": "プレビュー"
+  },
+  "在你的友链页加上月读空间，方便读者来访。": {
+    "en": "Add Tsukuyomi Space to your links so your readers can visit.",
+    "ja": "リンク集に月読空間を追加すると、読者が訪問しやすくなります。"
+  },
+  "复制月读空间网址": {
+    "en": "Copy site URL",
+    "ja": "月読空間のURLをコピー"
+  },
   "查看收藏、喜欢和自己发布的文章与图片。": {
     "en": "Your saved, liked and published articles and artwork.",
     "ja": "保存した作品、いいね、公開した記事と画像を確認できます。"

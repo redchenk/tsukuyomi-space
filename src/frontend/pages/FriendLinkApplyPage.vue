@@ -1,9 +1,18 @@
+<script>
+// Bridge a trip through this tab's sign-in screen. Never persist applicant details.
+let guestDraft = null;
+</script>
+
 <script setup>
 import TsButton from '../components/TsButton.vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { authFetch, parseResponse } from '../api/client';
 import TsIcon from '../components/TsIcon.vue';
 import { formatDateTime } from '../utils/time';
+import { uiText } from '../i18n/runtime';
+import { isEnglishSite } from '../utils/siteVariant';
+import TsSectionHeading from '../components/TsSectionHeading.vue';
+import FriendSiteCard from '../components/FriendSiteCard.vue';
 
 const props = defineProps({
   lang: { type: String, required: true },
@@ -21,7 +30,14 @@ const form = reactive({
 });
 const submitting = ref(false);
 const discoveringAvatar = ref(false);
-const avatarPreviewFailed = ref(false);
+const site = isEnglishSite() ? 'https://tsukuyomi-space.com/' : 'https://yachiyo.hk/';
+const clipboard = ref('');
+const historyError = ref('');
+let historyRequest = 0;
+let ownerRevision = 0;
+const blank = { ...form };
+if (guestDraft && guestDraft.until >= Date.now()) Object.assign(form, guestDraft.fields);
+guestDraft = null;
 const loadingApplications = ref(false);
 const applications = ref([]);
 const errorMessage = ref('');
@@ -74,17 +90,17 @@ const copy = computed(() => props.lang === 'en' ? {
   submitFailed: 'Unable to submit application'
 } : isZh.value ? {
   eyebrow: 'Partner Sites',
-  title: '友链申请',
+  title: '申请友链',
   subtitle: '填写站点信息，审核通过后将在月读广场展示。',
   back: '返回友链',
   formTitle: '站点信息',
   name: '站点名称',
-  namePlaceholder: '你的站点名称',
+  namePlaceholder: '我的小站',
   url: '站点地址',
   urlPlaceholder: 'https://example.com',
-  description: '站点简介',
+  description: '一句话介绍',
   descriptionPlaceholder: '用一句话介绍你的站点',
-  avatar: '头像链接',
+  avatar: '头像地址（选填）',
   avatarPlaceholder: 'https://example.com/avatar.png',
   autoAvatar: '自动获取',
   detectingAvatar: '获取中',
@@ -170,12 +186,37 @@ function formatDate(value) {
   return value ? formatDateTime(value, props.lang === 'en' ? 'en-US' : (isZh.value ? 'zh-CN' : 'ja-JP')) : '';
 }
 
-function initial(name) {
-  return String(name || '?').trim().slice(0, 1).toUpperCase();
+const preview = computed(() => ({
+  name: form.name.trim() || copy.value.namePlaceholder,
+  url: form.url.trim(),
+  description: form.description.trim()
+}));
+
+function valid(input, secure = false) {
+  try {
+    const url = new URL(input);
+    return !url.username && !url.password && (url.protocol === 'https:' || (!secure && url.protocol === 'http:'));
+  } catch { return false; }
+}
+const canSubmit = computed(() => valid(form.url) && form.name.trim().length >= 2 && form.description.trim().length >= 6
+  && (!form.avatar_url.trim() || valid(form.avatar_url, true)) && (!form.backlink_url.trim() || valid(form.backlink_url)));
+
+function signIn() {
+  guestDraft = { fields: { ...form, note: '' }, until: Date.now() + 600000 };
+  go('/login?redirect=%2Ffriend-links%2Fapply');
+}
+
+async function copyAddress() {
+  try {
+    await navigator.clipboard.writeText(site);
+    clipboard.value = uiText('已复制');
+  } catch { clipboard.value = site; }
 }
 
 async function discoverAvatar() {
-  if (discoveringAvatar.value) return;
+  if (!isAuthed.value || discoveringAvatar.value) return;
+  const revision = ownerRevision;
+  const { url, avatar_url } = form;
   if (!form.url.trim()) {
     errorMessage.value = copy.value.enterSiteFirst;
     return;
@@ -189,37 +230,39 @@ async function discoverAvatar() {
       body: JSON.stringify({ url: form.url.trim() })
     });
     const result = await parseResponse(response);
+    if (ownerRevision !== revision || form.url !== url || form.avatar_url !== avatar_url) return;
     if (!response.ok || !result.success || !result.data?.avatar_url) {
       throw new Error(result.message || copy.value.submitFailed);
     }
     form.avatar_url = result.data.avatar_url;
   } catch (error) {
-    errorMessage.value = error.message || copy.value.submitFailed;
+    if (revision === ownerRevision && form.url === url) errorMessage.value = error.message || copy.value.submitFailed;
   } finally {
-    discoveringAvatar.value = false;
+    if (revision === ownerRevision) discoveringAvatar.value = false;
   }
 }
 
 async function loadApplications() {
-  if (!isAuthed.value) {
-    applications.value = [];
-    return;
-  }
-  loadingApplications.value = true;
+  const revision = ++historyRequest;
+  historyError.value = '';
+  loadingApplications.value = isAuthed.value;
+  if (!isAuthed.value) return;
   try {
     const response = await authFetch('/api/friend-links/mine', { cache: 'no-store' });
     const result = await parseResponse(response);
+    if (revision !== historyRequest) return;
     if (!response.ok || !result.success) throw new Error(result.message || copy.value.loadFailed);
     applications.value = Array.isArray(result.data) ? result.data : [];
   } catch (error) {
-    errorMessage.value = error.message || copy.value.loadFailed;
+    if (revision === historyRequest) historyError.value = error.message || copy.value.loadFailed;
   } finally {
-    loadingApplications.value = false;
+    if (revision === historyRequest) loadingApplications.value = false;
   }
 }
 
 async function submitApplication() {
-  if (!isAuthed.value || submitting.value) return;
+  if (!isAuthed.value || !canSubmit.value || submitting.value || discoveringAvatar.value) return;
+  const revision = ownerRevision;
   submitting.value = true;
   errorMessage.value = '';
   successMessage.value = '';
@@ -237,60 +280,40 @@ async function submitApplication() {
       })
     });
     const result = await parseResponse(response);
+    if (revision !== ownerRevision) return;
     if (!response.ok || !result.success) throw new Error(result.message || copy.value.submitFailed);
     successMessage.value = result.message || copy.value.successDesc;
     await loadApplications();
   } catch (error) {
-    errorMessage.value = error.message || copy.value.submitFailed;
+    if (revision === ownerRevision) errorMessage.value = error.message || copy.value.submitFailed;
   } finally {
-    submitting.value = false;
+    if (revision === ownerRevision) submitting.value = false;
   }
 }
 
-watch(() => props.user?.id, loadApplications, { immediate: true });
-watch(() => form.avatar_url, () => {
-  avatarPreviewFailed.value = false;
-});
+watch(() => props.user?.id, (id, last) => {
+  ownerRevision++;
+  if (last && id !== last) Object.assign(form, blank);
+  applications.value = [];
+  submitting.value = discoveringAvatar.value = false;
+  errorMessage.value = successMessage.value = '';
+  loadApplications();
+}, { immediate: true });
 </script>
 
 <template>
-  <main data-ui-layout="content" class="page friend-link-page">
-    <header class="friend-link-hero" data-material="content">
-      <TsButton variant="quiet" class="friend-link-back" type="button" @click="go('/friend-links')">
-        <TsIcon name="arrowLeft" :size="18" />
-        <span>{{ copy.back }}</span>
-      </TsButton>
-      <div class="friend-link-hero-copy">
-        <span class="friend-link-eyebrow">{{ copy.eyebrow }}</span>
-        <h1 class="ui-page-title">{{ copy.title }}</h1>
-        <p>{{ copy.subtitle }}</p>
-      </div>
-      <div class="friend-link-hero-icon" aria-hidden="true">
-        <TsIcon name="external" :size="30" :stroke-width="1.7" />
-      </div>
-    </header>
-
+  <main data-ui-layout="content" class="page edition-page friends-view">
+    <RouterLink class="inner-return" to="/friend-links"><TsIcon name="arrowLeft" :size="16" />{{ copy.back }}</RouterLink>
+    <header class="section-heading"><TsSectionHeading :title="copy.title" prefix="Moon" section="Apply" /></header>
     <section class="friend-link-layout">
-      <section class="friend-link-form-panel ui-panel" data-material="content">
-        <div class="friend-link-panel-head">
-          <TsIcon name="external" :size="20" />
-          <h2>{{ copy.formTitle }}</h2>
-        </div>
-
+      <section class="friend-link-form-panel edition-panel">
+        <h2>{{ copy.formTitle }}</h2>
         <div v-if="successMessage" class="friend-link-success" role="status">
           <span class="friend-link-success-icon"><TsIcon name="userCheck" :size="28" /></span>
           <h2>{{ copy.successTitle }}</h2>
           <p>{{ successMessage || copy.successDesc }}</p>
           <TsButton variant="primary" class="primary-btn" type="button" @click="go('/friend-links')">{{ copy.back }}</TsButton>
         </div>
-
-        <div v-else-if="!isAuthed" class="friend-link-login-gate">
-          <span class="friend-link-login-icon"><TsIcon name="userCheck" :size="28" /></span>
-          <h2>{{ copy.loginTitle }}</h2>
-          <p>{{ copy.loginDesc }}</p>
-          <TsButton variant="primary" class="primary-btn" type="button" @click="go('/login')">{{ copy.login }}</TsButton>
-        </div>
-
         <form v-else class="friend-link-form" :aria-busy="submitting || discoveringAvatar" @submit.prevent="submitApplication">
           <div class="friend-link-field-grid">
             <label class="friend-link-field ui-field-group">
@@ -301,46 +324,38 @@ watch(() => form.avatar_url, () => {
               <span>{{ copy.url }}</span>
               <input class="ui-field" name="form-url" v-model="form.url" type="url" maxlength="2048" inputmode="url" autocomplete="url" :placeholder="copy.urlPlaceholder" required>
             </label>
+            <p v-if="form.url && !valid(form.url)" class="friend-link-error">请填写完整的 http 或 https 网址。</p>
           </div>
-
-          <label class="friend-link-field ui-field-group">
-            <span>{{ copy.description }}</span>
-            <textarea class="ui-field" v-model="form.description" maxlength="160" minlength="6" rows="3" :placeholder="copy.descriptionPlaceholder" required></textarea>
-            <small>{{ form.description.length }}/160</small>
-          </label>
-
           <div class="friend-link-avatar-entry">
             <label class="friend-link-field ui-field-group">
               <span>{{ copy.avatar }}</span>
               <input class="ui-field" v-model="form.avatar_url" type="url" maxlength="2048" inputmode="url" :placeholder="copy.avatarPlaceholder">
             </label>
-            <TsButton variant="secondary"
-              class="ghost-btn friend-link-avatar-action"
+            <TsButton v-if="isAuthed" variant="secondary"
+              class="friend-link-avatar-action"
               :class="{ 'is-loading': discoveringAvatar }"
               type="button"
-              :disabled="discoveringAvatar || !form.url.trim()"
+              :disabled="discoveringAvatar || submitting || !valid(form.url)"
               @click="discoverAvatar"
             >
               <TsIcon :name="discoveringAvatar ? 'loader' : 'refresh'" :size="17" />
               <span>{{ discoveringAvatar ? copy.detectingAvatar : copy.autoAvatar }}</span>
             </TsButton>
           </div>
-
-          <div v-if="form.avatar_url" class="friend-link-avatar-preview">
-            <span class="friend-links-avatar" aria-hidden="true">
-              <img v-if="!avatarPreviewFailed" :src="form.avatar_url" alt="" referrerpolicy="no-referrer" @error="avatarPreviewFailed = true">
-              <span v-else>{{ initial(form.name) }}</span>
-            </span>
-            <span>{{ form.name || copy.namePlaceholder }}</span>
-          </div>
-
+          <p v-if="form.avatar_url && !valid(form.avatar_url, true)" class="friend-link-error">头像链接必须是有效的 HTTPS 地址</p>
           <label class="friend-link-field ui-field-group">
             <span>{{ copy.backlink }}</span>
             <input class="ui-field" v-model="form.backlink_url" type="url" maxlength="2048" inputmode="url" :placeholder="copy.backlinkPlaceholder">
-            <span class="friend-link-field-hint">{{ copy.backlinkHint }}</span>
+            <span v-if="form.backlink_url" class="friend-link-field-hint">{{ copy.backlinkHint }}</span>
           </label>
-
-          <details class="friend-link-advanced">
+          <p v-if="form.backlink_url && !valid(form.backlink_url)" class="friend-link-error">请填写完整的 http 或 https 网址。</p>
+          <label class="friend-link-field ui-field-group">
+            <span>{{ copy.description }}</span>
+            <textarea class="ui-field" v-model="form.description" maxlength="160" minlength="6" rows="1" :placeholder="copy.descriptionPlaceholder" required></textarea>
+            <small v-if="form.description">{{ form.description.length }}/160</small>
+          </label>
+          <p v-if="form.description && form.description.trim().length < 6" class="friend-link-error">站点简介需为 6-160 个字符</p>
+          <details v-if="isAuthed" class="friend-link-advanced">
             <summary>
               <span>{{ copy.advanced }}</span>
               <TsIcon name="chevronDown" :size="17" />
@@ -355,18 +370,25 @@ watch(() => form.avatar_url, () => {
           </details>
 
           <p v-if="errorMessage" class="friend-link-error" role="alert">{{ errorMessage }}</p>
-
-          <div class="friend-link-form-actions ui-actions">
-            <TsButton variant="primary" class="primary-btn" type="submit" :disabled="submitting || discoveringAvatar">
+          <p class="neighbor-review"><TsIcon name="shield" :size="16" />{{ isAuthed ? copy.subtitle : copy.loginDesc }}</p>
+          <div class="friend-link-form-actions">
+            <TsButton v-if="!isAuthed" type="button" variant="primary" @click="signIn">{{ copy.loginTitle }}<TsIcon name="arrowRight" :size="16" /></TsButton>
+            <TsButton v-else variant="primary" type="submit" :disabled="!canSubmit || submitting || discoveringAvatar">
               <TsIcon name="send" :size="18" />
               <span>{{ submitting ? copy.submitting : copy.submit }}</span>
             </TsButton>
           </div>
         </form>
       </section>
-
       <aside class="friend-link-side">
-        <section class="friend-link-side-panel" data-material="content">
+        <h2>展示效果</h2>
+        <FriendSiteCard :link="preview" draft />
+        <p>在你的友链页加上月读空间，方便读者来访。</p>
+        <div class="neighbor-address">
+          <TsButton @click="copyAddress"><TsIcon name="copy" :size="16" />复制月读空间网址</TsButton>
+          <span role="status">{{ clipboard }}</span>
+        </div>
+        <section class="friend-link-side-panel">
           <div class="friend-link-panel-head">
             <TsIcon name="shield" :size="20" />
             <h2>{{ copy.requirements }}</h2>
@@ -378,7 +400,7 @@ watch(() => form.avatar_url, () => {
           </ul>
         </section>
 
-        <section v-if="isAuthed" class="friend-link-side-panel" data-material="content" :aria-busy="loadingApplications">
+        <section v-if="isAuthed" class="friend-link-side-panel" :aria-busy="loadingApplications">
           <div class="friend-link-panel-head">
             <TsIcon name="list" :size="20" />
             <h2>{{ copy.history }}</h2>
@@ -386,6 +408,7 @@ watch(() => form.avatar_url, () => {
           <div v-if="loadingApplications" class="friend-link-history-loading" role="status">
             <StatusLoader :label="copy.loading" compact />
           </div>
+          <div v-else-if="historyError" role="alert" class="friend-link-error">{{ historyError }} <TsButton size="sm" @click="loadApplications">重试</TsButton></div>
           <p v-else-if="!recentApplications.length" class="friend-link-empty">{{ copy.empty }}</p>
           <div v-else class="friend-link-history">
             <article v-for="item in recentApplications" :key="item.id" class="friend-link-history-item">
