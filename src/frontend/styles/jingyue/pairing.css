@@ -1,0 +1,36 @@
+.page.edition-page.pairing-page { max-width: 660px; padding-block: clamp(30px,3.9vw,56px) clamp(36px,6vw,84px); }
+.pairing-nav, .pairing-nav a, .pairing-art, .permit-list li, .pairing-check, .pairing-actions { display: flex; align-items: center; }
+.pairing-nav { min-height: 58px; justify-content: space-between; gap: 8px; }
+.pairing-nav a { gap: 6px; font-size: var(--button-type); font-weight: 540; color: var(--print-soft); }
+.pairing-nav a:hover { color: var(--lagoon); }
+.fushi-permits {
+  width: min(100%,540px); padding: clamp(22px,3.8vw,48px); margin: 3vw auto 0; display: flex; flex-direction: column; gap: 22px;
+  border: 1px solid var(--rule); border-radius: var(--cut); background: var(--card); min-width: 0; overflow-wrap: anywhere;
+}
+.pairing-art { justify-content: center; gap: 18px; color: var(--print-muted); }
+.pairing-art img { border: 1px solid var(--rule); padding: 8px; width: 72px; height: 72px; background: white; object-fit: contain; border-radius: 24px; }
+:root body .fushi-permits h1 { text-align: center; font-size: clamp(24px,3vw,31px); font-weight: 680; line-height: 1.5; }
+.fushi-permits header p, .pairing-result p { color: var(--print-muted); font-size: 14px; line-height: 1.7; }
+.permit-list { list-style: none; margin: 0; padding: 0; }
+.permit-list li { gap: 12px; font-size: 15px; line-height: 1.6; color: var(--print-2); padding: 11px 0; }
+.permit-list svg { color: var(--lagoon); flex: none; }
+.pairing-hint { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; background: var(--mist); border-radius: 12px; color: var(--print-soft); font-size: 13px; line-height: 1.65; }
+.pairing-hint svg { flex: none; margin-top: 3px; }
+.pairing-hint summary { cursor: pointer; font-weight: 550; color: var(--lagoon); padding-top: 6px; }
+.pairing-hint details[open] summary { padding-bottom: 6px; }
+.pairing-check { gap: 12px; font-size: 14px; cursor: pointer; }
+.pairing-check input { accent-color: var(--lagoon); cursor: pointer; width: 18px; height: 18px; }
+.pairing-actions { justify-content: flex-end; flex-wrap: wrap; gap: 12px; }
+.pairing-error { font-size: 14px; color: var(--coral); }
+.fushi-callback textarea { width: 100%; resize: vertical; padding: 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--canvas); color: var(--print); overflow-wrap: anywhere; font: 14px/1.65 monospace; }
+.pairing-result { display: grid; justify-items: center; align-content: center; gap: 12px; padding-block: 24px; text-align: center; min-height: 230px; }
+.pairing-result h2 { font-size: 19px; }
+.pairing-result svg { color: var(--lagoon); }
+.pairing-result a { display: inline-flex; margin-top: 8px; }
+@media (max-width: 760px) {
+  .pairing-actions { gap: 7px; }
+  .fushi-permits { gap: 16px; }
+  .permit-list li { font-size: 14px; }
+  .fushi-callback textarea { font-size: 16px; }
+  .pairing-nav { min-height: 44px; }
+}

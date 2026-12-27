@@ -1,4 +1,52 @@
 {
+  "读取与 Fushi 有关的公开回复与上下文": {
+    "en": "Read public replies to Fushi and their context",
+    "ja": "Fushi に関する公開返信と前後のやりとりの閲覧"
+  },
+  "以 Fushi 身份提交普通回复，接受站点审核": {
+    "en": "Submit replies as Fushi for site moderation",
+    "ja": "Fushi として通常の返信を投稿し、サイトの審査を受ける"
+  },
+  "订阅已通过审核的回复事件": {
+    "en": "Receive notifications of approved replies",
+    "ja": "承認済みの返信の通知を受信"
+  },
+  "查询回复的保存状态": {
+    "en": "Check whether a reply was saved",
+    "ja": "返信の保存状況を確認"
+  },
+  "没有待确认的连接。请从客户端发起授权，再查看本次请求的权限。": {
+    "en": "No connection is pending. Start in your client to review its requested permissions.",
+    "ja": "承認待ちの接続はありません。クライアントから認証を開始して必要な権限を確認してください。"
+  },
+  "授权期限与撤销": {
+    "en": "Access duration and revocation",
+    "ja": "有効期限と取り消し"
+  },
+  "已了解上述权限范围": {
+    "en": "I understand these permissions",
+    "ja": "上記の権限を確認しました"
+  },
+  "返回机器人私聊": {
+    "en": "Return to the private chat",
+    "ja": "ボットとの個別チャットに戻る"
+  },
+  "无法自动复制，请手动复制已选中的指令。": {
+    "en": "Copy the selected command manually.",
+    "ja": "選択されたコマンドを手動でコピーしてください。"
+  },
+  "指令只包含一次性授权码。请在自己的机器人私聊中完成连接，切勿转发。": {
+    "en": "This command contains a single-use code. Only send it in your own private bot chat. Never forward it.",
+    "ja": "使い捨ての認証コードです。自分のボットとの個別チャットでのみ使用し、転送しないでください。"
+  },
+  "查看权限": {
+    "en": "View permissions",
+    "ja": "権限を確認"
+  },
+  "月读空间 × FUSHI": {
+    "en": "Tsukuyomi Space × FUSHI",
+    "ja": "月読空間 × FUSHI"
+  },
   "发送观众发言": {
     "en": "Send audience message",
     "ja": "観客のメッセージを送信"

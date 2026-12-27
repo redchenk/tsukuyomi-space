@@ -95,10 +95,6 @@ body .page[data-ui-layout="content"]:where(:not(.edition-page)):is(.stage-page, 
 .reality-page .reality-hero { min-height: 0; gap: 1rem; padding-inline: 0; padding-bottom: var(--ui-section); }
 .reality-hero .ui-actions { column-gap: 1.5rem; }
 .reality-hero .reality-hero-actions { flex-wrap: wrap; }
-main:is(.fushi-connect, .fushi-callback)[data-ui-layout] {
-  margin-top: var(--ui-page-start); background: var(--surface);
-  display: grid; gap: 1rem;
-}
 .growth-page :is(.growth-overview, .growth-task) { box-shadow: none; }
 .attachments-page:not(.edition-page) .attachments-hero p { max-width: 42em; font-size: .9375rem; margin-top: .625rem; }
 .attachments-page .attachments-search-tools :is(input, select) { min-height: var(--ui-touch); }
