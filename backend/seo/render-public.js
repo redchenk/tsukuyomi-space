@@ -23,6 +23,12 @@ function renderPublicPage(path, appRelease = appReleaseFallback) {
     }
     let items = destinations;
     if (path === '/hub' || path === '/') items = [...destinations, ...articleItems(articles.listRecentPublishedArticles(8))];
+    if (path === '/pages') items = destinations.filter(item => item.href !== path);
+    if (path === '/about') items = destinations.filter(item => ['/hub', '/wiki', '/reality', '/privacy', '/pages'].includes(item.href));
+    if (path === '/picks') items = [
+        ...destinations.filter(item => ['/stage', '/gallery'].includes(item.href)),
+        ...articleItems(articles.listRecentPublishedArticles(8))
+    ];
     if (path === '/plaza') items = messages.listRecentPublicMessages(12).map(m => ({ href: `/plaza#message-${m.id}`, title: `${m.author_nickname || m.author}的公开留言`, description: m.content, meta: m.created_at }));
     if (path === '/room') items = [
         { href: '/room/settings', title: '连接聊天模型与语音', description: '选择模型服务商、配置 API 端点与密钥，并测试连接。语音可按需开启，未配置时仍可使用文字聊天。' },

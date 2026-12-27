@@ -46,7 +46,7 @@
 .home-picks:focus { outline: none; }
 .home-picks .artwork-grid { --art-columns: 4; }
 .home-picks .artwork-frame, :root .home-picks .artwork-grid .ts-skeleton-media { aspect-ratio: 1.54; }
-.hub-spotlight .story-tile { grid-area: 1 / 2; }
+.home-picks .hub-spotlight .story-tile { grid-area: 1 / 2; }
 .home-columns { margin-top: clamp(34px,3.34vw,50px); }
 .home-inbox { margin: 24px 0 16px; }
 .home-inbox > h2 { margin-bottom: 12px; }

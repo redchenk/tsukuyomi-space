@@ -1,6 +1,7 @@
 <script setup>
 import { useVisibleOnce } from '../composables/useVisibleOnce';
 import { imagePreview, recoverImage } from '../utils/imagePreview.mjs';
+import { articlePath } from '../utils/articlePath.mjs';
 import { RouterLink } from 'vue-router';
 import LoadingSkeleton from '../components/LoadingSkeleton.vue';
 import { computed, defineAsyncComponent, h, onDeactivated, ref } from 'vue';
@@ -94,7 +95,6 @@ function explore() {
   picks.value?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 }
 onDeactivated(() => { peek.value = null; });
-const articlePath = article => article?.id ? `/articles/${encodeURIComponent(article.id)}${article.slug ? `/${encodeURIComponent(article.slug)}` : ''}` : '/stage';
 const published = article => article.published_at || article.created_at || article.publish_date;
 const date = value => String(value || '').slice(0, 10).replaceAll('-', '.');
 const author = article => article?.author_nickname || article?.author_username || article?.author || tr('月下旅人', 'Moonlit traveler', '月下の旅人');
@@ -124,7 +124,7 @@ function enterRoom(text = draft.value) {
             :model-value="selection" @update:model-value="value => { if (value) selection = value }">
             <ToggleGroupItem v-for="[key,label] in choices" :key="key" :value="key" data-ui="choice">{{ label }}</ToggleGroupItem>
           </ToggleGroupRoot>
-          <RouterLink class="edition-more" :to="selection === 'articles' ? '/stage' : '/gallery'">
+          <RouterLink class="edition-more" :to="selection === 'mix' ? '/picks' : selection === 'articles' ? '/stage' : '/gallery'">
             {{ uiText('查看全部') }}<TsIcon name="arrowRight" :size="15" />
           </RouterLink>
         </header>

@@ -252,7 +252,11 @@ test('the published reading guide only links stable public documents on each sit
         assert.match(guide, /Cosmic Princess Kaguya!/);
         assert.doesNotMatch(guide, /untrusted|PRIVATE|\/drift|\/api\/|\/login|\/room\/|\/chatroom|\/admin|\/editor|\/payments|\/user-center/);
         const pages = [...guide.matchAll(/^- \[.+?\]\((https:\/\/[^)]+)\)/gm)].map(match => new URL(match[1]));
-        assert.equal(pages.length, 17);
+        const paths = new Set(pages.map(url => url.pathname));
+        assert.equal(pages.length, 20);
+        assert.equal(paths.size, pages.length);
+        for (const path of ['/pages', '/about', '/picks']) assert.ok(paths.has(path), path);
+        for (const path of ['/mine', '/online']) assert.equal(paths.has(path), false, path);
         for (const url of pages) {
             assert.equal(url.host, host);
             if (url.pathname.endsWith('.xml')) continue;

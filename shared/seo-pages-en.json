@@ -3,6 +3,18 @@
     "title": "Tsukuyomi Space | Cosmic Princess Kaguya! Fan Community",
     "description": "Explore Tsukuyomi Space, an unofficial Cosmic Princess Kaguya! fan community. Read the wiki and fan stories, discover artwork and visit Yachiyo Runami’s Live2D room."
   },
+  "/pages": {
+    "title": "All Pages | Tsukuyomi Space",
+    "description": "Find articles, the gallery, Wiki, creative tools, Yachiyo’s room, games, apps and site services by name or path."
+  },
+  "/about": {
+    "title": "About | Tsukuyomi Space",
+    "description": "Learn about the unofficial Cosmic Princess Kaguya! fan community, ways to share art and stories, Wiki sources, credits and privacy."
+  },
+  "/picks": {
+    "title": "Moonlit Picks | Tsukuyomi Space",
+    "description": "Explore featured writing and artwork from the community. Read full stories, view pictures and join the discussion."
+  },
   "/hub": {
     "title": "Central Hub | Tsukuyomi Space",
     "description": "See the latest translated announcements, articles, gallery images, plaza messages and pixel art from the Tsukuyomi Space community."

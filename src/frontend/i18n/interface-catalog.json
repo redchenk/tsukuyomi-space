@@ -1,4 +1,180 @@
 {
+  "文章暂时没能加载": {
+    "en": "Articles couldn’t load",
+    "ja": "記事を読み込めませんでした"
+  },
+  "正在读取文章…": {
+    "en": "Loading stories…",
+    "ja": "記事を読み込み中…"
+  },
+  "暂无精选文章": {
+    "en": "No featured articles yet",
+    "ja": "おすすめの記事はまだありません"
+  },
+  "阅读更多文章": {
+    "en": "Read more articles",
+    "ja": "ほかの記事を読む"
+  },
+  "暂无精选画作": {
+    "en": "No featured artwork yet",
+    "ja": "おすすめの作品はまだありません"
+  },
+  "浏览画廊": {
+    "en": "Browse gallery",
+    "ja": "ギャラリーを見る"
+  },
+  "画作": {
+    "en": "Art",
+    "ja": "イラスト"
+  },
+  "暮色中的鸟居和浅湖上的灯笼": {
+    "en": "A lakeside torii and lanterns at dusk",
+    "ja": "夕暮れの鳥居と浅い湖に浮かぶ灯籠"
+  },
+  "灯亮起来的时候，就能找到彼此。": {
+    "en": "When the lights come on, we find each other.",
+    "ja": "灯りがともる頃、きっと出会える。"
+  },
+  "月读空间是《超时空辉夜姬！》的非官方同人社区。你可以在主舞台读一篇故事，在画廊分享一幅画，或是打开八千代的房间，聊聊今天。": {
+    "en": "Tsukuyomi Space is an unofficial fan community for Cosmic Princess Kaguya! Read a story on the Main Stage, share art in the gallery, or drop by Yachiyo’s room to talk about your day.",
+    "ja": "月読空間は『超かぐや姫！』の非公式ファンコミュニティです。ステージで物語を読んだり、ギャラリーで絵を共有したり、ヤチヨの部屋で今日のことを話したりできます。"
+  },
+  "在月读留下什么": {
+    "en": "Make something here",
+    "ja": "月読に残すもの"
+  },
+  "写下观影手记，画一间像素小屋，或向星海投递一封信。喜欢的作品可以先收藏，下次从「我的月读」接着看。公开发布前，请检查署名、图片授权和正文里的个人信息。": {
+    "en": "Write a film journal, draw a pixel cottage or send a letter to the stars. Bookmark a favorite to find it again in My library. Check credits, image permissions and personal details before publishing.",
+    "ja": "感想を書いたり、ドット絵の小屋を描いたり、星の海へ手紙を送ったり。好きな作品は保存して、マイライブラリからまた読めます。公開前にクレジット・画像の使用許諾・個人情報を確認してください。"
+  },
+  "资料和图像": {
+    "en": "Sources and artwork",
+    "ja": "資料と画像"
+  },
+  "感谢原作团队和每一位分享作品、校对资料的读者。作品与角色版权归各自的权利人所有。百科中的出处可在资料索引查阅，房间内的 AI 对话属于生成内容。": {
+    "en": "Thank you to the film team and everyone who shares art or checks sources. Works and characters belong to their respective rights holders. See the reference index for Wiki sources. Dialogue in the room is AI-generated.",
+    "ja": "制作チームと、作品の共有や資料の校正に協力してくださった皆様に感謝します。作品・キャラクターの権利は各権利者に帰属します。百科の出典は資料索引から確認できます。部屋での会話は AI が生成しています。"
+  },
+  "项目与致谢": {
+    "en": "Project & credits",
+    "ja": "プロジェクトと謝辞"
+  },
+  "进入中枢大厅": {
+    "en": "Enter the hub",
+    "ja": "中央広場へ"
+  },
+  "资料索引": {
+    "en": "Sources",
+    "ja": "資料索引"
+  },
+  "正式站服务": {
+    "en": "Site services",
+    "ja": "サイトサービス"
+  },
+  "全部页面": {
+    "en": "All pages",
+    "ja": "すべてのページ"
+  },
+  "查找页面": {
+    "en": "Find a page",
+    "ja": "ページを検索"
+  },
+  "页面名称或路径": {
+    "en": "Page name or path",
+    "ja": "ページ名またはパス"
+  },
+  "页面分组": {
+    "en": "Page groups",
+    "ja": "カテゴリー"
+  },
+  "从这里出发": {
+    "en": "Start here",
+    "ja": "ここからはじめよう"
+  },
+  "我的": {
+    "en": "My account",
+    "ja": "マイページ"
+  },
+  "没有匹配的页面": {
+    "en": "No matching pages",
+    "ja": "一致するページがありません"
+  },
+  "显示全部": {
+    "en": "Show all",
+    "ja": "すべて表示"
+  },
+  "水上鸟居": {
+    "en": "Lakeside gate",
+    "ja": "湖の鳥居"
+  },
+  "中枢大厅": {
+    "en": "Central hub",
+    "ja": "中央広場"
+  },
+  "角色档案": {
+    "en": "Character profiles",
+    "ja": "キャラクター紹介"
+  },
+  "术语词条": {
+    "en": "Glossary",
+    "ja": "用語集"
+  },
+  "场景巡礼": {
+    "en": "Scene walk",
+    "ja": "舞台巡り"
+  },
+  "创作与交流": {
+    "en": "Create & connect",
+    "ja": "創作と交流"
+  },
+  "文章编辑器": {
+    "en": "Article editor",
+    "ja": "記事エディター"
+  },
+  "八千代房间": {
+    "en": "Yachiyo’s room",
+    "ja": "ヤチヨの部屋"
+  },
+  "个人主页": {
+    "en": "Profile",
+    "ja": "プロフィール"
+  },
+  "客户端与游戏": {
+    "en": "Apps & games",
+    "ja": "アプリとゲーム"
+  },
+  "下载应用": {
+    "en": "Get the app",
+    "ja": "アプリをダウンロード"
+  },
+  "五子棋": {
+    "en": "Gomoku",
+    "ja": "五目並べ"
+  },
+  "灯海漫游": {
+    "en": "Lantern Bay",
+    "ja": "灯りの海を巡る"
+  },
+  "站点服务": {
+    "en": "Site tools",
+    "ja": "サイト機能"
+  },
+  "账号注销与数据删除": {
+    "en": "Delete account and data",
+    "ja": "退会とデータ削除"
+  },
+  "订阅文章": {
+    "en": "RSS feed",
+    "ja": "記事を購読"
+  },
+  "来信管理": {
+    "en": "Letter review",
+    "ja": "手紙の審査"
+  },
+  "测试申请管理": {
+    "en": "Test applications",
+    "ja": "テスト申請の管理"
+  },
   "访问趋势": {
     "en": "Activity trend",
     "ja": "アクセス推移"

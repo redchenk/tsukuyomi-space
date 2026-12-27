@@ -1,7 +1,7 @@
 <script setup>
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
-import { useEventListener, useIntervalFn, useMediaQuery, useWindowScroll, watchDebounced } from '@vueuse/core';
+import { useEventListener, useIntervalFn, useWindowScroll, watchDebounced } from '@vueuse/core';
 import { computed, defineAsyncComponent, nextTick, onUnmounted, ref, watch } from 'vue';
 import { authFetch, authHeaders, noStoreUrl, parseResponse } from '../api/client';
 import { NOTIFICATION_BADGE_EVENT, inboxVisitKey, lastInboxVisit, normalizeNotificationCount, publishNotificationBadge } from '../services/notificationBadge';
@@ -12,6 +12,7 @@ import PaymentCenterLink from '../components/PaymentCenterLink.vue';
 import TsIcon from '../components/TsIcon.vue';
 import NotificationIcon from '../components/NotificationIcon.vue';
 import visitorAvatar from '../assets/portraits/fushi.webp';
+import TsIconButton from '../components/TsIconButton.vue';
 import BeianLink from '../components/BeianLink.vue';
 import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
 const SiteNavigationSheet = defineAsyncComponent(() => import('../components/SiteNavigationSheet.vue'));
@@ -32,7 +33,10 @@ const overlay = ref(null);
 const searchOpen = computed(() => overlay.value === 'search');
 const navOpen = computed(() => overlay.value === 'account' || overlay.value === 'explore');
 const menuMode = computed(() => overlay.value === 'account' ? 'account' : 'explore');
-const compactFooter = useMediaQuery('(max-width: 600px)');
+function toTop() {
+  document.querySelector('#site-content')?.focus({ preventScroll: true });
+  window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+}
 const { y: scrollY } = useWindowScroll();
 const scrolled = computed(() => scrollY.value > 24);
 const { keyboardOpen, viewportStyle } = useMobileKeyboard();
@@ -63,6 +67,9 @@ const navItems = computed(() => [
   { path: '/friend-links', key: 'friendLinks', label: copy.value.friendLinks, icon: 'external', active: ['friendLinks', 'friendLinkApply'].includes(props.routeName), spa: true },
   { path: '/payments', key: 'payments', label: copy.value.payments, icon: 'creditCard', active: props.routeName === 'payments', spa: true },
   { path: '/download', key: 'download', label: copy.value.download, icon: 'download', active: props.routeName === 'download', spa: true },
+  { path: '/pages', key: 'pages', label: tr('全部页面', 'All pages', 'すべてのページ'), icon: 'grid', active: props.routeName === 'pages', spa: true },
+  { path: '/picks', key: 'picks', label: tr('月下精选', 'Moonlit picks', '月下のおすすめ'), icon: 'sparkles', active: props.routeName === 'picks', spa: true },
+  { path: '/about', key: 'about', label: tr('关于月读', 'About', '月読について'), icon: 'info', active: props.routeName === 'about', spa: true },
   { path: '/reality', key: 'reality', label: props.t.reality, icon: 'compass', active: props.routeName === 'reality', spa: true },
   { path: '/', key: 'opening', label: tr('重看开场', 'Revisit the entrance', 'オープニングを見る'), icon: 'play', active: false, spa: true },
   ...(import.meta.env.VITE_SITE_LANGUAGE === 'en' ? [] : [
@@ -88,14 +95,15 @@ const primaryItems = computed(() => ['hub', 'stage', 'plaza', 'gallery', 'wiki']
 const useDock = computed(() => props.showChrome && !readingPage.value && !['pixel', 'editor', 'terminal', 'kaguyaRun', 'live2d'].includes(props.routeName));
 const dockIndex = computed(() => primaryItems.value.findIndex(item => item.active));
 const tileItems = computed(() => ['stage', 'gallery', 'wiki', 'plaza', 'chatroom', 'drift', 'pixel', 'game', 'room'].map(key => navItems.value.find(item => item.key === key)));
-const footerGroups = computed(() => [
-  { title: tr('发现', 'Discover'), keys: ['stage', 'gallery', 'wiki'] },
-  { title: tr('相遇', 'Connect'), keys: ['room', 'chatroom', 'plaza', 'drift'] },
-  { title: tr('关于', 'About'), keys: ['reality', 'download', 'rss'] }
-].map(group => ({ title: group.title, items: group.keys.map(key => ({
-  ...navItems.value.find(item => item.key === key),
-  ...({ room: { label: tr('八千代的房间', 'Yachiyo’s room') }, plaza: { label: tr('月读广场', 'Plaza') }, reality: { label: tr('关于本站', 'About us') } }[key])
-})) })));
+const footerLinks = computed(() => [
+  { path: '/pages', label: tr('全部页面', 'All pages', 'すべてのページ') },
+  { path: '/download', label: tr('下载应用', 'Get the app', 'アプリ') },
+  { path: '/', label: tr('回到入口', 'Entrance', '入口') },
+  { path: '/about', label: tr('关于与致谢', 'About & credits', 'このサイトについて') },
+  { path: '/privacy', label: tr('隐私政策', 'Privacy', 'プライバシー') },
+  { path: '/delete-account', label: tr('账号注销', 'Delete account', '退会') },
+  { path: '/rss.xml', label: 'RSS', spa: false }
+]);
 const accountItems = computed(() => props.isAuthed ? [
   { key: 'account', path: '/user-center', label: props.t.ucTitle, icon: 'user' },
   { key: 'mine', path: '/mine', label: tr('我的月读', 'My library', 'マイライブラリ'), icon: 'bookmark' },
@@ -110,7 +118,7 @@ const searchItems = computed(() => [...navItems.value, ...accountItems.value.fil
 const exploreGroups = computed(() => [
   { title: tr('阅读与发现', 'Discover'), keys: ['stage', 'gallery', 'wiki', 'plaza'] },
   { title: tr('创作与陪伴', 'Create & connect'), keys: ['room', 'chatroom', 'drift', 'pixel', 'game'] },
-  { title: tr('更多空间', 'More spaces'), keys: ['editor', 'roomSettings', 'download', 'roam', 'opening', 'agentOs', 'friendLinks', 'reality', 'rss'] }
+  { title: tr('更多空间', 'More spaces'), keys: ['pages', 'editor', 'roomSettings', 'download', 'roam', 'opening', 'agentOs', 'friendLinks', 'reality', 'rss'] }
 ].map(group => ({ ...group, items: group.keys.map(key => navItems.value.find(item => item.key === key)).filter(Boolean) })));
 function navigate(event, item) {
   if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0)) return;
@@ -288,18 +296,16 @@ onUnmounted(() => unreadRequest?.abort());
     <SiteMusicDrawer v-if="music?.drawer.open" :music="music" :lang="lang" />
     <slot />
     <footer v-if="showChrome && !['pixel','editor'].includes(routeName)" class="site-footer">
-      <div class="footer-top">
-        <div class="footer-intro"><a href="/hub" class="footer-brand" @click="navigate($event, { path: '/hub' })"><img :src="brandLogo" width="36" height="36" alt="" data-image-bloom="off"><span class="site-wordmark">{{ t.brand }}</span></a><p>{{ tr('在月光下相遇，把喜欢的事慢慢写下来。', 'A little moonlight. A place to belong.') }}</p></div>
-        <nav :aria-label="tr('页脚导航', 'Footer')">
-          <details v-for="group in footerGroups" :key="group.title" class="footer-link-group" :open="!compactFooter">
-            <summary :tabindex="compactFooter ? 0 : -1" @click="!compactFooter && $event.preventDefault()"><h3>{{ group.title }}</h3><TsIcon name="chevronDown" :size="14" /></summary>
-            <ul><li v-for="item in group.items" :key="item.key"><a :href="item.path" class="footer-link" @click="navigate($event, item)">{{ item.label }}</a></li></ul>
-          </details>
+      <div class="footer-inner">
+        <a href="/hub" class="footer-brand" @click="navigate($event, { path: '/hub' })">
+          <img :src="brandLogo" width="36" height="36" alt="" loading="lazy" decoding="async" data-image-bloom="off">
+          <span class="site-wordmark">{{ t.brand }}</span>
+        </a>
+        <p>{{ tr('《超时空辉夜姬！》非官方同人社区', 'An unofficial Cosmic Princess Kaguya! fan community', '「超かぐや姫！」非公式ファンコミュニティ') }}</p>
+        <nav :aria-label="tr('页脚导航', 'Footer', 'フッター')">
+          <a v-for="item in footerLinks" :key="item.path" :href="item.path" @click="navigate($event, item)">{{ item.label }}</a>
+          <TsIconButton icon="arrowUp" :label="tr('回到顶部', 'Back to top', 'ページの先頭へ')" @click="toTop" />
         </nav>
-      </div>
-      <div class="footer-bottom">
-        <span class="footer-copyright">© {{ new Date().getFullYear() }} {{ t.brand }}</span>
-        <div class="footer-legal"><a href="/privacy">{{ tr('隐私政策', 'Privacy') }}</a><a href="/delete-account">{{ tr('账号注销', 'Delete account') }}</a></div>
         <BeianLink />
       </div>
     </footer>

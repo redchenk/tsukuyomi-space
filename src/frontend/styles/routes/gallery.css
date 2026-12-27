@@ -62,3 +62,9 @@
   .gallery-more-tags summary { width: 36px; justify-content: center; }
   .gallery-more-tags summary span { position: absolute; overflow: hidden; clip-path: inset(50%); width: 1px; }
 }
+
+.picks-page { --art-columns: 4; }
+.picks-page .picks-filter { width: fit-content; margin-block: 0 24px; }
+@media (min-width: 761px) {
+  .picks-page .artwork-frame { aspect-ratio: 1.54; }
+}

@@ -32,6 +32,7 @@ const emit = defineEmits(['go', 'reset']);
 const props = defineProps({
   user: Object,
   spotlight: Boolean,
+  spotlightLimit: { type: Number, default: 0 },
   highlights: Array,
   selection: { type: String, default: '' },
   routeName: { type: String, default: '' },
@@ -523,7 +524,7 @@ async function loadImages(page = 1, { background = false, search = state.search.
       category: state.category,
       sort: state.sort
     });
-    if (props.spotlight) params.set('limit', state.category ? '4' : '3');
+    if (props.spotlight) params.set('limit', String(props.spotlightLimit || (state.category ? 4 : 3)));
     if (isManageMode.value) {
       params.set('scope', canManageAllImages.value ? 'all' : 'mine');
       params.set('listing', state.listing);
@@ -878,7 +879,8 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
       <TsButton v-if="state.reactionsUnavailable" variant="quiet" @click="readReactions(listRequestId)">
         <TsIcon name="refresh" :size="16" />{{ uiText('重新同步点赞与收藏') }}
       </TsButton>
-      <LoadingSkeleton v-if="state.loading" variant="gallery" class="gallery-grid artwork-grid" :class="{ 'gallery-grid-spacious': !spotlight && state.columns === 3 }" :count="spotlight ? 4 : 12" :label="t('正在读取图库…', 'Loading gallery…')" />
+      <slot v-if="!state.loading && state.loadError" name="unavailable" />
+      <LoadingSkeleton v-if="state.loading" variant="gallery" class="gallery-grid artwork-grid" :class="{ 'gallery-grid-spacious': !spotlight && state.columns === 3 }" :count="spotlight ? spotlightLimit || 4 : 12" :label="t('正在读取图库…', 'Loading gallery…')" />
       <div v-else-if="state.loadError" class="panel gallery-empty ui-empty" role="alert">
         <TsIcon name="image" :size="30" />
         <h2>{{ t('图片暂时没能加载', 'Unable to load images') }}</h2>
@@ -897,64 +899,67 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
       </div>
       <div v-else class="gallery-grid artwork-grid" :class="{ 'gallery-grid-spacious': !spotlight && state.columns === 3 }">
         <slot name="story" />
-        <article v-for="(asset, index) in shownImages" :key="asset.id" class="gallery-card artwork-card">
-          <div class="gallery-thumb artwork-frame">
-            <TsArtwork :source="asset" :alt="imageTitle(asset)" :sizes="spotlight ? '(max-width: 920px) 46vw, (max-width: 1440px) 23vw, 315px' : density" :paused="!showThumbnails" :priority="!spotlight && index === 0" />
-            <TsIcon class="gallery-placeholder" name="image" :size="28" />
-            <TsButton data-ui-part="media" class="gallery-open artwork-hit"
-              :aria-label="uiText('查看大图：{0}', [imageTitle(asset)])" @click="openPhoto(asset)" />
-            <span v-if="isHidden(asset)" class="gallery-hidden-label"><TsIcon name="eyeOff" :size="15" />{{ uiText('已隐藏') }}</span>
-            <TsToggle v-else data-ui-part="media" class="gallery-save frame-action" :disabled="reactionsDisabled || !!state.saving[asset.id]"
-              :pressed="!!asset.viewer_bookmarked" :aria-label="asset.viewer_bookmarked ? uiText('取消收藏') : uiText('收藏图片')"
-              @update:pressed="bookmark(asset)"><TsIcon name="bookmark" :size="17" /></TsToggle>
-          </div>
-          <div class="gallery-card-body artwork-details">
-            <h3 class="gallery-card-title artwork-title" :title="imageTitle(asset)">{{ imageTitle(asset) }}</h3>
-            <div class="gallery-card-meta artwork-credits">
-              <span class="edition-topic" :data-hue="imageCategory(asset).color">{{ imageCategory(asset).text }}</span>
-              <a v-if="uploaderPath(asset)" class="gallery-uploader" :href="uploaderPath(asset)" :title="uploaderName(asset)" @click.prevent="go(uploaderPath(asset))">
-                <span class="gallery-uploader-avatar" aria-hidden="true">
-                  <span>{{ uploaderInitial(asset) }}</span>
-                  <img v-if="showUploaderAvatar(asset)" :src="uploaderAvatarUrl(asset)" alt="" loading="lazy" decoding="async" @error="markUploaderAvatarFailed(asset)">
+        <template v-for="(asset, index) in shownImages" :key="asset.id">
+          <article class="gallery-card artwork-card">
+            <div class="gallery-thumb artwork-frame">
+              <TsArtwork :source="asset" :alt="imageTitle(asset)" :sizes="spotlight ? '(max-width: 920px) 46vw, (max-width: 1440px) 23vw, 315px' : density" :paused="!showThumbnails" :priority="(!spotlight || !!spotlightLimit) && index === 0" />
+              <TsIcon class="gallery-placeholder" name="image" :size="28" />
+              <TsButton data-ui-part="media" class="gallery-open artwork-hit"
+                :aria-label="uiText('查看大图：{0}', [imageTitle(asset)])" @click="openPhoto(asset)" />
+              <span v-if="isHidden(asset)" class="gallery-hidden-label"><TsIcon name="eyeOff" :size="15" />{{ uiText('已隐藏') }}</span>
+              <TsToggle v-else data-ui-part="media" class="gallery-save frame-action" :disabled="reactionsDisabled || !!state.saving[asset.id]"
+                :pressed="!!asset.viewer_bookmarked" :aria-label="asset.viewer_bookmarked ? uiText('取消收藏') : uiText('收藏图片')"
+                @update:pressed="bookmark(asset)"><TsIcon name="bookmark" :size="17" /></TsToggle>
+            </div>
+            <div class="gallery-card-body artwork-details">
+              <h3 class="gallery-card-title artwork-title" :title="imageTitle(asset)">{{ imageTitle(asset) }}</h3>
+              <div class="gallery-card-meta artwork-credits">
+                <span class="edition-topic" :data-hue="imageCategory(asset).color">{{ imageCategory(asset).text }}</span>
+                <a v-if="uploaderPath(asset)" class="gallery-uploader" :href="uploaderPath(asset)" :title="uploaderName(asset)" @click.prevent="go(uploaderPath(asset))">
+                  <span class="gallery-uploader-avatar" aria-hidden="true">
+                    <span>{{ uploaderInitial(asset) }}</span>
+                    <img v-if="showUploaderAvatar(asset)" :src="uploaderAvatarUrl(asset)" alt="" loading="lazy" decoding="async" @error="markUploaderAvatarFailed(asset)">
+                  </span>
+                  <span class="gallery-uploader-name">{{ uploaderName(asset) }}</span>
+                  <UserLevelBadge v-if="asset.owner_id" :level="userLevel(asset.owner_id)" :lang="siteLanguage" compact :show-title="false" />
+                </a>
+                <span v-else class="gallery-uploader">
+                  <span class="gallery-uploader-avatar" aria-hidden="true">{{ uploaderInitial(asset) }}</span>
+                  <span class="gallery-uploader-name">{{ uploaderName(asset) }}</span>
                 </span>
-                <span class="gallery-uploader-name">{{ uploaderName(asset) }}</span>
-                <UserLevelBadge v-if="asset.owner_id" :level="userLevel(asset.owner_id)" :lang="siteLanguage" compact :show-title="false" />
-              </a>
-              <span v-else class="gallery-uploader">
-                <span class="gallery-uploader-avatar" aria-hidden="true">{{ uploaderInitial(asset) }}</span>
-                <span class="gallery-uploader-name">{{ uploaderName(asset) }}</span>
-              </span>
-              <time :datetime="imageDate(asset)">{{ imageDate(asset) }}</time>
-              <LikeButton v-if="!isHidden(asset)" class="gallery-like-button photo-reaction" data-ui-part="media" :class="{ 'is-liked': asset.viewer_liked }"
-                :icon-size="16" :aria-label="uiText('点赞：{0}', [imageTitle(asset)])" :pressed="!!asset.viewer_liked"
-                :disabled="reactionsDisabled || !!state.liking[asset.id]" :toggle="() => likeImage(asset)">
-                <span class="ts-visually-hidden">{{ asset.viewer_liked ? uiText('已赞') : uiText('点赞') }}</span>
-                <span class="gallery-like-count">{{ asset.like_count || 0 }}</span>
-              </LikeButton>
-              <TsButton v-if="!isHidden(asset)" data-ui-part="media" class="photo-count photo-reaction" :aria-label="uiText('图片评论 {0} 条', [asset.comment_count || 0])" @click="openPhoto(asset, true)">
-                <TsIcon name="message" :size="15" />{{ asset.comment_count || 0 }}
-              </TsButton>
+                <time :datetime="imageDate(asset)">{{ imageDate(asset) }}</time>
+                <LikeButton v-if="!isHidden(asset)" class="gallery-like-button photo-reaction" data-ui-part="media" :class="{ 'is-liked': asset.viewer_liked }"
+                  :icon-size="16" :aria-label="uiText('点赞：{0}', [imageTitle(asset)])" :pressed="!!asset.viewer_liked"
+                  :disabled="reactionsDisabled || !!state.liking[asset.id]" :toggle="() => likeImage(asset)">
+                  <span class="ts-visually-hidden">{{ asset.viewer_liked ? uiText('已赞') : uiText('点赞') }}</span>
+                  <span class="gallery-like-count">{{ asset.like_count || 0 }}</span>
+                </LikeButton>
+                <TsButton v-if="!isHidden(asset)" data-ui-part="media" class="photo-count photo-reaction" :aria-label="uiText('图片评论 {0} 条', [asset.comment_count || 0])" @click="openPhoto(asset, true)">
+                  <TsIcon name="message" :size="15" />{{ asset.comment_count || 0 }}
+                </TsButton>
+              </div>
+              <div v-if="isManageMode" class="gallery-card-actions">
+                <TsButton v-if="canDeleteImage(asset)" variant="ghost" size="sm" :disabled="state.changes.has(asset.id)" @click="editWork(asset)">
+                  <TsIcon name="penLine" :size="15" />{{ uiText('编辑') }}
+                </TsButton>
+                <TsButton v-if="canDeleteImage(asset)" variant="ghost" size="sm" :loading="state.changes.has(asset.id)"
+                  class="gallery-listing" @click="toggleListing(asset)">
+                  <TsIcon :name="isHidden(asset) ? 'eye' : 'eyeOff'" :size="16" />
+                  {{ isHidden(asset) ? uiText('恢复展示') : uiText('隐藏') }}
+                </TsButton>
+                <TsButton variant="ghost" size="sm" @click="copyMarkdown(asset)">
+                  <TsIcon name="copy" :size="15" />
+                  Markdown
+                </TsButton>
+                <TsButton variant="danger" v-if="isManageMode && canDeleteImage(asset)" size="sm" class="danger-btn" type="button" @click="deleteImage(asset)">
+                  <TsIcon name="trash" :size="15" />
+                  {{ t('删除图片', 'Delete image') }}
+                </TsButton>
+              </div>
             </div>
-            <div v-if="isManageMode" class="gallery-card-actions">
-              <TsButton v-if="canDeleteImage(asset)" variant="ghost" size="sm" :disabled="state.changes.has(asset.id)" @click="editWork(asset)">
-                <TsIcon name="penLine" :size="15" />{{ uiText('编辑') }}
-              </TsButton>
-              <TsButton v-if="canDeleteImage(asset)" variant="ghost" size="sm" :loading="state.changes.has(asset.id)"
-                class="gallery-listing" @click="toggleListing(asset)">
-                <TsIcon :name="isHidden(asset) ? 'eye' : 'eyeOff'" :size="16" />
-                {{ isHidden(asset) ? uiText('恢复展示') : uiText('隐藏') }}
-              </TsButton>
-              <TsButton variant="ghost" size="sm" @click="copyMarkdown(asset)">
-                <TsIcon name="copy" :size="15" />
-                Markdown
-              </TsButton>
-              <TsButton variant="danger" v-if="isManageMode && canDeleteImage(asset)" size="sm" class="danger-btn" type="button" @click="deleteImage(asset)">
-                <TsIcon name="trash" :size="15" />
-                {{ t('删除图片', 'Delete image') }}
-              </TsButton>
-            </div>
-          </div>
-        </article>
+          </article>
+          <slot name="after-artwork" :index="index" :total="shownImages.length" />
+        </template>
       </div>
       <footer v-if="!spotlight && !state.loadError && shownImages.length" class="gallery-results-footer">
         <p>

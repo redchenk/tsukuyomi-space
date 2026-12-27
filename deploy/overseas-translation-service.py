@@ -64,11 +64,11 @@ CJK_BLOCK_RE = re.compile(r"[\u3400-\u9fff\u3040-\u30ff]+")
 URL_RE = re.compile(r"(?:https?://|mailto:|/api/|/assets/|/uploads/|/models(?:-v\d+)?/|/lib/)[^\s<>)\]]+")
 INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
 PRIVATE_PATH_RE = re.compile(
-    r"^/(?:terminal|admin|editor|drift|room/settings|room-settings|user-center|notifications|login|register|gallery/manage)(?:/|$)"
+    r"^/(?:terminal|admin|editor|drift|room/settings|room-settings|user-center|notifications|login|register|gallery/manage|mine|online)(?:/|$)"
 )
 PUBLIC_SEO_PATHS = frozenset({
     "/", "/hub", "/stage", "/plaza", "/wiki", "/gallery", "/pixel", "/game", "/game/gomoku", "/game/kaguya-run",
-    "/reality", "/room", "/download", "/friend-links",
+    "/reality", "/room", "/download", "/friend-links", "/pages", "/picks", "/about",
     "/topics/chou-kaguya-hime", "/topics/yachiyo-live2d",
     "/topics/ai-character-room", "/topics/kaguya-yachiyo",
     "/topics/cosmic-princess-kaguya-wiki", "/topics/pixel-art-community",
@@ -232,6 +232,18 @@ SEO_ROUTE_COPY = {
     "/reality": (
         "Project, Privacy and Credits | Tsukuyomi Space",
         "Read the project credits, privacy notes, open-source references and responsibility boundaries for Tsukuyomi Space.",
+    ),
+    "/pages": (
+        "All Pages | Tsukuyomi Space",
+        "Find articles, the gallery, Wiki, creative tools, Yachiyo’s room, games, apps and site services by name or path.",
+    ),
+    "/picks": (
+        "Moonlit Picks | Tsukuyomi Space",
+        "Explore featured writing and artwork from the community. Read full stories, view pictures and join the discussion.",
+    ),
+    "/about": (
+        "About | Tsukuyomi Space",
+        "Learn about the unofficial Cosmic Princess Kaguya! fan community, ways to share art and stories, Wiki sources, credits and privacy.",
     ),
     "/friend-links": (
         "Partner Sites | Tsukuyomi Space",
@@ -1291,7 +1303,7 @@ class Handler(BaseHTTPRequestHandler):
                     "Disallow: /terminal\nDisallow: /admin\nDisallow: /editor\nDisallow: /payments\n"
                     "Disallow: /chatroom\nDisallow: /apply\nDisallow: /oauth/\n"
                     "Disallow: /room/settings\nDisallow: /room-settings\n"
-                    "Disallow: /user-center\nDisallow: /notifications\n"
+                    "Disallow: /user-center\nDisallow: /notifications\nDisallow: /mine\nDisallow: /online\n"
                     "Disallow: /login\nDisallow: /register\nDisallow: /gallery/manage\n"
                     "Disallow: /attachments\nDisallow: /fushi/\nDisallow: /room/shared/\n"
                     "Disallow: /drift\nDisallow: /friend-links/apply\nDisallow: /api/\nDisallow: /en-api/\n"
@@ -1390,6 +1402,9 @@ def prewarm() -> None:
         "/room",
         "/download",
         "/friend-links",
+        "/pages",
+        "/picks",
+        "/about",
     }
     for path in ("/feed.xml", "/sitemap.xml", "/sitemap-images.xml"):
         status, _content_type, body = translated_xml(path)

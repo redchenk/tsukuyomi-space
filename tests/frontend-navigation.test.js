@@ -282,13 +282,14 @@ describe('frontend navigation routes', () => {
 
     it('links the story section to Stage and individual previews to their article', () => {
         const hub = source('src/frontend/pages/HubPage.vue');
-        assert.match(hub, /:to="selection === 'articles' \? '\/stage' : '\/gallery'"/);
+        assert.match(hub, /:to="selection === 'mix' \? '\/picks' : selection === 'articles' \? '\/stage' : '\/gallery'"/);
         assert.match(hub, /<StoryRow[\s\S]*:to="articlePath\(article\)"/);
         assert.match(hub, /<StoryTile :article="featured" :actions="actions" :to="articlePath\(featured\)"/);
         const row = source('src/frontend/components/StoryRow.vue');
         assert.match(row, /<RouterLink :to="to" class="journal-title"/);
         assert.match(row, /<RouterLink v-if="article.cover_image" class="journal-cover entry-cover" :to="to"/);
-        assert.match(hub, /const articlePath = article => article\?\.id \?/);
+        assert.match(hub, /import \{ articlePath \} from '\.\.\/utils\/articlePath\.mjs'/);
+        assert.match(source('src/frontend/utils/articlePath.mjs'), /export const articlePath = article => article\?\.id \?/);
     });
 
     it('shows the immutable article publication time to the minute on the stage', () => {

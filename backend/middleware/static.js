@@ -44,6 +44,9 @@ function sharePageOrigin(req) {
 
 const SEO_ROUTES = [
     { path: '/', priority: '1.0', changefreq: 'weekly' },
+    { path: '/pages', priority: '0.6', changefreq: 'weekly' },
+    { path: '/about', priority: '0.5', changefreq: 'monthly' },
+    { path: '/picks', priority: '0.7', changefreq: 'daily' },
     { path: '/hub', priority: '0.9', changefreq: 'weekly' },
     { path: '/stage', priority: '0.9', changefreq: 'daily' },
     { path: '/plaza', priority: '0.8', changefreq: 'daily' },
@@ -231,6 +234,7 @@ function sendRobots(req, res) {
         'Disallow: /room-settings',
         'Disallow: /user-center',
         'Disallow: /mine',
+        'Disallow: /online',
         'Disallow: /payments',
         'Disallow: /notifications',
         'Disallow: /login',
@@ -395,7 +399,7 @@ function serveStaticFiles(app) {
         return res.type('html').send(addDiscovery(composePage(frontendIndexHtml, html)));
     };
     app.get('/indexnow-:key.txt', (req, res, next) => indexNow.serveKey(req, res, next));
-    for (const pathname of ['/', '/hub', '/plaza', '/room', '/reality', '/privacy', '/delete-account']) {
+    for (const pathname of ['/', '/hub', '/pages', '/about', '/picks', '/plaza', '/room', '/reality', '/privacy', '/delete-account']) {
         app.get(pathname, (req, res) => sendPublic(req, res, renderPublicPage(pathname)));
     }
     for (const [path, title, description] of [
@@ -483,7 +487,7 @@ function serveStaticFiles(app) {
         next();
     });
 
-    app.get('/arena', (req, res) => {
+    app.get(['/arena', '/atelier'], (req, res) => {
         const queryIndex = req.originalUrl.indexOf('?');
         const query = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : '';
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -519,7 +523,7 @@ function serveStaticFiles(app) {
         if (req.method !== 'GET' && req.method !== 'HEAD') return next();
         if (req.path.startsWith('/api') || path.extname(req.path)) return next();
 
-        const vueRoutes = new Set(['/design-system', '/chatroom', '/drift', '/admin/drift', '/apply', '/admin/play-testing', '/privacy', '/delete-account', '/admin/account-deletions', '/', '/access', '/hub', '/login', '/register', '/stage', '/article', '/wiki', '/room', '/live2d', '/room/settings', '/room-settings', '/plaza', '/friend-links', '/friend-links/apply', '/reality', '/download', '/editor', '/attachments', '/gallery', '/gallery/manage', '/mine', '/user-center', '/payments', '/payments/', '/growth', '/notifications', '/admin', '/terminal', '/pixel', '/pixel/', '/game', '/game/gomoku', '/game/kaguya-run']);
+        const vueRoutes = new Set(['/pages', '/about', '/picks', '/online', '/design-system', '/chatroom', '/drift', '/admin/drift', '/apply', '/admin/play-testing', '/privacy', '/delete-account', '/admin/account-deletions', '/', '/access', '/hub', '/login', '/register', '/stage', '/article', '/wiki', '/room', '/live2d', '/room/settings', '/room-settings', '/plaza', '/friend-links', '/friend-links/apply', '/reality', '/download', '/editor', '/attachments', '/gallery', '/gallery/manage', '/mine', '/user-center', '/payments', '/payments/', '/growth', '/notifications', '/admin', '/terminal', '/pixel', '/pixel/', '/game', '/game/gomoku', '/game/kaguya-run']);
         const wikiEntryRoute = req.path.startsWith('/wiki/characters/') || req.path.startsWith('/wiki/terms/');
         if (vueRoutes.has(req.path) || ['/fushi/connect', '/fushi/astrbot/callback'].includes(req.path) || req.path.startsWith('/users/') || wikiEntryRoute) {
             if (!useFrontendDist) {

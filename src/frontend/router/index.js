@@ -39,6 +39,9 @@ function loadRoute(componentLoader, styleLoader) {
 }
 
 const AccessPage = loadRoute(() => import('../pages/AccessPage.vue'), () => import('../styles/routes/access.css'));
+const PicksPage = loadRoute(() => import('../pages/PicksPage.vue'), () => import('../styles/routes/gallery.css'));
+const DirectoryPage = loadRoute(() => import('../pages/DirectoryPage.vue'), () => import('../styles/routes/directory.css'));
+const AboutPage = loadRoute(() => import('../pages/AboutPage.vue'), () => import('../styles/routes/directory.css'));
 const HubPage = loadRoute(() => import('../pages/HubPage.vue'), () => import('../styles/routes/hub.css'));
 const DownloadPage = loadRoute(() => import('../pages/DownloadPage.vue'), () => import('../styles/routes/download.css'));
 const LoginPage = loadRoute(() => import('../pages/LoginPage.vue'), () => import('../styles/routes/access.css'));
@@ -95,6 +98,11 @@ export const routes = [
     }
   },
   { path: '/access', name: 'accessAlias', redirect: '/' },
+  { path: '/picks', name: 'picks', component: PicksPage, meta: { title: '月下精选' } },
+  { path: '/pages', name: 'pages', component: DirectoryPage, meta: { title: '全部页面' } },
+  { path: '/online', name: 'online', component: DirectoryPage, meta: { title: '正式站服务', noindex: true } },
+  { path: '/about', name: 'about', component: AboutPage, meta: { title: '关于月读' } },
+  { path: '/atelier', redirect: '/pixel' },
   {
     path: '/hub',
     name: 'hub',

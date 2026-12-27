@@ -18,7 +18,7 @@ const toggle = action => props.actions.toggle(props.article, action, props.to);
       <TsArtwork :source="article.cover_image || siteArt.articleCover" :fallback="siteArt.articleCover"
         sizes="(max-width: 920px) 46vw, (max-width: 1440px) 23vw, 315px" />
       <RouterLink class="artwork-hit" :to="to" :aria-label="article.title" tabindex="-1" />
-      <TsButton class="tile-peek" data-ui-part="media" @click="emit('preview')"><TsIcon name="eye" :size="14" />{{ uiText('快速预览') }}</TsButton>
+      <TsButton class="tile-peek" data-ui-part="media" @click="emit('preview', article)"><TsIcon name="eye" :size="14" />{{ uiText('快速预览') }}</TsButton>
       <TsToggle data-ui-part="media" class="frame-action" :pressed="state.bookmarked" :disabled="!!state.pending || state.syncing"
         :aria-label="state.bookmarked ? uiText('取消收藏') : uiText('收藏文章')" @update:pressed="toggle('bookmarked')">
         <TsIcon name="bookmark" :size="17" />
