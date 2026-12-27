@@ -1,3 +1,4 @@
+const { filmContrast } = require('../e2e-film-contrast.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 const { expectRoomWelcome } = require('../e2e-room-helpers.cjs');
 const { settingsCategory } = require('../e2e-settings-helpers.cjs');
@@ -175,6 +176,7 @@ test('the intro preview shares the room scene, keeps drafts, and never starts Li
   }, { times: 1 });
   try {
     await preview.click();
+    expect(await filmContrast(modal.locator('.moon-entry-skip'))).toBeGreaterThanOrEqual(4.5);
     await expect(modal.locator('.moon-entry-doors')).toBeAttached();
     await expect.poll(() => requested).toBe(true);
     await expect.poll(() => modal.locator('.moon-entry-corridor').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);

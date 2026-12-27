@@ -1,3 +1,4 @@
+const { filmContrast } = require('../e2e-film-contrast.cjs');
 const { test, expect } = require('../e2e-drift-fixtures.cjs');
 
 test('only a saved bottle starts the lantern film, which reveals My Bottles', async ({ page, baseURL }, info) => {
@@ -76,6 +77,7 @@ test('only a saved bottle starts the lantern film, which reveals My Bottles', as
         });
         release();
         await expect(film).toBeVisible();
+        expect(await filmContrast(film.locator('.drift-film-skip'))).toBeGreaterThanOrEqual(4.5);
         if (scrolled > 20) {
             const positions = await page.evaluate(() => window.lakePositions);
             expect(positions.some(y => y > 1 && y < scrolled - 8)).toBe(true);
