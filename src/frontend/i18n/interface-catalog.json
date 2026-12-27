@@ -1,4 +1,140 @@
 {
+  "最高分": {
+    "en": "Best",
+    "ja": "ハイスコア"
+  },
+  "连击": {
+    "en": "Streak",
+    "ja": "コンボ"
+  },
+  "月光轨迹": {
+    "en": "Moon trails",
+    "ja": "月光の軌跡"
+  },
+  "静音练习": {
+    "en": "Silent practice",
+    "ja": "サイレント練習"
+  },
+  "本轮完成 · 12 道月光": {
+    "en": "Round complete · 12 lights",
+    "ja": "ラウンド終了 · 12の光"
+  },
+  "光点进入圆环时，轻触轨道或按空格。": {
+    "en": "Tap the track or press Space as the light enters the ring.",
+    "ja": "光がリングを通る瞬間に、レーンをタップするかスペースキーを押します。"
+  },
+  "轻触轨道接住光点": {
+    "en": "Tap the track to catch the light",
+    "ja": "レーンをタップして光をつかむ"
+  },
+  "慢速": {
+    "en": "Slow",
+    "ja": "ゆっくり"
+  },
+  "慢速模式": {
+    "en": "Slow mode",
+    "ja": "低速モード"
+  },
+  "标准速度": {
+    "en": "Normal speed",
+    "ja": "標準速度"
+  },
+  "正中": {
+    "en": "Perfect",
+    "ja": "パーフェクト"
+  },
+  "接住了": {
+    "en": "Caught",
+    "ja": "キャッチ"
+  },
+  "早了一点": {
+    "en": "Too early",
+    "ja": "少し早い"
+  },
+  "错过了": {
+    "en": "Missed",
+    "ja": "ミス"
+  },
+  "已暂停": {
+    "en": "Paused",
+    "ja": "一時停止中"
+  },
+  "分": {
+    "en": "points",
+    "ja": "点"
+  },
+  "暂停": {
+    "en": "Pause",
+    "ja": "一時停止"
+  },
+  "继续练习": {
+    "en": "Resume practice",
+    "ja": "練習を再開"
+  },
+  "再来一次": {
+    "en": "Try again",
+    "ja": "もう一度"
+  },
+  "进入完整版": {
+    "en": "Play full game",
+    "ja": "フル版を遊ぶ"
+  },
+  "线上游戏": {
+    "en": "Online game",
+    "ja": "オンラインゲーム"
+  },
+  "15 路棋盘，支持人机对弈和双人同屏。": {
+    "en": "Play on a 15 × 15 board against the computer or a friend on this device.",
+    "ja": "15路盤でコンピューターと対戦したり、同じ画面で2人で遊んだりできます。"
+  },
+  "开始对弈": {
+    "en": "Play Gomoku",
+    "ja": "対局を始める"
+  },
+  "反应练习": {
+    "en": "Reaction practice",
+    "ja": "反応トレーニング"
+  },
+  "本机静音练习，在月光经过圆环时接住它。": {
+    "en": "A silent practice round. Catch the light as it crosses the ring.",
+    "ja": "無音で練習できます。光がリングを通る瞬間にタップしましょう。"
+  },
+  "开始练习": {
+    "en": "Start practice",
+    "ja": "練習を始める"
+  },
+  "轮到黑棋": {
+    "en": "Black to move",
+    "ja": "黒の手番"
+  },
+  "轮到白棋": {
+    "en": "White to move",
+    "ja": "白の手番"
+  },
+  "黑棋获胜": {
+    "en": "Black wins",
+    "ja": "黒の勝ち"
+  },
+  "白棋获胜": {
+    "en": "White wins",
+    "ja": "白の勝ち"
+  },
+  "对弈模式": {
+    "en": "Game mode",
+    "ja": "対局モード"
+  },
+  "人机对弈": {
+    "en": "Computer",
+    "ja": "コンピューター"
+  },
+  "双人同屏": {
+    "en": "Two players",
+    "ja": "2人対戦"
+  },
+  "最近落子": {
+    "en": "Latest moves",
+    "ja": "直近の手"
+  },
   "账号注销": {
     "en": "Delete account",
     "ja": "アカウント削除"

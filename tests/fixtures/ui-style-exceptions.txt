@@ -93,8 +93,6 @@ styles/routes/arena.css | :where(.ps-theme) :where(button, .ps-btn) | height:aut
 styles/routes/arena.css | :where(.ps-theme) :where(button, .ps-btn) | min-height:0
 styles/routes/arena.css | :where(.ps-theme) :where(button, .ps-btn) | padding:0
 styles/routes/download.css | .download-button | border-color:CanvasText
-styles/routes/game-center.css | .game-entry | min-height:46px
-styles/routes/game-center.css | .game-entry | padding-inline:24px
 styles/routes/room.css | .chat-input-row .panel-btn | padding:0
 styles/routes/room.css | .chat-message-actions button | font-size:11px
 styles/routes/room.css | .chat-message-actions button | min-height:30px

@@ -20,6 +20,8 @@ const petInteraction = inject('sitePetInteraction', null);
 const gameInteraction = computed(() => props.routeName === 'gomoku' ? unref(petInteraction?.value) : null);
 const petButton = ref(null);
 const gameBubbleVisible = ref(false);
+const chatMounted = ref(false);
+const unseenReply = ref(false);
 const gameBubbleExpanded = ref(false);
 
 const SPRITE_COLUMNS = 8;
@@ -220,6 +222,8 @@ function activatePet() {
   if (!gameInteraction.value) return openGuide();
   gameInteraction.value.refresh();
   playClickAction();
+  unseenReply.value = false;
+  chatMounted.value = true;
   gameBubbleExpanded.value = !gameBubbleExpanded.value;
   gameBubbleVisible.value = gameBubbleExpanded.value;
 }
@@ -232,12 +236,15 @@ async function closeGameBubble() {
 }
 
 watch(() => props.routeName, () => { closeGuide(); });
-watch(() => gameInteraction.value?.kind, kind => {
+watch(() => gameInteraction.value?.kind, () => {
   gameBubbleExpanded.value = false;
-  gameBubbleVisible.value = Boolean(kind);
+  gameBubbleVisible.value = false;
+  chatMounted.value = false;
+  unseenReply.value = false;
 }, { immediate: true });
 watch(() => gameInteraction.value?.state.messages.at(-1)?.id, id => {
-  if (id) gameBubbleVisible.value = true;
+  // A reply must never pop up on top of a move, especially on a small board.
+  unseenReply.value = Boolean(id && !gameBubbleExpanded.value);
 });
 watch(() => gameInteraction.value?.state.status, status => {
   if (motionReduced || props.reduced || !status) return;
@@ -338,9 +345,9 @@ onBeforeUnmount(() => {
 <template>
   <Teleport :to="gameInteraction ? '#gomoku-companion' : 'body'" :disabled="!gameInteraction">
   <div class="site-pet-wrap" :class="routeName ? `site-pet-route-${routeName}` : ''" :inert="entryActive">
-    <SitePetGameBubble v-if="gameInteraction" v-show="gameBubbleVisible" :interaction="gameInteraction" :expanded="gameBubbleExpanded"
+    <SitePetGameBubble v-if="gameInteraction && chatMounted" v-show="gameBubbleVisible" :interaction="gameInteraction" :expanded="gameBubbleExpanded"
       @expand="gameBubbleExpanded = true" @close="closeGameBubble" @go="navigate" />
-    <button data-ui-part="tool" v-if="floating" ref="petButton" class="site-pet" type="button" :aria-label="gameInteraction ? gameInteraction.copy.petOpen : copy.petLabel"
+    <button data-ui-part="tool" v-if="floating" ref="petButton" class="site-pet" :class="{ 'has-reply': unseenReply }" type="button" :aria-label="gameInteraction ? gameInteraction.copy.petOpen : copy.petLabel"
       :aria-expanded="gameInteraction ? gameBubbleExpanded : dialogOpen" :aria-controls="gameInteraction && gameBubbleVisible ? 'site-pet-game-bubble' : undefined"
       :style="petStyle" @click="activatePet"></button>
   </div>
@@ -472,6 +479,10 @@ onBeforeUnmount(() => {
   transition: filter 180ms ease, transform 180ms ease;
 }
 
+.site-pet.has-reply::after {
+  content: ''; position: absolute; right: 12%; top: 8%; width: 10px; height: 10px;
+  border-radius: var(--pill); box-shadow: 0 0 0 2px var(--card); background: var(--coral);
+}
 .site-pet:hover { filter: drop-shadow(0 18px 32px rgba(12, 16, 32, 0.36)); }
 .site-pet:active { transform: translateY(1px) scale(0.985); }
 .site-pet:focus-visible { outline: 2px solid #72d5e5; outline-offset: 0.18rem; }

@@ -1,0 +1,125 @@
+/* The supplied edition's moon profile, cut-paper landscape and maple board.
+   Kept together so the selectors and play surface share the same geometry. */
+.arc-board,.arc-scene { position:relative; aspect-ratio:1.9; overflow:hidden; background:#443c73 }
+.arc-board { background:linear-gradient(135deg,#e5ad85,#f6e1be); perspective:630px }
+.arc-board>div { width:91%; position:absolute; left:5%; top:50%; aspect-ratio:1; transform:translateY(-54%) rotateX(36deg) rotateZ(-19deg); background:linear-gradient(#86552591 1px,transparent 1px) 0 0/10% 10%,linear-gradient(90deg,#86552591 1px,transparent 1px) 0 0/10% 10%,#f1c990; box-shadow:0 0 0 27px #ecc18b,0 0 0 34px #a76344,8px 28px 42px 30px #45211159 }
+.five-stone { display:inline-block; width:19px; height:19px; flex:none; border-radius:50%; box-shadow:1px 3px 4px #4e280f42,inset 1px -2px 2px #0002 }
+.five-stone.black,.gomoku-stone.black { background:radial-gradient(circle at 35% 26%,#687183,#252936 38%,#111321 65%,#06070f); border:1px solid #13111d42 }
+.five-stone.white,.gomoku-stone.white { background:radial-gradient(circle at 35% 26%,#fff,#f7f7f8 48%,#cbc9d2 84%); border:1px solid #19173429 }
+.arc-board .five-stone { width:9.4%; height:9.4%; position:absolute; transform:translate(-50%,-50%); box-shadow:2px 6px 5px #472a1340,0 4px #64452657 }
+.arc-lights,.arc-hills,.arc-lights>i,.arc-moon { position:absolute; pointer-events:none }
+.arc-lights { inset:0; isolation:isolate; background:radial-gradient(ellipse at 72% 49%,#f498bb79,transparent 42%),linear-gradient(#0c1034,#5b548d 35%,#e6a5c5 62%,#534a89 73%,#151a45) }
+.arc-lights>i { width:2px; height:2px; background:white; box-shadow:0 0 6px white; border-radius:50% }
+.arc-hills { bottom:0; left:0; width:100%; height:59% }
+.arc-moon { left:73%; top:39%; width:min(26vw,34dvh); aspect-ratio:1; border-radius:50%; transform:translate(-50%,-50%); background:radial-gradient(ellipse at 35% 19%,#fffdf7,#ffdfc7 80%); box-shadow:0 0 50px #ffd9d896,0 0 0 10px #ffc9d519,0 0 0 46px #ffe0d30c }
+.arc-lights.mini .arc-moon { width:23%; left:68% }
+.arc-lights.mini .arc-hills { height:73% }
+.arc-hills { background: url('../../assets/commons/arc-hills.svg') center / 100% 100% no-repeat; }
+.gomoku-table {
+  background: repeating-linear-gradient(3deg,transparent,#8e522205 1px,transparent 3px),linear-gradient(24deg,#e7b579,#f5d8a8);
+  border-radius: var(--round); box-shadow: inset 0 0 0 1px #96541c24, 0 4px #9b6131, 0 15px 40px #75390d21;
+  color: #784c23;
+}
+.gomoku-board-frame { position: relative; padding: 14px; }
+.gomoku-columns { position: absolute; display: grid; grid-template-columns: repeat(15, 1fr); text-align: center; font-size: 9px; inset: 1px 14px auto; }
+.gomoku-board { width: 100%; aspect-ratio: 1; display: grid; grid-template-rows: repeat(15, 1fr); touch-action: manipulation; }
+.gomoku-row { display: grid; grid-template-columns: repeat(15, 1fr); position: relative; min-height: 0; }
+.gomoku-row-label { position: absolute; right: calc(100% + 1px); top: 50%; transform: translateY(-50%); font: 500 9px/1 var(--edition-font); }
+.gomoku-cell-wrap { min-width: 0; min-height: 0; }
+.gomoku-page .gomoku-cell { min-height: 0; min-width: 0; transform: none; transition: none; display: grid; place-items: center; position: relative; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gomoku-cell::before, .gomoku-cell::after { content: ''; position: absolute; background: #8954249e; pointer-events: none; }
+.gomoku-cell::before { top: calc(50% - .5px); left: 0; width: 100%; height: 1px; }
+.gomoku-cell::after { left: calc(50% - .5px); top: 0; width: 1px; height: 100%; }
+.gomoku-row:first-child .gomoku-cell::after { top: 50%; height: 50%; }
+.gomoku-row:last-child .gomoku-cell::after { height: 50%; }
+.gomoku-cell-wrap:nth-child(2) .gomoku-cell::before { left: 50%; width: 50%; }
+.gomoku-cell-wrap:last-child .gomoku-cell::before { width: 50%; }
+.gomoku-cell[aria-disabled="true"] { cursor: default; }
+.gomoku-page .gomoku-cell:focus-visible { outline: 2px solid #17576a; outline-offset: -2px; border-radius: 5px; z-index: 3; }
+.gomoku-star { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #703e1e; z-index: 1; }
+.gomoku-stone { position: absolute; inset: 7%; border-radius: 50%; z-index: 2; box-shadow: 1px 2px 3px #31221950; }
+.gomoku-cell.is-last .gomoku-stone::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: #007a7d; box-shadow: 0 0 0 1px #fff9; }
+.gomoku-cell.is-winning .gomoku-stone { outline: 3px solid #c93833; outline-offset: 1px; }
+.gomoku-hint-mark { position: absolute; inset: 16%; border: 2px dashed #007a7d; border-radius: 50%; z-index: 2; background: color-mix(in srgb, #007a7d 12%, transparent); }
+@media (hover:hover) {
+  .gomoku-page .gomoku-cell[aria-disabled="false"]:hover { background: #fff4c477; border-radius: var(--pill); }
+}
+.gomoku-restart {
+  max-width: 430px; width: calc(100vw - 32px); padding: 24px; border: var(--hairline);
+  border-radius: var(--cut); color: var(--print); background: var(--card);
+}
+.gomoku-restart::backdrop { background: #21192d88; }
+.gomoku-restart h2 { font-size: var(--headline-type); line-height: 1.6; margin: 0 0 10px; }
+.gomoku-restart p { color: var(--print-soft); font-size: var(--hint-type); }
+.gomoku-restart > div { display: flex; flex-wrap: wrap; gap: 10px; justify-content: end; margin-top: 24px; }
+@media (max-width: 480px) {
+  .gomoku-board-frame { padding: 11px; }
+  .gomoku-columns { inset-inline: 11px; }
+  .gomoku-row-label { font-size: 8px; }
+  .gomoku-controls [data-ui] { padding-inline: 11px; font-size: var(--hint-type); }
+}
+
+:root .page.game-page.practice-game { min-height: 0; width: 100%; display: block; place-items: stretch; max-width: none; margin: 0; padding: 0; }
+:root .page.game-page.online-game { min-height: calc(100svh - var(--mast)); padding: 24px var(--edge) 32px; }
+.run-line, .run-line > div, .run-intro > div, .run-stage a { display: flex; align-items: center; gap: 10px; }
+.run-line { width: var(--spread); margin-inline: auto; }
+.run-stage a { width: fit-content; min-height: 40px; }
+.run-stage a:hover { text-decoration: underline; text-underline-offset: .24em; }
+.run-intro { max-width: min(52vw,640px); }
+.run-intro > div { flex-wrap: wrap; }
+.run-score span { display: block; min-height: 1.6em; }
+.run-intro small { font: 600 var(--tag-type)/1.6 var(--edition-font); letter-spacing: .13em; }
+.run-stage { width:100%; position:relative; isolation:isolate; overflow:hidden; min-height:470px; height:calc(100dvh - var(--mast)); color:white; background:#0b112f }
+.run-stage .arc-lights { z-index:-2 }
+.run-stage:before { content:""; position:absolute; inset:0; background:linear-gradient(90deg,#151232a6,transparent 70%),linear-gradient(transparent 65%,#15112e94); pointer-events:none; z-index:-1 }
+.run-line { justify-content:space-between; min-height:76px; font-size:14px; font-variant-numeric:tabular-nums }
+:root .run-stage :is(small,h1,a){color:white}
+.run-intro,.run-score { position:absolute; top:42%; left:max(calc((100% - 1130px)/2),8vw); transform:translateY(-50%); text-shadow:0 3px 15px #18163d6e }
+:root .run-intro h1,.run-score strong { font-size:clamp(48px,6.6vw,106px); line-height:1.25; font-weight:720; margin:10px 0; display:block }
+.run-intro p,.run-score p { font-size:16px; font-weight:540 }
+:root .run-stage [data-ui="primary"] { --ui-bg: white; --ui-fg: #241e40; --ui-over: #fbddf2; }
+:root .run-stage [data-ui="ghost"] { --ui-bg: #211f44ac; --ui-fg: white; --ui-edge: #ffffff85; --ui-over: #070b24c2; }
+.run-intro .run-full { font-size: var(--link-type); }
+.arc-track { position:absolute; bottom:8%; width:80%; height:19%; left:10%; border:0; padding:0; touch-action:manipulation; background:none }
+.arc-track:before { content:""; position:absolute; background:linear-gradient(90deg,transparent,#91f7fb 23%,white 28%,#ffcfea 54%,transparent); height:3px; top:50%; margin-top:-1px; left:0; right:0; box-shadow:0 0 16px #fde4ff96 }
+.arc-track:disabled { opacity:.65 }
+.track-orb { position:absolute; left:0; top:50%; margin:-12px; width:24px; height:24px; border-radius:50%; background:white; box-shadow:0 0 0 5px #ffe1fb85,0 0 18px 8px #ff87c5; will-change:transform }
+.arc-track:disabled .track-orb { transform:translateX(55vw) }
+.track-hole { position:absolute; width:20%; top:50%; left:26.5%; height:clamp(38px,6vh,90px); border:2px solid #a6fff5; border-radius:99px; transform:translate(-50%,-50%); box-shadow:0 0 26px #bcfffa5c,inset 0 0 18px #bcfffa4d }
+.arc-track:active:not(:disabled) .track-hole { background:#8effef85 }
+.run-score span { font-size:22px; font-weight:620 }
+:root .arc-track { min-height: 0; max-width: none; border-radius: 0; color: white; transform: none; }
+:root .arc-track:focus-visible { outline-color: #d5fff9; outline-offset: 2px; }
+.run-intro > div { margin: 28px 0 8px; }
+@media (max-width: 690px) {
+ .run-stage:before { background: linear-gradient(90deg,#121733bd,transparent 96%),linear-gradient(transparent 44%,#13153570 73%); }
+ .run-stage .arc-moon { top: 20%; left: 83%; }
+ .run-stage .arc-hills { height: 47%; }
+ .run-intro p { font-size: 14px; line-height: 1.8; }
+ .run-intro { left: 7vw; right: 5vw; max-width: none; }
+ .run-intro > div { margin-top: 18px; }
+ .run-intro [data-ui] { padding-inline: 14px; }
+ .arc-track { width: 90%; left: 5%; }
+ .run-score { top: 37%; }
+}
+@media (max-height: 560px) and (orientation:landscape) {
+ .run-stage { min-height: 300px; }
+ :root .run-intro h1 { font-size: 36px; margin-block: 4px; }
+ .run-line { min-height: 46px; }
+ .run-intro { top: 43%; max-width: 90%; }
+ .run-intro > div { margin: 9px 0 0; }
+ .arc-track { bottom: 1%; }
+}
+@media (max-height: 374px) and (orientation: landscape) {
+  .run-stage { min-height: 250px; }
+  .run-intro small { display: none; }
+  .run-line { min-height: 40px; }
+  .run-intro { top: 46%; }
+  :root .run-intro h1 { font-size: 28px; margin-block: 0; }
+  .run-intro > div { margin: 4px 0; }
+  .run-intro .run-full { position: absolute; left: 255px; bottom: 0; white-space: nowrap; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .run-stage .arc-moon { top: 39%; left: 74%; }
+  .run-line { text-shadow: 0 1px 5px #0b112f; }
+}
