@@ -63,3 +63,14 @@
 @media(max-width: 420px) {
   :root .plaza-filters.edition-segment [data-ui="choice"] { padding-inline: 10px; font-size: var(--hint-type); }
 }
+
+/* A display name may be a long handle, an emoji or unspaced CJK. Give it a
+   full row when needed rather than clipping the interactive text at 200%. */
+:root .plaza-entry .entry-byline button.journal-author {
+  flex: 0 1 auto; width: fit-content; max-width: 100%; height: auto; min-height: 30px;
+  line-height: 1.5; padding-block: 2px; justify-content: flex-start; text-align: left;
+}
+.plaza-entry .journal-author > span:last-child {
+  min-width: 0; white-space: normal; word-break: normal; overflow-wrap: anywhere;
+}
+.plaza-entry .journal-avatar { font-size: min(15px,1rem); line-height: 1; }

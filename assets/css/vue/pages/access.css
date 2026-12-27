@@ -4,10 +4,10 @@ body.vue-access-route { overflow-y: auto; }
 .page.access-page {
     --access-ink: #fff6e9;
     --edge: clamp(20px, 4vw, 88px);
-    --access-top: max(clamp(18px, 3.7svh, 48px), env(safe-area-inset-top));
+    --access-top: max(clamp(16px, 5.6dvh - 22px, 34px), env(safe-area-inset-top));
     --access-left: max(var(--edge), env(safe-area-inset-left));
     --access-right: max(var(--edge), env(safe-area-inset-right));
-    --access-foot: max(clamp(22px, 5dvh, 78px), env(safe-area-inset-bottom));
+    --access-foot: max(clamp(22px, 5.4dvh, 78px), env(safe-area-inset-bottom));
     --r-button: 999px;
     position: relative;
     isolation: isolate;
@@ -74,15 +74,15 @@ body.vue-access-route { overflow-y: auto; }
     color: var(--wordmark-light);
     filter: drop-shadow(0 2px 7px #17132099);
 }
-.access-brand img { width: clamp(33px, 3.2vw, 50px); height: auto; }
-.access-brand .access-title { width: clamp(91px, 7.6vw, 132px); margin: 0; color: inherit; font: 600 1rem/1.2 var(--sans); }
+.access-brand img { width: 40px; height: auto; }
+.access-brand .access-title { width: 106px; margin: 0; color: inherit; font: 600 1rem/1.2 var(--sans); }
 .access-actions {
     align-self: end;
     justify-self: center;
     display: grid;
     justify-items: center;
     gap: var(--ui-gap);
-    padding: 1rem 0 clamp(46px, 6.8dvh, 82px);
+    padding: 1rem 0 max(46px, clamp(70px, 11.2dvh, 145px) - var(--access-foot));
     width: max-content;
     max-width: 100%;
 }
@@ -91,7 +91,7 @@ body.vue-access-route { overflow-y: auto; }
     --ui-over: #fff;
     --ui-fg: #211d31;
     --ui-action-height: max(52px, 3.3rem);
-    --ui-action-inset: clamp(1.3rem, 2.1vw, 2rem);
+    --ui-action-inset: clamp(1.3rem, 1.85vw, 2rem);
     gap: .8rem;
     font: 600 1rem/1.35 var(--sans);
     box-shadow: 0 7px 30px #21172c52, 0 0 0 6px #fffbf222, 0 0 0 7px #fffbf240;
@@ -139,7 +139,7 @@ body.vue-access-route { overflow-y: auto; }
 .access-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
 :root .access-sheet .access-nav [data-ui] { justify-content: start; gap: .78em; text-align: start; padding-inline: .52rem; }
 .access-nav svg { color: var(--accent-ink); }
-.access-sheet .access-replay { width: 100%; margin: var(--ui-stack) auto 0; }
+.access-sheet :is(.access-replay,.access-direct) { width: 100%; margin: var(--ui-stack) auto 0; }
 .access-copyright { margin: 16px 0 0; color: var(--muted); font: 12px/1.55 var(--sans); text-align: center; }
 .access-entry-error { padding: .4em 1em; color: var(--access-ink); background: #181424cc; border-radius: var(--r-panel); font-size: var(--ui-control-type); text-align: center; }
 .access-entry-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -167,8 +167,10 @@ body.vue-access-route { overflow-y: auto; }
     .access-enter:hover > .ts-icon:last-child { transform: translateX(4px); }
 }
 @media (max-width: 640px) {
-    .page.access-page { --access-foot: max(15px, var(--safe-b)); }
-    .access-actions { padding-bottom: max(62px, 7dvh); }
+    .page.access-page { --access-foot: max(clamp(12px, 3dvh, 26px), var(--safe-b)); --access-top: max(17px, var(--safe-t)); }
+    .access-actions { padding-bottom: max(68px, clamp(96px, 15.2dvh, 156px) - var(--access-foot)); }
+    .access-brand img { width: 35px; }
+    .access-brand .access-title { width: 94px; }
     .access-page .access-beian { width: 100%; }
     .access-page .access-beian .beian-links { justify-content: center; padding-top: 3px; }
     .access-tools {
@@ -181,10 +183,9 @@ body.vue-access-route { overflow-y: auto; }
     .access-brand { gap: 6px; }
 }
 @media (max-width: 410px) {
-    .page.access-page { --edge: 14px; }
-    .access-page .access-title { width: 78px; }
+    .access-page .access-title { width: min(94px, 25vw); }
     .access-page .access-controls { gap: 4px; }
-    :root .access-page .access-controls .access-explore { padding-inline: .65rem; }
+    :root .access-page .access-controls .access-explore { padding-inline: 1rem; }
     :root .access-page .access-controls :is(.access-skip,.access-explore) { font-size: 14px; }
 }
 @media (max-height: 485px) and (min-aspect-ratio: 1/1) {

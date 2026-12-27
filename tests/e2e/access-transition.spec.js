@@ -70,16 +70,19 @@ test('skip intro on a narrow screen waits only for Hub and returns to a usable e
   await page.route('**/*HubPage-*.js', async route => { await chunk; await route.continue(); });
   try {
     await entry(page);
-    const skip = page.getByRole('button', { name: /跳过动画|スキップ|Skip intro/ });
-    const button = await skip.boundingBox();
+    await expect(page.locator('.access-skip')).toBeHidden();
+    const explore = page.locator('.access-explore');
+    const button = await explore.boundingBox();
     const brand = await page.locator('.access-brand').boundingBox();
     expect(button.height).toBeGreaterThanOrEqual(44);
     expect(button.x).toBeGreaterThanOrEqual(brand.x + brand.width + 8);
     expect(button.x + button.width).toBeLessThanOrEqual(320);
     const historyLength = await page.evaluate(() => history.length);
-    await skip.focus();
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('Enter');
+    await explore.press('Enter');
+    const direct = page.locator('.access-direct');
+    await expect(direct).toBeVisible();
+    await direct.press('Enter');
+    const skip = page.locator('.access-skip');
     await expect(skip).toBeDisabled();
     await expect(page.locator('.access-page :is(video,canvas)')).toHaveCount(0);
     await expect(page.locator('.access-enter')).toHaveAttribute('aria-busy', 'true');
@@ -89,7 +92,8 @@ test('skip intro on a narrow screen waits only for Hub and returns to a usable e
     await expect(page.locator('.hub h1')).toBeFocused();
     expect(await page.evaluate(() => history.length)).toBe(historyLength + 1);
     await page.goBack();
-    await expect(skip).toBeEnabled();
+    await expect(explore).toBeEnabled();
+    await expect(skip).toBeHidden();
     await expect(page.locator('.access-enter')).toBeEnabled();
   } finally {
     releaseChunk();

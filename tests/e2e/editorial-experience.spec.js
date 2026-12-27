@@ -224,7 +224,11 @@ test('hub previews load their media and keep the pixel studio accessible', async
     await page.goto('/hub');
     const media = page.locator('.home-journal [data-article-id="hub-article"] .journal-cover img, .discovery-item[href="/gallery"] img');
     await expect(media).toHaveCount(2);
-    for (const image of await media.all()) { await image.scrollIntoViewIfNeeded(); await expect(image).toHaveJSProperty('complete', true); expect(await image.evaluate(el => el.naturalWidth)).toBe(1200); }
+    for (const image of await media.all()) {
+        await image.scrollIntoViewIfNeeded();
+        await expect(image).toHaveJSProperty('naturalWidth', 1200);
+        await expect(image).toHaveJSProperty('complete', true);
+    }
     await expect(page.locator('.discovery-item[href="/pixel"]')).toBeVisible();
 });
 

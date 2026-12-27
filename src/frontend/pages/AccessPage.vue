@@ -33,6 +33,7 @@ const props = defineProps({
 const emit = defineEmits(['enter', 'warm', 'skip']);
 const tr = (zh, en, ja) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
 const controls = computed(() => ({
+  direct: tr('直接进入', 'Enter directly', 'すぐに入る'),
   explore: tr('探索', 'Explore', '探す'), close: tr('关闭', 'Close', '閉じる'),
   play: tr('播放序章', 'Play prologue', '序章を見る'), stop: tr('回到水面', 'Back to the lake', '湖に戻る'),
   night: tr('切换到月夜', 'Moonlit night', '月夜にする'), day: tr('切换到夕暮', 'Switch to sunset', '夕暮れにする'),
@@ -61,7 +62,10 @@ async function toggleFrame(hidden) {
   unrefElement(hidden ? restoreButton : frameButton)?.focus({ preventScroll: true });
 }
 useEventListener('keydown', event => {
-  if (event.key === 'Escape' && clear.value) toggleFrame(false);
+  if (event.key !== 'Escape' || event.defaultPrevented || menu.value || event.isComposing) return;
+  if (clear.value) toggleFrame(false);
+  else if (props.entering && !props.skipping && !props.entryFailed) emit('skip');
+  else if (!standbyEnded.value) stopOpening();
 });
 const roomLabel = computed(() => props.lang === 'en' ? 'Chat with Yachiyo' : props.lang === 'ja' ? 'ヤチヨと話す' : '与八千代聊天');
 const videoEl = ref(null);
@@ -352,9 +356,9 @@ onBeforeUnmount(() => {
     <div v-if="!clear" class="access-controls" data-ui-tone="inverse">
       <TsButton v-if="!entering" ref="explore" class="access-explore" :aria-expanded="menu" aria-haspopup="dialog"
         @click="menu = true">{{ controls.explore }} <TsIcon name="menu" :size="16" /></TsButton>
-      <TsButton v-if="!entryFailed" class="access-skip" :busy="skipping" :title="t.accessSkip" :aria-label="t.accessSkip"
+      <TsButton v-if="!entryFailed" v-show="entering" class="access-skip" :busy="skipping" :title="t.accessSkip" :aria-label="t.accessSkip"
         @click="emit('skip')">
-        <span v-if="entering">{{ t.accessSkip }}</span>
+        <span>{{ t.accessSkip }}</span>
         <TsIcon name="skipForward" :size="16" />
       </TsButton>
     </div>
@@ -387,6 +391,9 @@ onBeforeUnmount(() => {
       </nav>
       <TsButton v-if="motionAvailable && standbyEnded" class="access-replay" data-menu-item @click="replay">
         <TsIcon name="play" :size="16" />{{ controls.play }}
+      </TsButton>
+      <TsButton v-if="!entryFailed" class="access-direct" data-menu-item @click="menu = false; emit('skip')">
+        <TsIcon name="skipForward" :size="16" />{{ controls.direct }}
       </TsButton>
       <p class="access-copyright">{{ t.accessCopyright }}</p>
     </MobileSheet>

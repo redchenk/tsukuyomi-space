@@ -265,3 +265,7 @@
   :root .room-shell .room-page[data-side=right] .room-stage:not(:fullscreen) { right: var(--room-rail); left: auto; }
   :root .room-shell .room-page[data-side=right] .room-conversation-surface { right: auto; left: var(--room-rail); }
 }
+
+@media (max-width: 767px) {
+  :root .room-shell .room-page .room-chat-panel .chat-input-row.has-attachments-open { margin-top: 58px; }
+}

@@ -433,7 +433,9 @@ test('account shelf follows its trigger on desktop and keeps mobile preferences 
       expect(bounds.x + bounds.width).toBeGreaterThan((await trigger.boundingBox()).x);
       expect(bounds.y).toBeLessThan(140);
     } else {
-      expect(Math.abs(bounds.y - (await trigger.boundingBox()).y)).toBeLessThan(5);
+      expect(bounds.y).toBeGreaterThanOrEqual(16);
+      expect(Math.abs(bounds.y + bounds.height - 820)).toBeLessThan(2);
+      expect(bounds.width).toBeLessThanOrEqual(width);
       await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     }
     const picker = dialog.locator('.site-season-picker');

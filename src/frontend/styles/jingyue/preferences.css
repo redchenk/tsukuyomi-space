@@ -64,7 +64,7 @@
 }
 .scene-chooser-detail { display: block; margin-block: 24px; }
 :root .room-settings-page .scene-sample {
-  margin: 0; isolation: isolate; min-height: 410px; border-radius: 21px; overflow: hidden; position: relative;
+  margin: 0; isolation: isolate; width: 100%; min-width: 0; min-height: 410px; border-radius: 21px; overflow: hidden; position: relative;
   background: #292541 var(--ts-room-bg-image) center / cover; color: white; display: block;
 }
 .scene-sample > img { position: absolute; width: auto; max-width: none; height: 97%; object-fit: contain; z-index: -1; }
