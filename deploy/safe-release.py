@@ -95,6 +95,36 @@ def dependency_install_needed(root, before, after, paths):
             or any(old.get('scripts', {}).get(key) != new.get('scripts', {}).get(key) for key in INSTALL_SCRIPTS))
 
 
+# The SQL is applied and restore-tested separately by the database owner.
+# A normal release may only adopt the exact reviewed, additive 061 -> 062
+# files. The application process and the deploy tool never run DDL.
+DISCUSSION_RELEASE = {
+    'backend/db/migrations/init.js': '5d12bb986cf775de71689e7fbd5da3b36de69c5a2044c98b0372dfe23e5eef7d',
+    'backend/db/migrations/062_gallery_discussion.js': 'f4021f57b1e39dc2b262934210b4ef5ce2218ed62f015dfb96785f3f96fc7ff7',
+    'backend/db/postgres/062_gallery_discussion.sql': 'f1c1bb5db1f962e424a1822c25cd91f630ed84d64e3da70ae546597d6624dc15',
+    'backend/db/postgres/identity-columns.json': 'f8a6d123fd37ad60ac77159329f17df3f7c844f13aa2885a73856c22ab38c934',
+}
+
+
+def adopts_discussion(paths):
+    return 'backend/db/migrations/062_gallery_discussion.js' in paths
+
+
+def check_schema_files(root, target, paths):
+    changed = {p for p in paths if beneath(p, ('backend/db/migrations', 'backend/db/postgres'))}
+    # The original schema.sql remains independently pinned by RUNTIME_INPUTS.
+    # This gate concerns JS migrations and versioned, incremental PostgreSQL scripts.
+    if not any(name.startswith('backend/db/migrations/') or
+               re.match(r'backend/db/postgres/[0-9]+_.*\.sql$', name) for name in changed):
+        return
+    require(changed == DISCUSSION_RELEASE.keys(),
+            'Database migration changes require a separate migration release: ' + ', '.join(sorted(changed)))
+    for path, digest in DISCUSSION_RELEASE.items():
+        require(git(root, 'ls-tree', target, '--', path)
+                and hashlib.sha256(git(root, 'show', target + ':' + path)).hexdigest() == digest,
+                'Unexpected file in the 062 migration release: ' + path)
+
+
 def check_git(root, before, after, environment_release=False, brand_release=False, retire_room_artwork=False,
               runtime_release=False, reconcile=False):
     git(root, 'merge-base', '--is-ancestor', before, after)
@@ -115,10 +145,8 @@ def check_git(root, before, after, environment_release=False, brand_release=Fals
         for part in Path(name).parts:
             current /= part
             require(not current.is_symlink(), 'Code path crosses an existing symlink: ' + name)
-    # Schema changes need an explicit migration/restore plan rather than an
-    # automatic code rollback against an unknown database schema.
-    migrations = [p for p in paths if p.startswith('backend/db/migrations/')]
-    require(not migrations or reconcile, 'Database migration changes require a separate migration release: ' + ', '.join(migrations))
+    if not reconcile:
+        check_schema_files(root, after, paths)
     if runtime_release:
         require(environment_release, 'A runtime requires an explicit environment release')
         check_runtime_plan(Path(root), after)
@@ -162,8 +190,37 @@ def check_alignment(root, before, target):
             'Database migration changes require a separate migration release')
 
 
-def verify_postgres(root):
-    """Read only the schema marker as the application account. No SQL migrations."""
+DISCUSSION_PREFLIGHT = """
+        const installed = db.querySync(`
+            SELECT version, name FROM schema_migrations ORDER BY version DESC LIMIT 1`);
+        if (installed[0]?.version !== '062' || installed[0]?.name !== 'gallery_discussion') process.exitCode = 44;
+        const tables = {
+            gallery_comments: 'id, asset_id, user_id, reply_to_id, content, status, request_id, created_at',
+            gallery_comment_likes: 'comment_id, user_id',
+            gallery_bookmarks: 'user_id, asset_id, created_at',
+            plaza_cards: 'message_id, category, has_title, asset_id',
+            plaza_bookmarks: 'user_id, message_id, created_at',
+            drift_bookmarks: 'user_id, bottle_id, created_at'
+        };
+        for (const [name, columns] of Object.entries(tables)) {
+            db.querySync(`SELECT ${columns} FROM public.${name} LIMIT 0`);
+            const grants = db.querySync(`
+                SELECT CASE WHEN has_table_privilege($1::text, 'INSERT')
+                    AND ($1::text = 'public.plaza_cards' OR has_table_privilege($1::text, 'DELETE'))
+                    THEN 'ok' ELSE 'missing' END AS status`, ['public.' + name]);
+            if (grants[0]?.status !== 'ok') process.exitCode = 45;
+        }
+        const access = db.querySync(`
+            SELECT CASE WHEN has_column_privilege('public.gallery_comments', 'status', 'UPDATE')
+                AND has_sequence_privilege(pg_get_serial_sequence('public.gallery_comments','id'), 'USAGE')
+                AND NOT has_schema_privilege('public','CREATE')
+                THEN 'ok' ELSE 'missing' END AS status`);
+        if (access[0]?.status !== 'ok') process.exitCode = 45;
+    """
+
+
+def verify_postgres(root, discussion=False):
+    """Read the schema and permissions as the app account. No SQL migrations."""
     # Keep the database URL inside the host environment and out of command
     # arguments, serialized release state and Actions output.
     script = """
@@ -179,6 +236,7 @@ def verify_postgres(root):
         db.connectSync(process.env.DATABASE_URL);
         db.querySync('BEGIN READ ONLY');
         const result = db.querySync('SELECT version FROM site_pg_baseline');
+    """ + (DISCUSSION_PREFLIGHT if discussion else '') + """
         db.querySync('ROLLBACK');
         db.end();
         if (result.length !== 1 || result[0].version !== '061-pg-1') process.exitCode = 43;
@@ -187,9 +245,11 @@ def verify_postgres(root):
                             cwd=Path(root) / 'backend', stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             timeout=25)
     reason = {41: 'PostgreSQL is not configured', 42: 'Native backup command unavailable',
-              43: 'PostgreSQL baseline does not match 061-pg-1'}
+              43: 'PostgreSQL baseline does not match 061-pg-1',
+              44: 'Separate 062 gallery_discussion database release not found',
+              45: 'PostgreSQL gallery permissions do not match the application role'}
     require(result.returncode == 0, reason.get(result.returncode, 'Read-only PostgreSQL preflight failed'))
-    print('PostgreSQL 061-pg-1 confirmed in a read-only transaction')
+    print('PostgreSQL 061-pg-1' + (' and 062' if discussion else '') + ' confirmed in a read-only transaction')
 
 
 def published_versions(root, before, paths):
@@ -710,15 +770,15 @@ def publishes_code(state):
 
 
 # The English renderer lives outside the document root. Only this reviewed
-# transition is allowed. Models, translations, unit files and nginx stay put.
+# transition is allowed. Models, translations and unit files stay put.
 TRANSLATION_HOME = Path('/opt/tsukuyomi-translation')
 TRANSLATION_FILES = {
     'service.py': ('deploy/overseas-translation-service.py',
-                   '77d6df41ad30c25654ae16a7a3b2024324f4a1ab890857917ee3471c03049863',
-                   '2d5a01eb6287a3343c1c4ae79ef3439ba72250f7261c380b88a9366916b33ba6'),
+                   '2d5a01eb6287a3343c1c4ae79ef3439ba72250f7261c380b88a9366916b33ba6',
+                   'd3e785778f8cf343b33ca57161822af98e49e7b698ad8b2edd172f77658e3173'),
     'seo-pages-en.json': ('shared/seo-pages-en.json',
-                          'c3c29101918488f018b1bd588bbd32a94abb43eb649643be171e742676a29e3c',
-                          'f7822f37815fa25b7162e26b4ca92f8c4abb60141a7d1570cbb34860962eefc5'),
+                          'f7822f37815fa25b7162e26b4ca92f8c4abb60141a7d1570cbb34860962eefc5',
+                          '11efb2f6456c9573190ae3fd4cdfccd6dc0072b7c670d72155e9cb48464b5850'),
 }
 
 
@@ -760,6 +820,118 @@ def translation_path(name):
             and not path.is_symlink() and path.stat().st_nlink == 1,
             'Expected a regular renderer file: ' + name)
     return path
+
+
+# The English virtual host contains operator edits, including isolated OAuth
+# callbacks. Insert just these locations. Never replace the host with a template.
+ENGLISH_ROOT = Path('/opt/1panel/www/sites/tsukuyomi-space.com/frontend')
+ENGLISH_VHOST = Path('/opt/1panel/www/conf.d/tsukuyomi-space.com.conf')
+ENGLISH_LOCATIONS = r"""    # Public collections use the translated renderer. Account tools stay private.
+    location ~ ^/(?:pages|about|picks)/?$ {
+        error_page 418 = @english_seo;
+        return 418;
+    }
+
+    location ~ ^/(?:mine|online|admin/account-deletions)/?$ {
+        try_files /index.html =404;
+        add_header X-Robots-Tag "noindex, follow" always;
+        add_header Cache-Control "private, no-store" always;
+        include /usr/local/openresty/nginx/conf/conf.d/_tsukuyomi-space-security-headers.inc;
+    }
+
+    location = /atelier { return 301 /pixel$is_args$args; }"""
+
+
+def english_vhost_text(text):
+    anchor = '    root /www/sites/tsukuyomi-space.com/frontend;'
+    require(text.count(anchor) == 1 and text.count('location @english_seo {') == 1
+            and 'tsukuyomi-space.com' in text and 'try_files /index.html =404;' in text
+            and '_tsukuyomi-space-security-headers.inc;' in text,
+            'Unexpected overseas site root, renderer or security headers')
+    if text.count(ENGLISH_LOCATIONS) == 1:
+        return text
+    for line in text.splitlines():
+        if line.lstrip().startswith('location '):
+            require(not re.search(r'(?:[/|:])(?:pages|about|picks|mine|online|admin/account-deletions|atelier)(?:[|)/ $]|$)', line),
+                    'Existing overseas location needs manual reconciliation')
+    return text.replace(anchor, anchor + '\n\n' + ENGLISH_LOCATIONS, 1)
+
+
+def english_vhost_info():
+    path = ENGLISH_VHOST
+    require(path.resolve() == path and path.is_file() and not path.is_symlink() and path.stat().st_nlink == 1,
+            'Expected a regular overseas configuration file')
+    return path.stat()
+
+
+def validate_openresty(digest, reload=False):
+    running = subprocess.check_output(['docker', 'ps', '--format', '{{.Names}}',
+                                       '--filter', 'name=^/1Panel-openresty-'], timeout=12).decode().splitlines()
+    require(len(running) == 1 and re.fullmatch(r'1Panel-openresty-[a-zA-Z0-9]+', running[0]),
+            'Could not identify a unique managed OpenResty instance')
+    prefix = ['docker', 'exec', running[0]]
+    binary = '/usr/local/openresty/nginx/sbin/nginx'
+    mounted = '/usr/local/openresty/nginx/conf/conf.d/tsukuyomi-space.com.conf'
+    result = subprocess.check_output([*prefix, 'sha256sum', mounted], timeout=12).split()
+    require(result and result[0].decode() == digest, 'OpenResty site mount changed')
+    for options in ([['-t'], ['-s', 'reload']] if reload else [['-t']]):
+        result = subprocess.run([*prefix, binary, *options], stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, timeout=25)
+        require(result.returncode == 0, 'Could not validate or reload overseas OpenResty')
+
+
+def prepare_english_routes(state):
+    require(state.get('translation') and state['site'] == 'overseas' and not state.get('frontend_only')
+            and Path(state['frontend_real']) == ENGLISH_ROOT, 'Unexpected English route target')
+    info = english_vhost_info()
+    original = ENGLISH_VHOST.read_bytes()
+    updated = english_vhost_text(original.decode()).encode()
+    spec = dict(uid=info.st_uid, gid=info.st_gid, mode=stat.S_IMODE(info.st_mode))
+    for phase, data in [('before', original), ('after', updated)]:
+        target = Path(state['state_dir']) / ('routes.' + phase)
+        with target.open('xb') as stream:
+            os.fchmod(stream.fileno(), 0o600)
+            stream.write(data)
+        spec[phase] = hashlib.sha256(data).hexdigest()
+    require(sha(ENGLISH_VHOST) == spec['before'], 'English routes changed during backup')
+    if spec['before'] != spec['after']:
+        validate_openresty(spec['before'])
+    state['english_routes'] = spec
+
+
+def check_english_routes(state, phase, mixed=False):
+    spec = state.get('english_routes')
+    if not spec:
+        return
+    info = english_vhost_info()
+    allowed = (spec['before'], spec['after']) if mixed else (spec[phase],)
+    require(state.get('translation') and state['site'] == 'overseas' and not state.get('frontend_only')
+            and Path(state['frontend_real']) == ENGLISH_ROOT and sha(ENGLISH_VHOST) in allowed
+            and info.st_uid == spec['uid'] and info.st_gid == spec['gid'] and stat.S_IMODE(info.st_mode) == spec['mode'],
+            'English site configuration changed outside release')
+
+
+def publish_english_routes(state, rollback=False):
+    spec = state.get('english_routes')
+    if not spec or spec['before'] == spec['after']:
+        return
+    check_english_routes(state, 'before', mixed=rollback)
+    directory = Path(state['state_dir'])
+    sources = {p: directory / ('routes.' + p) for p in ('before', 'after')}
+    for key, path in sources.items():
+        require(path.is_file() and not path.is_symlink() and sha(path) == spec[key], 'Modified overseas route backup')
+    phase = 'before' if rollback else 'after'
+    if sha(ENGLISH_VHOST) == spec[phase]:
+        return
+    copy_atomic(sources[phase], ENGLISH_VHOST, owner=spec)
+    try:
+        check_english_routes(state, phase)
+        validate_openresty(spec[phase], reload=True)
+    except Exception:
+        if not rollback and sha(ENGLISH_VHOST) == spec['after']:
+            copy_atomic(sources['before'], ENGLISH_VHOST, owner=spec)
+            validate_openresty(spec['before'], reload=True)
+        raise
 
 
 def prepare_translation(state, source):
@@ -874,6 +1046,8 @@ def prepare(args):
         print('Checking domestic Git baseline', before[:12], 'against', target[:12])
         paths = check_git(root, before, target, environment_release, bool(brand_source), retire_room_artwork,
                           bool(archive), reconcile)
+        if adopts_discussion(paths):
+            verify_postgres(root, discussion=True)
         state['retained'] = retained_room_source(root, before, target, paths, reconcile)
         if reconcile:
             verify_postgres(root)
@@ -907,6 +1081,8 @@ def prepare(args):
     shutil.copy2(__file__, state_dir / 'release.py')
     if translation_source:
         prepare_translation(state, translation_source)
+        if Path(state['frontend_real']) == ENGLISH_ROOT:
+            prepare_english_routes(state)
     shutil.copy2(frontend / 'index.html', state_dir / 'index.before.html')
     for name, hashes in state['extra_entries'].items():
         if hashes['before'] is not None:
@@ -968,15 +1144,19 @@ def activate(state):
     require(sha(Path(state['frontend_real']) / 'index.html') == state['index_before'], 'Frontend changed after preparation')
     check_extra_entries(state, 'before')
     check_translation(state, 'before')
+    check_english_routes(state, 'before')
     verify_resources(state)
     verify_brand(state, 'before')
     verify_retired_artwork(state, 'before')
     frontend_files(state['artifact'], state['frontend_real'])
     if publishes_code(state):
         require(git(state['root'], 'rev-parse', 'HEAD').decode().strip() == state['before'], 'Server HEAD changed after preparation')
-        check_git(state['root'], state['before'], state['target'], state.get('environment_release', False),
-                  bool(state.get('brand')), bool(state.get('retired_artwork')), bool(state.get('runtime_sha256')),
-                  'alignment' in state)
+        incoming = check_git(state['root'], state['before'], state['target'], state.get('environment_release', False),
+                             bool(state.get('brand')), bool(state.get('retired_artwork')),
+                             bool(state.get('runtime_sha256')),
+                             'alignment' in state)
+        if adopts_discussion(incoming):
+            verify_postgres(state['root'], discussion=True)
         if state.get('runtime_sha256'):
             require(active_interpreter(Path(state['root'])) == state['dependencies']['prior_node'],
                     'Running Node interpreter changed after preparation')
@@ -1015,6 +1195,7 @@ def activate(state):
     # Publish the entry only after every immutable asset is available.
     copy_atomic(Path(state['artifact']) / 'index.html', Path(state['frontend_real']) / 'index.html')
     publish_translation(state)
+    publish_english_routes(state)
     if publishes_code(state):
         env = dict(os.environ, APP_DIR=state['root'], BUILD_ON_SERVER='false', INSTALL_NGINX_CONFIG='false',
                    HARDEN_OPENRESTY_ORIGIN='false', INSTALL_SERVER_MAINTENANCE='false')
@@ -1081,6 +1262,7 @@ def verify(state, attempts=15):
     verify_brand(state)
     verify_retired_artwork(state)
     check_translation(state, 'before' if state['status'] == 'rolled_back' else 'after')
+    check_english_routes(state, 'before' if state['status'] == 'rolled_back' else 'after')
     if state.get('translation'):
         translation_health(state['translation']['unit'])
     for attempt in range(attempts):
@@ -1152,6 +1334,7 @@ def rollback(state):
     verify_brand(state, mixed=True)
     verify_retired_artwork(state, mixed=True)
     check_translation(state, 'before', mixed=True)
+    check_english_routes(state, 'before', mixed=True)
     if publishes_code(state):
         head = git(state['root'], 'rev-parse', 'HEAD').decode().strip()
         require(head in (state['before'], state['target']), 'Refusing rollback over a newer server commit')
@@ -1176,6 +1359,7 @@ def rollback(state):
             require(sha(backup) == hashes['before'], 'Frontend entry backup changed: ' + name)
             copy_atomic(backup, Path(state['frontend_real']) / name)
     copy_atomic(Path(state['state_dir']) / 'index.before.html', Path(state['frontend_real']) / 'index.html')
+    publish_english_routes(state, rollback=True)
     publish_translation(state, rollback=True)
     restart(state)
     state['status'] = 'rolled_back'
