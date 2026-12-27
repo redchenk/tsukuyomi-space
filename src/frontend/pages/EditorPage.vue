@@ -1,4 +1,12 @@
 <script setup>
+import { uiText } from '../i18n/runtime';
+import { useArticleDraft } from '../composables/useArticleDraft';
+import TsSectionHeading from '../components/TsSectionHeading.vue';
+import MobileSheet from '../components/MobileSheet.vue';
+import TsIconButton from '../components/TsIconButton.vue';
+import sampleImage from '../assets/writing/dusk.webp';
+import sampleCover from '../assets/writing/dusk.webp?banner';
+import sampleTile from '../assets/writing/dusk.webp?app-badge';
 import { useUploadPicker } from '../composables/useUploadPicker';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
@@ -91,7 +99,77 @@ const submitLabel = computed(() => {
 const previewSource = ref('');
 const stacked = useMediaQuery('(max-width: 760px)');
 const editorView = ref(stacked.value ? 'write' : 'split');
-const detailsOpen = ref(true);
+const detailsOpen = ref(false);
+const draft = useArticleDraft(editor);
+const draftLabel = computed(() => ({
+  session: uiText('仅此页面'), saving: uiText('正在保存'), saved: uiText('已存本机'),
+  conflict: uiText('其他标签页已修改，请导出备份'), failed: uiText('本机存储受限，请导出备份')
+})[draft.state.value] || uiText('本机草稿'));
+const empty = computed(() => !editor.form.title && !editor.form.excerpt && !editor.form.content && !editor.coverImageBase64 && !editor.currentArticle);
+const sample = computed(() => ({
+  title: uiText('沿着湖畔，走到灯亮时'), excerpt: uiText('写给月读的一封短笺。'),
+  content: uiText('## 日落以前\n\n约好在水边碰面的时候，八千代只说了一句，**见到第一盏水灯，就在那儿等我。**\n\n那一天天黑得很慢。起初，我以为远处的亮点是水面映出的晚霞。直到它晃了两下，露出方方的纸罩。\n\n> 你看，连天上的月亮也有了倒影。\n\n## 第一盏灯\n\n我蹲下来，指尖轻轻碰了一下水面。涟漪荡开，从这一盏，一直传到下一盏。')
+}));
+const importing = ref(false), sheet = ref(''), returnFocus = ref(null);
+const published = ref(false);
+const minutes = computed(() => Math.max(1, Math.ceil(contentLength.value / 450)));
+function openSheet(kind, event) {
+  returnFocus.value = event?.currentTarget || document.activeElement;
+  sheet.value = kind;
+}
+async function loadSample() {
+  if (!empty.value || importing.value) return;
+  const run = editorRun;
+  importing.value = true;
+  sheet.value = '';
+  try {
+    const response = await fetch(sampleImage);
+    if (!response.ok) throw new Error();
+    const cover = await compressImage(await response.blob(), { maxWidth: 1200, maxHeight: 630, quality: .82 });
+    if (run !== editorRun || !empty.value) return;
+    draft.replace({ ...sample.value, cover, asset: null, readTime: '1 min' });
+    updatePreview();
+    focusEditor();
+  } catch {
+    if (run === editorRun) showMessage('error', props.t.editorImageFailed);
+  } finally { importing.value = false; }
+}
+function exportNote() {
+  const { title, excerpt, content } = editor.form;
+  const text = [title && '# ' + title, excerpt && '> ' + excerpt, content].filter(Boolean).join('\n\n');
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([text], {type: 'text/markdown;charset=utf-8'}));
+  link.download = (title.trim() || uiText('本机草稿')).replace(/[\\/:*?"<>|]/g,'-').slice(0,120) + '.md';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+}
+function clearDraft() {
+  draft.replace({ title: '', excerpt: '', content: '', cover: null, asset: null });
+  sheet.value = '';
+  editor.message = editor.summaryMessage = '';
+  coverPreparation.clear();
+  focusEditor();
+}
+function syncHistory(redo) {
+  if (editor.submitting || published.value) return;
+  draft.move(redo);
+  updatePreview();
+}
+function draftShortcut(event) {
+  if (event.isComposing || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+  const key = event.key.toLowerCase();
+  if (key === 's') { event.preventDefault(); draft.save(); }
+  if (key === 'z' || key === 'y') { event.preventDefault(); syncHistory(key === 'y' || event.shiftKey); }
+}
+function showDetails() {
+  detailsOpen.value = !detailsOpen.value;
+  if (editorView.value === 'preview') editorView.value = 'write';
+}
+function addFromHelp(snippet) {
+  sheet.value = '';
+  nextTick(() => insertSnippet(snippet));
+}
+
 async function focusEditor() {
   if (editorView.value === 'preview') editorView.value = stacked.value ? 'write' : 'split';
   await nextTick();
@@ -114,7 +192,7 @@ const copy = computed(() => english.value ? {
   sync: '预览与发布后的文章使用同一套排版。', examples: '插入示例',
   assetHint: '可以上传或选择自己的附件；图片、视频和音频保留原始资源链接。'
 });
-const contentPreview = computed(() => renderMarkdown(previewSource.value, { lang: props.lang }));
+const contentPreview = computed(() => renderMarkdown(empty.value ? sample.value.content : previewSource.value, { lang: props.lang }));
 const contentLength = computed(() => Array.from(editor.form.content).length);
 const toolbar = [
   { action: 'h2', icon: 'heading2', label: '二级标题' },
@@ -274,25 +352,33 @@ function handleContentKeydown(event) {
   }
 }
 
-function insertRichEmbed(type) {
-  if (type === 'media') {
-    const url = window.prompt('输入媒体链接');
-    if (!url) return;
-    const title = window.prompt('卡片标题', '媒体卡片') || '媒体卡片';
-    const description = window.prompt('卡片描述，可留空', '') || '';
-    replaceContentSelection(`\n::media[${title.replace(/[\]\r\n]/g, ' ')}](${url.trim()} "${description.replace(/["\r\n]/g, ' ')}")\n`);
-    return;
-  }
-
-  if (type === 'iframe') {
-    const iframe = window.prompt('输入 iframe 地址或完整 iframe 代码，仅支持 HTTPS');
-    if (!iframe) return;
-    const title = window.prompt('iframe 标题', '嵌入内容') || '嵌入内容';
-    const height = window.prompt('高度，220-900', '420') || '420';
-    const srcMatch = iframe.match(/src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
-    const src = (srcMatch?.[1] || srcMatch?.[2] || srcMatch?.[3] || iframe).trim();
-    replaceContentSelection(`\n::iframe[${title.replace(/[\]\r\n]/g, ' ')}](${src} "${height.replace(/["\r\n]/g, ' ')}")\n`);
-  }
+const sheetTitle = computed(() => ({
+  tools: uiText('草稿与工具'), format: uiText('格式与示例'), clear: uiText('清空当前草稿？'),
+  media: uiText('媒体卡片'), iframe: uiText('嵌入内容')
+})[sheet.value]);
+const embed = reactive({ url: '', title: '', description: '', height: 420 });
+function chooseEmbed(type) {
+  Object.assign(embed, { url: '', title: '', description: '', height: 420 });
+  sheet.value = type;
+}
+function pasteEmbed(event) {
+  if (sheet.value !== 'iframe') return;
+  const raw = event.clipboardData?.getData('text/plain') || '';
+  if (!/^\s*<iframe\b/i.test(raw)) return;
+  const url = raw.match(/\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+  const target = url?.[1] || url?.[2] || url?.[3];
+  if (!target?.startsWith('https://')) return;
+  event.preventDefault();
+  embed.url = target.replace(/&amp;/gi, '&');
+}
+function insertEmbed() {
+  const isMedia = sheet.value === 'media';
+  const title = (embed.title || sheetTitle.value).replace(/[\]\r\n]/g, ' ');
+  const note = isMedia ? embed.description.replace(/["\r\n]/g, ' ') : String(embed.height);
+  const link = embed.url.replace(/\)/g, '%29').replace(/\(/g, '%28').replace(/\s/g, '%20');
+  sheet.value = '';
+  if (editorView.value === 'preview') editorView.value = 'write';
+  nextTick(() => replaceContentSelection(`\n::${isMedia ? 'media' : 'iframe'}[${title}](${link} "${note}")\n`));
 }
 
 async function handleEditorCoverUpload(event) {
@@ -433,7 +519,7 @@ function removeEditorCover() {
 }
 
 async function handleEditorSubmit() {
-  if (editor.submitting || editor.summarizing || coverPreparation.state.active) return;
+  if (published.value || editor.submitting || editor.summarizing || importing.value || coverPreparation.state.active) return;
   const title = editor.form.title.trim();
   const category = editor.form.category;
   const readTime = editor.form.readTime.trim();
@@ -441,11 +527,13 @@ async function handleEditorSubmit() {
   const content = serializeEditorContent(editor.form.content).trim();
 
   if (!title || !category || !readTime || !content) {
-    if (!content) editorView.value = 'write';
+    if (!readTime) detailsOpen.value = true;
+    editorView.value = 'write';
     showMessage('error', props.t.editorRequired);
     return;
   }
 
+  const submitRun = editorRun;
   editor.submitting = true;
   articleUpload.start({ name: title, size: editor.coverImageBase64 ? coverPreparation.state.fileSize : 0 }, '正在准备文章…');
   try {
@@ -481,15 +569,19 @@ async function handleEditorSubmit() {
     const result = await parseResponse(response);
     if (!result.success) throw new Error(result.message || props.t.unknown);
     if (result.growth) applyGrowthResult(result.growth);
-
+    if (submitRun !== editorRun) return;
+    draft.close(true);
+    published.value = true;
     articleUpload.complete(id ? props.t.editorSaved : props.t.editorPublished);
     showMessage('success', id ? props.t.editorSaved : props.t.editorPublished);
-    setTimeout(() => emit('go', '/stage'), 1000);
+    const activeRun = editorRun;
+    setTimeout(() => { if (activeRun === editorRun) emit('go', '/stage'); }, 1000);
   } catch (error) {
+    if (submitRun !== editorRun) return;
     articleUpload.fail(error);
     showMessage('error', props.t.editorSubmitFailed + (error.message || props.t.editorNetworkFailed));
   } finally {
-    editor.submitting = false;
+    if (submitRun === editorRun) editor.submitting = false;
   }
 }
 
@@ -528,6 +620,9 @@ async function generateExcerpt() {
 }
 
 async function initEditor() {
+  draft.close();
+  detailsOpen.value = published.value = editor.submitting = false;
+  sheet.value = '';
   const run = ++editorRun;
   editor.loading = true;
   editor.loadError = '';
@@ -579,6 +674,10 @@ async function initEditor() {
     if (!canPublishAnnouncement.value) editor.form.category = '\u5176\u4ed6';
   }
 
+  if (!editor.loadError) {
+    draft.start(session.value.user, id, availableCategories.value);
+    updatePreview();
+  }
   editor.loading = false;
 }
 
@@ -587,6 +686,7 @@ function go(path) {
 }
 
 function cancelEdit() {
+  draft.save();
   emit('back', '/stage');
 }
 
@@ -600,174 +700,228 @@ watch(currentArticleId, initEditor);
 </script>
 
 <template>
-  <main data-ui-layout="workspace" class="page editor-page" :aria-busy="editor.loading || editor.submitting">
+  <main data-ui-layout="workspace" class="page editor-page writing-desk" :aria-busy="editor.loading || editor.submitting">
     <div class="editor-container">
-      <header class="editor-header ui-heading">
-        <h1 class="section-title ui-page-title">{{ t.editorTitle }}</h1>
-        <p class="section-subtitle">{{ t.editorSubtitle }}</p>
+      <header v-if="!editor.loading && (!isAuthed || editor.loadError)" class="editor-header">
+        <TsSectionHeading :title="t.editorTitle" section="Editor" />
       </header>
-
       <LoadingSkeleton v-if="editor.loading" variant="editor" :count="1" :label="t.loading" />
       <div v-else-if="!isAuthed" class="panel editor-login-notice">
         <p>{{ t.editorNeedLogin }}</p>
         <TsButtonLink variant="primary" class="primary-btn" href="/login" @click.prevent="go('/login')">{{ t.editorLogin }}</TsButtonLink>
       </div>
 
-      <div v-else-if="editor.loadError" class="editor-status error" role="alert">{{ editor.loadError }}</div>
+      <div v-else-if="editor.loadError" class="editor-status error" role="alert">
+        {{ editor.loadError }} <TsButton variant="secondary" @click="initEditor">{{ uiText('重试') }}</TsButton>
+      </div>
 
-      <form v-field-validation v-else class="editor-form" :aria-busy="editor.submitting" @submit.prevent="handleEditorSubmit">
+      <form v-field-validation v-else class="editor-form" :aria-busy="editor.submitting" :data-view="editorView"
+        @keydown="draftShortcut" @submit.prevent="handleEditorSubmit">
+        <header class="desk-head">
+          <div class="desk-heading">
+            <TsIconButton icon="arrowLeft" :label="uiText('返回主舞台')" @click="cancelEdit" />
+            <h1>{{ editor.currentArticle ? uiText('编辑文章') : t.editorTitle }}</h1>
+            <span v-if="!published" class="draft-state" role="status"><TsIcon :name="draft.state.value === 'saved' ? 'check' : 'penLine'" :size="14" />{{ draftLabel }}</span>
+          </div>
+          <ToggleGroupRoot class="editor-view-switch edition-segment" type="single" :aria-label="copy.preview"
+            :model-value="editorView" @update:model-value="value => { if (value) editorView = value }">
+            <ToggleGroupItem data-ui="choice" v-for="view in stacked && editorView !== 'split' ? ['write', 'preview'] : ['write', 'split', 'preview']" :key="view" :value="view">{{ copy[view] }}</ToggleGroupItem>
+          </ToggleGroupRoot>
+          <div class="desk-actions">
+            <TsIconButton icon="ellipsis" :label="uiText('草稿与工具')" @click="openSheet('tools',$event)" />
+            <TsButton variant="primary" type="submit" class="primary-btn" :disabled="published || !editor.form.title.trim() || !editor.form.content.trim() || editor.submitting || editor.summarizing || importing || coverPreparation.state.active"
+              :aria-label="submitLabel" :aria-busy="editor.submitting">
+              <TsIcon name="send" :size="16" /><span>{{ stacked && !editor.submitting && !editor.currentArticle ? uiText('发布') : submitLabel }}</span>
+            </TsButton>
+          </div>
+        </header>
+        <div v-if="draft.state.value === 'failed' || draft.state.value === 'conflict'" role="alert" class="draft-warning">
+          {{ draftLabel }} <TsButton variant="quiet" @click="exportNote">{{ uiText('导出草稿') }}</TsButton>
+        </div>
         <div v-if="editor.message" class="form-message" :class="editor.messageType" role="status">{{ editor.message }}</div>
-
-        <div class="editor-title-row">
-          <div class="form-group ui-field-group">
-            <label for="editorTitle">{{ t.editorFieldTitle }}</label>
-            <input class="ui-field" id="editorTitle" v-model="editor.form.title" type="text" required :placeholder="t.editorTitlePh">
-          </div>
-
-          <div class="form-row">
-            <div class="form-group ui-field-group">
-              <label for="editorCategory">{{ t.editorFieldCategory }}</label>
-              <select class="ui-field" id="editorCategory" v-model="editor.form.category" required>
-                <option value="">{{ t.editorCategorySelect }}</option>
-                <option v-for="category in availableCategories" :key="category.id" :value="category.name">
-                  {{ t[categoryLabelKeys[category.name]] || category.name }}
-                </option>
-              </select>
-            </div>
-            <div class="form-group ui-field-group">
-              <label for="editorReadTime">{{ t.editorFieldReadTime }}</label>
-              <input class="ui-field" id="editorReadTime" v-model="editor.form.readTime" type="text" required :placeholder="t.editorReadTimePh">
-            </div>
-          </div>
-        </div>
-        <div class="editor-meta-actions">
-          <TsButton variant="quiet" type="button" aria-controls="editor-details" :aria-expanded="detailsOpen" @click="detailsOpen = !detailsOpen">
-            <TsIcon :name="detailsOpen ? 'chevronUp' : 'chevronDown'" :size="16" />
-            {{ detailsOpen ? $ui('收起封面与摘要') : $ui('展开封面与摘要') }}
-          </TsButton>
-          <TsButtonLink variant="secondary" class="editor-jump ghost-btn" href="#editorContent" @click.prevent="focusEditor">{{ $ui('直接写正文') }}</TsButtonLink>
-        </div>
-        <div id="editor-details" class="editor-details" v-show="detailsOpen">
-          <div class="form-group ui-field-group">
-            <div class="editor-cover-heading">
-              <label for="editorCover">{{ t.editorFieldCover }}</label>
-              <TsButton class="editor-asset-library-btn" variant="quiet" type="button" :disabled="coverPreparation.state.active || editor.submitting" @click="openAssetPicker('cover')"><TsIcon name="image" :size="17" />从附件库选择封面</TsButton>
-            </div>
-            <UploadProgress :state="coverPreparation.state" @dismiss="coverPreparation.clear" />
-            <div class="editor-cover-upload" :class="{ 'has-image': editor.coverImageBase64 }">
-              <input
-                ref="editorCoverInput"
-                id="editorCover"
-                aria-describedby="editorCoverHint"
-                type="file"
-                accept="image/*"
-                :disabled="coverPreparation.state.active || editor.submitting"
-                @change="handleEditorCoverUpload"
-              >
-              <div>
-                <TsIcon v-if="!editor.coverImageBase64" name="upload" :size="24" />
-                <strong>{{ t.editorCoverPick }}</strong>
-                <div id="editorCoverHint" class="help-text">{{ t.editorCoverHint }}</div>
-              </div>
-              <img
-                v-if="editor.coverImageBase64"
-                class="editor-cover-preview show"
-                :src="editor.coverImageBase64"
-                alt=""
-                data-image-bloom
-              >
-              <TsButton variant="quiet"
-                v-if="editor.coverImageBase64"
-                type="button"
-                class="editor-cover-remove"
-                @click="removeEditorCover"
-              >
-                {{ t.editorRemove }}
-              </TsButton>
-            </div>
-          </div>
-
-          <div class="form-group ui-field-group">
-            <div class="editor-excerpt-heading">
-              <label for="editorExcerpt">{{ t.editorFieldExcerpt }}</label>
-              <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="editor.summarizing || editor.submitting" :aria-busy="editor.summarizing" @click="generateExcerpt">
-                {{ editor.summarizing ? t.editorSummaryGenerating : t.editorSummaryGenerate }}
-              </TsButton>
-            </div>
-            <textarea class="ui-field"
-              id="editorExcerpt"
-              v-model="editor.form.excerpt"
-              maxlength="200"
-              aria-describedby="editorExcerptHint editorSummaryStatus"
-              :placeholder="t.editorExcerptPh"
-            ></textarea>
-            <div id="editorExcerptHint" class="help-text">{{ t.editorExcerptHint }}</div>
-            <div id="editorSummaryStatus" class="help-text" role="status" aria-live="polite">{{ editor.summaryMessage }}</div>
-          </div>
-        </div>
-
-        <section class="editor-workbench" :data-view="editorView" :aria-label="copy.body">
-          <div class="editor-workbench-head">
-            <label for="editorContent">{{ t.editorFieldContent }}</label>
-            <ToggleGroupRoot class="editor-view-switch" type="single" :aria-label="copy.preview"
-              :model-value="editorView" @update:model-value="value => { if (value) editorView = value }">
-              <ToggleGroupItem data-ui="choice" v-for="view in ['write', 'split', 'preview']" :key="view" :value="view">{{ copy[view] }}</ToggleGroupItem>
-            </ToggleGroupRoot>
-          </div>
-          <ToolbarRoot class="markdown-toolbar" aria-label="Markdown 工具栏">
-            <ToolbarButton v-for="tool in toolbar" :key="tool.action" type="button" data-ui="icon" :aria-label="$ui(tool.label)"
-              :title="$ui(tool.label) + (tool.shortcut ? ' · Ctrl / ⌘ + ' + tool.shortcut : '')"
-              :aria-keyshortcuts="tool.shortcut ? 'Control+' + tool.shortcut + ' Meta+' + tool.shortcut : undefined"
-              @click="insertMarkdownTemplate(tool.action)">
-              <TsIcon :name="tool.icon" :size="17" />
-            </ToolbarButton>
-            <select class="markdown-insert-select" :aria-label="copy.insert" @change="insertSelectedSnippet">
-              <option value="">{{ copy.insert }}</option>
-              <option v-for="snippet in snippets" :key="snippet.id" :value="snippet.id">{{ snippet.label }}</option>
-            </select>
-            <ToolbarButton type="button" data-ui="quiet" @click="insertRichEmbed('media')">{{ english ? 'Media card' : '媒体卡片' }}</ToolbarButton>
-            <ToolbarButton type="button" data-ui="quiet" @click="insertRichEmbed('iframe')">iframe</ToolbarButton>
-            <ToolbarButton type="button" data-ui="primary" class="primary-btn markdown-image-btn" @click="openAssetPicker('body')">{{ copy.attachment }}</ToolbarButton>
-          </ToolbarRoot>
+        <UploadProgress :state="articleUpload.state" @dismiss="articleUpload.clear" />
+        <section class="editor-workbench" :inert="editor.submitting || published" :data-view="editorView" :aria-label="copy.body">
           <SplitterGroup class="editor-panes" :direction="stacked ? 'vertical' : 'horizontal'" :keyboard-resize-by="5">
             <SplitterPanel class="editor-source-pane" :min-size="30" :default-size="50">
-              <textarea id="editorContent" ref="editorContentInput" v-model="editor.form.content"
-                :required="editorView !== 'preview'" :placeholder="t.editorContentPh" aria-describedby="editorMarkdownHint"
-                spellcheck="false" @keydown="handleContentKeydown"></textarea>
+              <div class="desk-sheet">
+                <div class="editor-title-row">
+                  <input id="editorTitle" v-model="editor.form.title" type="text" :aria-label="t.editorFieldTitle" :placeholder="uiText('文章标题')" required>
+                  <div class="editor-meta-actions">
+                    <label class="desk-category">
+                      <select class="ui-field" :aria-label="t.editorFieldCategory" id="editorCategory" v-model="editor.form.category" required>
+                        <option value="">{{ t.editorCategorySelect }}</option>
+                        <option v-for="category in availableCategories" :key="category.id" :value="category.name">
+                          {{ t[categoryLabelKeys[category.name]] || category.name }}
+                        </option>
+                      </select>
+                      <TsIcon name="chevronDown" :size="14" />
+                    </label>
+                    <TsButton variant="ghost" class="desk-add-cover" @click="detailsOpen = true; $nextTick(() => editorCoverInput?.click())">
+                      <TsIcon name="image" :size="16" />{{ editor.coverImageBase64 ? uiText('更换封面') : uiText('添加封面') }}
+                    </TsButton>
+                    <TsButton variant="ghost" aria-controls="editor-details" :aria-expanded="detailsOpen" @click="showDetails">
+                      <TsIcon name="list" :size="16" />{{ uiText('摘要与时长') }}
+                      <TsIcon :name="detailsOpen ? 'chevronUp' : 'chevronDown'" :size="14" />
+                    </TsButton>
+                  </div>
+                <div id="editor-details" class="editor-details" v-show="detailsOpen">
+                  <div class="form-group ui-field-group">
+                    <div class="editor-cover-heading">
+                      <label for="editorCover">{{ t.editorFieldCover }}</label>
+                      <TsButton class="editor-asset-library-btn" variant="quiet" type="button" :disabled="coverPreparation.state.active || editor.submitting" @click="openAssetPicker('cover')"><TsIcon name="image" :size="17" />从附件库选择封面</TsButton>
+                    </div>
+                    <UploadProgress :state="coverPreparation.state" @dismiss="coverPreparation.clear" />
+                    <div class="editor-cover-upload" :class="{ 'has-image': editor.coverImageBase64 }">
+                      <input
+                        ref="editorCoverInput"
+                        id="editorCover"
+                        aria-describedby="editorCoverHint"
+                        type="file"
+                        accept="image/*"
+                        :disabled="coverPreparation.state.active || editor.submitting"
+                        @change="handleEditorCoverUpload"
+                      >
+                      <div>
+                        <TsIcon v-if="!editor.coverImageBase64" name="upload" :size="24" />
+                        <strong>{{ t.editorCoverPick }}</strong>
+                        <div id="editorCoverHint" class="help-text">{{ t.editorCoverHint }}</div>
+                      </div>
+                      <img
+                        v-if="editor.coverImageBase64"
+                        class="editor-cover-preview show"
+                        :src="editor.coverImageBase64"
+                        alt=""
+                        data-image-bloom
+                      >
+                      <TsButton variant="quiet"
+                        v-if="editor.coverImageBase64"
+                        type="button"
+                        class="editor-cover-remove"
+                        @click="removeEditorCover"
+                      >
+                        {{ t.editorRemove }}
+                      </TsButton>
+                    </div>
+                  </div>
+
+                  <div class="form-group ui-field-group">
+                    <div class="editor-excerpt-heading">
+                      <label for="editorExcerpt">{{ t.editorFieldExcerpt }}</label>
+                      <TsButton variant="secondary" class="ghost-btn" type="button" :disabled="editor.summarizing || editor.submitting" :aria-busy="editor.summarizing" @click="generateExcerpt">
+                        {{ editor.summarizing ? t.editorSummaryGenerating : t.editorSummaryGenerate }}
+                      </TsButton>
+                    </div>
+                    <textarea class="ui-field"
+                      id="editorExcerpt"
+                      v-model="editor.form.excerpt"
+                      maxlength="200"
+                      aria-describedby="editorExcerptHint editorSummaryStatus"
+                      :placeholder="t.editorExcerptPh"
+                    ></textarea>
+                    <div id="editorExcerptHint" class="help-text">{{ t.editorExcerptHint }}</div>
+                    <div id="editorSummaryStatus" class="help-text" role="status" aria-live="polite">{{ editor.summaryMessage }}</div>
+                  </div>
+                  <div class="form-group ui-field-group">
+                    <label for="editorReadTime">{{ t.editorFieldReadTime }}</label>
+                    <input class="ui-field" id="editorReadTime" v-model="editor.form.readTime" type="text" :required="detailsOpen && editorView !== 'preview'" :placeholder="t.editorReadTimePh">
+                  </div>
+                </div>
+                </div>
+                <div class="desk-format">
+                  <ToolbarRoot class="markdown-toolbar" aria-label="Markdown 工具栏">
+                    <ToolbarButton v-for="tool in toolbar" :key="tool.action" type="button" data-ui="icon" :aria-label="$ui(tool.label)"
+                      :title="$ui(tool.label) + (tool.shortcut ? ' · Ctrl / ⌘ + ' + tool.shortcut : '')"
+                      :aria-keyshortcuts="tool.shortcut ? 'Control+' + tool.shortcut + ' Meta+' + tool.shortcut : undefined"
+                      @click="insertMarkdownTemplate(tool.action)">
+                      <TsIcon :name="tool.icon" :size="17" />
+                    </ToolbarButton>
+                    <ToolbarButton type="button" data-ui="icon" class="markdown-image-btn" :aria-label="copy.attachment" :title="copy.attachment"
+                      @click="openAssetPicker('body')"><TsIcon name="image" :size="17" /></ToolbarButton>
+                  </ToolbarRoot>
+                  <TsIconButton class="desk-plus" icon="plus" :label="uiText('格式与示例')" @click="openSheet('format',$event)" />
+                </div>
+                <textarea id="editorContent" ref="editorContentInput" v-model="editor.form.content"
+                  :required="editorView !== 'preview'" :placeholder="uiText('从第一句话写起…')" :aria-label="t.editorFieldContent" aria-describedby="editorMarkdownHint"
+                  spellcheck="false" @keydown="handleContentKeydown"></textarea>
+                <TsButton v-if="empty && editorView === 'write'" variant="ghost" class="desk-load" :loading="importing" @click="loadSample">
+                  <img :src="sampleTile" loading="lazy" decoding="async" alt="">
+                  <span><small>{{ uiText('试试 Markdown 排版') }}</small><b>{{ sample.title }}</b></span>
+                  <TsIcon name="arrowUpRight" :size="16" />
+                </TsButton>
+              </div>
+              <div class="editor-writing-status">
+                <TsIconButton icon="undo" :label="uiText('撤销编辑')" :disabled="!draft.canUndo.value" @click="syncHistory(false)" />
+                <TsIconButton icon="redo" :label="uiText('重做编辑')" :disabled="!draft.canRedo.value" @click="syncHistory(true)" />
+                <TsButton variant="quiet" :aria-label="copy.help" @click="openSheet('format',$event)"><TsIcon name="helpCircle" :size="15" />Markdown</TsButton>
+                <span id="editorMarkdownHint">{{ contentLength.toLocaleString() }} {{ uiText('字') }}　·　{{ uiText('{0} 分钟',[minutes]) }}</span>
+              </div>
             </SplitterPanel>
             <SplitterResizeHandle v-if="!stacked && editorView === 'split'" class="editor-divider"
               aria-label="调整编辑区和预览区宽度">
               <TsIcon name="gripVertical" :size="16" />
             </SplitterResizeHandle>
             <SplitterPanel class="editor-preview-pane" :min-size="30" :default-size="50">
-              <div class="editor-preview-head"><strong>{{ copy.preview }}</strong><span>{{ copy.sync }}</span></div>
-              <div v-if="editor.form.title || editor.form.excerpt || editor.coverImageBase64" class="editor-preview-intro">
-                <h2 v-if="editor.form.title">{{ editor.form.title }}</h2>
-                <p v-if="editor.form.excerpt">{{ editor.form.excerpt }}</p>
-                <img v-if="editor.coverImageBase64" :src="editor.coverImageBase64" alt="">
+              <div v-if="editorView !== 'write'" class="desk-proof">
+                <div class="editor-preview-head">
+                  <strong><TsIcon name="book" :size="16" />{{ empty ? uiText('排版示例') : uiText('阅读预览') }}</strong>
+                  <TsButton v-if="empty" variant="ghost" :loading="importing" @click="loadSample">{{ uiText('载入示例') }}<TsIcon name="arrowUpRight" :size="16" /></TsButton>
+                  <TsButton v-else-if="editorView === 'preview'" variant="ghost" class="editor-jump" @click="focusEditor">{{ uiText('直接写正文') }}</TsButton>
+                  <span v-else>{{ editor.form.category }}　·　{{ editor.form.readTime }}</span>
+                </div>
+                <div v-if="empty" class="editor-preview-intro">
+                  <h2>{{ sample.title }}</h2><p>{{ sample.excerpt }}</p><img :src="sampleCover" decoding="async" alt=""/>
+                </div>
+                <div v-else-if="editor.form.title || editor.form.excerpt || editor.coverImageBase64" class="editor-preview-intro">
+                  <h2 v-if="editor.form.title">{{ editor.form.title }}</h2>
+                  <p v-if="editor.form.excerpt">{{ editor.form.excerpt }}</p>
+                  <img v-if="editor.coverImageBase64" :src="editor.coverImageBase64" alt="">
+                </div>
+                <section class="article-content editor-markdown-preview" :aria-label="copy.preview" @click="handleMarkdownClick" v-html="contentPreview" v-markdown-extras="contentPreview"></section>
+                <p v-if="!empty && !previewSource.trim()" class="editor-preview-empty">{{ copy.empty }}</p>
               </div>
-              <section class="article-content editor-markdown-preview" :aria-label="copy.preview" @click="handleMarkdownClick" v-html="contentPreview" v-markdown-extras="contentPreview"></section>
-              <p v-if="!previewSource.trim()" class="editor-preview-empty">{{ copy.empty }}</p>
             </SplitterPanel>
           </SplitterGroup>
-          <div class="editor-writing-status"><span id="editorMarkdownHint">{{ copy.hint }}</span><span>{{ contentLength.toLocaleString() }} {{ copy.chars }}</span></div>
-          <p class="help-text">{{ copy.assetHint }}</p>
-          <details class="editor-markdown-help">
-            <summary>{{ copy.help }}</summary>
+        </section>
+      </form>
+      <Teleport to="body">
+        <MobileSheet v-if="sheet" open :return-focus="returnFocus" :title="sheetTitle" :close-label="uiText('关闭')" @close="sheet = ''">
+          <div v-if="sheet === 'tools'" class="desk-tools">
+            <span>{{ draftLabel }}</span>
+            <TsButton v-if="stacked && editorView !== 'split'" variant="quiet" @click="editorView = 'split'; sheet = ''">{{ copy.split }}</TsButton>
+            <TsButton v-if="empty" variant="quiet" @click="loadSample">{{ uiText('载入示例文章') }}</TsButton>
+            <TsButton variant="quiet" @click="sheet = 'format'">{{ uiText('格式与示例') }}</TsButton>
+            <TsButton variant="quiet" :disabled="empty" @click="exportNote"><TsIcon name="download" :size="16" />{{ uiText('导出草稿') }} · Markdown</TsButton>
+            <TsButton variant="quiet" :disabled="empty" @click="sheet = 'clear'"><TsIcon name="trash" :size="16" />{{ uiText('清空草稿') }}</TsButton>
+            <TsButton variant="secondary" @click="cancelEdit">{{ t.cancel }}</TsButton>
+          </div>
+          <div v-if="sheet === 'clear'" class="desk-tools">
+            <p>{{ uiText('不影响已发布的文章。留在本页时可以撤销这次清空。') }}</p>
+            <TsButton variant="primary" @click="clearDraft">{{ uiText('清空草稿') }}</TsButton>
+            <TsButton variant="secondary" @click="sheet = ''">{{ t.cancel }}</TsButton>
+          </div>
+          <div v-if="sheet === 'format'" class="editor-markdown-help desk-tools">
+            <p>{{ copy.hint }}</p>
+            <p>{{ copy.assetHint }}</p>
+            <select class="markdown-insert-select" :aria-label="copy.insert" @change="sheet = ''; insertSelectedSnippet($event)">
+              <option value="">{{ copy.insert }}</option>
+              <option v-for="snippet in snippets" :key="snippet.id" :value="snippet.id">{{ snippet.label }}</option>
+            </select>
+            <TsButton variant="secondary" @click="chooseEmbed('media')">{{ uiText('媒体卡片') }}</TsButton>
+            <TsButton variant="secondary" @click="chooseEmbed('iframe')">iframe</TsButton>
             <p>{{ english ? 'Select a template to insert at the cursor, then replace the example content. Highlight: ==text== · Spoiler: :spoiler[text] · Inline math: $x^2$.' : '从工具栏选择内容块即可在光标处插入，再替换示例内容。高亮：==文字== · 防剧透：:spoiler[内容] · 行内公式：$x^2$。' }}</p>
             <div class="editor-syntax-grid">
-              <article v-for="snippet in snippets" :key="snippet.id"><div><strong>{{ snippet.label }}</strong><TsButton variant="secondary" class="ghost-btn" type="button" @click="insertSnippet(snippet)">{{ copy.examples }}</TsButton></div><pre><code>{{ snippet.source }}</code></pre></article>
+              <article v-for="snippet in snippets" :key="snippet.id"><div><strong>{{ snippet.label }}</strong><TsButton variant="secondary" class="ghost-btn" type="button" @click="addFromHelp(snippet)">{{ copy.examples }}</TsButton></div><pre><code>{{ snippet.source }}</code></pre></article>
             </div>
-          </details>
-        </section>
-
-        <UploadProgress :state="articleUpload.state" @dismiss="articleUpload.clear" />
-        <div class="btn-group">
-          <TsButton variant="primary" type="submit" class="primary-btn" :disabled="editor.submitting || editor.summarizing || coverPreparation.state.active" :aria-busy="editor.submitting">{{ submitLabel }}</TsButton>
-          <TsButton variant="secondary" type="button" class="ghost-btn" @click="cancelEdit">{{ t.cancel }}</TsButton>
-        </div>
-      </form>
-
+          </div>
+          <form v-if="sheet === 'media' || sheet === 'iframe'" class="desk-tools" @submit.prevent="insertEmbed">
+            <label>{{ uiText('链接地址') }}<input class="ui-field" v-model.trim="embed.url" @paste="pasteEmbed" type="url" placeholder="https://" pattern="https://.+" required></label>
+            <label>{{ t.editorFieldTitle }}<input v-model="embed.title" class="ui-field" maxlength="180"></label>
+            <label v-if="sheet === 'media'">{{ uiText('卡片描述') }}<input v-model="embed.description" class="ui-field" maxlength="300"></label>
+            <label v-else>{{ uiText('高度') }}<input v-model.number="embed.height" class="ui-field" type="number" min="220" max="900" required></label>
+            <TsButton type="submit" variant="primary">{{ uiText('插入正文') }}</TsButton>
+          </form>
+        </MobileSheet>
+      </Teleport>
       <Teleport to="body">
         <FocusScope as-child loop v-if="editor.assetPicker.open" @mount-auto-focus.prevent @unmount-auto-focus.prevent>
           <dialog ref="assetModal" class="editor-asset-backdrop ts-modal-overlay" aria-label="附件库" @cancel.prevent="closeAssetPicker" @click.self="closeAssetPicker">
@@ -806,8 +960,8 @@ watch(currentArticleId, initEditor);
                 >
                   <div class="editor-asset-preview">
                     <img v-if="assetPreviewType(asset) === 'image'" :src="assetUrl(asset)" alt="" loading="lazy" decoding="async" data-image-bloom>
-                    <video v-else-if="assetPreviewType(asset) === 'video'" :src="assetUrl(asset)" preload="metadata" muted playsinline aria-hidden="true"></video>
-                    <audio v-else-if="assetPreviewType(asset) === 'audio'" :src="assetUrl(asset)" preload="metadata" aria-hidden="true"></audio>
+                    <video v-else-if="assetPreviewType(asset) === 'video'" :src="assetUrl(asset)" preload="none" muted playsinline aria-hidden="true"></video>
+                    <audio v-else-if="assetPreviewType(asset) === 'audio'" :src="assetUrl(asset)" preload="none" aria-hidden="true"></audio>
                     <div v-else class="editor-asset-file">{{ asset.asset_type || 'file' }}</div>
                   </div>
                   <span class="editor-asset-name">{{ assetDisplayName(asset) }}</span>

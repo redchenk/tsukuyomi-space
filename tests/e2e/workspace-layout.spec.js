@@ -59,6 +59,7 @@ test('editor cover and body show focus on their visible surfaces', async ({ page
     await expect(page).toHaveURL(/\/hub$/);
     await page.goto('/editor');
     await expect(page.locator('#boot-splash')).toHaveCount(0);
+    await page.locator('[aria-controls="editor-details"]').click();
     await page.locator('.editor-asset-library-btn').focus();
     await page.keyboard.press('Tab');
     const upload = page.locator('#editorCover');

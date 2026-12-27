@@ -213,7 +213,7 @@ onUnmounted(() => unreadRequest?.abort());
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'content-shell': showChrome, 'site-background-shell': showChrome || ['login', 'register'].includes(routeName), 'room-shell': isRoom, 'chatroom-shell': routeName === 'chatroom', 'pixel-shell': routeName === 'pixel', 'drift-scene-shell': routeName === 'drift', 'hub-shell': routeName === 'hub', 'is-keyboard-open': keyboardOpen, 'has-mini-player': miniPlayer, 'reading-shell': readingPage }" :style="viewportStyle">
+  <div class="app-shell" :class="{ 'content-shell': showChrome, 'site-background-shell': showChrome || ['login', 'register'].includes(routeName), 'room-shell': isRoom, 'chatroom-shell': routeName === 'chatroom', 'pixel-shell': routeName === 'pixel', 'writing-shell': routeName === 'editor', 'drift-scene-shell': routeName === 'drift', 'hub-shell': routeName === 'hub', 'is-keyboard-open': keyboardOpen, 'has-mini-player': miniPlayer, 'reading-shell': readingPage }" :style="viewportStyle">
     <TsButtonLink v-if="showChrome" class="ts-skip-link" data-native-navigation href="#site-content">{{ tr('跳至主要内容', 'Skip to main content', 'メインコンテンツへ移動') }}</TsButtonLink>
     <header v-if="showChrome || (routeName === 'room' && !dockLayout)" class="site-header" :class="{ 'is-scrolled': scrolled, 'over-room': routeName === 'room' }">
       <div class="mast-row">
@@ -287,7 +287,7 @@ onUnmounted(() => unreadRequest?.abort());
     <SiteSearch v-if="searchOpen" :items="searchItems" :lang="lang" @close="overlay = null" @go="emit('go', $event)" />
     <SiteMusicDrawer v-if="routeName !== 'chatroom' && music?.drawer.open" :music="music" :lang="lang" />
     <slot />
-    <footer v-if="showChrome && routeName !== 'pixel'" class="site-footer">
+    <footer v-if="showChrome && !['pixel','editor'].includes(routeName)" class="site-footer">
       <div class="footer-top">
         <div class="footer-intro"><a href="/hub" class="footer-brand" @click="navigate($event, { path: '/hub' })"><img :src="brandLogo" width="36" height="36" alt="" data-image-bloom="off"><span class="site-wordmark">{{ t.brand }}</span></a><p>{{ tr('在月光下相遇，把喜欢的事慢慢写下来。', 'A little moonlight. A place to belong.') }}</p></div>
         <nav :aria-label="tr('页脚导航', 'Footer')">

@@ -62,7 +62,8 @@ test('the editor toolbar preserves a selection and the splitter handles keys, dr
   await view.getByRole('button', { name: '撰写' }).click();
   await expect(input).toHaveValue('晴朗的**月夜**');
   await page.setViewportSize({ width: 320, height: 740 });
-  await view.getByRole('button', { name: '分栏' }).click();
+  await page.getByRole('button', {name:'草稿与工具'}).click();
+  await page.getByRole('dialog').getByRole('button', {name:'分栏'}).click();
   await expect(divider).toHaveCount(0);
   await expect(page.locator('.editor-markdown-preview strong')).toHaveText('月夜');
   const preview = await page.locator('.editor-preview-pane').boundingBox();
@@ -670,15 +671,16 @@ test('editor details stay attached to the live preview when collapsed', async ({
   await login(page, baseURL);
   await open(page, '/editor');
   await page.locator('#editorTitle').fill('水面上的月亮');
+  await page.locator('[aria-controls="editor-details"]').click();
   await page.locator('#editorExcerpt').fill('给远方的人');
-  await page.getByRole('button', { name: '收起封面与摘要' }).click();
+  await page.locator('[aria-controls="editor-details"]').click();
   await expect(page.locator('#editorExcerpt')).toBeHidden();
   await page.locator('.editor-view-switch').getByRole('button', { name: '预览' }).click();
   await expect(page.locator('.editor-preview-intro h2')).toHaveText('水面上的月亮');
   await expect(page.locator('.editor-preview-intro p')).toHaveText('给远方的人');
   await page.locator('.editor-jump').click();
   await expect(page.locator('#editorContent')).toBeFocused();
-  await page.getByRole('button', { name: '展开封面与摘要' }).click();
+  await page.locator('[aria-controls="editor-details"]').click();
   await expect(page.locator('#editorExcerpt')).toHaveValue('给远方的人');
 });
 
@@ -702,4 +704,52 @@ test('a cookie-only first visit recovers the editor after a delayed identity che
   } finally { release(); }
   await expect(page.locator('#editorTitle')).toBeEditable();
   await expect(page.locator('#editorContent')).toBeEditable();
+});
+
+test('article editor keeps its example out of submissions, restores drafts and supports undo and redo', async ({page,baseURL}) => {
+  await login(page,baseURL);
+  await page.setViewportSize({width:1280,height:850});
+  await open(page,'/editor');
+  const body = page.locator('#editorContent');
+  const title = page.locator('#editorTitle');
+  const send = page.locator('.editor-form [type=submit]');
+  await expect(body).toHaveValue('');
+  await expect(send).toBeDisabled();
+  await page.getByRole('button',{name:'载入示例',exact:true}).click();
+  await expect(title).toHaveValue('沿着湖畔，走到灯亮时');
+  await expect(body).toHaveValue(/日落以前/);
+  await expect(send).toBeEnabled();
+  await page.getByRole('button',{name:'撤销编辑'}).click();
+  await expect(body).toHaveValue('');
+  await expect(send).toBeDisabled();
+  await page.getByRole('button',{name:'重做编辑'}).click();
+  await expect(body).toHaveValue(/日落以前/);
+  await body.fill('## 真实草稿');
+  await expect(page.locator('.draft-state')).toContainText('已存本机');
+  await page.reload();
+  await expect(body).toHaveValue('## 真实草稿');
+  await expect(page.locator('.editor-preview-intro img')).toHaveAttribute('src',/^data:image/);
+  await page.getByRole('button',{name:'草稿与工具'}).click();
+  await page.getByRole('button',{name:'清空草稿',exact:true}).click();
+  await page.getByRole('button',{name:'清空草稿',exact:true}).click();
+  await expect(title).toHaveValue('');
+  await expect(send).toBeDisabled();
+  await page.getByRole('button',{name:'撤销编辑'}).click();
+  await expect(body).toHaveValue('## 真实草稿');
+  await expect(send).toBeEnabled();
+});
+
+test('article editor protects a newer draft written from another tab', async ({page,baseURL}) => {
+  await login(page,baseURL);
+  await open(page,'/editor');
+  const body = page.locator('#editorContent');
+  await body.fill('初稿');
+  await expect(page.locator('.draft-state')).toHaveText('已存本机');
+  const key = await page.evaluate(() => Object.keys(localStorage).find(name => name.startsWith('tsukuyomi_article_draft_v1:')));
+  expect(key).toBeTruthy();
+  await page.evaluate(name => localStorage.setItem(name,JSON.stringify({ ...JSON.parse(localStorage.getItem(name)), content:'新窗口' })),key);
+  await body.fill('本窗口');
+  await expect(page.locator('.draft-warning')).toContainText('其他标签页已修改');
+  await expect(body).toHaveValue('本窗口');
+  expect(await page.evaluate(name => JSON.parse(localStorage.getItem(name)).content,key)).toBe('新窗口');
 });

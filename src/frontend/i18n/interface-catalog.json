@@ -1,4 +1,144 @@
 {
+  "## 日落以前\n\n约好在水边碰面的时候，八千代只说了一句，**见到第一盏水灯，就在那儿等我。**\n\n那一天天黑得很慢。起初，我以为远处的亮点是水面映出的晚霞。直到它晃了两下，露出方方的纸罩。\n\n> 你看，连天上的月亮也有了倒影。\n\n## 第一盏灯\n\n我蹲下来，指尖轻轻碰了一下水面。涟漪荡开，从这一盏，一直传到下一盏。": {
+    "en": "## Before sunset\n\nWe decided to meet by the water. Yachiyo said, **Wait for me at the first lantern you see.**\n\nDusk lingered. I thought the distant glow was a reflection of the clouds until it bobbed twice and I saw the square paper shade.\n\n> Look, even the moon has a reflection.\n\n## The first lantern\n\nI touched the water and watched a little wave go from one lantern to the next.",
+    "ja": "## 日暮れ前\n\n水辺で待ち合わせ。ヤチヨは**最初の灯籠が見えたら、そこで待っていて。** とだけ言った。\n\nなかなか夜にならない。遠くの光は夕焼けだと思ったけれど、二度揺れて四角い紙の覆いが見えた。\n\n> ほら、お月さまも映っている。\n\n## 最初の灯籠\n\n指先で水に触れると、波紋が一つの灯籠から次の灯籠へと渡っていった。"
+  },
+  "沿着湖畔，走到灯亮时": {
+    "en": "Along the lake at lantern time",
+    "ja": "灯りのともる湖畔まで"
+  },
+  "写给月读的一封短笺。": {
+    "en": "A short note to Tsukuyomi.",
+    "ja": "ツクヨミへの短い手紙。"
+  },
+  "仅此页面": {
+    "en": "This tab only",
+    "ja": "このタブのみ"
+  },
+  "正在保存": {
+    "en": "Saving",
+    "ja": "保存中"
+  },
+  "已存本机": {
+    "en": "Saved locally",
+    "ja": "端末に保存済み"
+  },
+  "其他标签页已修改，请导出备份": {
+    "en": "Another tab changed this draft. Export a copy.",
+    "ja": "別のタブで変更されました。書き出して保存してください。"
+  },
+  "本机存储受限，请导出备份": {
+    "en": "Storage unavailable. Export a copy.",
+    "ja": "端末に保存できません。書き出してください。"
+  },
+  "本机草稿": {
+    "en": "Local draft",
+    "ja": "端末の下書き"
+  },
+  "草稿与工具": {
+    "en": "Draft and tools",
+    "ja": "下書きとツール"
+  },
+  "格式与示例": {
+    "en": "Formatting and examples",
+    "ja": "書式とサンプル"
+  },
+  "清空当前草稿？": {
+    "en": "Clear this draft?",
+    "ja": "下書きを消去しますか？"
+  },
+  "编辑文章": {
+    "en": "Edit article",
+    "ja": "記事を編集"
+  },
+  "返回主舞台": {
+    "en": "Back to Stage",
+    "ja": "メインステージへ戻る"
+  },
+  "导出草稿": {
+    "en": "Export draft",
+    "ja": "下書きを書き出す"
+  },
+  "文章标题": {
+    "en": "Article title",
+    "ja": "記事タイトル"
+  },
+  "更换封面": {
+    "en": "Replace cover",
+    "ja": "カバーを変更"
+  },
+  "添加封面": {
+    "en": "Add cover",
+    "ja": "カバーを追加"
+  },
+  "摘要与时长": {
+    "en": "Summary & time",
+    "ja": "概要と時間"
+  },
+  "从第一句话写起…": {
+    "en": "Start with a sentence…",
+    "ja": "最初の一文を書こう…"
+  },
+  "试试 Markdown 排版": {
+    "en": "Try Markdown",
+    "ja": "Markdown を試す"
+  },
+  "撤销编辑": {
+    "en": "Undo edit",
+    "ja": "元に戻す"
+  },
+  "重做编辑": {
+    "en": "Redo edit",
+    "ja": "やり直す"
+  },
+  "字": {
+    "en": "characters",
+    "ja": "文字"
+  },
+  "{0} 分钟": {
+    "en": "{0} min",
+    "ja": "{0} 分"
+  },
+  "排版示例": {
+    "en": "Layout example",
+    "ja": "レイアウト例"
+  },
+  "阅读预览": {
+    "en": "Reading preview",
+    "ja": "プレビュー"
+  },
+  "载入示例": {
+    "en": "Load example",
+    "ja": "例を読み込む"
+  },
+  "载入示例文章": {
+    "en": "Load sample article",
+    "ja": "記事の例を読み込む"
+  },
+  "清空草稿": {
+    "en": "Clear draft",
+    "ja": "下書きを消去"
+  },
+  "不影响已发布的文章。留在本页时可以撤销这次清空。": {
+    "en": "Published articles are safe. Undo this action before leaving the page.",
+    "ja": "公開済みの記事は残ります。このページにいる間は元に戻せます。"
+  },
+  "链接地址": {
+    "en": "URL",
+    "ja": "リンク先"
+  },
+  "卡片描述": {
+    "en": "Card description",
+    "ja": "カードの説明"
+  },
+  "高度": {
+    "en": "Height",
+    "ja": "高さ"
+  },
+  "插入正文": {
+    "en": "Insert in article",
+    "ja": "本文に挿入"
+  },
   "GitHub 发行页": {
     "en": "GitHub release",
     "ja": "GitHub リリース"
