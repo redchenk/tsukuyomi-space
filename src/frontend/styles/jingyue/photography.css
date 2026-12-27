@@ -91,3 +91,37 @@
 @media (max-width:767px) {
   .tile-peek { bottom: 6px; right: 6px; gap: 0; width: 36px; height: 36px; padding: 0; font-size: 0; justify-content: center; }
 }
+
+/* Share the same edge treatment and controls for new publications and edits. */
+.art-edit-shade { position: fixed; inset: 0; z-index: 3400; background: rgb(18 22 37 / .46); backdrop-filter: blur(8px); }
+.art-edit-dialog {
+  position: fixed; z-index: 3401; left: 50%; top: 50%; translate: -50% -50%;
+  width: min(502px,100vw - 34px); max-height: calc(100dvh - 48px); overflow: auto; overscroll-behavior: contain;
+  padding: 22px 26px 26px; border-radius: 24px; background: var(--card); color: var(--print); box-shadow: var(--sheet-shadow);
+  font: 500 .9375rem/1.55 var(--body-type);
+}
+.art-edit-dialog header, .art-edit-type, .art-edit-description > span {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center;
+}
+.art-edit-dialog header { margin-bottom: 16px; }
+.art-edit-dialog header h2 { font: 670 1.3rem/1.4 var(--edition-font); margin: 0; }
+.art-edit-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 17px; }
+.art-edit-preview { background: var(--mist); border-radius: var(--cut); overflow: hidden; height: clamp(96px,25dvh,230px); }
+.art-edit-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.art-edit-form :is(.ui-field-group,.art-edit-description) { display: grid; gap: 7px; margin: 0; font-weight: 580; }
+.art-edit-form :is(textarea,input.ui-field) {
+  min-width: 0; width: 100%; display: block; color: var(--print); background: var(--canvas); border: 1px solid var(--rule-strong);
+  font: 420 1rem/1.55 var(--body-type); padding: 11px 14px; border-radius: 12px; resize: vertical;
+}
+.art-edit-form :is(textarea,input.ui-field):focus { outline: 2px solid var(--lagoon); outline-offset: 2px; }
+.art-edit-form small { color: var(--print-muted); font-weight: 460; }
+.art-edit-form [type=submit] { width: 100%; align-self: center; }
+@media (max-width: 640px) {
+  .art-edit-dialog { inset: auto 0 0; width: 100%; translate: none; border-radius: 24px 24px 0 0; max-height: calc(100dvh - 24px); padding: 16px 20px max(env(safe-area-inset-bottom),20px); }
+  .art-edit-form { gap: 13px; }
+  .art-edit-form .edition-segment { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .art-edit-dialog { animation: art-edit-in .22s cubic-bezier(.2,.72,.24,1); }
+  @keyframes art-edit-in { from { opacity: 0; transform: translateY(15px); } }
+}

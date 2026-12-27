@@ -96,6 +96,7 @@ test('gallery and avatar show server processing before success',async({page},inf
     await page.goto(path);
     await expect(page.locator(input)).toBeAttached();
     await page.locator(input).setInputFiles({name:'头像和图库图片排版验证.png',mimeType:'image/png',buffer:IMAGE});
+    if (path.includes('gallery')) await page.locator('.art-edit-form button[type=submit]').click();
     const card=page.locator('.upload-progress-card');
     await expect(card).toHaveAttribute('data-stage','processing');
     await expect(card).toContainText('等待服务器确认');

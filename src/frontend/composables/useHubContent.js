@@ -1,3 +1,4 @@
+import { galleryRevision } from '../services/galleryRevision';
 import { useAsyncState } from '@vueuse/core';
 import { computed, nextTick, onActivated, ref, watch } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
@@ -74,9 +75,11 @@ export function useHubContent(language) {
 
   let loadedAt = Date.now();
   let refreshOnReturn = false;
+  let revision = galleryRevision.value;
   function refresh() {
     loadedAt = Date.now();
     refreshOnReturn = false;
+    revision = galleryRevision.value;
     void preview.execute();
     void listing.execute();
     void announcement.execute();
@@ -84,7 +87,7 @@ export function useHubContent(language) {
   useContentTranslationRefresh(refresh);
   watch(language, refresh);
   onBeforeRouteLeave(to => { refreshOnReturn = to.path === '/pixel'; });
-  onActivated(() => { if (refreshOnReturn || Date.now() - loadedAt > 30000) refresh(); });
+  onActivated(() => { if (refreshOnReturn || revision !== galleryRevision.value || Date.now() - loadedAt > 30000) refresh(); });
 
   return {
     content, featured, latest, messages, storiesLoading, messagesLoading,

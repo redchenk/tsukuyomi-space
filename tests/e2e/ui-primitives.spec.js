@@ -362,6 +362,9 @@ test('gallery drops keep file validation and upload each accepted image once', a
   await expect(page.locator('.gallery-notice')).toContainText('只支持上传图片');
   expect(uploads).toBe(0);
   await dropFile(zone, 'image/png', 'fixture.png');
+  await expect(page.locator('#workTitle')).toHaveValue('fixture');
+  expect(uploads).toBe(0);
+  await page.locator('.art-edit-form button[type=submit]').click();
   await expect(page.locator('.gallery-notice')).toContainText('图片已加入图库');
   await expect(zone).not.toHaveClass(/is-drag-active/);
   expect(uploads).toBe(1);
@@ -617,7 +620,7 @@ test('a cancelled or repeated gallery file choice never duplicates an upload', a
   });
   await open(page, '/gallery/manage');
   const input = page.locator('.gallery-file-input');
-  const upload = page.getByRole('button', { name: '上传图片', exact: true }).first();
+  const upload = page.getByRole('button', { name: '添加画作', exact: true }).first();
   const choose = async files => {
     await expect(upload).toBeEnabled();
     const [picker] = await Promise.all([page.waitForEvent('filechooser'), upload.click()]);
@@ -633,6 +636,11 @@ test('a cancelled or repeated gallery file choice never duplicates an upload', a
   const image = { name: 'repeat.png', mimeType: 'image/png', buffer: fs.readFileSync('assets/icons/icon-192.png') };
   for (const count of [1, 2]) {
     await choose(image);
+    const form = page.locator('.art-edit-form');
+    await expect(form.locator('#workTitle')).toHaveValue('repeat');
+    expect(uploads).toBe(count - 1);
+    await form.locator('button[type=submit]').click();
+    await expect(form).toHaveCount(0);
     await expect.poll(() => uploads).toBe(count);
     await expect(page.locator('.gallery-notice')).toContainText('图片已加入图库');
     await expect(upload).toBeEnabled();

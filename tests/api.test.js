@@ -1222,6 +1222,38 @@ describe('gallery API', () => {
         db.prepare('DELETE FROM article_assets WHERE id = ?').run(id);
     }
 
+    it('lets only the owner or a manager unlist an image without modifying downloads, reactions or the source file', async () => {
+        const id = 'gallery-archive-api';
+        const endpoint = '/api/assets/gallery/' + id;
+        const listing = endpoint + '/listing';
+        seedLikeAsset(id, { collection: 'gallery', visibility: 'public', title: id, tags: ['stars'] });
+        const list = async (suffix = '', token) => {
+            const result = await request('/api/assets/gallery?search=' + id + suffix, token ? { headers: authHeader(token) } : {});
+            assert.equal(result.response.status, 200);
+            assert.equal(result.body.data.pagination.total, result.body.data.assets.length);
+            return result.body.data.assets;
+        };
+        try {
+            assert.equal((await list()).length, 1);
+            assert.equal((await postJson(endpoint + '/like', {}, userToken)).response.status, 200);
+            assert.equal((await postJson(listing, { listing: 'hidden', owner_id: 'user-001' }, userToken)).response.status, 404);
+            assert.equal((await postJson(listing, { listing: 'unknown' }, managedUserToken)).response.status, 400);
+            assert.equal((await postJson(listing, { listing: 'hidden' }, managedUserToken)).response.status, 200);
+            assert.equal((await list('&listing=hidden')).length, 0);
+            assert.equal((await list('&scope=mine&listing=hidden', userToken)).length, 0);
+            assert.equal((await list('&scope=mine&listing=listed', managedUserToken)).length, 0);
+            const [hidden] = await list('&scope=mine&listing=hidden', managedUserToken);
+            assert.equal(hidden.metadata.galleryListing, 'hidden');
+            assert.equal(hidden.metadata.visibility, 'public');
+            assert.deepEqual(hidden.metadata.tags, ['stars']);
+            assert.equal((await request(endpoint)).response.status, 404);
+            assert.equal((await request(endpoint + '/comments')).response.status, 404);
+            assert.equal((await postJson(listing, { listing: 'listed' }, managedUserToken)).response.status, 200);
+            assert.equal((await list())[0].like_count, 1);
+            assert.equal((await list('&scope=mine&listing=hidden', managedUserToken)).length, 0);
+        } finally { cleanLikeAsset(id); }
+    });
+
     it('persists one like per account and exactly one owner notification, with personalized reads', async () => {
         const id = 'gallery-like-api';
         seedLikeAsset(id);

@@ -88,7 +88,7 @@ const galleryCategoryKeywords = Object.freeze({
     character: ['character', '角色', '八千代', 'yachiyo']
 });
 
-function buildGalleryWhere({ search = '', ownerId = '', category = '', savedBy = '' } = {}) {
+function buildGalleryWhere({ search = '', ownerId = '', category = '', savedBy = '', listing = 'listed' } = {}) {
     const params = [];
     let where = `
         (assets.mime_type LIKE 'image/%' OR (COALESCE(assets.mime_type, '') = '' AND assets.asset_type LIKE '%image%'))
@@ -100,6 +100,12 @@ function buildGalleryWhere({ search = '', ownerId = '', category = '', savedBy =
         )
     `;
     where += ` AND CASE WHEN json_valid(assets.metadata) THEN COALESCE(json_extract(assets.metadata, '$.visibility'), 'public') <> 'private' ELSE 0 END`;
+    // Listing is distinct from permission to fetch a file linked in an
+    // article. Only an authorized management query opts in to hidden rows.
+    if (listing !== 'all') {
+        const operator = listing === 'hidden' ? '=' : '<>';
+        where += ` AND CASE WHEN json_valid(assets.metadata) THEN COALESCE(json_extract(assets.metadata, '$.galleryListing'), 'listed') ${operator} 'hidden' ELSE false END`;
+    }
     if (savedBy) {
         where += ' AND EXISTS(SELECT 1 FROM gallery_bookmarks b WHERE b.asset_id = assets.id AND b.user_id = ?)';
         params.push(savedBy);
@@ -115,8 +121,19 @@ function buildGalleryWhere({ search = '', ownerId = '', category = '', savedBy =
     }
     const keywords = galleryCategoryKeywords[category];
     if (Array.isArray(keywords)) {
+        // Use the author's explicit category when present. Older uploads
+        // can still be found by their filenames, descriptive text and tags.
+        const curated = ['illustration', 'scene', 'still'].includes(category);
+        if (curated) {
+            where += ` AND (CASE WHEN json_valid(assets.metadata) THEN
+                COALESCE(json_extract(assets.metadata,'$.category'),'') ELSE '' END = ?
+                OR (CASE WHEN json_valid(assets.metadata) THEN
+                COALESCE(json_extract(assets.metadata,'$.category'),'') ELSE '' END NOT IN ('illustration', 'scene', 'still')`;
+            params.push(category);
+        }
         where += ` AND (${keywords.map(() => '(assets.storage_key LIKE ? OR assets.metadata LIKE ?)').join(' OR ')})`;
         for (const keyword of keywords) params.push(`%${keyword}%`, `%${keyword}%`);
+        if (curated) where += '))';
     }
     return { where, params };
 }
@@ -140,8 +157,8 @@ const GALLERY_COLUMNS = `
             EXISTS(SELECT 1 FROM gallery_likes likes WHERE likes.asset_id = assets.id AND likes.user_id = ?) AS viewer_liked
 `;
 
-function listGalleryAssets({ limit = 60, offset = 0, search = '', ownerId = '', category = '', sort = 'latest', viewerId = '', savedBy = '' } = {}) {
-    const galleryFilter = buildGalleryWhere({ search, ownerId, category, savedBy });
+function listGalleryAssets({ limit = 60, offset = 0, search = '', ownerId = '', category = '', sort = 'latest', viewerId = '', savedBy = '', listing = 'listed' } = {}) {
+    const galleryFilter = buildGalleryWhere({ search, ownerId, category, savedBy, listing });
     const order = sort === 'oldest' ? 'ASC' : 'DESC';
     const rows = db.prepare(`
         SELECT ${GALLERY_COLUMNS}
@@ -165,6 +182,32 @@ function listRandomGalleryAssets({ limit = 1, search = '', ownerId = '', viewerI
         LIMIT ?
     `).all(viewerId, viewerId, ...galleryFilter.params, limit);
     return rows.map(parseGalleryAsset);
+}
+
+function updateGalleryFields(id, patch, { actorId, admin = false }) {
+    if (!actorId) return null;
+    const filter = buildGalleryWhere({ ownerId: admin ? '' : actorId, listing: 'all' });
+    const row = db.prepare(`SELECT assets.metadata, assets.owner_id FROM article_assets AS assets
+        WHERE assets.id = ? AND ${filter.where}`).get(id, ...filter.params);
+    if (!row) return null;
+    const metadata = JSON.parse(row.metadata);
+    if (!metadata || Array.isArray(metadata) || typeof metadata !== 'object') return null;
+    Object.assign(metadata, patch);
+    // Compare the exact record read above so a simultaneous ownership or
+    // moderation update is never overwritten. Dates used for paging are stable.
+    const result = db.prepare(`UPDATE article_assets SET metadata = ?
+        WHERE id = ? AND metadata = ? AND COALESCE(owner_id, '') = ?`)
+        .run(JSON.stringify(metadata), id, row.metadata, row.owner_id || '');
+    return result.changes ? { id, ...patch } : null;
+}
+
+function setGalleryListing(id, listing, access) {
+    if (!['hidden', 'listed'].includes(listing)) return null;
+    return updateGalleryFields(id, { galleryListing: listing }, access) ? { id, listing } : null;
+}
+
+function setGalleryDetails(id, { title, description, category }, access) {
+    return updateGalleryFields(id, { title, description, category }, access);
 }
 
 function findGalleryAssetById(id, viewerId = '') {
@@ -205,8 +248,8 @@ function galleryLikeStates(ids, viewerId = '', details = false) {
     }));
 }
 
-function countGalleryAssets({ search = '', ownerId = '', category = '', savedBy = '' } = {}) {
-    const galleryFilter = buildGalleryWhere({ search, ownerId, category, savedBy });
+function countGalleryAssets({ search = '', ownerId = '', category = '', savedBy = '', listing = 'listed' } = {}) {
+    const galleryFilter = buildGalleryWhere({ search, ownerId, category, savedBy, listing });
     return db.prepare(`SELECT COUNT(*) AS count FROM article_assets AS assets WHERE ${galleryFilter.where}`).get(...galleryFilter.params).count;
 }
 
@@ -321,5 +364,7 @@ module.exports = {
     isAssetPubliclyReferenced,
     listAssetsByOwner,
     listGalleryAssets,
+    setGalleryListing,
+    setGalleryDetails,
     listRandomGalleryAssets
 };

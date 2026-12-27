@@ -1,4 +1,108 @@
 {
+  "保存更改": {
+    "en": "Save changes",
+    "ja": "変更を保存"
+  },
+  "作品资料已保存": {
+    "en": "Artwork details saved",
+    "ja": "作品情報を保存しました"
+  },
+  "作品资料更新失败": {
+    "en": "Could not save the artwork",
+    "ja": "作品情報を更新できませんでした"
+  },
+  "作品标题、分类与说明": {
+    "en": "Artwork title, category and description",
+    "ja": "作品名・カテゴリー・説明"
+  },
+  "作品标题": {
+    "en": "Title",
+    "ja": "作品名"
+  },
+  "这张画里有什么故事？": {
+    "en": "What’s the story behind this image?",
+    "ja": "この絵にはどんな物語がありますか？"
+  },
+  "作品说明": {
+    "en": "Description",
+    "ja": "作品の説明"
+  },
+  "发布到画廊": {
+    "en": "Publish to gallery",
+    "ja": "ギャラリーで公開"
+  },
+  "编辑画作": {
+    "en": "Edit artwork",
+    "ja": "作品を編集"
+  },
+  "请检查作品标题、分类与说明，移除外链或不适合公开的内容。": {
+    "en": "Check the title, category and description. Remove external links or content that cannot be published.",
+    "ja": "タイトル・分類・説明を確認し、外部リンクや公開できない内容を削除してください。"
+  },
+  "图片不存在或状态已更改": {
+    "en": "Image unavailable or already updated",
+    "ja": "画像が存在しないか変更されています"
+  },
+  "这里还没有画作": {
+    "en": "No works yet",
+    "ja": "まだ作品がありません"
+  },
+  "挑选一张图片，写下标题与说明。": {
+    "en": "Choose an image and add a title and description.",
+    "ja": "画像を選び、タイトルと説明を添えましょう。"
+  },
+  "展示中": {
+    "en": "Visible",
+    "ja": "公開中"
+  },
+  "已隐藏": {
+    "en": "Hidden",
+    "ja": "非掲載"
+  },
+  "隐藏": {
+    "en": "Hide",
+    "ja": "非掲載にする"
+  },
+  "画廊管理": {
+    "en": "Manage gallery",
+    "ja": "ギャラリー管理"
+  },
+  "返回画廊": {
+    "en": "Back to gallery",
+    "ja": "ギャラリーへ"
+  },
+  "展示状态": {
+    "en": "Listing status",
+    "ja": "掲載状態"
+  },
+  "添加画作": {
+    "en": "Add image",
+    "ja": "作品を追加"
+  },
+  "恢复展示": {
+    "en": "Show again",
+    "ja": "再掲載"
+  },
+  "已恢复公开展示": {
+    "en": "Visible in the gallery again",
+    "ja": "ギャラリーに再掲載しました"
+  },
+  "已从画廊隐藏，原图链接仍可访问。": {
+    "en": "Hidden from the gallery. Direct links still work.",
+    "ja": "ギャラリーから非掲載にしました。元の画像リンクは有効です。"
+  },
+  "拖入图片即可公开展示。隐藏后，文章和原图链接仍可访问。": {
+    "en": "Drop an image to publish it. Hiding it keeps article embeds and direct links working.",
+    "ja": "画像をドロップすると公開されます。非掲載にした後も記事と元の画像リンクは有効です。"
+  },
+  "正在管理全部画作。": {
+    "en": "Managing all images. ",
+    "ja": "全作品の管理中です。"
+  },
+  "展示状态更新失败": {
+    "en": "Could not update gallery visibility",
+    "ja": "掲載状態を更新できませんでした"
+  },
   "返回编辑器": {
     "en": "Back to editor",
     "ja": "エディターに戻る"

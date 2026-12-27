@@ -1,10 +1,30 @@
 @import '../jingyue/photography.css';
 @import '../jingyue/lightbox.css';
-.gallery-breadcrumb { display: flex; align-items: center; gap: 10px; color: var(--print-muted); font-size: var(--hint-type); margin-bottom: 16px; }
 .gallery-file-input { display: none; }
 .gallery-notice, .gallery-dropzone { margin: 10px 0 16px; border-radius: var(--cut); }
 .gallery-notice { padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; background: var(--mist); overflow-wrap: anywhere; }
-.gallery-dropzone { padding: 28px; text-align: center; border: 1px dashed var(--rule-strong); color: var(--print-muted); }
+.gallery-page-manage .gallery-discovery { margin-bottom: 0; }
+.gallery-dropzone { display: flex; align-items: center; gap: 8px; min-height: 50px; font-size: var(--link-type); line-height: 1.65; color: var(--print-soft); transition: background .17s; }
+.gallery-dropzone svg { flex: none; color: var(--lagoon); }
+.gallery-dropzone.is-drag-active { outline: 2px dashed var(--lagoon); }
+.gallery-hidden-label { position: absolute; top: 10px; right: 10px; padding: 6px 10px; border-radius: var(--pill); font-size: var(--hint-type); display: flex; align-items: center; gap: 6px; color: var(--print-soft); background: var(--card); pointer-events: none; }
+.gallery-hidden-help { color: var(--print-soft); line-height: 1.65; padding-block: 20px; }
+.gallery-page-manage .gallery-empty { border: none; background: transparent; box-shadow: none; }
+.gallery-page-manage .gallery-card-actions { flex-wrap: wrap; justify-content: flex-start; gap: 4px; }
+@media (min-width: 920px) {
+  .gallery-page-manage .edition-search, .gallery-page-manage .edition-search:focus-within {
+    width: clamp(220px,20vw,290px); background: var(--card); box-shadow: inset 0 0 0 1px var(--rule); position: relative;
+  }
+  :root .gallery-page-manage .edition-search input { font-size: var(--link-type); color: var(--print); cursor: text; }
+  .gallery-page-manage .discovery-tools:has(.edition-search:focus-within)::before { display: none; }
+  .gallery-page-manage .discovery-tools:has(.edition-search:focus-within) > :not(.edition-search) { visibility: visible; }
+}
+@media (max-width: 790px) {
+  .gallery-page-manage .gallery-card-actions { gap: 0; }
+}
+@media (max-width: 560px) {
+  .gallery-page-manage .discovery-tools { gap: 4px; }
+}
 .gallery-dropzone.is-drag-active { background: var(--lagoon-soft); }
 .gallery-discovery { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 24px; }
 .gallery-extra-filter { flex-basis: 100%; }
