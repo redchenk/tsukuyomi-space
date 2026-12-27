@@ -52,6 +52,25 @@ test('the semantic model can win without keywords and cannot allocate an announc
     assert.equal(custom.category, '观影会');
 });
 
+test('topic and section cues distinguish tools from plot and invitations from artwork', async () => {
+    // Equal embeddings make the vocabulary and its boundaries observable.
+    const classifier = createClassifier({ encodeText: async () => [1, 0] });
+    const classify = title => classifier.classifyText({ title }, ['其他', '传说', '二创', '技术', '公告']);
+    const timeline = await classify('在浏览器的性能时间线上分析 WebGL 内存占用');
+    assert.equal(timeline.category, '技术');
+    assert.deepEqual(timeline.tags, ['开发']);
+    assert.equal((await classify('视频时间线上的字幕怎么移动')).category, '其他');
+    const plot = await classify('故事的时间线');
+    assert.equal(plot.category, '传说');
+    assert.deepEqual(plot.tags, ['剧情']);
+    const convention = await classify('有人一起去同人展吗');
+    assert.equal(convention.category, '其他');
+    assert.deepEqual(convention.tags, ['活动']);
+    assert.equal((await classify('月夜的同人线稿')).category, '二创');
+    assert.equal((await classify('Explore our new concert')).category, '其他');
+    assert.equal((await classify('Japanese folklore')).category, '传说');
+});
+
 test('article samples include both ends and the middle, remove media addresses and keep complete Unicode', () => {
     const plain = articleText({ title: '月光', excerpt: '风起', tags: '["写作"]', content_format: 'markdown',
         content: '## 重逢\n\n又见面了。![image](https://example.invalid/private)\n\n你还好吗？' });
