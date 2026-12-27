@@ -85,7 +85,7 @@ const primaryItems = computed(() => ['hub', 'stage', 'plaza', 'gallery', 'wiki']
   const icons = { hub: 'home', stage: 'book', plaza: 'message', gallery: 'image', wiki: 'book' };
   return { ...item, icon: icons[key], label: labels[key][0], dockLabel: labels[key][1] || labels[key][0] };
 }));
-const useDock = computed(() => props.showChrome && !readingPage.value && !['pixel', 'editor', 'terminal', 'kaguyaRun'].includes(props.routeName));
+const useDock = computed(() => props.showChrome && !readingPage.value && !['pixel', 'editor', 'terminal', 'kaguyaRun', 'live2d'].includes(props.routeName));
 const dockIndex = computed(() => primaryItems.value.findIndex(item => item.active));
 const tileItems = computed(() => ['stage', 'gallery', 'wiki', 'plaza', 'chatroom', 'drift', 'pixel', 'game', 'room'].map(key => navItems.value.find(item => item.key === key)));
 const footerGroups = computed(() => [

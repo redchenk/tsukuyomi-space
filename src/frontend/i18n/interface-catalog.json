@@ -1,4 +1,136 @@
 {
+  "发送观众发言": {
+    "en": "Send audience message",
+    "ja": "観客のメッセージを送信"
+  },
+  "问候": {
+    "en": "Greet",
+    "ja": "あいさつ"
+  },
+  "朗读字幕": {
+    "en": "Read caption aloud",
+    "ja": "字幕を読み上げる"
+  },
+  "演出指令": {
+    "en": "Performance prompt",
+    "ja": "演出指示"
+  },
+  "输入演出指令": {
+    "en": "Describe a performance",
+    "ja": "演出指示を入力"
+  },
+  "清除历史": {
+    "en": "Clear history",
+    "ja": "履歴を消去"
+  },
+  "等待模型响应": {
+    "en": "Waiting for a response",
+    "ja": "モデルの応答を待っています"
+  },
+  "直播状态": {
+    "en": "Stream status",
+    "ja": "配信状況"
+  },
+  "Live2D 工作室": {
+    "en": "Live2D Studio",
+    "ja": "Live2D スタジオ"
+  },
+  "次试演": {
+    "en": "rehearsals",
+    "ja": "回の試演"
+  },
+  "动作参数": {
+    "en": "Motion settings",
+    "ja": "モーション設定"
+  },
+  "动作强度": {
+    "en": "Motion strength",
+    "ja": "動きの強さ"
+  },
+  "表情持续时间": {
+    "en": "Expression duration",
+    "ja": "表情の長さ"
+  },
+  "动作指令已发送": {
+    "en": "Motion sent",
+    "ja": "モーションを送信しました"
+  },
+  "已发送表情指令": {
+    "en": "Expression sent",
+    "ja": "表情を送信しました"
+  },
+  "点头指令已发送": {
+    "en": "Nod sent",
+    "ja": "うなずきを送信しました"
+  },
+  "静态预览": {
+    "en": "Still preview",
+    "ja": "静止画プレビュー"
+  },
+  "角色加载失败，已切换到静态预览。": {
+    "en": "Model unavailable. Showing a still image.",
+    "ja": "モデルを読み込めないため静止画を表示します。"
+  },
+  "仅本次有效": {
+    "en": "For this visit",
+    "ja": "今回のみ有効"
+  },
+  "参数已保存": {
+    "en": "Settings saved",
+    "ja": "設定を保存しました"
+  },
+  "本机预览": {
+    "en": "Local preview",
+    "ja": "ローカルプレビュー"
+  },
+  "预览夜景": {
+    "en": "Preview at night",
+    "ja": "夜景をプレビュー"
+  },
+  "预览日景": {
+    "en": "Preview in daylight",
+    "ja": "昼景をプレビュー"
+  },
+  "正在加载角色…": {
+    "en": "Loading model…",
+    "ja": "モデルを読み込み中…"
+  },
+  "缩小模型": {
+    "en": "Zoom out",
+    "ja": "モデルを縮小"
+  },
+  "放大模型": {
+    "en": "Zoom in",
+    "ja": "モデルを拡大"
+  },
+  "复位模型": {
+    "en": "Reset zoom",
+    "ja": "ズームをリセット"
+  },
+  "场景暂时无法加载": {
+    "en": "Scene unavailable",
+    "ja": "背景を読み込めません"
+  },
+  "表情与动作": {
+    "en": "Expressions and motion",
+    "ja": "表情と動き"
+  },
+  "试演组合": {
+    "en": "Play combination",
+    "ja": "組み合わせを試す"
+  },
+  "模型已就绪": {
+    "en": "Ready",
+    "ja": "準備完了"
+  },
+  "载入中…": {
+    "en": "Loading…",
+    "ja": "読込中…"
+  },
+  "演出控制": {
+    "en": "Performance controls",
+    "ja": "演出コントロール"
+  },
   "最高分": {
     "en": "Best",
     "ja": "ハイスコア"
