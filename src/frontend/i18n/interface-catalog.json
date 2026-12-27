@@ -1,4 +1,192 @@
 {
+  "设定图": {
+    "en": "Model sheet",
+    "ja": "設定画"
+  },
+  "放大查看{0}": {
+    "en": "Enlarge {0}",
+    "ja": "{0}を拡大"
+  },
+  "{0}形象切换": {
+    "en": "Switch {0} artwork",
+    "ja": "{0}の画像切り替え"
+  },
+  "查看主视觉": {
+    "en": "View key visual",
+    "ja": "メインビジュアルを見る"
+  },
+  "全部术语": {
+    "en": "All terms",
+    "ja": "すべての用語"
+  },
+  "链接已复制": {
+    "en": "Link copied",
+    "ja": "リンクをコピーしました"
+  },
+  "舞台灯光下的月见八千代": {
+    "en": "Tsukimi Yachiyo under the stage lights",
+    "ja": "ステージの照明を浴びる月見ヤチヨ"
+  },
+  "《超时空辉夜姬！》影片画面": {
+    "en": "Still from Cosmic Princess Kaguya!",
+    "ja": "『超かぐや姫！』本編映像より"
+  },
+  "本站为非官方粉丝站。角色图像、影片画面及设定资料版权归原权利方所有。": {
+    "en": "This is an unofficial fan site. Character art, film stills and production materials belong to their respective rights holders.",
+    "ja": "当サイトは非公式ファンサイトです。キャラクター画像、場面写真、設定資料の著作権は各権利者に帰属します。"
+  },
+  "显示 {0} 位角色": {
+    "en": "{0} characters",
+    "ja": "{0} 人の登場人物"
+  },
+  "查看完整目录": {
+    "en": "All chapters",
+    "ja": "すべての章"
+  },
+  "搜索曲目": {
+    "en": "Search songs",
+    "ja": "曲名を検索"
+  },
+  "歌名、作者或演唱角色": {
+    "en": "Title, writer or performer",
+    "ja": "曲名、作家、歌唱者"
+  },
+  "没有找到曲目": {
+    "en": "No songs found",
+    "ja": "該当する曲はありません"
+  },
+  "世界漫游": {
+    "en": "World tour",
+    "ja": "世界を巡る"
+  },
+  "从第一站出发": {
+    "en": "Start the tour",
+    "ja": "最初の場所から"
+  },
+  "词条列表": {
+    "en": "All terms",
+    "ja": "用語一覧"
+  },
+  "快速查看{0}": {
+    "en": "Preview {0}",
+    "ja": "{0}をプレビュー"
+  },
+  "搜角色、声优、术语或歌曲": {
+    "en": "Character, voice actor, term or song",
+    "ja": "キャラクター、声優、用語、曲名"
+  },
+  "搜索百科": {
+    "en": "Search the archive",
+    "ja": "百科を検索"
+  },
+  "返回目录": {
+    "en": "Back to index",
+    "ja": "目次に戻る"
+  },
+  "彩叶拾起辉夜的那一晚，": {
+    "en": "The night Iroha found Kaguya,",
+    "ja": "彩葉がかぐやを拾ったあの夜、"
+  },
+  "一个古老的故事有了新的开头。": {
+    "en": "an old tale found a new beginning.",
+    "ja": "古い物語が新しく始まった。"
+  },
+  "读故事简介": {
+    "en": "Read the story",
+    "ja": "あらすじを読む"
+  },
+  "下一章": {
+    "en": "Next chapter",
+    "ja": "次の章"
+  },
+  "完整百科": {
+    "en": "Full archive",
+    "ja": "全章を表示"
+  },
+  "欣赏场景大图": {
+    "en": "View the full scene",
+    "ja": "風景を拡大"
+  },
+  "上一站": {
+    "en": "Previous stop",
+    "ja": "前の場所"
+  },
+  "下一站": {
+    "en": "Next stop",
+    "ja": "次の場所"
+  },
+  "返回月读百科": {
+    "en": "Back to archive",
+    "ja": "月読百科に戻る"
+  },
+  "找到 {0} 项": {
+    "en": "{0} results",
+    "ja": "{0} 件の結果"
+  },
+  "试试「彩 P」「早见沙织」或「八千代杯」。": {
+    "en": "Try “Iroha”, “Saori Hayami” or “Yachiyo Cup”.",
+    "ja": "「彩P」「早見沙織」「ヤチヨ杯」で検索してみてください。"
+  },
+  "清空输入": {
+    "en": "Clear",
+    "ja": "入力を消去"
+  },
+  "作品与故事": {
+    "en": "Work and story",
+    "ja": "作品と物語"
+  },
+  "查看全部曲目": {
+    "en": "All songs",
+    "ja": "楽曲をすべて見る"
+  },
+  "百科目录": {
+    "en": "Archive chapters",
+    "ja": "百科の目次"
+  },
+  "离开全屏": {
+    "en": "Exit full screen",
+    "ja": "全画面表示を終了"
+  },
+  "湖面入口": {
+    "en": "Lakeside entrance",
+    "ja": "湖の入口"
+  },
+  "穿过水灯和晚霞之间的红色鸟居，月读的第一道风景就从这片浅湖开始。": {
+    "en": "A vermilion gate stands among floating lanterns at dusk. This stretch of shallow water is the first glimpse of Tsukuyomi.",
+    "ja": "夕暮れの水灯りの間に朱色の鳥居が立つ。浅い湖から月読の風景が始まる。"
+  },
+  "月读商店街": {
+    "en": "Tsukuyomi shopping street",
+    "ja": "月読商店街"
+  },
+  "木构屋檐的上方，高楼一层层向天空伸展。主播、观众和创作者在街角擦肩而过。": {
+    "en": "High-rises rise beyond the wooden eaves. Streamers, viewers and artists pass one another on the corner.",
+    "ja": "木造の軒の向こうに高いビルが連なる。街角ですれ違う配信者、観客、クリエイターたち。"
+  },
+  "大阶梯": {
+    "en": "Grand stairway",
+    "ja": "大階段"
+  },
+  "抬头能看见一排排纸伞。沿着灯走上去，街巷的声音渐渐被抛在身后。": {
+    "en": "Rows of paper umbrellas hang above the steps. Follow the lights and the sound of the streets fades.",
+    "ja": "頭上に並ぶ和傘。灯りをたどって階段を上るにつれ、街の音が遠ざかっていく。"
+  },
+  "川床": {
+    "en": "Riverside terrace",
+    "ja": "川床"
+  },
+  "隔着水面也能看见对岸的灯笼。这里是朋友们相约见面、聊天小聚的地方。": {
+    "en": "Lanterns shine across the water. Friends meet here to talk and spend time together.",
+    "ja": "川の向こうに提灯が見える。友達と待ち合わせて、ゆっくり話をする場所。"
+  },
+  "演出会场": {
+    "en": "Concert hall",
+    "ja": "ライブ会場"
+  },
+  "越过大鸟居，弧形会场与远处的城市连成一片灯海。": {
+    "en": "Beyond the great gate, the curved auditorium merges into a sea of city lights.",
+    "ja": "大鳥居を抜けると、弧を描く会場と街明かりが一つの光の海になる。"
+  },
   "切换画面": {
     "en": "Choose artwork",
     "ja": "画面を切り替える"

@@ -1,10 +1,9 @@
 const { test, expect } = require('../e2e-fixtures.cjs');
 
 test('Wiki loads as a production route and core interactions work', async ({ page }) => {
-  const response = await page.goto('/wiki');
+  const response = await page.goto('/wiki?chapter=full');
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 1, name: '超辉夜姬！Wiki' })).toBeVisible();
-  await expect(page.getByAltText('原创月夜虚拟舞台插画：新月传送门与星空城市')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '完整百科' })).toBeVisible();
   await expect(page.getByText('8000 年的时间闭环')).toBeHidden();
 
   await page.getByText('展开完整剧情与结局剧透', { exact: true }).click();
@@ -21,8 +20,8 @@ test('Wiki loads as a production route and core interactions work', async ({ pag
   await expect(kaguyaCard).toBeFocused();
   await kaguyaCard.click();
   await expect(page).toHaveURL(/\/wiki\/characters\/kaguya$/);
-  await page.goto('/wiki');
-  await expect(page.getByRole('heading', { level: 1, name: '超辉夜姬！Wiki' })).toBeVisible();
+  await page.goto('/wiki?chapter=full');
+  await expect(page.getByRole('heading', { level: 1, name: '完整百科' })).toBeVisible();
 
   await page.getByRole('button', { name: '虚拟空间“月读”' }).click();
   const dialog = page.getByRole('dialog', { name: '月读／TSUKUYOMI' });
@@ -41,7 +40,7 @@ test('Wiki loads as a production route and core interactions work', async ({ pag
 
 test('Wiki table of contents tracks rapid scrolling without skipping sections', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/wiki');
+  await page.goto('/wiki?chapter=full');
   await expect(page.locator('.wiki-toc a.active')).toHaveCount(1);
 
   const observed = await page.evaluate(async () => {
@@ -103,6 +102,8 @@ test('Character and term secondary pages support direct production access', asyn
   await expect(profile.getByRole('heading', { name: '基本资料', exact: true, level: 3 })).toBeVisible();
   await expect(profile.locator('dt').first()).toHaveText('地区译名');
   await expect(profile.locator('dl > div:not(:has(dt + dd))')).toHaveCount(0);
+  await expect(page.getByRole('button',{ name: '月读', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button',{ name: '现实', exact: true }).click();
   const realityImage = page.getByAltText('辉夜现实形象透明立绘');
   await expect(realityImage).toBeVisible();
   await expect(realityImage).toHaveAttribute('src', '/assets/images/wiki/entries/characters/kaguya-reality.webp');
@@ -112,19 +113,19 @@ test('Character and term secondary pages support direct production access', asyn
   await expect(page.locator('.wiki-entry-article > .wiki-entry-notice')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: '注释及外部链接' })).toHaveCount(0);
   await expect(page.locator('.wiki-entry-toc a[href="#source-notes"]')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '现实' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '现实', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.moon')).toHaveCount(0);
-  const realityButtonIsTopmost = await page.getByRole('button', { name: '现实' }).evaluate((button) => {
+  const realityButtonIsTopmost = await page.getByRole('button', { name: '现实', exact: true }).evaluate((button) => {
     const rect = button.getBoundingClientRect();
     return document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)?.closest('button') === button;
   });
   expect(realityButtonIsTopmost).toBe(true);
-  await page.getByRole('button', { name: '月夜见' }).click();
+  await page.getByRole('button', { name: '月读', exact: true }).click();
   const tsukuyomiImage = page.getByAltText('辉夜月夜见形象透明立绘');
   await expect(tsukuyomiImage).toBeVisible();
   await expect(tsukuyomiImage).toHaveAttribute('src', '/assets/images/wiki/entries/characters/kaguya-tsukuyomi.webp');
   await expect(tsukuyomiImage).toHaveJSProperty('naturalWidth', 1200);
-  await expect(page.getByRole('button', { name: '月夜见' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '月读', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('heading', { level: 2, name: '基本资料（源条目）' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: '简介' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: '经历' })).toBeVisible();
@@ -157,13 +158,13 @@ test('Character and term secondary pages support direct production access', asyn
   await page.setViewportSize({ width: 1280, height: 720 });
 
   const sourceCharacters = [
-    { slug: 'iroha', title: '酒寄彩叶', alt: '酒寄彩叶现实形象清晰设定图', tsukuyomiAlt: '酒寄彩叶月夜见形象清晰设定图', switches: 2 },
-    { slug: 'yachiyo', title: '月见八千代', alt: '月见八千代清晰角色设定图', switches: 0 },
-    { slug: 'akira', title: '帝アキラ', alt: '酒寄朝日月夜见形象清晰设定图', switches: 0 },
-    { slug: 'rai', title: '驹泽雷', alt: '驹泽雷月夜见形象清晰设定图', switches: 0 },
-    { slug: 'noi', title: '驹泽乃依', alt: '驹泽乃依月夜见形象清晰设定图', switches: 0 },
-    { slug: 'roka', title: '绫䌷芦花', alt: '绫䌷芦花现实形象清晰设定图', tsukuyomiAlt: '绫䌷芦花月夜见形象清晰设定图', switches: 2 },
-    { slug: 'mami', title: '谏山真实', alt: '谏山真实现实形象清晰设定图', tsukuyomiAlt: '谏山真实月夜见形象清晰设定图', switches: 2 }
+    { slug: 'iroha', title: '酒寄彩叶', alt: '酒寄彩叶现实形象清晰设定图', tsukuyomiAlt: '酒寄彩叶月夜见形象清晰设定图', switches: 4 },
+    { slug: 'yachiyo', title: '月见八千代', alt: '月见八千代清晰角色设定图', switches: 3 },
+    { slug: 'akira', title: '帝アキラ', alt: '酒寄朝日月夜见形象清晰设定图', switches: 3 },
+    { slug: 'rai', title: '驹泽雷', alt: '驹泽雷月夜见形象清晰设定图', switches: 2 },
+    { slug: 'noi', title: '驹泽乃依', alt: '驹泽乃依月夜见形象清晰设定图', switches: 2 },
+    { slug: 'roka', title: '绫䌷芦花', alt: '绫䌷芦花现实形象清晰设定图', tsukuyomiAlt: '绫䌷芦花月夜见形象清晰设定图', switches: 3 },
+    { slug: 'mami', title: '谏山真实', alt: '谏山真实现实形象清晰设定图', tsukuyomiAlt: '谏山真实月夜见形象清晰设定图', switches: 3 }
   ];
 
   for (const character of sourceCharacters) {
@@ -171,12 +172,13 @@ test('Character and term secondary pages support direct production access', asyn
     expect(characterResponse?.status()).toBe(200);
     await expect(page.getByRole('heading', { level: 1, name: character.title })).toBeVisible();
     await expect(page.locator('.wiki-entry-hero-copy').getByText('角色词条', { exact: true })).toHaveCount(0);
+    if (character.tsukuyomiAlt) await page.getByRole('button',{ name: '现实', exact: true }).click();
     const characterImage = page.getByAltText(character.alt);
     await expect(characterImage).toBeVisible();
     await expect.poll(() => characterImage.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
     await expect(page.locator('.wiki-entry-image-variants button')).toHaveCount(character.switches);
-    if (character.switches === 2) {
-      const tsukuyomiButton = page.getByRole('button', { name: '月夜见' });
+    if (character.tsukuyomiAlt) {
+      const tsukuyomiButton = page.getByRole('button', { name: '月读', exact: true });
       await tsukuyomiButton.click();
       await expect(tsukuyomiButton).toHaveAttribute('aria-pressed', 'true');
       const tsukuyomiImage = page.getByAltText(character.tsukuyomiAlt);
@@ -234,13 +236,13 @@ test('Character and term secondary pages support direct production access', asyn
 test('Wiki mobile layout retains navigation and spoiler protection', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/wiki');
-  await expect(page.getByText('页面目录', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: '超辉夜姬！Wiki' })).toBeVisible();
+  await expect(page.locator('.archive-index a')).toHaveCount(9);
+  await expect(page.getByAltText('原创月夜虚拟舞台插画：新月传送门与星空城市')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '月读百科' })).toBeVisible();
   await expect(page.getByText('8000 年的时间闭环')).toBeHidden();
-  await expect(page.locator('.mobile-dock > button')).toBeVisible();
-  await page.getByText('页面目录', { exact: true }).click();
+  await expect(page.locator('.mobile-dock > a[aria-current=page]')).toBeVisible();
   await page.getByRole('searchbox', { name: '词条速查' }).fill('八千代');
-  await expect(page.locator('.wiki-mobile-search').getByText(/找到 \d+ 个词条/)).toBeVisible();
+  await expect(page.locator('.archive-hits').getByText(/找到 \d+ 项/)).toBeVisible();
   await expect(page.locator('.site-pet-route-wiki')).toBeHidden();
 
   await page.goto('/wiki/characters/yachiyo');
@@ -264,12 +266,68 @@ test('Wiki looks up entries above the mobile contents and loads portraits on app
   await field.clear();
   await expect(page.locator('.wiki-matches')).toHaveCount(0);
   expect(portraits).toEqual([]);
-  await page.getByText('页面目录', { exact: true }).click();
-  await page.locator('.wiki-mobile-toc a[href="#characters"]').click();
+  await page.locator('.archive-index a[href*="characters"]').click();
+  await expect(page.getByText('页面目录', { exact: true })).toBeVisible();
   await expect(page.locator('.wiki-character-card img').first()).toBeInViewport({ timeout: 5000 });
   await expect.poll(() => portraits.length).toBeGreaterThan(0);
   const link = page.getByRole('link', { name: '查看辉夜角色词条' });
   await expect(link).toHaveAttribute('href', /\/wiki\/characters\/kaguya/);
   await link.press('Enter');
   await expect(page).toHaveURL(/\/wiki\/characters\/kaguya/);
+});
+
+test('Archive walk remembers its station and supports full artwork without losing focus', async ({ page }) => {
+  await page.goto('/wiki');
+  const strip = page.locator('.archive-stops');
+  await expect(strip.locator('a')).toHaveCount(5);
+  await strip.locator('a').first().click();
+  await expect(page.locator('.archive-landscape')).toBeInViewport();
+  const next = page.getByRole('link', { name: '下一站' });
+  await next.click();
+  await expect(page).toHaveURL(/stop=town/);
+  await expect(strip.locator('a').nth(1)).toHaveAttribute('aria-current', 'page');
+  const art = page.getByRole('button', { name: '欣赏场景大图' });
+  await art.focus();
+  await art.press('Enter');
+  const dialog = page.getByRole('dialog', { name: '欣赏场景大图' });
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => dialog.locator('img').evaluate(node => node.naturalWidth)).toBeGreaterThan(720);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(art).toBeFocused();
+  await page.goBack();
+  await expect(strip.locator('a').first()).toHaveAttribute('aria-current', 'page');
+  await page.goBack();
+  await expect(strip.locator('a').first()).toBeInViewport();
+});
+
+test('Archive toggles a film still and model sheet, and retains reading size across entries', async ({ page }) => {
+  await page.goto('/wiki/characters/kaguya');
+  const photo = page.locator('.wiki-entry-image-frame img');
+  await expect(photo).toHaveAttribute('src', /kaguya-tsukuyomi/);
+  for (const [label, pattern] of [['剧照',/still-kaguya/],['设定图',/kaguya\.png/]]) {
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await expect(photo).toHaveAttribute('src', pattern);
+    await expect.poll(() => photo.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+  }
+  await page.getByRole('button', { name: '增大字号' }).click();
+  await expect(page.locator('.entry-overline output')).toHaveText('19');
+  await page.goto('/wiki/terms/tsukuyomi');
+  await expect(page.locator('.entry-overline output')).toHaveText('19');
+});
+
+test('Archive search supports chapters, songs and no match recovery', async ({ page }) => {
+  await page.goto('/wiki');
+  const field = page.getByRole('searchbox', { name: '词条速查' });
+  await field.fill('no-such-archive-entry');
+  await expect(page.locator('.archive-results')).toHaveCount(0);
+  await expect(page.locator('.archive-hits [role=status]')).toBeVisible();
+  await field.press('Escape');
+  await expect(field).toBeFocused();
+  await expect(page.locator('.archive-index')).toBeVisible();
+  await field.fill('ray');
+  const song = page.locator('.archive-results a[href*="#song-"]').first();
+  const hash = (await song.getAttribute('href')).split('#')[1];
+  await song.click();
+  await expect(page.locator('#'+hash)).toBeInViewport();
 });

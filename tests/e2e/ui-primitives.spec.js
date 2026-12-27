@@ -502,7 +502,7 @@ test('pixel tools, swatches and panels preserve keyboard and saved layout semant
 test('keyboard shortcuts reach main content and the wiki article, and dialog triggers stay linked', async ({ page, browserName }) => {
   // WebKit's default keyboard navigation skips links unless Option is held.
   const nextLink = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
-  await open(page, '/wiki');
+  await open(page, '/wiki?chapter=full');
   const site = page.locator('a[href="#site-content"]');
   const article = page.locator('a[href="#wiki-article"]');
   await expect(site).toHaveText('跳至主要内容');

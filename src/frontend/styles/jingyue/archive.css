@@ -1,0 +1,285 @@
+/* The directory, entries and old in-page anchors all point to the same corpus. */
+.archive .archive-title { align-items: center; border-bottom: 0; padding: 0; margin-bottom: 28px; }
+.archive-find { display: flex; align-items: center; gap: 12px; width: min(388px,100%); min-height: 49px; padding-inline: 17px 7px; border: 1px solid var(--rule-strong); border-radius: var(--pill); color: var(--print-muted); background: var(--card); }
+:root .archive-find input { flex: 1; min-width: 0; border: 0; outline: none; padding: 0; height: 44px; box-shadow: none; font-size: var(--body-type); color: var(--print); background: none; }
+.archive-find input::-webkit-search-cancel-button { display: none; }
+.archive-find:focus-within { border-color: var(--lagoon); outline: 3px solid var(--lagoon-soft); }
+.archive-guide { display: grid; grid-template-columns: minmax(0,1.06fr) minmax(0,1fr); border-radius: var(--modal-round); border: var(--hairline); background: var(--card); overflow: hidden; }
+.archive-scene { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: start; justify-content: center; padding: clamp(26px,3.1vw,48px); color: var(--on-frame); background: var(--frame); }
+.archive-scene > img, .archive-scene::after { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; object-fit: cover; object-position: 65% center; }
+.archive-scene::after { content: ''; background: linear-gradient(90deg,#0d1225e6,#121738a4 35%,transparent 75%); z-index: -1; }
+.archive-scene > span { font: 540 var(--link-type)/1.65 var(--edition-font); color: #9de7e4; letter-spacing: .12em; }
+:root .archive-scene h2 { font: 720 clamp(29px,2.5vw,40px)/1.37 var(--edition-font); letter-spacing: .04em; margin: 10px 0 12px; color: inherit; }
+.archive-scene p { font-size: .9375rem; font-weight: 440; line-height: 1.85; color: #f3f4ff; margin: 0; }
+.archive-scene a,.archive-row a,.archive-full-link a,.archive-crumbs a { display: inline-flex; gap: 9px; align-items: center; min-height: 40px; font: 560 var(--link-type)/1.45 var(--edition-font); }
+.archive-scene a { margin-top: 22px; font-weight: 620; }
+.archive-scene a:hover { color: #91f3f0; }
+.archive-index { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 14px 24px; column-gap: 18px; }
+.archive-index a { display: flex; align-items: center; gap: 12px; min-width: 0; font-size: .9375rem; color: var(--print-2); border-bottom: var(--hairline); padding: 10px 5px; font-weight: 580; overflow-wrap: anywhere; }
+.archive-index a:nth-last-child(-n+3) { border: 0; }
+.archive-index a svg { flex: none; margin-left: auto; }
+.archive-index a span { color: var(--print-muted); font-size: var(--hint-type); font-weight: 530; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.archive-index a:first-child span { color: var(--coral); }
+.archive-index a:nth-child(5) span, .archive :is(.archive-index,.archive-row,.archive-terms,.archive-results,.archive-crumbs,.archive-full-link) a:hover { color: var(--lagoon); }
+.archive-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin: 42px 0 20px; }
+:root .archive-row h2 { display: inline-flex; align-items: baseline; gap: 10px; font: 730 clamp(21px,1.65vw,26px)/1.65 var(--edition-font); letter-spacing: .01em; margin: 0; }
+.archive-row h2 small { color: var(--print-muted); letter-spacing: .04em; font: 540 var(--link-type)/1 var(--edition-font); }
+.archive-row a { color: var(--print-soft); }
+.archive .archive-row .edition-segment { margin: 0; }
+.archive-cast { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 28px 20px; }
+.archive-person { min-width: 0; display: block; color: var(--print); }
+.archive-portrait { display: block; position: relative; overflow: hidden; border-radius: var(--cut); aspect-ratio: 1.69; background: var(--tint,var(--mist)); }
+.archive-portrait img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.archive-person b { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 1.0625rem; font-weight: 670; margin: 12px 2px 0; }
+.archive-person small { display: block; margin: 3px 2px 0; color: var(--print-muted); font-size: var(--hint-type); }
+.archive-person:hover b { color: var(--lagoon); }
+.archive-person[data-person=kaguya] img { object-position: 31% center; }
+.archive-person[data-person=iroha] img { object-position: 77% center; }
+.archive-person[data-person=rai] { --lift: -18.34%; --tint: #eaedf5; }
+.archive-person[data-person=noi] { --lift: -19.83%; --tint: #f2e9f2; --scale: 242%; }
+.archive-person[data-person=mami] { --lift: -24.63%; --tint: #fbf4e5; }
+.archive-person[data-person=roka] { --lift: -20.25%; --tint: #f9eced; }
+.archive-person[data-person=fushi] { --lift: -23%; --tint: #e3f2f5; --scale: 327%; --top-offset: 12%; }
+.archive-person[data-person=doge] { --lift: -17.94%; --tint: #f8ecdb; --scale: 230%; --x: -48%; }
+.archive-person[data-person=otako] { --lift: -16.2%; --tint: #e8eef4; --scale: 238%; }
+.archive-person[data-person=terukoto] { --lift: -14.78%; --tint: #f5eee5; --scale: 246%; }
+.archive-person:not(.still-frame) img {
+  position: absolute; top: var(--top-offset,7.5%); left: 50%; width: var(--scale,260%); height: auto; max-width: none; max-height: none;
+  transform: translate(var(--x,-50%),var(--lift));
+}
+.archive-results, .archive-terms { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 5%; }
+.archive-results > a, .archive-term, .archive-term a { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 18px 0; }
+.archive-results > a, .archive-term { border-top: var(--hairline); }
+.archive-term { padding-block: 0; justify-content: space-between; gap: 10px; }
+.archive-term a { flex: 1; }
+.archive-term img, .archive-results img, .archive-result-symbol { width: 90px; height: 62px; border-radius: 9px; flex: none; object-fit: cover; background: var(--mist); }
+.archive-result-symbol { display: grid; place-items: center; color: var(--lagoon); }
+.archive-results svg { flex: none; margin-left: auto; }
+.archive-result-symbol svg { margin-inline: auto; }
+.archive-term b { font: 650 1.025rem/1.45 var(--edition-font); }
+.archive-term small,.archive-results small { display: block; color: var(--print-muted); margin-top: 5px; font-size: var(--hint-type); line-height: 1.7; overflow-wrap: anywhere; }
+:root .archive-term [data-ui] { border: var(--hairline); color: var(--print-muted); }
+.archive-full-link { display: flex; justify-content: end; margin: 26px 0 0; border-top: var(--hairline); padding-top: 12px; }
+.archive :is(.archive-result-symbol,.archive-portrait,.archive-row,.archive-scene,.archive-stops) img { filter: none; }
+
+.archive-stops { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 15px; position: relative; margin: 26px 0 0; }
+.archive .archive-stops a { color: var(--print); font-size: var(--body-type); font-weight: 600; }
+.archive-stops img { display: block; width: 100%; height: auto; aspect-ratio: 1.6; object-fit: cover; border-radius: 13px; background: var(--mist); }
+.archive-stops :is(a[aria-current],a:hover) img { outline: 2px solid var(--lagoon); outline-offset: 4px; }
+.archive-stops span { display: flex; align-items: baseline; gap: 9px; padding-top: 10px; }
+.archive-stops small { font-size: var(--hint-type); font-weight: 600; color: var(--lagoon); }
+.exhibit-open { position: relative; display: block; width: 100%; overflow: hidden; margin: 0; padding: 0; border-radius: 16px; background: var(--mist); border: 0; cursor: zoom-in; }
+.exhibit-open img { display: block; width: 100%; height: auto; }
+.exhibit-zoom, .archive-landscape nav a {
+  display: inline-grid; place-items: center; background: #1116299e; color: #fff;
+  width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ffffff70; transition: background-color .17s;
+}
+.exhibit-zoom { position: absolute; right: 18px; bottom: 16px; }
+.archive-landscape { position: relative; isolation: isolate; }
+.archive-landscape .exhibit-open img { aspect-ratio: 1.82; object-fit: cover; }
+.archive-landscape .exhibit-open::before { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 36%,#10102222 48%,#0b1225ef); }
+.archive-landscape .exhibit-zoom { top: 18px; bottom: auto; }
+.archive-landscape nav { display: flex; gap: 10px; position: absolute; bottom: 30px; right: 24px; }
+.exhibit-open:hover .exhibit-zoom, .archive-landscape nav a:hover { background: #0b1834e6; }
+.archive-landscape-text { position: absolute; inset: auto 140px 32px 32px; color: #fff; pointer-events: none; font-size: .9375rem; }
+.archive-landscape-text span { letter-spacing: .04em; font-size: .875rem; font-weight: 590; }
+:root .archive-landscape-text h2 { font-size: 1.625rem; margin: 8px 0; color: inherit; }
+.archive-landscape-text p { font: inherit; color: inherit; margin: 0; }
+:root dialog.exhibit-full { padding: 0; margin: auto; background: none; border: 0; box-shadow: none; max-height: 100dvh; max-width: 100vw; color: white; }
+.exhibit-full::backdrop { background: #080b14ed; }
+.exhibit-full figure { text-align: center; margin: 0; }
+.exhibit-full img { display: block; object-fit: contain; max-width: 96vw; max-height: 86dvh; margin-inline: auto; }
+.exhibit-full figcaption { margin-top: 14px; }
+:root dialog.exhibit-full [data-modal-close] { position: fixed; right: 16px; top: max(14px,env(safe-area-inset-top)); background: #111629bb; color: white; }
+:root .page.edition-page:is(.archive-book,.archive-entry) { padding-top: 18px; }
+.archive-crumbs { display: flex; align-items: center; gap: 10px; margin: 0 0 32px; color: var(--print-soft); }
+.archive-crumbs h1,.archive-crumbs b { margin: 0; font-size: var(--link-type); line-height: 1.6; color: var(--print); }
+.archive-crumbs a:first-child { font-weight: 520; }
+.archive-crumbs :is(a,svg) { flex: none; }
+.archive-crumbs a:not(:first-child):last-child { margin-left: auto; }
+.archive .wiki-layout { gap: clamp(26px,5vw,72px); margin-top: 0; grid-template-columns: minmax(166px,15.45%) minmax(0,1fr); }
+.archive .wiki-panel-heading { display: flex; align-items: center; gap: 12px; padding: 6px 12px 14px; border-bottom: var(--hairline); }
+.archive .wiki-panel-heading strong { font: 650 1rem/1.6 var(--edition-font); }
+.archive .wiki-article { min-width: 0; }
+.archive .wiki-left-column { top: calc(var(--mast) + 26px); }
+.archive .wiki-toc { gap: 3px; }
+.archive .wiki-toc a { display: flex; align-items: center; padding: 10px 14px; gap: 13px; min-height: 44px; border-radius: 10px; color: var(--print-2); font-size: var(--link-type); line-height: 1.5; }
+.archive .wiki-toc a span { font-size: var(--hint-type); }
+.archive .wiki-toc a svg { margin-left: auto; flex: none; }
+.archive .wiki-toc a:is(.active,:hover), .archive .wiki-toc a.active span { color: var(--lagoon); background: color-mix(in srgb,var(--lagoon) 8%,var(--canvas)); font-weight: 620; }
+.archive .wiki-toc a.active span { background: none; }
+.archive .wiki-section-heading { align-items: baseline; margin: 0 0 30px; }
+.archive .wiki-section-heading span { font: 670 1.125rem/1.4 var(--edition-font); color: var(--lagoon); }
+.archive .wiki-section-heading small { display: none; }
+.archive .wiki-section-heading h2 { font-size: clamp(28px,2.5vw,36px); letter-spacing: .02em; margin: 0; line-height: 1.5; }
+.archive .wiki-section > p { max-width: 830px; font: 425 1.0625rem/1.95 var(--edition-font); color: var(--print-2); margin: 17px 0; }
+.archive .wiki-section :is(.wiki-term-link,.wiki-source-link) { color: var(--lagoon); }
+.archive-figure { max-width: 830px; margin: 24px 0; }
+.archive-figure img { aspect-ratio: 1.9; object-fit: cover; }
+.archive-figure figcaption { font-size: var(--hint-type); color: var(--print-muted); margin-top: 8px; }
+.archive .wiki-section { border-color: var(--rule); }
+.archive .wiki-section:last-of-type { margin-bottom: 12px; }
+.chapter-next { display: flex; gap: 14px; align-items: center; min-height: 48px; justify-content: end; font-size: var(--body-type); }
+.chapter-next span { color: var(--print-muted); font-size: var(--link-type); }
+.chapter-next:hover { color: var(--lagoon); }
+@media (min-width: 1201px) {
+  .archive .wiki-layout:has(.wiki-info-panel) { grid-template-columns: minmax(166px,15.45%) minmax(0,1fr) 214px; gap: 3%; }
+}
+@media (max-width: 1080px) {
+  .archive-index { padding: 12px 15px; column-gap: 10px; }
+  .archive-index a { font-size: .875rem; gap: 8px; }
+  .archive-landscape .exhibit-open img { min-height: 360px; }
+}
+@media (max-width: 880px) {
+  .archive-guide { display: block; }
+  .archive-scene { min-height: 245px; padding: 28px 32px; }
+  .archive-cast { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .archive-index a { min-height: 58px; }
+}
+@media (max-width: 860px) {
+  .archive .wiki-layout { display: block; }
+  .archive .wiki-left-column { display: none; }
+  .archive .wiki-mobile-toc { margin: 0 0 24px; }
+  .archive-crumbs { margin-bottom: 10px; }
+  .archive .wiki-info-panel { margin-top: 32px; }
+}
+@media (max-width: 767px) {
+  .archive .archive-title { align-items: start; flex-direction: column; gap: 20px; margin-bottom: 20px; }
+  .archive-find { min-height: 46px; width: 100%; }
+  .archive-scene { min-height: 200px; padding: 20px 21px; }
+  :root .archive-scene h2 { font-size: 24px; margin: 6px 0 8px; }
+  .archive-scene p { font-size: .8125rem; line-height: 1.75; }
+  .archive-scene a { margin-top: 6px; min-height: 36px; }
+  .archive-index { padding: 5px 12px; gap: 0 9px; }
+  .archive-index a { justify-content: center; gap: 4px; font-size: .8125rem; min-height: 52px; padding: 10px 0; }
+  .archive-index a span { font-size: .625rem; }
+  .archive-index a svg { display: none; }
+  .archive-row { margin: 29px 0 15px; gap: 10px; }
+  :root .archive-row h2 { font-size: 1.25rem; gap: 6px; }
+  .archive-row h2 small { font-size: .75rem; }
+  :root .archive-row .edition-segment [data-ui] { padding-inline: 10px; font-size: .78125rem; min-height: 34px; }
+  .archive-cast { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px 12px; }
+  .archive-portrait { aspect-ratio: 1.48; }
+  .archive-results, .archive-terms { grid-template-columns: minmax(0,1fr); }
+  .archive-term img,.archive-results img,.archive-result-symbol { width: 79px; height: 56px; }
+  .archive-term a,.archive-results > a { gap: 11px; }
+  .archive-stops { display: flex; overflow-x: auto; gap: 12px; scroll-snap-type: x proximity; padding: 6px; margin: 14px -6px 0; }
+  .archive-stops a { flex: 0 0 42%; scroll-snap-align: center; }
+  .archive-stops img { border-radius: 10px; }
+  .archive-landscape-text { inset: auto 19px 20px; font-size: .875rem; }
+  .archive-landscape nav { bottom: auto; right: auto; top: 16px; left: 16px; }
+  .archive .wiki-section-heading { margin-bottom: 16px; gap: 10px; }
+  .archive .wiki-section-heading h2 { font-size: 1.5rem; }
+  .archive .wiki-section > p { font-size: 1rem; }
+  .archive-crumbs { gap: 6px; flex-wrap: wrap; }
+  .archive-crumbs :is(h1,b,a) { font-size: .8125rem; }
+}
+@media (max-width: 360px) {
+  .archive-index a span { display: none; }
+  :root .archive-row .edition-segment [data-ui] { padding-inline: 8px; }
+}
+
+/* Entry artwork stays in view alongside the source article. */
+.archive-actions { display: flex; margin-left: auto; position: relative; }
+.archive-actions input { position: absolute; width: min(70vw,380px); top: 100%; right: 0; z-index: 2; }
+.archive-actions [data-ui="icon"] { color: var(--print-soft); background: transparent; }
+.archive-actions [data-ui="icon"]:hover { background: var(--mist); }
+.archive-entire { display: flex; align-items: center; gap: 10px; padding: 15px 12px; border-top: var(--hairline); margin-top: 12px; color: var(--print-muted); font-size: var(--link-type); }
+.archive-entire:hover,.archive-entry a:hover { color: var(--lagoon); }
+.archive-book .archive-crumbs h1,.archive .wiki-panel-heading strong { font-style: normal; }
+:root .page.edition-page.archive-entry { width: min(1230px,100% - var(--edge) * 2); }
+.entry-spread { display: grid; grid-template-columns: minmax(0,39fr) minmax(0,57fr); gap: clamp(42px,5.7vw,90px); align-items: start; }
+.wiki-entry-hero-visual { position: sticky; top: calc(var(--mast) + 28px); margin: 0; text-align: center; min-width: 0; }
+.wiki-entry-hero-visual figcaption { color: var(--print-muted); margin-top: 10px; font-size: var(--hint-type); overflow-wrap: anywhere; }
+.wiki-entry-image-frame .exhibit-open {
+  display: grid; place-items: center; isolation: isolate;
+  height: min(51vw,calc(100dvh - var(--mast) - 212px),619px);
+  min-height: 310px; border-radius: 22px; background: #fff; border: var(--hairline);
+}
+.wiki-entry-image-frame .exhibit-open img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: contain; padding: 7px; }
+.wiki-entry-hero-visual[data-kind=term] .exhibit-open { min-height: 0; height: auto; aspect-ratio: 1.54; background: var(--mist); }
+.wiki-entry-hero-visual:is([data-entry=reply],[data-entry=remember],[data-entry=taketori]) .exhibit-open { height: min(calc(100dvh - var(--mast) - 184px),656px); aspect-ratio: auto; min-height: 280px; }
+.wiki-entry-hero-visual[data-kind=term] .exhibit-open img { padding: 0; object-fit: var(--entry-image-fit); }
+.wiki-entry-hero-visual.is-scene .exhibit-open { aspect-ratio: 1.3; min-height: 0; height: auto; }
+.is-scene .wiki-entry-image-frame img { padding: 0; object-fit: cover; }
+.is-cutout .wiki-entry-image-frame .exhibit-open { background: var(--portrait-ground,radial-gradient(ellipse 80% 80% at 50% 86%,#1a5367,#172a49 56%,#101c36)); border: 0; }
+.is-cutout:is([data-entry=iroha],[data-entry=noi]) { --portrait-ground: linear-gradient(145deg,#25203d,#514873); }
+.is-cutout:is([data-entry=kaguya],[data-entry=roka]) { --portrait-ground: linear-gradient(145deg,#381f38,#8e4955); }
+.is-cutout:is([data-entry=mami],[data-entry=akira]) { --portrait-ground: linear-gradient(145deg,#2e2333,#93413b); }
+.is-cutout .exhibit-open::before { content: ''; position: absolute; inset: 0; background: url(../../assets/portraits/hemp.svg); opacity: .42; filter: invert(1); }
+.entry-orbit { width: 80%; aspect-ratio: 1; border-radius: 50%; border: 1px solid #ffffff24; box-shadow: 0 0 0 12px #ffffff06; position: absolute; }
+.is-cutout .wiki-entry-image-frame img { padding: 16px 3px; filter: drop-shadow(0 18px 16px #09112845); }
+.is-cutout[data-entry=yachiyo] .wiki-entry-image-frame img { padding: 6px 0; }
+.is-cutout:is([data-entry=rai],[data-entry=noi],[data-entry=roka],[data-entry=mami],[data-entry=akira]) .wiki-entry-image-frame img { transform: scale(1.13); }
+.archive-entry .wiki-entry-image-variants { width: fit-content; max-width: 100%; flex-wrap: wrap; justify-content: center; }
+.archive-entry .wiki-entry-image-variants [data-ui] { font-size: var(--link-type); min-height: 36px; padding: 0 15px; }
+.entry-shortcuts { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 16px; margin-top: 5px; }
+.entry-shortcuts .exhibit-open { display: inline-flex; align-items: center; gap: 7px; width: auto; background: transparent; min-height: 40px; font-size: var(--link-type); color: var(--print-soft); }
+.entry-shortcuts .exhibit-open:hover { color: var(--lagoon); }
+.entry-shortcuts .exhibit-zoom { display: none; }
+.entry-overline,.entry-overline [role=group] { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+.entry-overline p { font-size: var(--link-type); margin: 0; font-weight: 640; color: var(--lagoon); overflow-wrap: anywhere; }
+.entry-overline [role=group] { flex: none; background: var(--mist); border-radius: var(--pill); }
+.entry-overline output { font-size: .875rem; min-width: 18px; text-align: center; }
+.entry-overline [role=group] [data-ui] { background: transparent; color: var(--print); }
+.entry-overline [role=group] [data-ui]:hover { background: var(--mist-hover); }
+.entry-overline svg { width: 15px; }
+:root .archive-entry .wiki-entry-hero-copy h1 { font-size: clamp(32px,3vw,44px); line-height: 1.26; margin: 12px 0 14px; letter-spacing: .012em; color: var(--print); overflow-wrap: anywhere; }
+.entry-tags { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: var(--link-type); color: var(--print-muted); }
+.entry-tags strong { font-weight: 570; color: var(--print); }
+.archive-entry .wiki-entry-headline { font-size: calc(var(--wiki-size) + .0625rem); line-height: 1.9; margin: 26px 0 23px; }
+.archive-entry .wiki-entry-toc nav { display: flex; flex-wrap: wrap; gap: 4px 20px; padding-block: 5px; border-block: var(--hairline); }
+.archive-entry .wiki-entry-toc nav a { font-size: var(--link-type); font-weight: 570; align-items: center; min-height: 42px; padding: 0; }
+.archive-entry .wiki-entry-article,.archive-entry .wiki-entry-infobox { padding: 0; margin: 34px 0; font-size: var(--wiki-size); background: transparent; }
+.archive-entry .wiki-entry-infobox { scroll-margin-top: calc(var(--mast) + 118px); }
+.archive-entry .wiki-entry-infobox > :is(span,div small),.archive-entry .wiki-entry-section-title span { display: none; }
+.archive-entry .wiki-entry-infobox small { display: none; }
+.archive-entry .wiki-entry-infobox strong,.archive-entry .wiki-entry-article h2 { font-size: calc(var(--wiki-size) + .31rem); font-weight: 720; letter-spacing: .02em; line-height: 1.6; margin: 0; }
+.archive-entry .wiki-entry-section-title { margin-bottom: 16px; }
+.archive-entry .wiki-entry-article h3 { font-size: calc(var(--wiki-size) + .125rem); }
+.archive-entry .wiki-entry-article .wiki-source-profile-group { font-size: var(--wiki-size); }
+.archive-entry :is(.wiki-entry-article p,.wiki-source-list) { font: 415 var(--wiki-size)/1.95 var(--edition-font); margin: 16px 0; color: var(--print-2); }
+.archive-entry .wiki-entry-infobox dl,.archive-entry .wiki-source-profile dl { border-top: var(--hairline); }
+.archive-entry :is(.wiki-entry-infobox dl > div,.wiki-source-profile-row) { padding-block: 13px; border-bottom: var(--hairline); font-size: calc(var(--wiki-size) - .0625rem); overflow-wrap: anywhere; }
+.archive-entry :is(.wiki-entry-infobox,.wiki-source-profile) dt { color: var(--print-muted); font-size: .88em; }
+.archive-entry :is(.wiki-source-link,.wiki-entry-sources a) { color: var(--lagoon); }
+@media (max-width: 1100px) {
+  .entry-spread { gap: 38px; }
+}
+@media (max-width: 940px) {
+  .entry-spread { grid-template-columns: minmax(0,34fr) minmax(0,62fr); gap: 32px; }
+  .wiki-entry-image-frame .exhibit-open { height: 39vw; min-height: 280px; }
+  .archive-entry .wiki-entry-image-variants [data-ui] { padding-inline: 9px; }
+}
+@media (max-width: 860px) {
+  .archive-entry .wiki-entry-layout { margin: 0; }
+  .archive-entry .wiki-mobile-contents { background: var(--canvas); border: 0; border-block: var(--hairline); border-radius: 0; padding: 0; }
+  .archive-entry .wiki-mobile-contents summary { min-height: 46px; }
+  .archive-entry .wiki-entry-article [id] { scroll-margin-top: calc(var(--mast) + 110px); }
+  .archive-entry .wiki-crumbs { margin-bottom: 15px; }
+}
+@media (max-width: 767px) {
+  .entry-spread { display: flex; flex-direction: column; align-items: stretch; gap: 19px; }
+  .wiki-entry-hero-visual { position: static; }
+  .wiki-entry-image-frame .exhibit-open { height: clamp(235px,min(76vw,37vh),342px); min-height: 0; border-radius: 16px; }
+  .wiki-entry-image-frame .exhibit-zoom { right: 10px; bottom: 10px; }
+  .is-cutout .wiki-entry-image-frame img { padding: 4px; }
+  .wiki-entry-hero-visual[data-kind=term] .exhibit-open { max-height: 43dvh; }
+  .wiki-entry-hero-visual.is-scene .exhibit-open { height: min(65vw,300px); }
+  .archive-entry .archive-crumbs { flex-wrap: nowrap; }
+  .archive-entry .archive-crumbs b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .archive-entry .archive-crumbs a { min-width: 0; }
+  .archive-entry .archive-crumbs a:first-child { gap: 4px; }
+  .archive-entry .archive-crumbs a:not(:first-child) { flex: 0 1 auto; }
+  .archive-entry .archive-actions { flex: none; }
+  .archive-entry .wiki-entry-image-variants { margin-top: 10px; }
+  :root .archive-entry .wiki-entry-hero-copy h1 { margin: 8px 0; font-size: 1.875rem; }
+  .archive-entry .wiki-entry-headline { margin-block: 16px; font-size: var(--wiki-size); }
+  .archive-entry .wiki-entry-article { margin: 24px 0; }
+}
+@media (max-width: 360px) {
+  .archive-entry .archive-crumbs > :nth-child(2), .archive-entry .archive-crumbs > :nth-child(3) { display: none; }
+}
+@media (max-height: 650px) {
+  .wiki-entry-hero-visual { position: static; }
+}
