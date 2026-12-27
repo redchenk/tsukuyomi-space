@@ -564,7 +564,7 @@ async function loadImages(page = 1, { background = false, search = state.search.
       });
       result = await parseResponse(response);
     } else {
-      result = await readGalleryListing(`/api/assets/gallery?${params}`);
+      result = await readGalleryListing(`/api/assets/gallery?${params}`, isAuthed.value);
     }
     if (!result.success) throw new Error(result.message || '图库读取失败');
     const images = result.data?.assets || [];
@@ -934,7 +934,7 @@ useContentTranslationRefresh(() => { if (!isManageMode.value) loadImages(state.p
         <template v-for="(asset, index) in shownImages" :key="asset.id">
           <article class="gallery-card artwork-card">
             <div class="gallery-thumb artwork-frame">
-              <TsArtwork :source="asset" :alt="imageTitle(asset)" :sizes="spotlight ? '(max-width: 920px) 46vw, (max-width: 1440px) 23vw, 315px' : density" :paused="!showThumbnails" :priority="(!spotlight || !!spotlightLimit) && index === 0" />
+              <TsArtwork :source="asset" :alt="imageTitle(asset)" :sizes="spotlight ? '(max-width: 920px) 46vw, (max-width: 1440px) 23vw, 315px' : density" :paused="!showThumbnails" :priority="spotlight ? !!spotlightLimit && index === 0 : index < 2" />
               <TsIcon class="gallery-placeholder" name="image" :size="28" />
               <TsButton data-ui-part="media" class="gallery-open artwork-hit"
                 :aria-label="uiText('查看大图：{0}', [imageTitle(asset)])" @click="openPhoto(asset)" />

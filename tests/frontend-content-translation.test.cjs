@@ -213,13 +213,39 @@ test('only one initial gallery read is handed off and no result crosses language
   warmGalleryEntry();
   clearSession();
   await readGalleryListing(firstPage);
-  assert.equal(f.requests.length, 8);
+  assert.equal(f.requests.length, 7);
+  assert.equal(f.requests.at(-1).options.credentials, 'omit');
+  warmGalleryEntry();
+  vm.runInContext("saveUserSession('', {id:'signed-in'})", f.context);
+  await readGalleryListing(firstPage, true);
+  assert.equal(f.requests.at(-1).options.credentials, undefined);
+  assert.equal(f.requests.length, 9);
+  warmGalleryEntry();
+  assert.equal(f.requests.length, 9);
+  clearSession();
+  galleryChanged();
   warmGalleryEntry();
   await readGalleryListing(firstPage + '&category=still');
   await readGalleryListing(firstPage);
-  assert.equal(f.requests.length, 10);
+  assert.equal(f.requests.length, 11);
   warmGalleryEntry();
   timers.at(-1)();
   await readGalleryListing(firstPage);
-  assert.equal(f.requests.length, 12);
+  assert.equal(f.requests.length, 13);
+});
+
+test('a consumed gallery read fails once, leaving retry to the visitor', async () => {
+  const f = fixture({english:false});
+  let reads = 0;
+  f.context.setTimeout = () => 1;
+  f.context.readPublicJson = async () => { reads++; throw new Error('Temporary error'); };
+  vm.runInContext(source('services/galleryRevision.js'), f.context);
+  vm.runInContext(source('services/galleryEntry.js') +
+    '\nthis.gallery = { firstPage, warmGalleryEntry, readGalleryListing };', f.context);
+  const { firstPage, warmGalleryEntry, readGalleryListing } = f.context.gallery;
+  warmGalleryEntry();
+  await assert.rejects(readGalleryListing(firstPage), /Temporary error/);
+  assert.equal(reads, 1);
+  await assert.rejects(readGalleryListing(firstPage), /Temporary error/);
+  assert.equal(reads, 2);
 });

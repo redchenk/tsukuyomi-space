@@ -231,3 +231,29 @@ test('the photo title and close control stay clear of the discussion after a scr
     await expect(viewer).toHaveCount(0);
   }
 });
+
+test('a slow first gallery read survives guest confirmation without sending cookies or reloading the list', async ({ page, baseURL }) => {
+  localOnly(baseURL);
+  await page.context().addCookies([{ name: 'gallery_fixture', value: 'present', url: baseURL }]);
+  let reads = 0;
+  let release;
+  const confirmed = new Promise(resolve => { release = resolve; });
+  await page.route(/\/api\/auth\/me(?:[?]|$)/, async route => {
+    await route.fulfill({status:401, json:{success:false}});
+    release();
+  });
+  const cookieHeaders = [];
+  await page.route(/\/api\/(?:live\/[^/]+\/)?assets\/gallery\?/, async route => {
+    reads++;
+    cookieHeaders.push(await route.request().headerValue('cookie'));
+    await confirmed;
+    await route.fulfill({json:{success:true,data:{
+      assets:[{id:'starter',metadata:{title:'月读'},url:'/favicon.ico'}],
+      pagination:{page:1,limit:12,total:1,totalPages:1}
+    }}});
+  });
+  await page.goto('/gallery');
+  await expect(page.locator('.gallery-card-title')).toHaveText('月读');
+  expect(reads).toBe(1);
+  expect(cookieHeaders).toEqual([null]);
+});
