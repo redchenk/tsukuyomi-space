@@ -18,13 +18,16 @@ test('the narrow room keeps scene selection and payment navigation reachable', a
         const box = await scene.boundingBox();
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);
-        expect(box.x + box.width).toBeLessThanOrEqual(320 / 2 - 44);
+        const settings = await page.locator('.room-tools-disclosure > summary').boundingBox();
+        expect(box.x + box.width).toBeLessThanOrEqual(settings.x + 1);
+        expect(box.x).toBeGreaterThanOrEqual(0);
     }
     await scene.click();
     await expect(scene).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('.room-scene-info strong')).toHaveText(/\S/);
     await scene.click();
-    await page.locator('.room-site-links a[href="/payments"]').click();
+    await page.locator('.header-more').click();
+    await page.locator('#site-navigation a[href="/payments"]:visible').click();
     await expect(page).toHaveURL(/\/payments$/);
 });
 
@@ -59,7 +62,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 390, height: 667 }
             await expect(trigger.locator('span')).toBeVisible();
         } else {
             const box = await trigger.boundingBox();
-            expect(box.x + box.width).toBeLessThanOrEqual(viewport.width / 2 - 44);
+            const tools = await page.locator('.room-tools-disclosure > summary').boundingBox();
+            expect(box.x + box.width).toBeLessThanOrEqual(tools.x + 1);
+            expect(box.x).toBeGreaterThanOrEqual(0);
         }
         await trigger.click();
         await expect(trigger).toHaveAttribute('aria-expanded', 'true');

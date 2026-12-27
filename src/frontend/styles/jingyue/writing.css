@@ -118,7 +118,7 @@
   .writing-desk .desk-sheet .editor-title-row { padding: 19px var(--edpad) 13px; gap: 10px; }
   .writing-desk .desk-sheet .editor-meta-actions { gap: 4px 12px; }
   :root .writing-desk .editor-meta-actions [data-ui] { gap: 4px; font-size: .78rem; }
-  :root .writing-desk #editorCategory { max-width: 86px; font-size: .8125rem; }
+  :root .writing-desk #editorCategory { max-width: min(44vw, 156px); font-size: 1rem; min-height: 40px; }
   :root .writing-desk #editorContent { min-height: 160px; padding-top: 16px; font-size: 1rem; }
   .writing-desk .editor-writing-status { gap: 0; flex-wrap: nowrap; font-size: .75rem; }
   .writing-desk .editor-panes[data-orientation=vertical][data-panel-group] { overflow: auto; }

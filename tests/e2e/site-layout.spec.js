@@ -86,12 +86,18 @@ test('narrow header keeps all actions reachable with English labels and double t
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   await expect(page.locator('html')).toHaveAttribute('lang', /^en/);
-  for (const selector of ['.payment-center-link', '.header-download', '.header-search', '.header-account']) {
+  for (const selector of ['.header-theme', '.header-more', '.header-search', '.header-account']) {
     const control = page.locator('.site-header ' + selector);
     await expect(control).toBeInViewport({ ratio: .99 });
     const rect = await control.boundingBox();
     expect(rect.width).toBeGreaterThanOrEqual(44);
     expect(rect.height).toBeGreaterThanOrEqual(44);
+  }
+  await page.locator('.header-more').click();
+  for (const selector of ['.payment-center-link','a[href="/download"]']) {
+    const link = page.locator('#site-navigation ' + selector + ':visible');
+    await link.scrollIntoViewIfNeeded();
+    await expect(link).toBeInViewport({ ratio: .98 });
   }
 });
 

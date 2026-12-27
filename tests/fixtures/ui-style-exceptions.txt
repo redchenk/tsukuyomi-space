@@ -92,23 +92,6 @@ styles/routes/arena.css | :where(.ps-theme) :where(button, .ps-btn) | font:inher
 styles/routes/arena.css | :where(.ps-theme) :where(button, .ps-btn) | height:auto
 styles/routes/arena.css | :where(.ps-theme) :where(button, .ps-btn) | min-height:0
 styles/routes/arena.css | :where(.ps-theme) :where(button, .ps-btn) | padding:0
-styles/routes/chatroom.css | .mc-channels button | border-radius:7px
-styles/routes/chatroom.css | .mc-channels button | color:#d1d1df
-styles/routes/chatroom.css | .mc-channels button | font-weight:500
-styles/routes/chatroom.css | .mc-channels button | min-height:38px
-styles/routes/chatroom.css | .mc-channels button | min-height:44px
-styles/routes/chatroom.css | .mc-channels button | padding:6px 12px
-styles/routes/chatroom.css | .mc-channels button:hover | background:rgb(255 255 255 / 6%)
-styles/routes/chatroom.css | .mc-channels button[aria-current] | background:#474b61
-styles/routes/chatroom.css | .mc-channels button[aria-current] | color:white
-styles/routes/chatroom.css | .mc-channels button[aria-current] | font-weight:650
-styles/routes/chatroom.css | .mc-guest button | min-height:44px
-styles/routes/chatroom.css | .mc-icon | border-radius:8px
-styles/routes/chatroom.css | .mc-icon | min-height:44px
-styles/routes/chatroom.css | .moon-chat :where(button) | background:transparent
-styles/routes/chatroom.css | .moon-chat :where(button) | border:0
-styles/routes/chatroom.css | .moon-chat :where(button) | color:inherit
-styles/routes/chatroom.css | .moon-chat :where(button) | font:inherit
 styles/routes/download.css | .download-button | border-color:CanvasText
 styles/routes/game-center.css | .game-entry | min-height:46px
 styles/routes/game-center.css | .game-entry | padding-inline:24px

@@ -3,6 +3,7 @@ import { animateCircleReveal } from '../utils/circleReveal';
 import { promiseTimeout, until, useEventListener } from '@vueuse/core';
 import { lockPageScroll } from '../utils/pageScrollLock';
 import { preloadRoomBinary } from '../services/room/roomModelPreload';
+import { readRoomDisplay } from '../services/room/roomDisplay';
 import { readJson } from '../services/room/roomStorage';
 import { routeViewKey } from '../utils/routeNavigation';
 
@@ -62,7 +63,7 @@ export function useRoomEntryTransition({ route, router }) {
     const key = routeViewKey(to);
     // Direct visits can start fetching alongside the route. In-app navigation
     // must first resolve RoomPage, since a failed import retries in a new document.
-    if (!route.matched.length || key === routeViewKey(route)) preloadRoomBinary({ early: true });
+    if ((!route.matched.length || key === routeViewKey(route)) && readRoomDisplay().character === 'live') preloadRoomBinary({ early: true });
     if (pendingKey === key) return;
     reset();
     const run = revision;

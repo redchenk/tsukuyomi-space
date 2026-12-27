@@ -61,7 +61,11 @@ export function useHubContent(language) {
   const content = preview.state;
   const featured = computed(() => {
     const story = content.value?.article;
-    return story ? listing.state.value.find(item => String(item.id) === String(story.id)) || story : listing.state.value[0];
+    if (!story) return listing.state.value[0];
+    const details = listing.state.value.find(item => String(item.id) === String(story.id));
+    // The public list may still hold the previous headline as the entrance fades.
+    // Keep the live preview and supplement it with counts from the list.
+    return details ? { ...details, ...story } : story;
   });
   const latest = computed(() => listing.state.value.filter(item => String(item.id) !== String(featured.value?.id)).slice(0, 4));
   const messages = computed(() => Array.isArray(content.value?.messages) ? content.value.messages.slice(0, 3) : []);

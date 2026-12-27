@@ -286,6 +286,8 @@ test('failed renderer offers recovery or an explicit room fallback', async ({ pa
   await expect(splash.getByRole('button', { name: '重新加载' })).toBeVisible();
   await splash.getByRole('button', { name: '先进入房间' }).click();
   await expect(splash).toHaveCount(0);
+  await expect(page.locator('.room-setup-dialog')).toHaveCount(0);
+  await page.getByRole('button',{ name: '设置聊天服务', exact: true }).click();
   await expect(page.locator('.room-setup-dialog')).toBeVisible();
   await page.getByRole('button', { name: '稍后设置', exact: true }).click();
   await page.locator('#chatInput').fill('入场失败后仍然可以输入');
@@ -305,9 +307,9 @@ test('translated room prompts remain usable after renderer failure on a short ph
   await expect(failure.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
   await expect(page.locator('.chat-message.system').filter({ hasText: /Live2D/ })).toHaveCount(0);
   const suggestion = page.locator('.room-chat-suggestions button').first();
-  await expect(suggestion).toHaveText('How was your day?');
+  await expect(suggestion).toHaveText('Walk by the water');
   await page.evaluate(() => document.fonts.ready);
-  const links = await page.locator('.room-site-links').boundingBox();
+  const links = await page.locator('.site-header').boundingBox();
   const alert = await failure.boundingBox();
   const chat = await page.locator('.room-conversation-surface').boundingBox();
   expect(alert.y).toBeGreaterThanOrEqual(links.y + links.height);
@@ -318,7 +320,7 @@ test('translated room prompts remain usable after renderer failure on a short ph
   expect(empty).toBe(44);
   expect(await input.evaluate(node => node.scrollHeight)).toBe(empty);
   await suggestion.click();
-  await expect(input).toHaveValue('How was your day?');
+  await expect(input).toHaveValue('Walk by the water');
   await input.fill('This message should wrap across several lines on a narrow screen. '.repeat(4));
   await expect.poll(height).toBeGreaterThan(empty);
   expect(await input.evaluate(node => node.scrollHeight > node.clientHeight && node.scrollWidth <= node.clientWidth)).toBe(true);

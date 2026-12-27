@@ -1,4 +1,196 @@
 {
+  "进入房间": {
+    "en": "Enter room",
+    "ja": "部屋に入る"
+  },
+  "月读大厅": {
+    "en": "Moon Lobby",
+    "ja": "月読ロビー"
+  },
+  "AI 交流": {
+    "en": "AI Lab",
+    "ja": "AI ラボ"
+  },
+  "游戏搭子": {
+    "en": "Game Lounge",
+    "ja": "ゲームラウンジ"
+  },
+  "创作工坊": {
+    "en": "Art Studio",
+    "ja": "創作室"
+  },
+  "技术闲谈": {
+    "en": "Tech Talk",
+    "ja": "技術交流"
+  },
+  "查找消息": {
+    "en": "Find messages",
+    "ja": "メッセージを検索"
+  },
+  "结束查找": {
+    "en": "Close search",
+    "ja": "検索を終了"
+  },
+  "查找已加载的消息或昵称": {
+    "en": "Search loaded messages or names",
+    "ja": "読み込んだメッセージや名前を検索"
+  },
+  "没有找到消息": {
+    "en": "No matching messages",
+    "ja": "メッセージが見つかりません"
+  },
+  "返回本频道": {
+    "en": "Return to channel",
+    "ja": "チャンネルへ戻る"
+  },
+  "我": {
+    "en": "Me",
+    "ja": "自分"
+  },
+  "夏夜": {
+    "en": "Summer",
+    "ja": "夏夜"
+  },
+  "日间": {
+    "en": "Day",
+    "ja": "昼"
+  },
+  "切换到日间": {
+    "en": "Switch to day",
+    "ja": "昼に切り替える"
+  },
+  "切换到夜晚": {
+    "en": "Switch to night",
+    "ja": "夜に切り替える"
+  },
+  "我的房间": {
+    "en": "My room",
+    "ja": "マイルーム"
+  },
+  "房间场景": {
+    "en": "Room scene",
+    "ja": "部屋の風景"
+  },
+  "房间光线": {
+    "en": "Lighting",
+    "ja": "部屋の明るさ"
+  },
+  "跟随时间": {
+    "en": "Local time",
+    "ja": "時間に合わせる"
+  },
+  "跟随全站": {
+    "en": "Site theme",
+    "ja": "サイトと同期"
+  },
+  "场景暂时没有加载成功，请重新选择。": {
+    "en": "Scene unavailable. Choose another to try again.",
+    "ja": "読み込めませんでした。風景を選び直してください。"
+  },
+  "角色显示": {
+    "en": "Character",
+    "ja": "キャラクター表示"
+  },
+  "Live2D 模型": {
+    "en": "Live2D",
+    "ja": "Live2D モデル"
+  },
+  "撑伞立绘": {
+    "en": "Umbrella art",
+    "ja": "傘の立ち絵"
+  },
+  "仅看风景": {
+    "en": "Scenery only",
+    "ja": "風景のみ"
+  },
+  "快捷话题": {
+    "en": "Quick topics",
+    "ja": "話題の候補"
+  },
+  "在输入框上方显示话题建议": {
+    "en": "Show conversation starters above the input",
+    "ja": "入力欄の上に話題の候補を表示"
+  },
+  "调整角色和布局": {
+    "en": "Character & layout",
+    "ja": "キャラクターと配置を調整"
+  },
+  "角色位置": {
+    "en": "Position",
+    "ja": "位置"
+  },
+  "宽屏时与聊天面板并排": {
+    "en": "Beside chat on wide screens",
+    "ja": "大画面ではチャットと並べて表示"
+  },
+  "左侧": {
+    "en": "Left",
+    "ja": "左"
+  },
+  "右侧": {
+    "en": "Right",
+    "ja": "右"
+  },
+  "对话字号": {
+    "en": "Chat text",
+    "ja": "文字サイズ"
+  },
+  "面板不透明度": {
+    "en": "Panel opacity",
+    "ja": "パネルの不透明度"
+  },
+  "这些显示偏好会自动保存在这台设备上。": {
+    "en": "These display settings save automatically on this device.",
+    "ja": "表示設定はこの端末に自動保存されます。"
+  },
+  "未能保存外观": {
+    "en": "Could not save changes",
+    "ja": "外観を保存できませんでした"
+  },
+  "已保存到本机": {
+    "en": "Saved on this device",
+    "ja": "端末に保存済み"
+  },
+  "未能保存房间外观，请检查浏览器存储权限。": {
+    "en": "Unable to save room settings. Check browser storage permissions.",
+    "ja": "設定を保存できません。ブラウザーのストレージ権限を確認してください。"
+  },
+  "房间": {
+    "en": "’s Room",
+    "ja": "の部屋"
+  },
+  "角色与音乐": {
+    "en": "Character and music",
+    "ja": "キャラクターと音楽"
+  },
+  "想去川床散步": {
+    "en": "Walk by the water",
+    "ja": "川床へ散歩に行きたい"
+  },
+  "聊聊彩叶": {
+    "en": "Talk about Iroha",
+    "ja": "彩葉の話"
+  },
+  "辉夜在做什么": {
+    "en": "How is Kaguya?",
+    "ja": "かぐやは何してる？"
+  },
+  "今天有点累": {
+    "en": "I’m tired today",
+    "ja": "今日はちょっと疲れた"
+  },
+  "和室": {
+    "en": "Tatami",
+    "ja": "和室"
+  },
+  "欢迎回来。湖上的灯刚亮起来，要一起看一会儿吗？": {
+    "en": "Welcome back. The lights are coming on across the lake. Want to watch with me?",
+    "ja": "おかえり。湖に灯りがつき始めたよ。一緒に眺めようか？"
+  },
+  "设置聊天服务": {
+    "en": "Set up chat",
+    "ja": "チャットの設定"
+  },
   "把想说的话，写给还没遇见的人。": {
     "en": "Write to someone you haven’t met yet.",
     "ja": "まだ見ぬ誰かに、伝えたいことを書いてみよう。"

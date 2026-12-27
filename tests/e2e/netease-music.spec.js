@@ -4,8 +4,7 @@ const path = require('node:path');
 async function openMusic(page) {
     // A direct load resolves its route before mounting either navigation layout.
     await expect(page.locator('.site-header')).toBeVisible();
-    if (await page.locator('.header-music').isVisible()) { await page.locator('.header-music').click(); return; }
-    await page.locator('.mobile-dock > button').click();
+    await page.locator('.desktop-nav button:visible, .header-more:visible').click();
     await page.locator('#site-navigation .menu-music').click();
 }
 
@@ -69,7 +68,7 @@ for (const width of [1280, 390]) for (const theme of ['light', 'dark']) {
         const overflow = await panel.evaluate(el => el.scrollWidth > el.clientWidth + 1); expect(overflow).toBe(false);
         const sourceTab = page.getByRole('button', { name: '网易云', exact: true });
         await expect(sourceTab).toHaveAttribute('aria-pressed', 'true');
-        await expect(sourceTab).toHaveCSS('border-radius', '8px');
+        await expect(sourceTab).toHaveCSS('border-radius', '9999px');
         const colors = await page.locator('.site-music-main-control').evaluate(el => {
             const reference = document.createElement('span'); reference.style.backgroundColor = 'var(--accent)'; el.append(reference);
             const colors = { player: getComputedStyle(el).backgroundColor, site: getComputedStyle(reference).backgroundColor }; reference.remove(); return colors;
@@ -311,7 +310,7 @@ test('music modal restores focus and scrolling, fits resizing and respects reduc
     await page.route('**/assets/music/**', route => route.fulfill({ contentType: 'audio/wav', body: wav() }));
     await page.goto('/hub');
     await expect(page.locator('#boot-splash')).toHaveCount(0);
-    const trigger = page.locator('.mobile-dock > button');
+    const trigger = page.locator('.header-more');
     const drawer = page.locator('.site-music-drawer');
     for (const reducedMotion of ['no-preference', 'reduce']) {
       await page.emulateMedia({ reducedMotion });

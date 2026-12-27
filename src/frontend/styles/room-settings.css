@@ -1325,7 +1325,7 @@
 .settings-home-intro h2 { margin: 10px 0 8px; font-size: 26px; }
 .settings-home-intro p { color: var(--muted); font-size: 13px; }
 .settings-category-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 24px 0; }
-.settings-category-card { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 22px 18px; border: 1px solid var(--settings-line); background: var(--settings-surface); color: var(--text); text-align: start; border-radius: 18px !important; cursor: pointer; }
+.settings-category-card { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 22px 18px; border: 1px solid var(--settings-line); background: var(--settings-surface); color: var(--text); text-align: start; cursor: pointer; }
 .settings-category-card:hover { border-color: var(--ts-accent); background: var(--settings-soft); }
 .settings-category-card > span:nth-child(2) { flex: 1; min-width: 0; }
 .settings-category-card strong, .settings-category-card small { display: block; }

@@ -1,7 +1,21 @@
+import { readRoomDisplay, saveRoomDisplay } from '../../../services/room/roomDisplay';
 import { readJson } from '../../../services/room/roomStorage';
-import { onBeforeUnmount, reactive } from 'vue';
+import { onBeforeUnmount, reactive, ref } from 'vue';
 
 export function useAppearanceSettings({ persistSettings, rememberSaved, showToast }) {
+  const display = reactive(readRoomDisplay());
+  const displayError = ref(false);
+  function updateDisplay(update) {
+    const next = { ...display, ...update };
+    try {
+      saveRoomDisplay(next);
+      Object.assign(display, update);
+      displayError.value = false;
+    } catch {
+      displayError.value = true;
+      showToast('未能保存房间外观，请检查浏览器存储权限。', 'error');
+    }
+  }
   const modelSaveNotice = reactive({ visible: false, text: '', detail: '' });
   let modelNoticeTimer = 0;
   const model = reactive({ scale: 100, xOffset: 0, yOffset: 0, skipIntro: false });
@@ -63,9 +77,9 @@ export function useAppearanceSettings({ persistSettings, rememberSaved, showToas
   });
 
   return {
-    model, saveModel, restore,
+    model, saveModel, restore, display, displayError, updateDisplay,
     panel: {
-      model, modelSaveNotice, resetModel, resetPanels
+      model, modelSaveNotice, resetModel, resetPanels, display, displayError, updateDisplay
     }
   };
 }

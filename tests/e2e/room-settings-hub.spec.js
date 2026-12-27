@@ -7,7 +7,14 @@ for(const width of [320,390,1280]) test(`settings hub exposes all categories and
  const cards=page.locator('.settings-category-card');
  await expect(cards).toHaveCount(8);
  await expect(page.locator('.settings-detail-toolbar').getByRole('button')).toHaveCount(0);
- if(width===390) for(const card of await cards.all()) await expect(card).toBeInViewport();
+ await expect(page.locator('.scene-sample')).toBeInViewport();
+ if (width === 390) {
+   for(const card of await cards.all()) {
+     await card.scrollIntoViewIfNeeded();
+     await expect(card).toBeInViewport();
+   }
+   await page.evaluate(() => window.scrollTo(0, 0));
+ }
  await expect(page.locator('.settings-savebar')).toHaveCount(0);
  await expect(page.locator('.site-music-drawer')).not.toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

@@ -2,17 +2,20 @@
 import TsButton from '../TsButton.vue';
 import TsToggle from '../TsToggle.vue';
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { useFullscreen, useTimeoutFn } from '@vueuse/core';
+import { onClickOutside, onKeyStroke, useFullscreen, useTimeoutFn } from '@vueuse/core';
 import {
   DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger,
   PopoverClose, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger, SwitchRoot, SwitchThumb
 } from 'reka-ui';
 import TsIcon from '../TsIcon.vue';
+import portrait from '../../assets/room/portrait.webp';
+import { umbrellaArt } from '../../services/room/roomDisplay';
 import { BUILT_IN_CHARACTER_NAME } from '../../services/room/roomPersona.mjs';
 import { dispatchRoomLive2D } from '../../services/room/live2dControl';
 
 const props = defineProps({
   live2d: { type: Object, required: true },
+  display: { type: String, default: 'live' },
   characterName: { type: String, default: '' },
   music: { type: Object, required: true },
   weather: { type: Object, default: () => ({}) },
@@ -20,6 +23,15 @@ const props = defineProps({
 });
 const emit = defineEmits(['settings']);
 const stage = ref(null);
+const controls = ref(null);
+const trigger = ref(null);
+const toolsOpen = ref(false);
+onClickOutside(controls, () => { toolsOpen.value = false; }, { ignore: [trigger, '.room-stage-popover'] });
+onKeyStroke('Escape', event => {
+  if (!toolsOpen.value || event.defaultPrevented || document.querySelector('.room-stage-popover')) return;
+  toolsOpen.value = false;
+  trigger.value?.focus({ preventScroll: true });
+});
 const feedback = ref('');
 const { isFullscreen: fullscreen, isSupported, toggle } = useFullscreen(stage, { autoExit: true });
 const capturing = ref(false);
@@ -91,7 +103,9 @@ onBeforeUnmount(() => cancelCapture?.());
 
 <template>
   <section ref="stage" class="room-stage" aria-label="Live2D stage">
-    <div id="live2d-container" class="room-live2d-container"></div>
+    <img v-if="display === 'art' || (display === 'live' && live2d.error.value)" class="room-fallback-art"
+      :src="display === 'art' ? umbrellaArt : portrait" :alt="displayName" draggable="false" decoding="async">
+    <div v-if="display === 'live'" id="live2d-container" class="room-live2d-container"></div>
     <div class="room-stage-desktop-ui">
       <div class="room-stage-scene">
         <PopoverRoot>
@@ -112,9 +126,12 @@ onBeforeUnmount(() => cancelCapture?.());
           </PopoverPortal>
         </PopoverRoot>
       </div>
-      <div class="room-stage-signature"><span>YACHIYO</span><strong>{{ displayName }}</strong><p><i :class="{ ready: live2d.ready.value }"></i>{{ live2d.ready.value ? '正在听你说' : '等待与你见面' }}</p></div>
+      <button ref="trigger" type="button" data-ui-part="tool" class="room-stage-signature"
+        aria-controls="stage-utilities" :aria-expanded="toolsOpen" @click="toolsOpen = !toolsOpen">
+        <strong>{{ stageName === BUILT_IN_CHARACTER_NAME ? $ui('月见八千代') : stageName }}</strong> · {{ $ui('角色与音乐') }}<TsIcon :name="toolsOpen ? 'x' : 'arrowUpRight'" :size="16" />
+      </button>
       <div v-if="feedback" class="room-stage-feedback" role="status">{{ feedback }}</div>
-      <div class="room-stage-toolbar" role="group" aria-label="角色与音乐控制">
+      <div v-show="toolsOpen" ref="controls" id="stage-utilities" class="room-stage-toolbar" role="group" aria-label="角色与音乐控制">
         <div class="room-stage-music">
           <button data-ui-part="media" type="button" class="room-stage-track" aria-label="打开房间音乐列表" :aria-expanded="music.drawer.open" @click="openMusic"><TsIcon name="audioLines" :size="21" /><span><strong>房间音乐</strong><small>{{ music.currentTrack.value?.title || '选择一首喜欢的歌' }}</small></span></button>
           <SwitchRoot data-slot="switch" class="room-music-switch" :model-value="music.playing.value"
@@ -122,7 +139,7 @@ onBeforeUnmount(() => cancelCapture?.());
             <SwitchThumb />
           </SwitchRoot>
         </div>
-        <div class="room-stage-actions">
+        <div v-if="display === 'live'" class="room-stage-actions">
           <DropdownMenuRoot v-for="menu in actionMenus" :key="menu.kind" :modal="false">
             <DropdownMenuTrigger data-ui="ghost" data-size="sm" :disabled="!live2d.ready.value" :aria-label="$ui(menu.label)">
               <TsIcon :name="menu.icon" :size="18" /><span>{{ $ui(menu.label) }}</span>

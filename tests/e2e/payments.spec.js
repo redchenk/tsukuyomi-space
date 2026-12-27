@@ -22,7 +22,8 @@ async function authenticate(page, administrator = false) {
 
 test('visitors can find payments in the header and return after sign-in', async ({ page }) => {
   await page.goto('/hub');
-  const entry = page.locator('.site-header a[href="/payments"]');
+  await page.locator('.desktop-nav button:visible, .header-more:visible').click();
+  const entry = page.locator('#site-navigation a[href="/payments"]:visible');
   await expect(entry).toBeVisible();
   await entry.click();
   await expect(page).toHaveURL(/\/payments$/);

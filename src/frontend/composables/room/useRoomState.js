@@ -11,7 +11,7 @@ import { useRoomPanels } from './useRoomPanels';
 import { useRoomProfile } from './useRoomProfile';
 import { useRoomWorld } from './useRoomWorld';
 
-export function useRoomState() {
+export function useRoomState({ animated = true } = {}) {
   const loading = reactive({
     active: true,
     error: false,
@@ -34,7 +34,7 @@ export function useRoomState() {
     loading.title = 'SYNCHRONIZING...';
     loading.detail = 'Loading room assets...';
     try {
-      await live2d.init();
+      if (animated) await live2d.init();
       loading.active = false;
     } catch (err) {
       loading.title = 'LIVE2D LOAD FAILED';
@@ -47,7 +47,7 @@ export function useRoomState() {
   function destroy() {
     chat.destroy();
     if (!sharedMusic) music.destroy();
-    live2d.destroy();
+    if (animated) live2d.destroy();
   }
 
   onMounted(init);

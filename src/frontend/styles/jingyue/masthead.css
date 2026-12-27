@@ -109,8 +109,8 @@
   :root .content-shell .mobile-dock {
     position: fixed; left: 0; right: 0; bottom: 0; display: grid; z-index: 60;
     grid-template-columns: repeat(var(--dock-count), minmax(0,1fr)); gap: 0;
-    padding: 0 max(6px,env(safe-area-inset-left)) env(safe-area-inset-bottom);
-    height: calc(62px + env(safe-area-inset-bottom)); width: 100%; max-width: none; margin: 0;
+    padding: 0 max(6px,env(safe-area-inset-right)) var(--safe-b) max(6px,env(safe-area-inset-left));
+    height: calc(62px + var(--safe-b)); width: 100%; max-width: none; margin: 0;
     background: var(--mast-glass); border: 0; border-top: var(--hairline); border-radius: 0;
     box-shadow: 0 -5px 25px #16233905; transform: none; backdrop-filter: blur(14px);
   }
@@ -138,4 +138,12 @@
 }
 @media (forced-colors:active) {
   :root :is(.site-brand,.footer-brand,.auth-brand,.access-brand) .site-wordmark { mask: none; font-size: 1rem; background: none; }
+}
+
+@media (max-width: 767px) {
+  :root #site-navigation.ts-sheet {
+    inset: auto 0 var(--ts-keyboard-inset, 0px); margin: 0 auto;
+    max-height: min(90dvh, calc(var(--ts-visual-height, 100dvh) - var(--safe-t) - 16px));
+    overflow: hidden;
+  }
 }

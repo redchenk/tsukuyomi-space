@@ -1,17 +1,21 @@
 const {test,expect} = require('../e2e-fixtures.cjs');
 
-test('the primary navigation opens Moon Chat directly from the hub', async ({ page, isMobile }) => {
+test('Moon Chat is reachable through the shared navigation and brand returns home', async ({ page, isMobile }) => {
   await page.goto('/hub');
-  const nav = page.locator(isMobile ? '.mobile-dock' : '.desktop-nav');
-  const chat = nav.locator('a[href="/chatroom"]');
+  const explore = page.locator('.desktop-nav button:visible, .header-more:visible');
+  await explore.click();
+  const nav = page.locator('#site-navigation');
+  const chat = nav.locator('a[href="/chatroom"]:visible');
   await expect(chat).toBeInViewport();
-  await expect(chat).toHaveAccessibleName(isMobile ? /^(聊天室|Chat|チャット)$/ : /^(月读聊天室|Moon Chat|月読チャット)$/);
+  await expect(chat).toHaveAccessibleName(/(聊天室|Chat|チャット)/);
   await chat.click();
   await expect(page).toHaveURL(/\/chatroom$/);
   await expect(page.locator('.moon-chat')).toBeVisible();
-  await expect(page.locator('.site-header, .mobile-dock')).toHaveCount(0);
-  await page.locator('.mc-hub:visible').click();
-  await expect(chat).toBeInViewport();
+  await expect(page.locator('.site-header')).toBeVisible();
+  await expect(page.locator('.mobile-dock')).toHaveCount(0);
+  await page.locator('.site-header .site-brand').click();
+  await expect(page).toHaveURL(/\/hub$/);
+  await expect(explore).toBeInViewport();
 });
 
 test('two sessions exchange channel messages, quotes and withdrawals in real time',async({page,browser,baseURL},info)=>{
@@ -32,8 +36,16 @@ test('two sessions exchange channel messages, quotes and withdrawals in real tim
     const row=other.locator('.mc-message').filter({has:other.getByText(message,{exact:true})});
     await expect(row).toBeVisible();
     const firstPostedAt = Date.now();
+    await other.locator('.mc-search-toggle').click();
+    const finder = other.locator('.mc-finder input');
+    await finder.fill('no-unrelated-' + Date.now());
+    await expect(other.locator('.mc-intro')).toContainText('没有找到消息');
+    await finder.fill(message);
+    await expect(row).toBeVisible();
+    await finder.press('Escape');
+    await expect(finder).toHaveCount(0);
     await row.locator('.mc-more').click();
-    await other.getByRole('button',{name:'回复',exact:true}).click();
+    await other.locator('.mc-sheet').getByRole('button',{name:'回复',exact:true}).click();
     await other.locator('.mc-compose textarea').fill('想画湖边的月亮。');
     await other.locator('.mc-send').click();
     await expect(page.locator('.mc-message blockquote').filter({hasText:message})).toBeVisible();
@@ -44,28 +56,31 @@ test('two sessions exchange channel messages, quotes and withdrawals in real tim
     await other.reload();
     await expect(other.locator('.mc-message blockquote').filter({hasText:'消息已撤回'}).last()).toBeVisible();
     const compact = await page.locator('.mc-picker').isVisible();
-    await expect(page.locator('.site-header, .site-footer, .mobile-dock')).toHaveCount(0);
+    await expect(page.locator('.site-footer, .mobile-dock')).toHaveCount(0);
+    const mast = await page.locator('.site-header').boundingBox();
     const frame = await page.locator('.moon-chat').boundingBox();
     const viewport = page.viewportSize();
     expect(frame.x).toBeCloseTo(0,0);
-    expect(frame.y).toBeCloseTo(0,0);
+    expect(frame.y).toBeCloseTo(mast.height,0);
     expect(frame.width).toBeCloseTo(viewport.width,0);
-    expect(frame.height).toBeCloseTo(viewport.height,0);
+    expect(frame.height + mast.height).toBeCloseTo(viewport.height,0);
     const composer = await page.locator('.mc-compose').boundingBox();
     expect(viewport.height - composer.y - composer.height).toBeLessThan(40);
-    await page.locator('.mc-presence-trigger').click();
+    if (viewport.width < 1100) await page.locator('.mc-presence-trigger').click();
     await expect(page.locator('.mc-roster')).toBeVisible();
     await expect(page.locator('.mc-assistant')).toContainText('免费');
     if (compact) await expect(page.locator('.mc-drawer')).toBeVisible();
     await page.locator('.mc-roster [data-modal-close]').click();
     await expect(page.locator('.mc-roster')).toHaveCount(0);
+    await page.locator('.mc-compose textarea').fill('字'.repeat(2001));
+    await expect(page.locator('.mc-send')).toBeDisabled();
     await page.locator('.mc-compose textarea').fill('草稿');
     if (compact) await page.locator('.mc-picker').click();
-    await page.locator('.mc-channels button').filter({hasText:'技术交流'}).click();
-    await expect(page.locator('.mc-heading').getByRole('heading', { level: compact ? 1 : 2 })).toContainText('技术交流');
+    await page.locator('.mc-channels button').filter({hasText:'技术闲谈'}).click();
+    await expect(page.locator('.mc-heading').getByRole('heading', { level: compact ? 1 : 2 })).toContainText('技术闲谈');
     await expect(page.locator('.mc-compose textarea')).toHaveValue('');
     if (compact) await page.locator('.mc-picker').click();
-    await page.locator('.mc-channels button').filter({hasText:'创作交流'}).click();
+    await page.locator('.mc-channels button').filter({hasText:'创作工坊'}).click();
     await expect(page.locator('.mc-compose textarea')).toHaveValue('草稿');
     await expect(page.locator('.mc-drawer')).not.toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
@@ -88,7 +103,7 @@ test('two sessions exchange channel messages, quotes and withdrawals in real tim
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     const pinned = await page.locator('.mc-compose').boundingBox();
     expect(pinned.y + pinned.height).toBeCloseTo(composer.y + composer.height,0);
-    await page.locator('.mc-hub:visible').click();
+    await page.locator('.site-header .site-brand').click();
     await expect(page).toHaveURL(/\/hub$/);
     await expect(page.locator('.site-header')).toBeVisible();
   } finally {await ctx.close();}

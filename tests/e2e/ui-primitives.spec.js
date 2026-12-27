@@ -417,6 +417,7 @@ test('the stage menus support arrow navigation, Escape and focus return', async 
   ` }));
   await page.goto('/room');
   await waitForRoom(page);
+  await page.locator('.room-stage-signature').click();
   const expressions = page.getByRole('button', { name: '表情', exact: true });
   await expect(expressions).toBeEnabled();
   await expressions.focus();
@@ -435,6 +436,8 @@ test('the stage menus support arrow navigation, Escape and focus return', async 
   await expect(page.locator('.room-scene-info')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(scene).toBeFocused();
+  await expect(page.locator('.room-stage-signature')).toHaveAttribute('aria-expanded', 'false');
+  await page.locator('.room-stage-signature').click();
   await expect(page.getByRole('switch', { name: '播放房间音乐' })).toHaveAttribute('aria-checked', 'false');
 });
 
@@ -657,11 +660,13 @@ test('a wrapped room toolbar leaves the character signature and music title legi
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, '/room');
   await waitForRoom(page);
+  await page.locator('.room-stage-signature').click();
   for (const width of [1280, 1104, 1024, 861]) {
     await page.setViewportSize({ width, height: 768 });
     const signature = await page.locator('.room-stage-signature').boundingBox();
     const tools = await page.locator('.room-stage-toolbar').boundingBox();
-    expect(signature.y + signature.height).toBeLessThan(tools.y);
+    expect(tools.y + tools.height).toBeLessThan(signature.y);
+    expect(tools.y).toBeGreaterThanOrEqual(0);
     const title = page.locator('.room-stage-track strong');
     await expect(title).toBeVisible();
     expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

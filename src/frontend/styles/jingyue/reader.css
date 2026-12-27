@@ -73,7 +73,7 @@
 .article-reading-layout .article-content :is(h2,h3) { font: 790 1.52em/1.45 var(--edition-font); letter-spacing: .01em; margin: 1.8em 0 .85em; }
 .article-reading-layout .article-content h3 { font-size: 1.2em; }
 .article-reading-layout .article-content > :first-child { margin-top: 0; }
-.article-reading-layout .article-toc, .reader-margin { position: sticky; top: calc(var(--mast) + 30px); max-height: calc(100dvh - var(--mast) - 120px); overflow: auto; overscroll-behavior: contain; }
+.article-reading-layout .article-toc, .reader-margin { position: sticky; top: calc(var(--mast) + 30px); max-height: calc(100dvh - var(--mast) - 120px); overflow: auto; overscroll-behavior-y: auto; }
 .article-reading-layout .article-toc { margin-right: 32px; font-size: var(--link-type); }
 .article-toc summary { align-items: center; font-weight: 640; color: var(--print); }
 .article-toc summary small { margin-left: auto; color: var(--print-muted); font-weight: 450; }

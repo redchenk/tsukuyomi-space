@@ -3,10 +3,9 @@ import TsButton from '../components/TsButton.vue';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsToggle from '../components/TsToggle.vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger, ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
-import { onClickOutside, onKeyStroke, usePointerSwipe } from '@vueuse/core';
+import { onClickOutside, onKeyStroke, useMediaQuery, usePointerSwipe } from '@vueuse/core';
 import { takeRoomEntryDraft } from "../services/roomEntryDraft.mjs";
 import { computed, nextTick, onMounted, ref, toRefs, watch } from 'vue';
-import PaymentCenterLink from '../components/PaymentCenterLink.vue';
 import TsIcon from '../components/TsIcon.vue';
 import { apiFetch, getSession, parseResponse } from '../api/client';
 import RoomChatPanel from '../components/room/RoomChatPanel.vue';
@@ -16,12 +15,11 @@ import RoomProfilePanel from '../components/room/RoomProfilePanel.vue';
 import RoomStage from '../components/room/RoomStage.vue';
 import RoomShareDialog from '../components/room/RoomShareDialog.vue';
 import RoomSetupDialog from '../components/room/RoomSetupDialog.vue';
-import chatAvatar from '../../../assets/images/wiki/entries/characters/yachiyo-tsukuyomi.webp?chat-avatar';
+import chatAvatar from '../assets/room/spring-avatar.webp';
 import RoomHelpDialog from '../components/room/RoomHelpDialog.vue';
 import RoomRelationshipDrawer from '../components/room/RoomRelationshipDrawer.vue';
 import { useRoomRelationship } from '../composables/room/useRoomRelationship';
 import { roomChatConfigured } from '../services/room/roomOfficialApi.mjs';
-import { useCompactLayout } from '../composables/useCompactLayout';
 import { useRoomState } from '../composables/room/useRoomState';
 import { useRoomBackdrop } from '../composables/room/useRoomBackdrop';
 
@@ -33,14 +31,20 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['go', 'room-ready']);
-const room = useRoomState();
-const relationship = useRoomRelationship(() => props.user?.id || getSession()?.user?.id || '');
 const backdrop = useRoomBackdrop();
+const display = backdrop.display;
+const room = useRoomState({ animated: display.value.character === 'live' });
+const relationship = useRoomRelationship(() => props.user?.id || getSession()?.user?.id || '');
 watch(() => !room.loading.active && backdrop.ready.value, ready => {
   if (ready) emit('room-ready', { error: room.live2d.error.value });
 }, { flush: 'post' });
-const roomStyle = computed(() => ({ ...backdrop.style.value, '--chat-avatar': `url("${chatAvatar}")` }));
-const mobileRoom = useCompactLayout();
+const roomStyle = computed(() => ({
+  ...backdrop.style.value,
+  '--chat-avatar': 'url("' + chatAvatar + '")',
+  '--glass': display.value.glass / 100,
+  '--message-size': (display.value.bubble / 16) + 'rem'
+}));
+const mobileRoom = useMediaQuery('(max-width: 767px)');
 const { desktopPanel, mobileTool, chatVisible } = toRefs(room.panels);
 const detents = ['peek', 'half', 'full'];
 const detent = ref('peek'), dragTop = ref(null), conversationSurface = ref(null);
@@ -103,8 +107,7 @@ const completedConversation = computed(() => room.chat.messages.value.some(messa
 function openHelp() {
   closeMobileTools();
   room.chat.configurationRequired.value = false;
-  try { configuredForHelp.value = roomChatConfigured(JSON.parse(localStorage.getItem('roomLLMSettings') || '{}')); }
-  catch (_) { configuredForHelp.value = false; }
+  configuredForHelp.value = hasProvider();
   helpOpen.value = true;
 }
 function helpNavigate(path) { helpOpen.value = false; emit('go', path); }
@@ -127,7 +130,7 @@ function closeUtility() {
 }
 const mobileTools = room.panels.panelButtons.filter(button => button.id !== 'chatPanel');
 const companionName = computed(() => room.chat.characterName.value === '八千代辉夜姬' ? '八千代' : room.chat.characterName.value);
-const companionStatus = computed(() => room.live2d.error.value ? '角色暂未连接' : room.live2d.ready.value ? '在这里，陪着你' : '正在准备与你见面…');
+const companionStatus = computed(() => display.value.character !== 'live' ? '在这里，陪着你' : room.live2d.error.value ? '角色暂未连接' : room.live2d.ready.value ? '在这里，陪着你' : '正在准备与你见面…');
 const mobileToolsMenu = ref(null);
 const chatPanel = ref(null);
 const mobileSessionBusy = computed(() => room.chat.sending.value || room.chat.resetting.value || room.chat.endChatState.value.status === 'generating');
@@ -168,9 +171,13 @@ function selectMobilePanel(id) {
   closeMobileTools();
 }
 
-onMounted(() => {
-  if (!props.shareId) room.chat.checkConfiguration();
-});
+// Only an explicit attempt to start a conversation opens the setup dialog.
+// Visitors can see the room and type a draft before selecting a service.
+function hasProvider() {
+  try { return roomChatConfigured(JSON.parse(localStorage.getItem('roomLLMSettings') || '{}')); }
+  catch { return false; }
+}
+const needsSetup = !props.shareId && !hasProvider();
 
 function readStoredUser() {
   return getSession()?.user || null;
@@ -244,15 +251,17 @@ onMounted(() => {
     :data-time-phase="backdrop.scene.value.time"
     :data-season="backdrop.scene.value.season"
     :data-room-scene="backdrop.scene.value.key"
+    :data-display="display.character"
+    :data-side="display.layout"
     :data-weather="room.world.world.value.weather"
-    :style="roomStyle"
+    :data-pane="detent"
+    :style="[roomStyle, dragTop === null ? null : { '--room-drag': dragTop + 'px' }]"
     :aria-busy="room.loading.active"
   >
     <TsButtonLink v-if="mobileRoom ? chatVisible && !mobileTool : desktopPanel === 'chatPanel'"
       class="ts-skip-link" data-native-navigation href="#room-chat-workspace">跳至对话区</TsButtonLink>
-    <div class="room-site-links">
+    <div v-if="shareId" class="room-site-links">
       <a class="room-home-link" :aria-label="lang === 'en' ? 'Back to home' : '返回月读'" href="/hub" @click.prevent="emit('go', '/hub')"><TsIcon name="arrowLeft" :size="18" /><span>{{ lang === 'en' ? 'Back to the moon' : '返回月读' }}</span></a>
-      <PaymentCenterLink v-if="!shareId" :lang="lang" />
     </div>
     <div class="room-backdrop" aria-hidden="true"></div>
 
@@ -279,7 +288,7 @@ onMounted(() => {
       </details>
       <a class="room-mobile-settings" href="/room/settings" aria-label="房间设置与长期记忆" @click.prevent="emit('go', '/room/settings')"><TsIcon name="settings" :size="20" /><span>设置</span></a>
     </header>
-    <RoomStage :live2d="room.live2d" :character-name="room.stageCharacterName.value" :music="room.music" :weather="room.world.weatherCard.value" :scene="backdrop.scene.value" @settings="emit('go', '/room/settings')" />
+    <RoomStage :display="display.character" :live2d="room.live2d" :character-name="room.stageCharacterName.value" :music="room.music" :weather="room.world.weatherCard.value" :scene="backdrop.scene.value" @settings="emit('go', '/room/settings')" />
 
     <TabsRoot as-child :model-value="mobileRoom ? 'chatPanel' : desktopPanel" :unmount-on-hide="false"
       @update:model-value="desktopPanel = $event">
@@ -289,13 +298,13 @@ onMounted(() => {
           <div class="room-companion-identity" :class="{ 'is-ready': room.live2d.ready.value, 'is-offline': room.live2d.error.value }">
             <img :src="chatAvatar" alt="" width="42" height="42" data-image-bloom="subtle">
             <span class="room-companion-avatar" aria-hidden="true"></span>
-            <div><h1>{{ companionName }}</h1><p :class="{ 'is-ready': room.live2d.ready.value }">{{ companionStatus }}</p></div>
+            <div><h1>{{ companionName }}{{ $ui('房间') }}</h1><p :class="{ 'is-ready': room.live2d.ready.value || display.character !== 'live' }">{{ companionStatus }}</p></div>
           </div>
         </section>
         <nav class="room-desktop-tabs" aria-label="房间功能">
           <TabsList class="room-tabs-track" aria-label="房间工作区">
             <TabsTrigger data-ui-part="navigation" v-for="tab in room.panels.panelButtons" :key="tab.id"
-              :id="`room-tab-${tab.id}`" :value="tab.id">
+              :id="`room-tab-${tab.id}`" :value="tab.id" :aria-label="$ui(tab.label)" :title="$ui(tab.label)">
               <TsIcon :name="tab.icon" :size="16" /><span>{{ $ui(tab.label) }}</span>
             </TabsTrigger>
           </TabsList>
@@ -308,6 +317,9 @@ onMounted(() => {
             ref="chatPanel"
             :chat="room.chat"
             :mobile="mobileRoom"
+            :needs-setup="needsSetup"
+            :quick="display.quick"
+            @setup="room.chat.configurationRequired.value = true"
             @close="chatVisible = false"
             @share="openConversationShare"
             @growth="emit('go', '/growth')"

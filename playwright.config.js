@@ -4,7 +4,7 @@ const { defineConfig, devices } = require('@playwright/test');
 // provider integrations and the navigation/keyboard behavior specific to iOS.
 const mobile = [
     /(?:restricted-browser|ui-primitives|like-burst|notification-badge|community-chat|vendor-browser-compat)\.spec\.js/,
-    /(?:room-mobile-(?:keyboard|scene)|room-deepseek|room-dialogue-architecture|room-affection|room-entry|room-feedback)\.spec\.js/,
+    /(?:room-mobile-(?:keyboard|scene)|room-deepseek|room-dialogue-architecture|room-affection|room-entry|room-feedback|room-scenery)\.spec\.js/,
     /(?:terminal-official-(?:usage|services)|drift-keyboard|drift-themes|drift-daily|drift-send-film|mobile-jingyue|scroll-motion)\.spec\.js/,
     /(?:access-transition|hub-feedback|stage-pagination|article-loading|site-knowledge|article-sharing|pixel-mobile-canvas)\.spec\.js/,
     /(?:game-center|kaguya-ride|upload-ui|attachment-upload)\.spec\.js/

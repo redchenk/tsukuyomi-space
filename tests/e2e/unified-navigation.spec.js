@@ -27,8 +27,9 @@ test('search recovers from API failure and follows the selected article', async 
   await search.getByRole('combobox').fill('月下'); await search.getByRole('option', { name: '月下的创作手记' }).click();
   await expect(page).toHaveURL(/\/articles\/77\/moonlight$/);
 });
-test('desktop download is in the primary navigation', async ({ page }) => {
-  await hub(page); const download = page.locator('.desktop-nav a[href="/download"]');
+test('desktop download is in the More menu', async ({ page }) => {
+  await hub(page); await page.locator('.desktop-nav button').click();
+  const download = page.locator('#site-navigation a[href="/download"]:visible');
   await expect(download).toBeVisible(); await download.click(); await expect(page).toHaveURL(/\/download$/);
 });
 test('native navigation opens once, traps focus and restores its trigger', async ({ page }) => {
@@ -47,13 +48,14 @@ test('navigation hands off to search and releases its scroll lock', async ({ pag
   await page.keyboard.press('Escape'); await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
 });
 test('mobile navigation keeps download, account and secondary routes reachable', async ({ page }) => {
-  await hub(page, 390); await expect(page.locator('.header-download')).toBeVisible();
-  await page.locator('.mobile-dock > button').click(); const dialog = page.locator('#site-navigation');
+  await hub(page, 390); await expect(page.locator('.header-more')).toBeVisible();
+  await page.locator('.header-more').click(); const dialog = page.locator('#site-navigation');
   await dialog.locator('.explore-tiles a[href="/wiki"]').click(); await expect(page).toHaveURL(/\/wiki$/);
   await expect(dialog).not.toBeVisible();
   await page.locator('.header-account').click(); await expect(dialog.locator('a[href="/login"]')).toBeVisible();
   await expect(dialog.locator('a[href="/register"]')).toBeVisible(); await page.keyboard.press('Escape');
-  await page.locator('.header-download').click(); await expect(page).toHaveURL(/\/download$/);
+  await page.locator('.header-more').click();
+  await dialog.locator('a[href="/download"]:visible').click(); await expect(page).toHaveURL(/\/download$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 test('Japanese navigation fits narrow screens and retains account actions', async ({ page }) => {
@@ -97,7 +99,7 @@ test('the standalone Lantern Bay viewer opens from desktop, mobile and search wi
   });
   for (const width of [1280, 390]) {
     await hub(page, width);
-    await page.locator(width === 390 ? '.mobile-dock > button' : '.desktop-nav button').click();
+    await page.locator(width === 390 ? '.header-more' : '.desktop-nav button').click();
     const link = page.locator('#site-navigation a[href="/roam/"]:visible');
     await expect(link).toContainText('灯海漫游');
     await link.click();

@@ -130,7 +130,7 @@ test('user can start a clean Room conversation without deleting long-term memory
     expect(saved.status()).toBe(201);
 
     await page.goto('/room');
-    await page.getByRole('button', { name: '稍后设置', exact: true }).click();
+    await expect(page.locator('.room-setup-dialog')).toHaveCount(0);
     await expect(page.getByText(oldQuestion, { exact: true })).toBeVisible();
     await page.evaluate((pendingTurnId) => {
         localStorage.setItem('roomChatPending:e2e-user-001', JSON.stringify([{
@@ -238,7 +238,7 @@ test('Room TTS plays through the saved direct provider transport', async ({ page
     });
 
     await page.goto('/room');
-    await page.getByRole('button', { name: '稍后设置', exact: true }).click();
+    await expect(page.locator('.room-setup-dialog')).toHaveCount(0);
     await page.locator('.chat-message.assistant').getByRole('button', { name: '播放语音', exact: true }).first().click();
     await expect.poll(() => providerRequests.length).toBe(1);
 
@@ -467,7 +467,7 @@ test('mobile account security and music playlist remain readable', async ({ page
     expect(Math.abs(layout.formWidth - layout.cardWidth)).toBeLessThan(1);
     expect(layout.pageWidth).toBe(layout.viewportWidth);
 
-    await page.locator('.mobile-dock > button').click();
+    await page.locator('.header-more').click();
     await page.locator('#site-navigation .menu-music').click();
     await page.getByRole('button', { name: 'Playlist', exact: true }).click();
     const playlistStyle = await page.getByRole('combobox', { name: 'Track', exact: true }).evaluate((select) => {
@@ -479,8 +479,8 @@ test('mobile account security and music playlist remain readable', async ({ page
         };
     });
     expect(playlistStyle).toEqual({
-        color: 'rgb(237, 240, 247)',
-        backgroundColor: 'rgb(34, 40, 54)',
+        color: 'rgb(241, 243, 250)',
+        backgroundColor: 'rgb(25, 31, 44)',
         colorScheme: 'dark'
     });
 });

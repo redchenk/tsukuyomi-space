@@ -15,8 +15,6 @@ test('Room input remains above an overlay keyboard and composition never sends a
     await expect(page.locator('#boot-splash')).toHaveCount(0);
     // Recovery stays usable before the first-use dialog is allowed to open.
     await page.getByRole('button', { name: '先进入房间', exact: true }).click();
-    await page.getByRole('button', { name: '稍后设置', exact: true }).click();
-    // The native dialog keeps the composer inert until the exit animation completes.
     await expect(page.locator('.room-setup-dialog')).toHaveCount(0);
     await expect(page.locator('#loadingOverlay')).toHaveCount(0);
     const input = page.locator('#chatInput');
@@ -48,7 +46,8 @@ test('Room input remains above an overlay keyboard and composition never sends a
         window.visualViewport.dispatchEvent(new Event('scroll'));
         window.scrollTo(0, 200);
     });
-    await expect.poll(async () => (await header.boundingBox()).y - 176).toBeCloseTo(initialHeader.y, 0);
+    await expect(header).toBeHidden();
+    await expect.poll(async () => (await stage.boundingBox()).y - 176).toBeCloseTo(initialStage.y, 0);
     const shiftedStage = await stage.boundingBox();
     expect(shiftedStage.y - 176).toBeCloseTo(initialStage.y, 0);
     expect(shiftedStage.height).toBeCloseTo(initialStage.height, 0);
@@ -82,7 +81,7 @@ test('Room input remains above an overlay keyboard and composition never sends a
         window.visualViewport.dispatchEvent(new Event('resize'));
     });
     await expect(page.locator('.app-shell')).not.toHaveClass(/is-keyboard-open/);
-    await expect(page.locator('.room-home-link')).toBeVisible();
+    await expect(page.locator('.site-header a[href="/hub"]').first()).toBeVisible();
     await expect(page.locator('.room-mobile-settings')).toBeVisible();
     await expect(input).toHaveValue('中文输入测试');
     await page.locator('.room-tools-disclosure > summary').click();

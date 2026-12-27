@@ -49,12 +49,12 @@ test('the navigation and footer retain the same named wordmark in both themes', 
   await expect(brand).toHaveAttribute('href', '/hub');
   const mask = node => getComputedStyle(node).maskImage || getComputedStyle(node).webkitMaskImage;
   const outline = await mark.evaluate(mask);
-  expect(outline).toContain('data:image/svg+xml');
+  expect(outline).toMatch(/wordmark(?:-[\w-]+)?\.svg/);
   expect(await page.locator('.footer-brand .site-wordmark').evaluate(mask)).toBe(outline);
-  await expect(mark).toHaveCSS('background-color', 'rgb(36, 30, 56)');
+  await expect(mark).toHaveCSS('background-color', 'rgb(32, 35, 43)');
   await page.locator('.header-theme').click();
-  await expect(mark).toHaveCSS('background-color', 'rgb(255, 250, 244)');
-  await expect(page.locator('main h1')).toHaveCSS('font-family', /Michroma/);
+  await expect(mark).toHaveCSS('background-color', 'rgb(241, 243, 250)');
+  await expect(page.locator('main h1')).toHaveCSS('font-family', /Outfit/);
   await page.setViewportSize({ width: 320, height: 568 });
   for (const fontSize of ['100%', '200%']) {
     await page.evaluate(size => { document.documentElement.style.fontSize = size; }, fontSize);
@@ -62,7 +62,7 @@ test('the navigation and footer retain the same named wordmark in both themes', 
     const bounds = await mark.boundingBox();
     expect(bounds.width).toBeGreaterThanOrEqual(72);
     expect(bounds.x + bounds.width).toBeLessThan((await page.locator('.header-actions').boundingBox()).x);
-    await expect(page.locator('.site-header .payment-center-link')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.site-header .header-more')).toBeInViewport({ ratio: 1 });
   }
   await brand.click();
   await expect(page).toHaveURL(/\/hub$/);

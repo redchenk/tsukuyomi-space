@@ -2,15 +2,17 @@
 import { computed, onDeactivated, shallowRef } from 'vue';
 import { useRoomBackdrop } from '../../../composables/room/useRoomBackdrop';
 import pose from '../../../assets/entry/yachiyo-welcome.webp?room-guide';
+import RoomScenePicker from './RoomScenePicker.vue';
+import { umbrellaArt } from '../../../services/room/roomDisplay';
 import IntroPreview from './IntroPreview.vue';
 import TsButton from '../../TsButton.vue';
 import TsIcon from '../../TsIcon.vue';
 import { useSettingsPanel } from '../../../composables/room/useSettingsPanels';
 
 const {
-  model, modelSaveNotice, resetModel, resetPanels
+  model, modelSaveNotice, resetModel, resetPanels, display, updateDisplay
 } = useSettingsPanel('model');
-const { scene, style } = useRoomBackdrop();
+const { scene, style } = useRoomBackdrop(display);
 const previewTrigger = shallowRef(null);
 // Mirror the sliders on a 960 × 720 reference stage without booting another Live2D canvas.
 const placement = computed(() => ({
@@ -37,7 +39,7 @@ onDeactivated(() => { previewTrigger.value = null; });
     </div>
     <div class="settings-appearance">
       <figure class="settings-stage" :style="style">
-        <img :src="pose" :style="placement" alt="" data-image-bloom="off">
+        <img v-if="display.character !== 'off'" :src="display.character === 'art' ? umbrellaArt : pose" :style="placement" alt="" data-image-bloom="off">
         <figcaption><TsIcon :name="scene.icon" :size="15" />{{ scene.title }} · {{ $ui('布局示意') }}</figcaption>
       </figure>
       <div class="form-grid">
@@ -81,6 +83,7 @@ onDeactivated(() => { previewTrigger.value = null; });
         </div>
       </div>
     </div>
+    <RoomScenePicker detail :display="display" :model="model" @change="updateDisplay" />
     <div class="settings-intro-row">
       <TsButton variant="secondary" aria-haspopup="dialog" type="button" @click="previewTrigger = $event.currentTarget">
         <TsIcon name="play" :size="16" />预览房间开场

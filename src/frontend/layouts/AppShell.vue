@@ -32,7 +32,6 @@ const overlay = ref(null);
 const searchOpen = computed(() => overlay.value === 'search');
 const navOpen = computed(() => overlay.value === 'account' || overlay.value === 'explore');
 const menuMode = computed(() => overlay.value === 'account' ? 'account' : 'explore');
-const dockLayout = useMediaQuery('(max-width: 767px)');
 const compactFooter = useMediaQuery('(max-width: 600px)');
 const { y: scrollY } = useWindowScroll();
 const scrolled = computed(() => scrollY.value > 24);
@@ -124,7 +123,7 @@ function openNavigation(mode, event) {
 }
 function openSearch() { overlay.value = 'search'; }
 function shortcut(event) {
-  if (props.showChrome && !event.isComposing && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openSearch(); }
+  if ((props.showChrome || props.routeName === 'room') && !event.isComposing && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openSearch(); }
 }
 async function openMusic() {
   overlay.value = null;
@@ -215,7 +214,7 @@ onUnmounted(() => unreadRequest?.abort());
 <template>
   <div class="app-shell" :class="{ 'content-shell': showChrome, 'site-background-shell': showChrome || ['login', 'register'].includes(routeName), 'room-shell': isRoom, 'chatroom-shell': routeName === 'chatroom', 'pixel-shell': routeName === 'pixel', 'writing-shell': routeName === 'editor', 'drift-scene-shell': routeName === 'drift', 'hub-shell': routeName === 'hub', 'is-keyboard-open': keyboardOpen, 'has-mini-player': miniPlayer, 'reading-shell': readingPage }" :style="viewportStyle">
     <TsButtonLink v-if="showChrome" class="ts-skip-link" data-native-navigation href="#site-content">{{ tr('跳至主要内容', 'Skip to main content', 'メインコンテンツへ移動') }}</TsButtonLink>
-    <header v-if="showChrome || (routeName === 'room' && !dockLayout)" class="site-header" :class="{ 'is-scrolled': scrolled, 'over-room': routeName === 'room' }">
+    <header v-if="showChrome || (['room','chatroom'].includes(routeName) && !keyboardOpen)" class="site-header" :class="{ 'is-scrolled': scrolled, 'over-room': routeName === 'room' }">
       <div class="mast-row">
         <a href="/hub" class="site-brand" @click="navigate($event, { path: '/hub' })">
           <img :src="brandLogo" width="43" height="43" alt="" data-image-bloom="off">
@@ -285,7 +284,7 @@ onUnmounted(() => unreadRequest?.abort());
       </div>
     </SiteNavigationSheet>
     <SiteSearch v-if="searchOpen" :items="searchItems" :lang="lang" @close="overlay = null" @go="emit('go', $event)" />
-    <SiteMusicDrawer v-if="routeName !== 'chatroom' && music?.drawer.open" :music="music" :lang="lang" />
+    <SiteMusicDrawer v-if="music?.drawer.open" :music="music" :lang="lang" />
     <slot />
     <footer v-if="showChrome && !['pixel','editor'].includes(routeName)" class="site-footer">
       <div class="footer-top">
