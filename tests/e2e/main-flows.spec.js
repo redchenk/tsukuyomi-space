@@ -322,10 +322,11 @@ test('user can publish a plaza message', async ({ page }) => {
     await expect(page.locator('#boot-splash')).toHaveCount(0);
 
     const message = `E2E plaza message ${Date.now()}`;
+    await page.locator('.plaza-compose-trigger').click();
     await page.locator('.plaza-textarea').fill(message);
     await page.locator('.plaza-composer-actions').getByRole('button', { name: '发布' }).click();
 
-    await expect(page.getByText(message)).toBeVisible();
+    await expect(page.locator('.plaza-messages').getByText(message)).toBeVisible();
     const messageLikeButton = page.locator('.plaza-msg-card').filter({ hasText: message }).locator('.like-btn');
     await messageLikeButton.click();
     await expectLikedHeart(messageLikeButton);

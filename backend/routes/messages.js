@@ -2,6 +2,7 @@ const express = require('express');
 const db = require('../db');
 const { authenticateToken, optionalAuth } = require('../middleware/auth');
 const { createRateLimiter } = require('../middleware/security');
+const assetRepository = require('../repositories/asset-repository');
 const messageRepository = require('../repositories/message-repository');
 const notificationRepository = require('../repositories/notification-repository');
 const { queueNotificationEmail } = require('../services/notification-email');
@@ -122,10 +123,12 @@ router.get('/', optionalAuth, (req, res) => {
             if (!options.rootId) throw new Error('Missing thread');
         } else {
             const sort = req.query.sort || 'latest';
-            if (!['latest', 'hot', 'replied', 'mine'].includes(sort) || (req.query.q !== undefined && typeof req.query.q !== 'string')) throw new Error('Invalid filters');
-            if (sort === 'mine' && !req.user?.id) return res.status(401).json({ success: false, message: '请先登录' });
+            const category = req.query.category ?? '';
+            if (!['', 'creative', 'chat'].includes(category)) throw new Error('Invalid category');
+            if (!['latest', 'hot', 'replied', 'mine', 'saved'].includes(sort) || (req.query.q !== undefined && typeof req.query.q !== 'string')) throw new Error('Invalid filters');
+            if (['mine','saved'].includes(sort) && !req.user?.id) return res.status(401).json({ success: false, message: '请先登录' });
             options = { page: positiveQuery(req.query.page, 1, 100000), limit, sort,
-                search: String(req.query.q || '').trim().slice(0, 120), userId: sort === 'mine' ? req.user.id : '',
+                search: String(req.query.q || '').trim().slice(0, 120), category, userId: ['mine','saved'].includes(sort) ? req.user.id : '',
                 anchorId: positiveQuery(req.query.anchor_id, null) };
         }
     } catch (_) { return res.status(400).json({ success: false, message: '留言参数无效' }); }
@@ -134,7 +137,7 @@ router.get('/', optionalAuth, (req, res) => {
         const read = () => req.query.view === 'plaza'
             ? messageRepository.listPlazaPage(options)
             : messageRepository.listPlazaReplies(options.rootId, options);
-        const data = options.sort === 'mine' ? read() : responseCache.remember(`public:plaza-messages:${req.query.view}:${JSON.stringify(options)}`, 5000, read);
+        const data = options.userId ? read() : responseCache.remember(`public:plaza-messages:${req.query.view}:${JSON.stringify(options)}`, 5000, read);
         if (!data) return res.status(404).json({ success: false, message: '留言不存在或未公开' });
         return res.json({ success: true, data });
     } catch (error) {
@@ -207,7 +210,8 @@ router.get('/liked', authenticateToken, (req, res) => {
             'Cache-Control': 'private, no-store',
             'Vary': 'Cookie, Authorization, Accept-Encoding'
         });
-        res.json({ success: true, data: messageRepository.listMessageLikeIds(req.user.id, ids) });
+        res.json({ success: true, data: messageRepository.listMessageLikeIds(req.user.id, ids),
+            ...(ids && req.query.details === '1' ? { saved: messageRepository.savedMessageIds(req.user.id, ids) } : {}) });
     } catch (error) {
         console.error('List message likes failed:', error);
         res.status(500).json({ success: false, message: 'Unable to load liked messages' });
@@ -241,10 +245,36 @@ router.get('/mine', authenticateToken, (req, res) => {
     }
 });
 
+function updateBookmark(req, res) {
+    const save = req.method === 'POST';
+    setPublicReadCache(res);
+    if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(Number(req.params.id))) {
+        return res.status(400).json({ success: false, message: '留言参数无效' });
+    }
+    if (!messageRepository.setPlazaBookmark(req.user.id, req.params.id, save)) {
+        return res.status(404).json({ success: false, message: '留言不存在或未公开' });
+    }
+    return res.json({ success: true, data: { bookmarked: save } });
+}
+router.post('/:id/bookmark', authenticateToken, updateBookmark);
+router.delete('/:id/bookmark', authenticateToken, updateBookmark);
+
 router.post('/', authenticateToken, messageWriteLimiter, (req, res) => {
     try {
-        const { content, article_id } = req.body || {};
-        const review = reviewMessageContent(content);
+        const { content, article_id, category = 'chat', title = '', gallery_id = null } = req.body || {};
+        const rich = category !== 'chat' || title !== '' || gallery_id !== null;
+        if ((rich && article_id) || !['creative', 'chat'].includes(category) || typeof title !== 'string'
+            || [...title].length > 48 || /[\r\n]/.test(title) || (gallery_id !== null && (typeof gallery_id !== 'string'
+            || !gallery_id.trim() || gallery_id.length > 200))) {
+            return res.status(400).json({ success: false, message: '留言参数无效' });
+        }
+        if (gallery_id && !assetRepository.publicGalleryIds([gallery_id]).has(gallery_id)) {
+            return res.status(404).json({ success: false, message: '图片不存在或未公开' });
+        }
+        // A single moderated field keeps replies, moderation, search and old
+        // clients consistent. A card only marks the first line as the heading.
+        const hasTitle = Boolean(title.trim() && typeof content === 'string' && content.trim());
+        const review = reviewMessageContent(hasTitle ? title.trim() + '\n' + content.trim() : content);
         if (!review.accepted) return rejectInvalidContent(res, review);
         if (article_id && !articleRepository.findPublishedArticleById(article_id)) {
             return res.status(404).json({ success: false, message: '文章不存在或未公开' });
@@ -255,6 +285,7 @@ router.post('/', authenticateToken, messageWriteLimiter, (req, res) => {
             content: review.content,
             userId: req.user.id,
             articleId: article_id || null,
+            card: rich ? { category, hasTitle, assetId: gallery_id } : null,
             status: review.status
         }, req.user);
         const growth = review.status === 'approved' && !article_id

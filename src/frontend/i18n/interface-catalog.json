@@ -1,4 +1,76 @@
 {
+  "发动态": {
+    "en": "New post",
+    "ja": "投稿する"
+  },
+  "动态排序": {
+    "en": "Sort posts",
+    "ja": "並べ替え"
+  },
+  "闲聊": {
+    "en": "Chat",
+    "ja": "雑談"
+  },
+  "动态标题（选填）": {
+    "en": "Post title (optional)",
+    "ja": "タイトル（任意）"
+  },
+  "添加配图": {
+    "en": "Add a picture",
+    "ja": "画像を選ぶ"
+  },
+  "移除配图": {
+    "en": "Remove picture",
+    "ja": "画像を外す"
+  },
+  "从公开画廊选择": {
+    "en": "Select from public gallery",
+    "ja": "公開ギャラリーから選ぶ"
+  },
+  "收藏动态": {
+    "en": "Save post",
+    "ja": "投稿を保存"
+  },
+  "已收藏": {
+    "en": "Saved",
+    "ja": "保存済み"
+  },
+  "刷新留言": {
+    "en": "Refresh posts",
+    "ja": "投稿を更新"
+  },
+  "暂无配图": {
+    "en": "No pictures available",
+    "ja": "画像はありません"
+  },
+  "保存失败，请重试": {
+    "en": "Could not save. Try again.",
+    "ja": "保存できませんでした。もう一度お試しください。"
+  },
+  "查看动态": {
+    "en": "Open post",
+    "ja": "投稿を表示"
+  },
+  "返回广场": {
+    "en": "Back to Plaza",
+    "ja": "広場に戻る"
+  },
+  "复制链接": {
+    "en": "Copy link",
+    "ja": "リンクをコピー"
+  },
+  "热议话题": {
+    "en": "Trending topics",
+    "ja": "人気の話題"
+  },
+  "热门话题": {
+    "en": "Trending topics",
+    "ja": "人気の話題"
+  },
+  "查看配图": {
+    "en": "View picture",
+    "ja": "画像を見る"
+  },
   "阅读设置": {
     "en": "Reading settings",
     "ja": "読書設定"

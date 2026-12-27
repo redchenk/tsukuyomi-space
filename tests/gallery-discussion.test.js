@@ -185,3 +185,37 @@ test('a notification failure rolls back the associated comment', async () => {
     }
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM gallery_comments WHERE user_id='test-rollback'").get().n, 0);
 });
+
+test('plaza cards use one moderated text, only public covers, and private per-user bookmarks', async () => {
+    const feed = '/api/messages?view=plaza';
+    const draft = { category: 'creative', title: '湖畔小札', content: '记下今天的创作灵感', gallery_id: 'other' };
+    assert.equal((await call('/api/messages', 'owner', { ...draft, gallery_id: 'private' })).status, 404);
+    assert.equal((await call('/api/messages', 'owner', { ...draft, article_id: 1 })).status, 400);
+    assert.equal((await call('/api/messages', 'owner', { ...draft, title: 'A\nB' })).status, 400);
+    assert.equal((await call('/api/messages', 'owner', { ...draft, title: '<script>alert(1)</script>' })).status, 422);
+    const response = await call('/api/messages', 'owner', draft);
+    assert.equal(response.status, 201);
+    const id = response.data.id;
+    assert.equal(response.data.content, draft.title + '\n' + draft.content);
+    db.prepare("UPDATE messages SET status='approved' WHERE id=?").run(id);
+    const getPost = result => result.data.messages.find(item => item.id === id);
+    const card = getPost(await call(feed + '&category=creative'));
+    assert.equal(card.gallery_id, 'other');
+    assert.equal(card.has_title, true);
+    assert.equal(getPost(await call(feed + '&category=chat')), undefined);
+    assert.equal((await call(feed + '&category=any')).status, 400);
+    assert.equal((await call(feed + '&sort=saved')).status, 401);
+    const url = '/api/messages/' + id + '/bookmark';
+    for (let i = 0; i < 2; i++) assert.equal((await call(url, 'writer', {})).data.bookmarked, true);
+    const saved = await call(feed + '&sort=saved', 'writer');
+    assert.match(saved.cache, /private.*no-store/);
+    assert.equal(getPost(saved).id, id);
+    assert.equal(getPost(await call(feed + '&sort=saved', 'owner')), undefined);
+    assert.deepEqual((await call('/api/messages/liked?details=1&ids=' + id, 'writer')).saved,[id]);
+    db.prepare('UPDATE article_assets SET metadata=? WHERE id=?').run(JSON.stringify({ collection:'gallery', visibility:'private' }), 'other');
+    assert.equal(getPost(await call(feed + '&sort=saved', 'writer')).gallery_id, undefined);
+    assert.equal((await call(url, 'writer', null, 'DELETE')).data.bookmarked, false);
+    assert.equal(getPost(await call(feed + '&sort=saved', 'writer')), undefined);
+    db.prepare("UPDATE messages SET status='pending' WHERE id=?").run(id);
+    assert.equal((await call(url, 'writer', {})).status, 404);
+});

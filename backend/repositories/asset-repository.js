@@ -177,6 +177,16 @@ function findGalleryAssetById(id, viewerId = '') {
     `).get(viewerId, viewerId, id, ...filter.params));
 }
 
+// A post references the gallery object. Never echo its URL, owner data or an
+// image that has subsequently been made private or removed from the gallery.
+function publicGalleryIds(ids) {
+    if (!ids.length) return new Set();
+    const filter = buildGalleryWhere();
+    const rows = db.prepare(`SELECT assets.id FROM article_assets AS assets
+        WHERE assets.id IN (${ids.map(() => '?').join(',')}) AND ${filter.where}`).all(...ids, ...filter.params);
+    return new Set(rows.map(row => row.id));
+}
+
 function galleryLikeStates(ids, viewerId = '', details = false) {
     if (!ids.length) return [];
     const filter = buildGalleryWhere();
@@ -304,6 +314,7 @@ module.exports = {
     deleteAssetForOwner,
     findAssetForAdmin,
     findGalleryAssetById,
+    publicGalleryIds,
     galleryLikeStates,
     findAssetByStorageKey,
     findAssetForOwner,

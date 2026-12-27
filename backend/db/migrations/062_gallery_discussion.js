@@ -30,6 +30,22 @@ module.exports = {
                 PRIMARY KEY (user_id, asset_id)
             );
             CREATE INDEX gallery_bookmark_asset ON gallery_bookmarks(asset_id);
+
+            CREATE TABLE plaza_cards (
+                message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+                category TEXT NOT NULL CHECK(category IN ('creative','chat')),
+                has_title INTEGER NOT NULL CHECK(has_title IN (0,1)),
+                asset_id TEXT REFERENCES article_assets(id) ON DELETE SET NULL
+            );
+            CREATE INDEX plaza_cards_category ON plaza_cards(category, message_id);
+            CREATE INDEX plaza_cards_asset ON plaza_cards(asset_id);
+            CREATE TABLE plaza_bookmarks (
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(user_id, message_id)
+            );
+            CREATE INDEX plaza_bookmarks_message ON plaza_bookmarks(message_id);
         `);
     }
 };

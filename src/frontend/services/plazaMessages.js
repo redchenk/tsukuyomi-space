@@ -28,13 +28,14 @@ async function read(path, privateRead = false, force = false) {
 }
 
 export function loadPlazaPage(options = {}, { force = false } = {}) {
-  const sort = ['hot', 'replied', 'mine'].includes(options.sort) ? options.sort : 'latest';
+  const sort = ['hot', 'replied', 'mine','saved'].includes(options.sort) ? options.sort : 'latest';
   const params = new URLSearchParams({ view: 'plaza', limit: String(PLAZA_PAGE_SIZE),
     page: String(Math.max(1, Number.parseInt(options.page, 10) || 1)), sort });
   const search = String(options.search || '').trim().slice(0, 120);
+  if (['creative','chat'].includes(options.category)) params.set('category', options.category);
   if (search) params.set('q', search);
   if (/^[1-9]\d*$/.test(String(options.anchorId || ''))) params.set('anchor_id', String(options.anchorId));
-  return read(`/api/messages?${params}`, sort === 'mine', force);
+  return read(`/api/messages?${params}`, sort === 'mine' || sort === 'saved', force);
 }
 
 export function loadPlazaReplies(rootId, beforeId = null) {

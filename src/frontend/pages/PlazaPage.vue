@@ -3,10 +3,16 @@ import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import LikeButton from '../components/LikeButton.vue';
 import TsButton from '../components/TsButton.vue';
 import TsButtonLink from '../components/TsButtonLink.vue';
-import TsPageHeader from '../components/TsPageHeader.vue';
+import TsSectionHeading from '../components/TsSectionHeading.vue';
+import TsSectionLabel from '../components/TsSectionLabel.vue';
+import TsIconButton from '../components/TsIconButton.vue';
+import TsToggle from '../components/TsToggle.vue';
+import TsArtwork from '../components/TsArtwork.vue';
+import { uiText } from '../i18n/runtime';
+import { siteArt } from '../data/siteArt';
 import { MobileSheet } from '../components/lazyOverlays';
 import { useCompactLayout } from '../composables/useCompactLayout';
-import { useDebounceFn, useMediaQuery } from '@vueuse/core';
+import { useDebounceFn } from '@vueuse/core';
 import { useContentTranslationRefresh } from '../composables/useContentTranslationRefresh';
 import { nameInitial } from '../utils/userName.mjs';
 import { computed, defineAsyncComponent, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
@@ -37,9 +43,11 @@ const PlazaComposer = defineAsyncComponent(() => import('../components/PlazaComp
 const composeOpen = ref(false), composeTrigger = ref(null);
 const plazaSearch = ref(null);
 const composerDraft = ref('');
+const freshCard = () => ({ category: 'chat', title: '', asset: null });
+const card = ref(freshCard());
+const composing = ref(false);
 const messageActions = ref(null);
 watch(mobileCompose, () => {
-  composeOpen.value = false;
   messageActions.value = null;
 });
 const route = useRoute();
@@ -59,6 +67,7 @@ const plaza = reactive({
   topicsLoading: true,
   topicsError: '',
   filter: 'latest',
+  category: '',
   query: '',
   page: 1,
   loading: true,
@@ -68,7 +77,6 @@ const plaza = reactive({
 });
 const plazaToast = reactive({ text: '', type: 'success', visible: false });
 const messageModeration = ref(null);
-const compact = useMediaQuery('(max-width: 900px)');
 const replyModeration = reactive({});
 const replyDrafts = reactive({});
 let plazaToastTimer = 0;
@@ -209,7 +217,40 @@ const plazaMessages = computed(() => threads.value.top.map(item => ({
 })));
 const plazaMessageNumbers = computed(() => Object.fromEntries(threads.value.top.map(item => [item.id, item.floor_number])));
 const plazaActivity = computed(() => plaza.activity);
-const hasFilters = computed(() => Boolean(plaza.query.trim() || plaza.filter !== 'latest'));
+const hasFilters = computed(() => Boolean(plaza.query.trim() || plaza.category || plaza.filter !== 'latest'));
+const sortOptions = computed(() => ({
+  latest: props.t.filterLatest, hot: props.t.filterHot, replied: props.t.filterReplied, mine: props.t.filterMine, saved: uiText('已收藏')
+}));
+const categoryOptions = computed(() => ({ '': uiText('全部'), creative: uiText('创作'), chat: uiText('闲聊') }));
+const suggested = computed(() => [...plazaMessages.value].sort((a, b) => (b.like_count || 0) - (a.like_count || 0)).slice(0,3));
+const savePending = reactive({});
+const saves = new Map();
+const postTitle = msg => msg.has_title && msg.content.includes('\n') ? msg.content.split('\n')[0] : '';
+const postBody = msg => postTitle(msg) ? msg.content.slice(msg.content.indexOf('\n') + 1) : msg.content;
+function saved(msg) {
+  return saves.get(msg.id) ?? msg.viewer_saved ?? (plaza.filter === 'saved');
+}
+async function savePost(message) {
+  const owner = user.value?.id;
+  if (!owner) return go('/login?redirect=%2Fplaza');
+  const id = message.id;
+  if (savePending[id]) return;
+  savePending[id] = true;
+  try {
+    const response = await authFetch(`/api/messages/${id}/bookmark`, { method: saved(message) ? 'DELETE' : 'POST' });
+    const result = await parseResponse(response);
+    if (!result.success) throw new Error();
+    if (owner !== user.value?.id) return;
+    saves.set(id, result.data.bookmarked);
+    patchPlazaMessage({ id, viewer_saved: result.data.bookmarked });
+    clearPlazaMessageCache();
+    if (plaza.filter === 'saved' && !result.data.bookmarked) await loadPlazaMessages({ force: true });
+  } catch {
+    if (owner === user.value?.id) showPlazaToast(uiText('保存失败，请重试'), 'error');
+  } finally {
+    if (owner === user.value?.id) delete savePending[id];
+  }
+}
 const plazaTotalMessages = computed(() => plaza.pagination.total);
 const plazaTotalPages = computed(() => Math.max(1, plaza.pagination.totalPages));
 const plazaCurrentPage = computed(() => Math.min(Math.max(plaza.page, 1), plazaTotalPages.value));
@@ -317,16 +358,20 @@ function hydratePlazaMessages(messages, revision = plazaRequestRevision) {
   hydrateUserLevels(messages.map(item => item.user_id)).catch(() => {});
   const owner = user.value?.id;
   const snapshot = messages.map(item => ({ ...item }));
-  if (owner) applyMessageLikeState(snapshot).then(() => {
+  const sent = new Map(saves);
+  if (owner) applyMessageLikeState(snapshot, true).then(() => {
     if (revision !== plazaRequestRevision || owner !== user.value?.id) return;
-    const liked = new Map(snapshot.map(item => [String(item.id), item.viewer_liked]));
+    const liked = new Map(snapshot.map(item => {
+      if (sent.get(item.id) === saves.get(item.id)) saves.delete(item.id);
+      return [String(item.id), { viewer_liked: item.viewer_liked, viewer_saved: saves.get(item.id) ?? item.viewer_saved }];
+    }));
     plaza.messages = keepLikeResults(plaza.messages.map(item => liked.has(String(item.id))
-      ? { ...item, viewer_liked: liked.get(String(item.id)) } : item));
+      ? { ...item, ...liked.get(String(item.id)) } : item));
   }).catch(() => {});
 }
 
 function plazaRequestKey() {
-  return JSON.stringify([plaza.page, plaza.filter, plaza.query]);
+  return JSON.stringify([plaza.page, plaza.filter, plaza.query, plaza.category]);
 }
 
 async function loadPlazaMessages({ force = false, anchorId = null, background = false } = {}) {
@@ -336,7 +381,7 @@ async function loadPlazaMessages({ force = false, anchorId = null, background = 
   if (!background) plaza.loading = true;
   if (!background) plaza.loadError = '';
   try {
-    const result = await loadPlazaPage({ page: plaza.page, sort: plaza.filter, search: plaza.query, anchorId }, { force });
+    const result = await loadPlazaPage({ page: plaza.page, sort: plaza.filter, category: plaza.category, search: plaza.query, anchorId }, { force });
     if (revision !== plazaRequestRevision || owner !== (user.value?.id || '')) return;
     for (const item of result.messages || []) {
       const key = String(item.id);
@@ -460,7 +505,9 @@ async function refreshPlaza({ force = true, background = false } = {}) {
   await messages;
 }
 
-async function plazaSubmitMessage(content) {
+async function plazaSubmitMessage(content, post = freshCard()) {
+  if (composing.value) return false;
+  const owner = user.value?.id;
   messageModeration.value = null;
   if (!isAuthed.value) {
     go('/login');
@@ -470,13 +517,15 @@ async function plazaSubmitMessage(content) {
     showPlazaToast(props.t.contentRequired, 'error');
     return false;
   }
+  composing.value = true;
   try {
     const response = await authFetch('/api/messages', {
       method: 'POST',
       headers: authHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ content: content.trim() })
+      body: JSON.stringify({ content: content.trim(), category: post.category, title: post.title.trim(), gallery_id: post.asset?.id || null })
     });
     const result = await parseResponse(response);
+    if (user.value?.id !== owner) return false;
     messageModeration.value = result.moderation || null;
     if (!result.success) throw new Error(result.message || props.t.publishFailed);
     if (result.growth) applyGrowthResult(result.growth);
@@ -490,12 +539,16 @@ async function plazaSubmitMessage(content) {
       loadTrendingTopics();
     }
     loadPlazaStats();
-    if (result.moderation?.status !== 'pending') composeOpen.value = false;
+    if (post === card.value && content === composerDraft.value) {
+      composerDraft.value = '';
+      card.value = freshCard();
+      if (result.moderation?.status !== 'pending') composeOpen.value = false;
+    }
     return true;
   } catch (error) {
     showPlazaToast(messageModeration.value?.status === 'rejected' ? '未能提交，请查看原因提示。' : error.message || props.t.publishFailed, 'error');
     return false;
-  }
+  } finally { composing.value = false; }
 }
 
 async function plazaSubmitReply(parentId, content) {
@@ -624,13 +677,14 @@ function clearPlazaSearch() {
 }
 
 function startMessage() {
-  if (mobileCompose.value) composeOpen.value = true;
-  else document.getElementById('plaza-message-input')?.focus();
+  if (!isAuthed.value) return go('/login?redirect=%2Fplaza');
+  composeOpen.value = true;
 }
 
 function plazaOpenActivity(id) {
   plaza.query = '';
   plaza.filter = 'latest';
+  plaza.category = '';
   router.replace({ query: { ...route.query, topic: undefined }, hash: `#msg-${id}` })
     .then(plazaSyncPageWithHash);
 }
@@ -691,12 +745,19 @@ function plazaFormatUptime(seconds) {
 watch(() => user.value?.id, (current, previous) => {
   if (current === previous) return;
   successfulLikes.clear();
+  saves.clear();
+  for (const id of Object.keys(savePending)) delete savePending[id];
+  card.value = freshCard();
+  if (['mine','saved'].includes(plaza.filter)) {
+    plaza.messages = [];
+    plaza.filter = 'latest';
+  }
   for (const id of Object.keys(pendingLikes)) delete pendingLikes[id];
   composerDraft.value = '';
   composeOpen.value = false;
   messageActions.value = null;
 });
-watch(() => [plaza.filter, plaza.query], (current, previous) => {
+watch(() => [plaza.filter, plaza.query, plaza.category], (current, previous) => {
   applyingPlazaPage = true;
   plaza.page = 1;
   nextTick(() => { applyingPlazaPage = false; });
@@ -742,21 +803,51 @@ onUnmounted(() => {
 useContentTranslationRefresh(() => refreshPlaza({ background: true }));
 function chooseFilter(value) {
   if (!value) return;
-  if (value === 'mine' && !isAuthed.value) go('/login');
+  if (['mine','saved'].includes(value) && !isAuthed.value) go('/login?redirect=%2Fplaza');
   else plaza.filter = value;
 }
 </script>
 
 <template>
-  <main data-ui-layout="content" class="page plaza-page">
-    <TsPageHeader class="plaza-intro" :title="t.plazaTitle" :description="designCopy.intro">
-      <template #actions><TsButtonLink class="plaza-chatroom-link" to="/chatroom"><TsIcon name="message" :size="17" />{{ lang === 'en' ? 'Moon Chat' : lang === 'ja' ? '月読チャット' : '月读聊天室' }}<TsIcon name="arrowRight" :size="15" /></TsButtonLink></template>
-    </TsPageHeader>
-
-    <MobileSheet v-if="mobileCompose && isAuthed" :open="composeOpen" :return-focus="composeTrigger"
-      :title="designCopy.composer" @close="composeOpen = false">
-      <PlazaComposer v-model="composerDraft" :t="t" :lang="lang" :on-submit="plazaSubmitMessage" />
+  <main data-ui-layout="content" class="page edition-page plaza-page">
+    <header class="section-heading">
+      <TsSectionHeading :title="t.plazaTitle" section="Plaza" />
+      <div class="heading-tools">
+        <TsButton v-if="isAuthed" ref="composeTrigger" variant="primary" class="plaza-compose-trigger"
+          :aria-expanded="composeOpen" aria-haspopup="dialog" @click="startMessage">
+          <TsIcon name="penLine" :size="16" />{{ uiText('发动态') }}
+        </TsButton>
+        <TsButtonLink v-else variant="primary" class="plaza-composer-locked" to="/login?redirect=%2Fplaza" :title="designCopy.signIn">
+          <TsIcon name="penLine" :size="16" />{{ uiText('发动态') }}
+        </TsButtonLink>
+      </div>
+    </header>
+    <div class="plaza-feed-controls">
+      <ToggleGroupRoot class="plaza-filters edition-segment" type="single" :model-value="plaza.category"
+        :aria-label="t.wallTitle" @update:model-value="value => { if (value !== undefined) plaza.category = value }">
+        <ToggleGroupItem v-for="(label,value) in categoryOptions" :key="value" :value="value" data-ui="choice">{{ label }}</ToggleGroupItem>
+      </ToggleGroupRoot>
+      <div class="discovery-tools">
+        <div class="plaza-search-wrap edition-search" :class="{ filled: plaza.query }" role="search">
+          <TsIcon name="search" :size="16" />
+          <input ref="plazaSearch" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other"
+            data-lpignore="true" data-1p-ignore="true" name="plaza-page-plaza-query-query" v-model="plaza.query" class="plaza-search" type="search"
+            maxlength="120" :aria-label="designCopy.search" :placeholder="designCopy.search"
+            @keydown.esc.prevent="plaza.query ? clearPlazaSearch() : $event.target.blur()" @keydown.enter.prevent="$event.target.blur()">
+          <TsIconButton v-if="plaza.query" icon="x" :label="designCopy.clear" @click="clearPlazaSearch" />
+        </div>
+        <label class="edition-sort">
+          <TsIcon name="listFilter" :size="15" />{{ plaza.filter === 'latest' ? uiText('默认排序') : sortOptions[plaza.filter] }}
+          <select :value="plaza.filter" :aria-label="uiText('动态排序')" @change="chooseFilter($event.target.value)">
+            <option v-for="(label,key) in sortOptions" :key="key" :value="key">{{ label }}</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <MobileSheet v-if="isAuthed && composeOpen" open :return-focus="composeTrigger" :title="designCopy.composer" @close="composeOpen = false">
+      <PlazaComposer v-model="composerDraft" v-model:card="card" :t="t" :lang="lang" :on-submit="plazaSubmitMessage" />
       <ModerationNotice :feedback="messageModeration" />
+      <div v-if="plazaToast.visible" class="ui-inline-message" :role="plazaToast.type === 'error' ? 'alert' : 'status'">{{ plazaToast.text }}</div>
     </MobileSheet>
     <MobileSheet v-if="mobileCompose" :open="Boolean(messageActions)" :return-focus="messageActions?.trigger"
       :title="isEn ? 'Message actions' : isZh ? '留言操作' : 'メッセージの操作'" @close="messageActions = null">
@@ -766,42 +857,9 @@ function chooseFilter(value) {
         </TsButton>
       </div>
     </MobileSheet>
-    <section class="plaza-layout">
-      <section class="plaza-compose-panel" :class="{ 'ui-panel': isAuthed && !mobileCompose }" :aria-label="t.publish">
-        <div v-if="!isAuthed" class="plaza-composer plaza-composer-locked">
-          <div class="plaza-compose-icon"><TsIcon name="message" :size="24" /></div>
-          <div class="plaza-guest-copy">
-            <h2 class="sr-only">{{ designCopy.signIn }}</h2>
-            <p>{{ designCopy.guestHint }}</p>
-          </div>
-          <TsButtonLink variant="primary" class="primary-btn" href="/login" @click.prevent="go('/login')">{{ t.goLogin }}<TsIcon name="chevronRight" :size="16" /></TsButtonLink>
-        </div>
-        <TsButton variant="primary" v-else-if="mobileCompose" ref="composeTrigger" class="plaza-compose-trigger" type="button" :aria-expanded="composeOpen" @click="composeOpen = true"><TsIcon name="penLine" :size="22" /><span>{{ designCopy.composer }}</span><TsIcon name="plus" :size="20" /></TsButton>
-        <div v-else class="plaza-composer">
-          <div class="plaza-compose-heading">
-            <div class="plaza-avatar"><img v-if="user.avatar" :src="user.avatar" :alt="plazaAvatarAlt(user.nickname || user.username)" /><span v-else>{{ plazaInitial(user.nickname || user.username) }}</span></div>
-            <div><h2>{{ designCopy.composer }}</h2><p>{{ user.nickname || user.username }} · {{ designCopy.composerNote }}</p></div>
-          </div>
-          <PlazaComposer v-model="composerDraft" :t="t" :lang="lang" :on-submit="plazaSubmitMessage" />
-          <ModerationNotice :feedback="messageModeration" />
-        </div>
-      </section>
-
+    <section class="plaza-layout edition-columns">
       <section class="plaza-wall" :aria-busy="plaza.loading" :aria-label="t.wallTitle">
-        <div class="plaza-section-head">
-          <h2 class="plaza-section-title">{{ t.wallTitle }}<span v-if="!plaza.loading && !plaza.loadError" class="plaza-count">{{ plazaFormatNumber(plazaTotalMessages) }}</span></h2>
-          <TsButton class="ghost-btn plaza-refresh-btn" :loading="plaza.loading" :aria-label="designCopy.refresh" @click="refreshPlaza()"><TsIcon name="refresh" :size="16" /><span>{{ t.refresh }}</span></TsButton>
-        </div>
-        <div class="plaza-feed-controls">
-          <ToggleGroupRoot class="plaza-filters" type="single" :model-value="plaza.filter" :aria-label="t.wallTitle" @update:model-value="chooseFilter">
-            <ToggleGroupItem v-for="(label, value) in { latest: t.filterLatest, hot: t.filterHot, replied: t.filterReplied, mine: t.filterMine }"
-              :key="value" class="chip" :value="value">{{ label }}</ToggleGroupItem>
-          </ToggleGroupRoot>
-          <label class="plaza-search-wrap shelf-field">
-            <TsIcon name="search" :size="16" />
-            <input ref="plazaSearch" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" name="plaza-page-plaza-query-query" v-model="plaza.query" class="plaza-search" type="search" maxlength="120" :aria-label="designCopy.search" :placeholder="designCopy.search">
-          </label>
-        </div>
+        <h2 class="sr-only">{{ t.wallTitle }} · <span class="plaza-count">{{ plazaTotalMessages }}</span></h2>
         <div v-if="plaza.query" class="plaza-active-query"><span>{{ plaza.query }}</span><TsButton variant="secondary" class="ghost-btn" type="button" :aria-label="designCopy.clear" @click="clearPlazaSearch"><TsIcon name="x" :size="14" />{{ designCopy.clear }}</TsButton></div>
         <div v-if="!plaza.loading && plazaMessages.length && (plazaTotalPages > 1 || plaza.query)" class="plaza-result-strip" role="status" aria-live="polite">
           <span>{{ plazaRangeSummary }}</span><span>{{ plazaPageSummary }}</span>
@@ -819,7 +877,7 @@ function chooseFilter(value) {
           <template v-if="hasFilters">
             <h3>{{ t.noMessages }}</h3>
             <p>{{ isEn ? 'Try another keyword or clear the filters.' : isZh ? '换个关键词试试，或清除筛选条件。' : '別のキーワードを試すか、絞り込みを解除してください。' }}</p>
-            <TsButton @click="clearPlazaSearch(); plaza.filter = 'latest'">{{ designCopy.allMessages }}</TsButton>
+            <TsButton @click="clearPlazaSearch(); plaza.filter = 'latest'; plaza.category = ''">{{ designCopy.allMessages }}</TsButton>
           </template>
           <template v-else>
             <h3>{{ isEn ? 'No messages yet' : isZh ? '还没有留言' : 'まだ投稿はありません' }}</h3>
@@ -830,48 +888,49 @@ function chooseFilter(value) {
         </div>
         <div v-else class="plaza-messages plaza-message-region">
           <article v-for="msg in pagedPlazaMessages" :id="'msg-' + msg.id" :key="msg.id" class="plaza-msg-card" data-scroll-reveal="off">
-            <div class="plaza-msg-meta">
-              <div class="plaza-msg-author">
-                <TsButton variant="quiet" class="plaza-author-link" type="button" @click="plazaOpenProfile(msg.author)">
-                <div class="plaza-avatar">
-                  <img v-if="msg.avatar" :src="msg.avatar" :alt="plazaAvatarAlt(msg.author_nickname || msg.author)" loading="lazy" decoding="async">
-                  <span v-else>{{ plazaInitial(msg.author_nickname || msg.author) }}</span>
+            <div class="edition-row plaza-entry" :class="{ 'has-media': msg.gallery_id }">
+              <div class="entry-text">
+                <div class="entry-byline">
+                  <TsButton data-ui-part="row" class="journal-author plaza-author-link" @click="plazaOpenProfile(msg.author)">
+                    <span class="journal-avatar">
+                      <span>{{ plazaInitial(msg.author_nickname || msg.author) }}</span>
+                      <img v-if="msg.avatar" :src="msg.avatar" alt="" width="26" height="26" loading="lazy" decoding="async" @error="$event.target.hidden = true">
+                    </span>
+                    <span>{{ msg.author_nickname || msg.author || fallback.anonymous }}</span>
+                  </TsButton>
+                  <span class="edition-topic" :data-hue="msg.category === 'creative' ? 'sea' : 'neutral'">{{ categoryOptions[msg.category] || uiText('闲聊') }}</span>
+                  <UserLevelBadge v-if="msg.user_id" :level="userLevel(msg.user_id)" :lang="lang" compact :show-title="false" />
+                  <time :datetime="msg.created_at" :title="plazaFormatDate(msg.created_at)">{{ plazaFormatRelative(msg.created_at) }} · #{{ plazaMessageNumber(msg.id) }}</time>
                 </div>
-                <div>
-                  <div class="plaza-author-heading"><span class="plaza-author-name">{{ msg.author_nickname || msg.author || fallback.anonymous }}</span>
-                  <UserLevelBadge v-if="msg.user_id" :level="userLevel(msg.user_id)" :lang="lang" compact :show-title="false" /></div>
-                  <div class="plaza-msg-date">{{ plazaFormatDate(msg.created_at) }}</div>
-                </div>
-                </TsButton>
+                <h3 v-if="postTitle(msg)" class="plaza-post-title"><SocialText :content="postTitle(msg)" @mention="plazaOpenProfile" @topic="plazaSelectTopic" /></h3>
+                <SocialText
+                  class="plaza-msg-content" :class="{ 'single-thought': !postTitle(msg) && msg.content.length <= 44 }"
+                  :content="postBody(msg)" @mention="plazaOpenProfile" @topic="plazaSelectTopic"
+                />
               </div>
-              <div class="plaza-msg-date">#{{ plazaMessageNumber(msg.id) }}</div>
-            </div>
-            <SocialText
-              class="plaza-msg-content"
-              :content="msg.content"
-              @mention="plazaOpenProfile"
-              @topic="plazaSelectTopic"
-            />
-            <div class="plaza-msg-footer">
-              <LikeButton data-ui="quiet"
-                class="icon-btn like-btn"
-                :class="{ liked: isPlazaMessageLiked(msg) }"
-                :pressed="isPlazaMessageLiked(msg)"
-                :aria-busy="Boolean(pendingLikes[msg.id])"
-                :disabled="Boolean(pendingLikes[msg.id])"
-                type="button"
-                :icon-size="15" :toggle="() => plazaLikeMessage(msg.id)"
-              >
-                <span>{{ t.like }} {{ msg.like_count || 0 }}</span>
-              </LikeButton>
-              <TsButton variant="quiet" class="icon-btn" type="button" @click="plazaToggleReply(msg.id)">
-                <TsIcon name="message" :size="15" />
-                <span>{{ t.reply }} {{ msg.reply_count || 0 }}</span>
-              </TsButton>
-              <TsButton variant="icon" v-if="mobileCompose" class="icon-btn plaza-more-action" type="button" :aria-label="isEn ? 'More message actions' : '更多留言操作'" @click="messageActions = { id: msg.id, trigger: $event.currentTarget }"><TsIcon name="ellipsis" :size="19" /></TsButton>
-              <TsButton variant="icon" v-if="!mobileCompose" class="icon-btn plaza-copy-action" type="button" :aria-label="t.copyLink" :title="t.copyLink" @click="plazaCopyLink(msg.id)">
-                <TsIcon name="copy" :size="15" />
-              </TsButton>
+              <RouterLink v-if="msg.gallery_id" :to="'/gallery?image=' + encodeURIComponent(msg.gallery_id)"
+                class="entry-cover" :aria-label="uiText('查看配图')">
+                <TsArtwork :source="'/api/assets/proxy/' + encodeURIComponent(msg.gallery_id)" sizes="(max-width: 960px) 27vw, 228px" />
+                <TsIcon name="image" :size="23" />
+              </RouterLink>
+              <div class="plaza-msg-footer entry-reactions">
+                <LikeButton data-ui-part="row" class="like-btn" :class="{ liked: isPlazaMessageLiked(msg) }"
+                  :pressed="isPlazaMessageLiked(msg)" :aria-label="t.like + ' ' + (msg.like_count || 0)"
+                  :aria-busy="Boolean(pendingLikes[msg.id])" :disabled="Boolean(pendingLikes[msg.id])"
+                  :icon-size="16" :toggle="() => plazaLikeMessage(msg.id)">{{ msg.like_count || 0 }}</LikeButton>
+                <TsButton data-ui-part="row" :aria-label="t.reply + ' ' + (msg.reply_count || 0)" @click="plazaToggleReply(msg.id)">
+                  <TsIcon name="message" :size="15" />{{ msg.reply_count || 0 }}
+                </TsButton>
+                <TsButton data-ui-part="row" v-if="mobileCompose" class="plaza-more-action" :aria-label="isEn ? 'More message actions' : '更多留言操作'"
+                  @click="messageActions = { id: msg.id, trigger: $event.currentTarget }"><TsIcon name="ellipsis" :size="16" /></TsButton>
+                <TsButton v-else data-ui-part="row" class="plaza-copy-action" :aria-label="t.copyLink" :title="t.copyLink" @click="plazaCopyLink(msg.id)">
+                  <TsIcon name="copy" :size="15" />
+                </TsButton>
+                <TsToggle class="entry-save" data-ui-part="row" :pressed="!!saved(msg)" :disabled="Boolean(savePending[msg.id])"
+                  :aria-label="saved(msg) ? uiText('取消收藏') : uiText('收藏动态')" @update:pressed="savePost(msg)">
+                  <TsIcon :name="savePending[msg.id] ? 'loader' : 'bookmark'" :size="17" />
+                </TsToggle>
+              </div>
             </div>
             <div v-if="plaza.replyOpen[msg.id]" class="plaza-reply-form">
               <PlazaReplyForm v-model="replyDrafts[msg.id]" :t="t" :lang="lang" :target="msg" :msg-id="msg.id" :on-submit="plazaSubmitReply" @cancel="plazaToggleReply(msg.id)" />
@@ -966,25 +1025,39 @@ function chooseFilter(value) {
       </section>
 
       <aside class="plaza-side" :aria-label="designCopy.info">
-        <details class="panel plaza-discovery" :open="!compact">
-          <summary class="plaza-disclosure-heading"><span><TsIcon name="message" :size="18" />{{ designCopy.topics }}</span><span class="plaza-summary-end"><small v-if="!plaza.topicsLoading && !plaza.topicsError">{{ plaza.topics.length }}</small><TsIcon name="chevronDown" :size="16" /></span></summary>
+        <section class="plaza-trending">
+          <header class="edition-bar">
+            <TsSectionLabel icon="message" tone="sea">{{ uiText('热门话题') }}</TsSectionLabel>
+            <TsIconButton class="plaza-refresh-btn" icon="refresh" :disabled="plaza.loading" :label="designCopy.refresh" @click="refreshPlaza()" />
+          </header>
           <div class="plaza-topic-list" :aria-busy="plaza.topicsLoading">
             <LoadingSkeleton v-if="plaza.topicsLoading" variant="topics" :count="3" :label="t.syncing" />
             <div v-else-if="plaza.topicsError" class="plaza-topic-empty ui-inline-message ui-actions" role="alert">
               {{ plaza.topicsError }}<TsButton size="sm" @click="loadTrendingTopics">{{ t.refresh }}</TsButton>
             </div>
             <template v-else>
-              <ToggleGroupRoot v-if="plaza.topics.length" type="single" orientation="vertical" :aria-label="designCopy.topics"
+              <ToggleGroupRoot v-if="plaza.topics.length" class="edition-panel edition-ranking" type="single" orientation="vertical" :aria-label="designCopy.topics"
                 :model-value="plaza.query?.startsWith('#') ? plaza.query.slice(1) : null" @update:model-value="plazaSelectTopic">
-                <ToggleGroupItem v-for="topic in plaza.topics" :key="topic.topic" :value="topic.topic" class="plaza-topic-chip" data-ui="choice">
-                  <span>#{{ topic.topic }}</span><small>{{ plazaFormatNumber(topic.count) }} {{ designCopy.topicCount }}</small><TsIcon name="chevronRight" :size="14" />
+                <ToggleGroupItem v-for="(topic,i) in plaza.topics" :key="topic.topic" :value="topic.topic" class="plaza-topic-chip" data-ui-part="row">
+                  <b>{{ String(i+1).padStart(2,'0') }}</b><span>#{{ topic.topic }} · {{ plazaFormatNumber(topic.count) }} {{ designCopy.topicCount }}</span><TsIcon name="arrowUpRight" :size="15" />
                 </ToggleGroupItem>
               </ToggleGroupRoot>
+              <div v-else-if="suggested.length" class="edition-ranking edition-panel">
+                <a v-for="(item,i) in suggested" :key="item.id" :href="'#msg-'+item.id" @click.prevent="plazaOpenActivity(item.id)">
+                  <b>{{ String(i+1).padStart(2,'0') }}</b><span>{{ postTitle(item) || item.content }}</span><TsIcon name="arrowUpRight" :size="15" />
+                </a>
+              </div>
               <div v-else class="plaza-topic-empty">{{ isEn ? 'No topics yet. Try posting #TsukuyomiTea#' : isZh ? '还没有话题，试试发布 #月读茶会#' : '最初の #話題# を投稿してみましょう。' }}</div>
             </template>
           </div>
-        </details>
-        <details class="panel plaza-discovery" :open="!compact">
+        </section>
+        <RouterLink class="edition-invite" to="/room">
+          <img :src="siteArt.galleryCover" width="432" height="184" alt="" loading="lazy" decoding="async">
+          <div><span lang="en">Yachiyo Room</span><h3>{{ uiText('与八千代聊天') }}</h3></div>
+          <TsIcon name="arrowUpRight" :size="18" />
+        </RouterLink>
+        <TsButtonLink class="plaza-chatroom-link" to="/chatroom"><TsIcon name="message" :size="17" />{{ uiText('月读聊天室') }}<TsIcon name="arrowRight" :size="16" /></TsButtonLink>
+        <details class="panel plaza-discovery">
           <summary class="plaza-disclosure-heading"><span><TsIcon name="compass" :size="18" />{{ designCopy.sites }}</span><TsIcon name="chevronDown" :size="16" /></summary>
           <div class="plaza-friends">
             <a v-for="f in friends" :key="f.url" class="plaza-friend-card" :href="f.url" :target="f.external ? '_blank' : undefined" :rel="f.external ? 'noopener noreferrer' : undefined" @click="f.url.startsWith('/') && !f.external && ($event.preventDefault(), go(f.url))">
@@ -1015,6 +1088,6 @@ function chooseFilter(value) {
       </aside>
     </section>
 
-    <div v-if="plazaToast.visible" class="plaza-toast show" :class="plazaToast.type" :role="plazaToast.type === 'error' ? 'alert' : 'status'">{{ plazaToast.text }}</div>
+    <div v-if="plazaToast.visible && !composeOpen" class="plaza-toast show" :class="plazaToast.type" :role="plazaToast.type === 'error' ? 'alert' : 'status'">{{ plazaToast.text }}</div>
   </main>
 </template>

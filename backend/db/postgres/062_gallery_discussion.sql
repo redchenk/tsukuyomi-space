@@ -23,6 +23,19 @@ CREATE TABLE gallery_bookmarks (
     PRIMARY KEY (user_id, asset_id)
 );
 
+CREATE TABLE plaza_cards (
+    message_id bigint PRIMARY KEY,
+    category text NOT NULL CHECK(category IN ('creative','chat')),
+    has_title bigint NOT NULL CHECK(has_title IN (0,1)),
+    asset_id text
+);
+CREATE TABLE plaza_bookmarks (
+    user_id text NOT NULL,
+    message_id bigint NOT NULL,
+    created_at text NOT NULL DEFAULT site_utc_now(),
+    PRIMARY KEY(user_id, message_id)
+);
+
 -- Apply relations after the snapshot rows are loaded.
 ALTER TABLE gallery_comments ADD FOREIGN KEY (asset_id) REFERENCES article_assets(id) ON DELETE CASCADE;
 ALTER TABLE gallery_comments ADD FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
@@ -36,3 +49,10 @@ CREATE INDEX gallery_discussion_review ON gallery_comments(status, id DESC);
 CREATE INDEX gallery_discussion_parent ON gallery_comments(reply_to_id);
 CREATE INDEX gallery_discussion_by_user ON gallery_comment_likes(user_id);
 CREATE INDEX gallery_bookmark_asset ON gallery_bookmarks(asset_id);
+ALTER TABLE plaza_cards ADD FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE;
+ALTER TABLE plaza_cards ADD FOREIGN KEY (asset_id) REFERENCES article_assets(id) ON DELETE SET NULL;
+ALTER TABLE plaza_bookmarks ADD FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE plaza_bookmarks ADD FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE;
+CREATE INDEX plaza_cards_category ON plaza_cards(category, message_id);
+CREATE INDEX plaza_cards_asset ON plaza_cards(asset_id);
+CREATE INDEX plaza_bookmarks_message ON plaza_bookmarks(message_id);
