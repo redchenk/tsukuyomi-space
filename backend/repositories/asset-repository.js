@@ -171,6 +171,16 @@ function listGalleryAssets({ limit = 60, offset = 0, search = '', ownerId = '', 
     return rows.map(parseGalleryAsset);
 }
 
+function galleryCardsById(ids) {
+    if (!ids.length) return [];
+    const filter = buildGalleryWhere();
+    return db.prepare(`SELECT ${GALLERY_COLUMNS}
+        FROM article_assets AS assets
+        LEFT JOIN users AS owner ON owner.id = assets.owner_id
+        WHERE assets.id IN (${ids.map(() => '?').join(',')}) AND ${filter.where}`)
+        .all('', '', ...ids, ...filter.params).map(parseGalleryAsset);
+}
+
 function listRandomGalleryAssets({ limit = 1, search = '', ownerId = '', viewerId = '' } = {}) {
     const galleryFilter = buildGalleryWhere({ search, ownerId });
     const rows = db.prepare(`
@@ -364,6 +374,8 @@ module.exports = {
     isAssetPubliclyReferenced,
     listAssetsByOwner,
     listGalleryAssets,
+    buildGalleryWhere,
+    galleryCardsById,
     setGalleryListing,
     setGalleryDetails,
     listRandomGalleryAssets

@@ -9,7 +9,7 @@ const props = defineProps({ section: { type: String, required: true } });
 const nav = ref(null);
 const options = computed(() => [
   { key: 'account', label: uiText('账号中心'), icon: 'badge', url: '/user-center', prefix: 'My', name: 'Account' },
-  { key: 'mine', label: uiText('我的月读'), icon: 'bookmark', url: '/user-center?tab=bookmarks', prefix: 'My', name: 'Library' },
+  { key: 'mine', label: uiText('我的月读'), icon: 'bookmark', url: '/mine', prefix: 'My', name: 'Library' },
   { key: 'growth', label: uiText('月契成长'), icon: 'sprout', url: '/growth', prefix: 'Moon', name: 'Bond' },
   { key: 'inbox', label: uiText('消息通知'), icon: 'bell', url: '/notifications', prefix: 'My', name: 'Inbox' },
   { key: 'payment', label: uiText('支付中心'), icon: 'creditCard', url: '/payments', prefix: 'Account', name: 'Payment' }

@@ -113,6 +113,12 @@ test('a photograph owns its conversation, saved state and in-memory draft', asyn
   await expect(rows.first()).toContainText('还有远处的灯笼');
   await modal.locator('.gallery-viewer-close').click();
   await expect(card.locator('.photo-count')).toHaveText('1');
+  await page.goto('/mine');
+  const saved = page.locator('.my-library .artwork-card').filter({ has: page.locator('a[href*="' + image.id + '"]') });
+  await expect(saved.locator('.artwork-credits')).toContainText('1');
+  await saved.locator('.artwork-title a').click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('还有远处的灯笼');
   await page.goto('/gallery/manage');
   await card.locator('.gallery-listing').click();
   await expect(card.locator('.gallery-hidden-label')).toBeVisible();

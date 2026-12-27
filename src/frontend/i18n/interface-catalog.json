@@ -1,4 +1,80 @@
 {
+  "查看收藏、喜欢和自己发布的文章与图片。": {
+    "en": "Your saved, liked and published articles and artwork.",
+    "ja": "保存した作品、いいね、公開した記事と画像を確認できます。"
+  },
+  "画廊": {
+    "en": "Gallery",
+    "ja": "ギャラリー"
+  },
+  "发起创作": {
+    "en": "Create",
+    "ja": "創作する"
+  },
+  "我的文章": {
+    "en": "My articles",
+    "ja": "投稿記事"
+  },
+  "喜欢过的": {
+    "en": "Liked",
+    "ja": "いいね"
+  },
+  "我的作品": {
+    "en": "My work",
+    "ja": "投稿作品"
+  },
+  "还没有收藏任何作品": {
+    "en": "No saved work yet",
+    "ja": "まだブックマークはありません"
+  },
+  "还没有点过喜欢": {
+    "en": "No likes yet",
+    "ja": "まだいいねはありません"
+  },
+  "还没有发布作品": {
+    "en": "Nothing published yet",
+    "ja": "まだ公開した作品はありません"
+  },
+  "点击作品卡片右上角的书签图标，即可把心仪的文章或画作留在这里。": {
+    "en": "Use the bookmark on an article or artwork to save it here.",
+    "ja": "記事や作品の右上にあるブックマークを押すと、ここに保存されます。"
+  },
+  "为喜欢的同人创作点亮爱心，它们会自动归档到这里。": {
+    "en": "Tap a heart on a work you like to find it here.",
+    "ja": "気に入った作品のハートを押すと、ここに表示されます。"
+  },
+  "在主舞台发布文章，或把画作上传到画廊。": {
+    "en": "Publish an article on Stage or upload art to the Gallery.",
+    "ja": "ステージに記事を投稿するか、ギャラリーに作品をアップロードしましょう。"
+  },
+  "月读旅人": {
+    "en": "Traveler",
+    "ja": "月読の旅人"
+  },
+  "收藏、喜欢和公开发布的文章与图片": {
+    "en": "Saved, liked and published articles and art",
+    "ja": "保存した作品、いいね、公開した記事と画像"
+  },
+  "登录后即可同步收藏、喜欢与作品": {
+    "en": "Sign in to sync your library and artwork",
+    "ja": "ログインしてブックマーク、いいね、作品を同期"
+  },
+  "正在加载作品…": {
+    "en": "Loading works…",
+    "ja": "作品を読み込んでいます…"
+  },
+  "作品暂时无法读取": {
+    "en": "Unable to load your library",
+    "ja": "作品を読み込めませんでした"
+  },
+  "开始创作": {
+    "en": "Create",
+    "ja": "創作を始める"
+  },
+  "去看看精选": {
+    "en": "Browse picks",
+    "ja": "おすすめを見る"
+  },
   "保存更改": {
     "en": "Save changes",
     "ja": "変更を保存"

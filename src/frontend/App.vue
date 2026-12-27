@@ -45,9 +45,15 @@ const theme = ref(readPreference('tsukuyomi_theme') === 'dark' ? 'dark' : 'light
 let stopSeasonTracking;
 const user = ref(null);
 const routeCacheIdentity = computed(() => `${user.value?.scope || 'user'}:${user.value?.id || 'guest'}:${user.value?.role || ''}`);
+const profileDraft = shallowRef(null);
+provide('account-profile-draft', profileDraft);
+watch(() => route.name, name => {
+  if (!['userCenter', 'mine'].includes(name)) profileDraft.value = null;
+});
 const routeCacheInclude = ref(['CachedRouteFrame']);
 let routeCacheRevision = 0;
 watch(routeCacheIdentity, async () => {
+  profileDraft.value = null;
   const revision = ++routeCacheRevision;
   // Prune cached account views without destroying a login/callback in progress.
   routeCacheInclude.value = [];
@@ -367,7 +373,7 @@ watch(isLive2DRoute, (next) => {
 watch(lang, setLang, { immediate: true });
 watch(theme, setTheme, { immediate: true });
 // Account tabs share the profile and its in-progress security forms.
-watch(() => route.name === 'userCenter' ? route.path : route.fullPath, () => {
+watch(() => ['userCenter', 'mine'].includes(route.name) ? route.path : route.fullPath, () => {
   if (initialRouteReady) refreshUser();
 });
 

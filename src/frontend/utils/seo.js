@@ -39,6 +39,7 @@ const ENGLISH_ROUTE_SEO = Object.freeze({
   attachments: ['Attachments', 'Manage article images and personal uploads.'],
   gallery: ['Public Gallery', 'Browse public illustrations, fan art, site images and other creative media.'],
   galleryManage: ['Manage Gallery', 'Manage images you uploaded to the public gallery.'],
+  mine: ['My library', 'Your saved, liked and published articles and artwork.'],
   userCenter: ['User Center', 'Manage your Tsukuyomi Space account and profile.'],
   userProfile: ['Creator Profile', 'View a creator’s public profile, articles and connections.'],
   notifications: ['Notifications', 'View replies, likes and account notifications.'],

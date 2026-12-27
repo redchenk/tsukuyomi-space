@@ -1,0 +1,43 @@
+@import '../jingyue/photography.css';
+
+.my-library { --art-columns: 4; }
+.library-profile {
+  display: flex; align-items: center; gap: 16px; padding: 21px 24px;
+  background: var(--card); border: 1px solid var(--rule); border-radius: var(--cut);
+}
+.library-profile > img { border-radius: var(--pill); background: var(--mist); object-fit: cover; }
+.library-identity { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.my-library :is(.library-identity,.library-blank) h2 {
+  font: 700 var(--card-type)/1.5 var(--edition-font); letter-spacing: 0; color: var(--print);
+}
+.library-identity p, .library-blank p { font-size: var(--meta-type); line-height: 1.8; color: var(--print-muted); margin: 3px 0 0; }
+.library-totals { display: flex; gap: 12px; align-items: center; }
+.library-totals .library-account { display: inline-flex; align-items: center; gap: 6px; margin-right: 7px; color: var(--lagoon); font-weight: 630; }
+.library-totals .library-count {
+  display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 40px;
+  color: var(--print-muted); font-size: var(--tag-type); min-height: 54px;
+}
+.library-totals b { color: var(--print); font: 700 1.25rem/1.4 var(--edition-font); }
+.library-totals [data-ui-part]:hover :is(b,span) { color: var(--lagoon); }
+.library-filters { display: flex; margin: 24px 0; flex-wrap: wrap; align-items: center; gap: 8px; }
+.library-filters .edition-segment { margin-right: auto; }
+.library-blank {
+  display: grid; align-content: center; justify-items: center; padding: 38px 20px; text-align: center;
+  background: var(--card); border: 1px dashed var(--rule-strong); border-radius: var(--cut); min-height: 315px;
+}
+.library-blank h2 { margin-top: 13px; }
+.library-blank p { max-width: 344px; margin-top: 10px; }
+.library-blank [data-ui] { margin-top: 16px; }
+.library-pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 28px; }
+@media (max-width: 680px) {
+  .library-profile { flex-direction: column; align-items: start; padding: 22px; }
+  .library-totals { border-top: 1px solid var(--rule); width: 100%; padding-top: 14px; gap: 10px; flex-wrap: wrap; }
+  .library-totals .library-account { margin-right: 0; }
+  .library-filters .edition-segment { flex-wrap: wrap; margin-inline-end: 0; }
+  .library-filters { gap: 4px; }
+  .library-blank { padding-block: 44px; }
+}
+@media (max-width: 375px) {
+  .library-profile { padding: 16px; }
+  .library-totals { gap: 6px; }
+}

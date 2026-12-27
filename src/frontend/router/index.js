@@ -51,6 +51,7 @@ const RealityPage = loadRoute(() => import('../pages/RealityPage.vue'), () => im
 const EditorPage = loadRoute(() => import('../pages/EditorPage.vue'), () => import('../styles/routes/editor.css'));
 const AttachmentsPage = loadRoute(() => import('../pages/AttachmentsPage.vue'), () => import('../styles/routes/attachments.css'));
 const GalleryPage = loadRoute(() => import('../pages/GalleryPage.vue'), () => import('../styles/routes/gallery.css'));
+const MyLibraryPage = loadRoute(() => import('../pages/MyLibraryPage.vue'), () => import('../styles/routes/mine.css'));
 const UserCenterPage = loadRoute(() => import('../pages/UserCenterPage.vue'), () => import('../styles/routes/user-center.css'));
 const GrowthPage = loadRoute(() => import('../pages/GrowthPage.vue'), () => import('../styles/routes/growth.css'));
 const UserProfilePage = loadRoute(() => import('../pages/UserProfilePage.vue'), () => import('../styles/routes/user-profile.css'));
@@ -311,6 +312,12 @@ export const routes = [
     meta: { title: '图库管理', description: '管理自己上传到图库的图片。', noindex: true }
   },
   {
+    path: '/mine',
+    name: 'mine',
+    component: MyLibraryPage,
+    meta: { title: '我的月读', description: '查看收藏、喜欢和自己发布的文章与图片。', noindex: true }
+  },
+  {
     path: '/user-center',
     name: 'userCenter',
     component: UserCenterPage,
@@ -431,7 +438,7 @@ const routeWarmups = {
   roomSettings: [RoomPage],
   gallery: [],
   galleryManage: [GalleryPage],
-  userCenter: [NotificationsPage, UserProfilePage, GrowthPage],
+  userCenter: [MyLibraryPage, NotificationsPage, UserProfilePage, GrowthPage],
   growth: [UserCenterPage],
   terminal: [EditorPage, AttachmentsPage],
   admin: [EditorPage, GalleryPage, AttachmentsPage],

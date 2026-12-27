@@ -98,6 +98,7 @@ const footerGroups = computed(() => [
 })) })));
 const accountItems = computed(() => props.isAuthed ? [
   { key: 'account', path: '/user-center', label: props.t.ucTitle, icon: 'user' },
+  { key: 'mine', path: '/mine', label: tr('我的月读', 'My library', 'マイライブラリ'), icon: 'bookmark' },
   { key: 'notifications', path: '/notifications', label: props.t.notifications, icon: 'bell' },
   { key: 'attachments', path: '/attachments', label: props.t.attachments, icon: 'image' },
   { key: 'growth', path: '/growth', label: growthLabel.value, icon: 'sparkles' }

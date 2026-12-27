@@ -241,3 +241,35 @@ test('plaza cards use one moderated text, only public covers, and private per-us
     db.prepare("UPDATE messages SET status='pending' WHERE id=?").run(id);
     assert.equal((await call(url, 'writer', {})).status, 404);
 });
+
+test('the private library pages articles and artwork together, without stale or cross-user entries', async () => {
+    const path = '/api/user/library';
+    assert.equal((await call(path)).status, 401);
+    assert.equal((await call(path + '?tab=unknown', 'test-reader')).status, 400);
+    const create = db.prepare(`INSERT INTO articles(title, content, category, status, author_id)
+        VALUES (?, 'Sample', 'Art', ?, 'owner')`);
+    const save = db.prepare("INSERT INTO article_bookmarks(user_id, article_id) VALUES ('test-reader', ?)");
+    for (let i = 1; i <= 14; i++) {
+        save.run(create.run('Article ' + i, i === 14 ? 'draft' : 'published').lastInsertRowid);
+    }
+    await call(photo + '/bookmark', 'test-reader', {});
+    await call(photo + '/like', 'test-reader', {});
+    const first = await call(path + '?tab=saved', 'test-reader');
+    assert.equal(first.status, 200);
+    assert.match(first.cache, /private.*no-store/);
+    assert.deepEqual(first.data.totals, { saved: 14, liked: 1, works: 0 });
+    const last = await call(path + '?tab=saved&page=99', 'test-reader');
+    assert.equal(first.data.items.length, 12);
+    assert.equal(last.data.page, 2);
+    assert.equal(last.data.items.length, 2);
+    const items = [...first.data.items, ...last.data.items];
+    assert.equal(new Set(items.map(v => v.kind + ':' + v.id)).size, 14);
+    assert.ok(!items.some(v => v.title === 'Article 14' || v.metadata || v.storage_key));
+    const likes = await call(path + '?tab=liked', 'test-reader');
+    assert.equal(likes.data.items[0].kind, 'image');
+    assert.equal((await call(path + '?user_id=test-reader', 'test-visitor')).data.totals.saved, 0);
+    assert.ok((await call(path + '?tab=works', 'owner')).data.totals.works >= 13);
+    await call(photo + '/listing', 'owner', { listing: 'hidden' });
+    assert.equal((await call(path, 'test-reader')).data.totals.saved, 13);
+    assert.equal((await call(path, 'test-reader')).data.totals.liked, 0);
+});

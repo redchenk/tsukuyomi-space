@@ -4,6 +4,7 @@ const userGrowth = require('../services/user-growth');
 const articleRepository = require('../repositories/article-repository');
 const notificationRepository = require('../repositories/notification-repository');
 const { queueNotificationEmail } = require('../services/notification-email');
+const { library, TABS } = require('../repositories/library-repository');
 const socialRepository = require('../repositories/social-repository');
 const responseCache = require('../services/response-cache');
 const { articlePath } = require('../seo/render-article');
@@ -27,6 +28,19 @@ router.get('/article-reactions', authenticateToken, (req, res) => {
     } catch (error) {
         console.error('Article reactions unavailable', error.code || error.name);
         res.status(500).json({ success: false, message: '点赞状态读取失败' });
+    }
+});
+
+router.get('/library', authenticateToken, (req, res) => {
+    setPrivateNoStore(res);
+    const tab = req.query.tab || 'saved';
+    if (!TABS.includes(tab)) return res.status(400).json({ success: false, message: '无效的栏目' });
+    try {
+        const page = Number.parseInt(req.query.page, 10) || 1;
+        res.json({ success: true, data: library(req.user.id, tab, page) });
+    } catch (error) {
+        console.error('Read personal library failed:', error);
+        res.status(500).json({ success: false, message: '暂时无法读取个人作品' });
     }
 });
 

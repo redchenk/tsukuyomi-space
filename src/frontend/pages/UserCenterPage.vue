@@ -1,6 +1,6 @@
 <script setup>
 import AccountFrame from '../components/AccountFrame.vue';
-import { useRoute, useRouter } from 'vue-router';
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import accountCover from '../assets/walk/town.webp?banner';
 import { useUploadPicker } from '../composables/useUploadPicker';
 import TsButtonLink from '../components/TsButtonLink.vue';
@@ -12,7 +12,7 @@ import { useUploadProgress } from '../composables/useUploadProgress';
 import { encodedAvatarInitial } from '../utils/userName.mjs';
 import ModerationNotice from '../components/ModerationNotice.vue';
 import PaymentEntry from '../components/PaymentEntry.vue';
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { apiUrl, authFetch, authHeaders, githubOAuthStartUrl, googleOAuthStartUrl, loadCurrentSession, logoutSession, noStoreUrl, parseResponse, updateStoredUser } from '../api/client';
 import PixelCanvasCells from '../components/PixelCanvasCells.vue';
 import TsIcon from '../components/TsIcon.vue';
@@ -42,6 +42,12 @@ const sessionChecking = ref(!props.user);
 const ucToast = reactive({ text: '', type: 'success', visible: false });
 let ucToastTimer = 0;
 let loadedUserId = '';
+const profileDraft = inject('account-profile-draft', ref(null));
+onBeforeRouteLeave(to => {
+  if (to.name === 'mine' && loadedUserId && ucProfileDirty.value && !uc.profileLoading && !uc.profileSaving) {
+    profileDraft.value = { id: loadedUserId, bio: uc.profileBio, nickname: uc.profileNickname };
+  }
+});
 let profileLoadSequence = 0;
 let articleLoadSequence = 0;
 let articleLoadUserId = '';
@@ -444,6 +450,11 @@ async function ucLoadProfile() {
     if (!result.success || result.data?.id !== accountId) throw new Error(result.message || props.t.ucProfileLoadFailed);
     applyProfile(result.data);
     loadedUserId = result.data?.id || '';
+    if (loadedUserId && profileDraft.value?.id === loadedUserId) {
+      uc.profileNickname = profileDraft.value.nickname;
+      uc.profileBio = profileDraft.value.bio;
+      profileDraft.value = null;
+    }
     updateStoredUser(result.data);
   } catch (error) {
     if (!current()) return;
@@ -937,7 +948,7 @@ onUnmounted(() => {
 
 <template>
   <main data-ui-layout="content" class="page edition-page account-page uc-page" :aria-busy="sessionChecking">
-    <AccountFrame :section="libraryTabs.includes(uc.tab) ? 'mine' : 'account'">
+    <AccountFrame section="account">
       <template v-if="isAuthed && !sessionChecking" #actions>
         <TsButton variant="secondary" class="uc-nav-logout" type="button" @click="logout"><TsIcon name="logOut" :size="16" />{{ t.ucLogout }}</TsButton>
       </template>
