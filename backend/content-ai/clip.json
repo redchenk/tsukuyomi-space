@@ -28,6 +28,27 @@
       "a widescreen still frame of a Japanese anime episode, flat cel shading"
     ]
   },
+  "detail": {
+    "moon": ["a large visible full moon in the sky behind the subject", "a moonlit scene with a bright crescent or full moon"],
+    "sky": ["a wide blue sky with fluffy white clouds", "billowing clouds and a clear expanse of sky outdoors"],
+    "stars": ["a starry sky filled with many tiny stars and the Milky Way", "galaxies and colourful nebulae in outer space"],
+    "sea": ["a view of water, the sea and ocean waves", "a lake surface reflecting the world above, a river or a beach"],
+    "sunset": ["a sunset with a glowing orange horizon", "the pink and orange clouds of a sunset outdoors"],
+    "night": ["a dark night scene with glowing street lights", "an exterior scene at night with lit windows"],
+    "flowers": ["a scene filled with flowers in bloom", "cherry blossoms and petals"],
+    "snow": ["winter scenery, snow covered ground", "snowflakes falling in winter"],
+    "festival": ["a Japanese festival with many paper lanterns", "a night festival at a shrine with red torii gates"],
+    "fireworks": ["bright fireworks exploding in the sky at a summer festival"],
+    "forest": ["a forest with many trees", "a view of green foliage, grass and trees"],
+    "instruments": ["a guitar, piano or other musical instrument", "a close up of someone playing a musical instrument"],
+    "singing": ["a singer holding a microphone on stage", "a concert performance under spotlights"],
+    "school": ["a student wearing a Japanese school uniform", "a school classroom with rows of desks"],
+    "costume": ["a person in a Japanese kimono with a sash", "an elaborate traditional Japanese robe with wide sleeves"],
+    "face": ["a close-up portrait showing a face and eyes filling the frame", "an extreme close up of a person's eyes"],
+    "group": ["a group portrait of several friends standing together", "a crowd of people in a group"],
+    "sketch": ["a pencil sketch on white paper", "monochrome uncoloured line art on paper"],
+    "text": ["a screenshot with a large amount of written text, captions or writing", "a text document with paragraphs"]
+  },
   "subject": {
     "people": ["a picture of one or several anime characters", "a portrait of a character"],
     "landscape": ["a view of nature, sky, trees or mountains", "a wide view of natural scenery"],

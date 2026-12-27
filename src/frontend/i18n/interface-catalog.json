@@ -1,4 +1,240 @@
 {
+  "展开标签": {
+    "en": "Show more tags",
+    "ja": "タグを展開"
+  },
+  "收起标签": {
+    "en": "Show fewer tags",
+    "ja": "タグをたたむ"
+  },
+  "写下正文后，这里会显示实时预览。": {
+    "en": "Start writing to see a live preview.",
+    "ja": "本文を書き始めるとプレビューが表示されます。"
+  },
+  "选择图片后，可填写标题和说明，再发布到公开画廊。": {
+    "en": "Choose an image, add a title and description, then publish it to the public gallery.",
+    "ja": "画像を選び、タイトルと説明を入力して公開ギャラリーに投稿できます。"
+  },
+  "选择图片": {
+    "en": "Choose an image",
+    "ja": "画像を選ぶ"
+  },
+  "图片将公开发布到画廊。取消动态不会删除已上传的图片。": {
+    "en": "This image will be public in the gallery even if you cancel your post.",
+    "ja": "画像はギャラリーに公開されます。投稿をキャンセルしても画像は残ります。"
+  },
+  "上传并添加配图": {
+    "en": "Upload and attach",
+    "ja": "アップロードして添付"
+  },
+  "已提交，等待审核": {
+    "en": "Submitted for review",
+    "ja": "確認待ちです"
+  },
+  "已发布到月读广场": {
+    "en": "Posted to the plaza",
+    "ja": "広場に投稿しました"
+  },
+  "在月读广场分享近况…": {
+    "en": "Share an update in the plaza…",
+    "ja": "広場で近況をシェア…"
+  },
+  "全部标签": {
+    "en": "All tags",
+    "ja": "すべてのタグ"
+  },
+  "标签暂时无法加载": {
+    "en": "Couldn’t load tags",
+    "ja": "タグを読み込めません"
+  },
+  "彩叶": {
+    "en": "Iroha",
+    "ja": "彩葉"
+  },
+  "帝": {
+    "en": "Akira",
+    "ja": "アキラ"
+  },
+  "同人创作": {
+    "en": "Fan work",
+    "ja": "二次創作"
+  },
+  "手绘": {
+    "en": "Hand-drawn",
+    "ja": "手描き"
+  },
+  "动画": {
+    "en": "Anime",
+    "ja": "アニメ"
+  },
+  "电影": {
+    "en": "Film",
+    "ja": "映画"
+  },
+  "剧透": {
+    "en": "Spoilers",
+    "ja": "ネタバレ"
+  },
+  "原作设定": {
+    "en": "Canon",
+    "ja": "原作設定"
+  },
+  "日常": {
+    "en": "Daily life",
+    "ja": "日常"
+  },
+  "提问": {
+    "en": "Questions",
+    "ja": "質問"
+  },
+  "签到": {
+    "en": "Check-in",
+    "ja": "チェックイン"
+  },
+  "纪念": {
+    "en": "Anniversary",
+    "ja": "記念"
+  },
+  "祝福": {
+    "en": "Wishes",
+    "ja": "お祝い"
+  },
+  "感想": {
+    "en": "Impressions",
+    "ja": "感想"
+  },
+  "交流": {
+    "en": "Community",
+    "ja": "交流"
+  },
+  "游戏": {
+    "en": "Games",
+    "ja": "ゲーム"
+  },
+  "剪辑": {
+    "en": "Editing",
+    "ja": "編集"
+  },
+  "摄影": {
+    "en": "Photography",
+    "ja": "写真"
+  },
+  "歌唱": {
+    "en": "Singing",
+    "ja": "歌唱"
+  },
+  "乐器": {
+    "en": "Instruments",
+    "ja": "楽器"
+  },
+  "官方": {
+    "en": "Official",
+    "ja": "公式"
+  },
+  "工具": {
+    "en": "Tools",
+    "ja": "ツール"
+  },
+  "人工智能": {
+    "en": "AI",
+    "ja": "AI"
+  },
+  "夜景": {
+    "en": "Night view",
+    "ja": "夜景"
+  },
+  "月亮": {
+    "en": "Moon",
+    "ja": "月"
+  },
+  "星空": {
+    "en": "Starry sky",
+    "ja": "星空"
+  },
+  "落日": {
+    "en": "Sunset",
+    "ja": "夕焼け"
+  },
+  "天空": {
+    "en": "Sky",
+    "ja": "空"
+  },
+  "水景": {
+    "en": "Waterscape",
+    "ja": "水辺"
+  },
+  "花卉": {
+    "en": "Flowers",
+    "ja": "花"
+  },
+  "烟花": {
+    "en": "Fireworks",
+    "ja": "花火"
+  },
+  "和服": {
+    "en": "Kimono",
+    "ja": "着物"
+  },
+  "校园": {
+    "en": "School",
+    "ja": "学校"
+  },
+  "祭典": {
+    "en": "Festival",
+    "ja": "お祭り"
+  },
+  "雪景": {
+    "en": "Snow",
+    "ja": "雪景色"
+  },
+  "森林": {
+    "en": "Forest",
+    "ja": "森"
+  },
+  "特写": {
+    "en": "Close-up",
+    "ja": "クローズアップ"
+  },
+  "群像": {
+    "en": "Group portrait",
+    "ja": "集合絵"
+  },
+  "线稿": {
+    "en": "Line art",
+    "ja": "線画"
+  },
+  "黑白": {
+    "en": "Monochrome",
+    "ja": "モノクロ"
+  },
+  "暖色调": {
+    "en": "Warm palette",
+    "ja": "暖色"
+  },
+  "冷色调": {
+    "en": "Cool palette",
+    "ja": "寒色"
+  },
+  "明亮": {
+    "en": "Bright",
+    "ja": "明るい色調"
+  },
+  "暗调": {
+    "en": "Low key",
+    "ja": "暗い色調"
+  },
+  "横构图": {
+    "en": "Horizontal",
+    "ja": "横長"
+  },
+  "竖构图": {
+    "en": "Vertical",
+    "ja": "縦長"
+  },
+  "方形构图": {
+    "en": "Square",
+    "ja": "正方形"
+  },
   "查看同类图片": {
     "en": "Browse similar pictures",
     "ja": "同じテーマの画像を見る"

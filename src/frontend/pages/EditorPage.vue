@@ -6,8 +6,6 @@ import TsSectionHeading from '../components/TsSectionHeading.vue';
 import MobileSheet from '../components/MobileSheet.vue';
 import TsIconButton from '../components/TsIconButton.vue';
 import sampleImage from '../assets/writing/dusk.webp';
-import sampleCover from '../assets/writing/dusk.webp?banner';
-import sampleTile from '../assets/writing/dusk.webp?app-badge';
 import { useUploadPicker } from '../composables/useUploadPicker';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
@@ -196,7 +194,7 @@ const copy = computed(() => english.value ? {
   sync: '预览与发布后的文章使用同一套排版。', examples: '插入示例',
   assetHint: '可以上传或选择自己的附件；图片、视频和音频保留原始资源链接。'
 });
-const contentPreview = computed(() => renderMarkdown(empty.value ? sample.value.content : previewSource.value, { lang: props.lang }));
+const contentPreview = computed(() => !editor.form.content.trim() ? '' : renderMarkdown(previewSource.value, { lang: props.lang }));
 const contentLength = computed(() => Array.from(editor.form.content).length);
 const toolbar = [
   { action: 'h2', icon: 'heading2', label: '二级标题' },
@@ -863,11 +861,6 @@ watch(currentArticleId, initEditor);
                 <textarea id="editorContent" ref="editorContentInput" v-model="editor.form.content"
                   :required="editorView !== 'preview'" :placeholder="uiText('从第一句话写起…')" :aria-label="t.editorFieldContent" aria-describedby="editorMarkdownHint"
                   spellcheck="false" @keydown="handleContentKeydown"></textarea>
-                <TsButton v-if="empty && editorView === 'write'" variant="ghost" class="desk-load" :loading="importing" @click="loadSample">
-                  <img :src="sampleTile" loading="lazy" decoding="async" alt="">
-                  <span><small>{{ uiText('试试 Markdown 排版') }}</small><b>{{ sample.title }}</b></span>
-                  <TsIcon name="arrowUpRight" :size="16" />
-                </TsButton>
               </div>
               <div class="editor-writing-status">
                 <TsIconButton icon="undo" :label="uiText('撤销编辑')" :disabled="!draft.canUndo.value" @click="syncHistory(false)" />
@@ -883,21 +876,18 @@ watch(currentArticleId, initEditor);
             <SplitterPanel class="editor-preview-pane" :min-size="30" :default-size="50">
               <div v-if="editorView !== 'write'" class="desk-proof">
                 <div class="editor-preview-head">
-                  <strong><TsIcon name="book" :size="16" />{{ empty ? uiText('排版示例') : uiText('阅读预览') }}</strong>
+                  <strong><TsIcon name="book" :size="16" />{{ uiText('阅读预览') }}</strong>
                   <TsButton v-if="empty" variant="ghost" :loading="importing" @click="loadSample">{{ uiText('载入示例') }}<TsIcon name="arrowUpRight" :size="16" /></TsButton>
                   <TsButton v-else-if="editorView === 'preview'" variant="ghost" class="editor-jump" @click="focusEditor">{{ uiText('直接写正文') }}</TsButton>
                   <span v-else>{{ editor.form.category || (automatic ? uiText('AI 自动分类') : t.editorCategorySelect) }}　·　{{ editor.form.readTime }}</span>
                 </div>
-                <div v-if="empty" class="editor-preview-intro">
-                  <h2>{{ sample.title }}</h2><p>{{ sample.excerpt }}</p><img :src="sampleCover" decoding="async" alt=""/>
-                </div>
-                <div v-else-if="editor.form.title || editor.form.excerpt || editor.coverImageBase64" class="editor-preview-intro">
+                <div v-if="editor.form.title || editor.form.excerpt || editor.coverImageBase64" class="editor-preview-intro">
                   <h2 v-if="editor.form.title">{{ editor.form.title }}</h2>
                   <p v-if="editor.form.excerpt">{{ editor.form.excerpt }}</p>
                   <img v-if="editor.coverImageBase64" :src="editor.coverImageBase64" alt="">
                 </div>
-                <section class="article-content editor-markdown-preview" :aria-label="copy.preview" @click="handleMarkdownClick" v-html="contentPreview" v-markdown-extras="contentPreview"></section>
-                <p v-if="!empty && !previewSource.trim()" class="editor-preview-empty">{{ copy.empty }}</p>
+                <section v-if="contentPreview" class="article-content editor-markdown-preview" :aria-label="copy.preview" @click="handleMarkdownClick" v-html="contentPreview" v-markdown-extras="contentPreview"></section>
+                <p v-else class="editor-preview-empty">{{ uiText('写下正文后，这里会显示实时预览。') }}</p>
               </div>
             </SplitterPanel>
           </SplitterGroup>

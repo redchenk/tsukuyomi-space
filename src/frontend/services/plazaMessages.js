@@ -34,6 +34,7 @@ export function loadPlazaPage(options = {}, { force = false } = {}) {
   const search = String(options.search || '').trim().slice(0, 120);
   if (['creative','chat'].includes(options.category)) params.set('category', options.category);
   if (search) params.set('q', search);
+  if (options.tag) params.set('tag', options.tag);
   if (/^[1-9]\d*$/.test(String(options.anchorId || ''))) params.set('anchor_id', String(options.anchorId));
   return read(`/api/messages?${params}`, sort === 'mine' || sort === 'saved', force);
 }

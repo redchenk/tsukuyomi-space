@@ -20,6 +20,9 @@ function send(read) {
     };
 }
 router.get('/status', send(analysis.status));
+router.get('/topics/:kind', send(req => ['plaza', 'gallery'].includes(req.params.kind)
+    ? require('../services/content-topics').facets(req.params.kind) : null));
+router.get('/items/plaza/:id', send(req => require('../services/content-topics').post(req.params.id)));
 router.get('/items/:kind/:id', send(req => analysis.item(req.params.kind, req.params.id)));
 // Mounted only below the existing authenticated admin and moderation gates.
 managementRouter.get('/overview', send(analysis.overview));

@@ -28,7 +28,7 @@ function item(kind, id) {
     return {
         automatic: Boolean(row.automatic), state: row.state, current: row.current_category || '',
         suggestion: ready ? row.suggested : '', method: ready ? row.method : '',
-        tentative: ready && Boolean(row.weak), tags: ready && Array.isArray(row.tags) ? row.tags.slice(0, 4) : []
+        tentative: ready && Boolean(row.weak), tags: ready && Array.isArray(row.tags) ? row.tags.slice(0, require('../content-ai/tags').limit) : []
     };
 }
 

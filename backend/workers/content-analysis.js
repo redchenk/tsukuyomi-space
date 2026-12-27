@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const { setTimeout: wait } = require('node:timers/promises');
 const { createClassifier, classifyImage } = require('../content-ai/classifier');
+const { unique } = require('../content-ai/tags');
 const { createJobs, IMAGE_KINDS } = require('../content-ai/jobs');
 const { createEncoder, prepareImage, imageBytes } = require('../content-ai/vision');
 const { renderPixelArtworkPng } = require('../services/pixel-art-image');
@@ -29,7 +30,7 @@ function createWorker({ jobs, encoder, classifier = createClassifier(), readImag
                 if (doc.pixel) {
                     const text = await classifier.classifyText(doc, jobs.categories());
                     result = classifyImage(doc, image, scores);
-                    result.tags = [...new Set(['像素画', ...result.tags, ...text.tags])].slice(0, 4);
+                    result.tags = unique(['像素画', ...result.tags, ...text.tags]);
                 } else result = classifyImage(doc, image, scores);
             } else {
                 const categories = jobs.categories();

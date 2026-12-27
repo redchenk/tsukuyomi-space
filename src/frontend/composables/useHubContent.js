@@ -93,6 +93,7 @@ export function useHubContent(language) {
     content, featured, latest, messages, storiesLoading, messagesLoading,
     notice: announcement.state, noticeExpanded,
     error: preview.error, storiesError: listing.error,
+    refreshMessages: () => preview.execute(),
     retryPreview: event => retry(event, preview.execute),
     retryStories: event => retry(event, listing.execute)
   };

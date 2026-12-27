@@ -83,7 +83,7 @@ function page(overrides = {}) {
     const location = { hash: '', origin: 'https://example.test' };
     const context = { ...vue, console, URL, Date,
         setTimeout: fn => { const id = Symbol(); timers.set(id, fn); return id; }, clearTimeout: id => timers.delete(id),
-        onMounted: () => {}, onUnmounted: () => {}, onActivated: () => {}, onDeactivated: () => {}, useContentTranslationRefresh: () => {},
+        onMounted: () => {}, onUnmounted: () => {}, onActivated: () => {}, onDeactivated: () => {}, useContentTranslationRefresh: () => {}, usePublishedTopics: () => () => {},
         defineProps: () => ({ lang: 'zh', t: { plazaLoadFailed: '无法读取留言', refresh: '刷新' } }), defineEmits: () => () => {},
         useCompactLayout: () => vue.ref(false), useMediaQuery: () => vue.ref(false), useDebounceFn,
         useRoute: () => route, useRouter: () => ({ replace: options => { location.hash = options.hash || ''; route.hash = location.hash; return Promise.resolve(); } }),
