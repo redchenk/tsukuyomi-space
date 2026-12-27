@@ -14,7 +14,7 @@ const {
 } = require('../middleware/auth');
 const assetRepository = require('../repositories/asset-repository');
 const articleMedia = require('../services/article-media');
-const { previewWidth, localPreview, publicPreview } = require('../services/image-previews');
+const { previewWidth, localPreview, publicPreview, authorizedWidth, proxiedPreview } = require('../services/image-previews');
 const objectStorage = require('../services/object-storage');
 const responseCache = require('../services/response-cache');
 const userGrowth = require('../services/user-growth');
@@ -367,8 +367,8 @@ async function streamLocalAsset(req, res, asset, metadata = {}) {
         const stat = await file.stat();
         if (!stat.isFile()) return fail(res, 404, 'Attachment not found');
         if (res.destroyed) return;
-        const width = previewWidth(req, asset);
-        const preview = width ? await localPreview(file.fd, stat, width) : null;
+        const width = authorizedWidth(req, asset);
+        const preview = width ? await localPreview(file.fd, stat, width, asset.metadata?.visibility === 'public') : null;
         if (res.destroyed) return;
         res.setHeader('Cache-Control', assetCacheControl(asset));
         if (preview) {
@@ -418,6 +418,21 @@ async function streamOssAsset(req, res, asset, metadata, originFallback = false)
         if (redirectUrl) {
             res.setHeader('Cache-Control', assetCacheControl(asset, 60));
             return res.redirect(302, redirectUrl);
+        }
+    }
+    // Older covers and author attachments may be visible only for the
+    // lifetime of a published reference. Keep every read behind the same
+    // authorization, including when the public gallery uses direct OSS links.
+    if (!originFallback && asset.metadata?.visibility !== 'public') {
+        const width = authorizedWidth(req, asset);
+        if (width) {
+            const preview = await proxiedPreview(asset, width, objectStorage);
+            if (res.destroyed) return;
+            if (preview) return res.set({
+                'Cache-Control': 'private, no-store',
+                'Content-Type': 'image/webp',
+                'X-Content-Type-Options': 'nosniff'
+            }).send(preview);
         }
     }
     const object = await objectStorage.getObject(asset.storage_key, { range: req.headers.range || '', stream: true });

@@ -168,3 +168,92 @@ test('a gallery page signs bounded public WebP previews once per request, keeps 
     assert.equal(thumb.status, 302);
     assert.equal(thumb.headers.get('location'), data.assets.find(item => item.id === 'jpeg').thumbnail_small_url);
 });
+
+test('a published cover with revocable access gets private thumbnails, then stops resolving on withdrawal', async t => {
+    const storage = require('../backend/services/object-storage');
+    const webp = fs.readFileSync(path.join(__dirname, '../src/frontend/assets/sakura/yachiyo-lake.webp'));
+    db.exec("INSERT INTO users(id,username,email,password_hash) VALUES('author','author','author@example.test','unused')");
+    const server = app.listen(0, '127.0.0.1');
+    t.after(() => { server.closeAllConnections(); server.close(); });
+    await once(server, 'listening');
+    const base = 'http://127.0.0.1:' + server.address().port;
+    let broken = false;
+    const get = t.mock.method(storage, 'getObject', async (key, opts) => {
+        if (opts.stream) return { status: 200, contentType: 'image/jpeg', buffer: Buffer.from('original') };
+        if (broken) throw new Error('transform unavailable');
+        return { status: 200, contentType: 'image/webp', buffer: webp };
+    });
+    for (const visibility of [undefined, 'private']) {
+        const id = visibility ? 'author-cover' : 'legacy-cover';
+        const url = '/api/assets/proxy/' + id;
+        const key = 'author/' + id + '.jpg';
+        db.prepare(`INSERT INTO article_assets(id,owner_id,asset_type,mime_type,url,storage_key,metadata)
+            VALUES(?,'author','image','image/jpeg',?,?,?)`)
+            .run(id, url, key, JSON.stringify({ storage: 'oss', visibility }));
+        const request = (width, options = {}) => fetch(base + url + '?thumb=' + width, { redirect: 'manual', ...options });
+        const denied = async () => {
+            const before = get.mock.callCount();
+            const response = await request(320);
+            assert.equal(response.status, 401);
+            assert.equal(response.headers.get('cache-control'), 'private, no-store');
+            assert.equal(get.mock.callCount(), before);
+        };
+        await denied();
+        db.prepare(`INSERT INTO articles (title,slug,content,excerpt,publish_date,status,author_id,cover_image_asset_id)
+            VALUES('published art',?,'test','','2026-01-01','published','author',?)`).run(id, id);
+        for (const width of [320, 640, 960, 1200, 320]) {
+            const before = get.mock.callCount();
+            const response = await request(width);
+            assert.equal(response.status, 200);
+            assert.equal(response.headers.get('location'), null);
+            assert.equal(response.headers.get('cache-control'), 'private, no-store');
+            assert.equal(response.headers.get('content-type'), 'image/webp');
+            assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+            assert.deepEqual(Buffer.from(await response.arrayBuffer()), webp);
+            assert.equal(get.mock.callCount(), before + 1);
+            assert.deepEqual(get.mock.calls.at(-1).arguments, [key, {
+                thumbnailWidth: width, maxBytes: 2 * 1024 * 1024, timeoutMs: 5000
+            }]);
+        }
+        for (const [width, headers] of [[37, {}], ['320&thumb=640', {}], [640, { Range: 'bytes=0-8' }]]) {
+            const before = get.mock.callCount();
+            assert.equal(await (await request(width, { headers })).text(), 'original');
+            assert.equal(get.mock.callCount(), before + 1);
+            assert.deepEqual(get.mock.calls.at(-1).arguments, [key, { range: headers.Range || '', stream: true }]);
+        }
+        broken = true;
+        const fallback = await request(640);
+        assert.equal(fallback.headers.get('cache-control'), 'private, no-store');
+        assert.equal(fallback.headers.get('location'), null);
+        assert.equal(await fallback.text(), 'original');
+        broken = false;
+        db.prepare("UPDATE articles SET status='draft' WHERE slug=?").run(id);
+        await denied();
+    }
+});
+
+test('private preview work coalesces only in flight, has bounded concurrency and fails closed on invalid output', async () => {
+    const { proxiedPreview } = require('../backend/services/image-previews');
+    const webp = fs.readFileSync(path.join(__dirname, '../src/frontend/assets/sakura/yachiyo-lake.webp'));
+    const asset = { id: 'revocable', storage_key: 'key', mime_type: 'image/jpeg' };
+    let calls = 0;
+    let resolve;
+    const deferred = new Promise(done => { resolve = done; });
+    const storage = { getObject() { calls++; return deferred; } };
+    assert.equal(proxiedPreview(asset, 88, storage), null);
+    assert.equal(proxiedPreview({ ...asset, mime_type: 'image/gif' }, 320, storage), null);
+    const work = Array.from({ length: 10 }, (_, i) => proxiedPreview({ ...asset, id: i }, 320, storage));
+    assert.equal(proxiedPreview({ ...asset, id: 0 }, 320, storage), work[0]);
+    assert.equal(proxiedPreview(asset, 320, storage), null);
+    resolve({ status: 200, buffer: webp });
+    for (const result of await Promise.all(work)) assert.equal(result, webp);
+    assert.equal(calls, 10);
+    assert.equal(await proxiedPreview({ ...asset, id: 0 }, 320, storage), webp);
+    assert.equal(calls, 11);
+    const oversized = Buffer.concat([webp, Buffer.alloc(2 * 1024 * 1024)]);
+    oversized.writeUInt32LE(oversized.length - 8, 4);
+    for (const buffer of [null, Buffer.from('<html>not an image</html>'), webp.subarray(0, 68), oversized]) {
+        assert.equal(await proxiedPreview(asset, 320, { getObject: () => ({ status: 200, buffer }) }), null);
+    }
+    assert.equal(await proxiedPreview(asset, 320, { getObject: () => ({ status: 206, buffer: webp }) }), null);
+});

@@ -17,8 +17,14 @@ let running = 0;
 let sharp;
 
 function previewWidth(req, asset) {
+    return asset.metadata?.visibility === 'public' ? authorizedWidth(req, asset) : 0;
+}
+
+// Only for use after canAccessAsset has checked this request. This helper
+// never grants public access or creates a transferable storage URL.
+function authorizedWidth(req, asset) {
     const width = req.query.thumb;
-    if (!WIDTHS.has(width) || req.headers.range || asset.metadata?.visibility !== 'public') return 0;
+    if (!WIDTHS.has(width) || req.headers.range) return 0;
     if (!INPUT_TYPES.has(String(asset.mime_type || '').toLowerCase())) return 0;
     return Number(width);
 }
@@ -75,16 +81,16 @@ function remember(key, result) {
 
 // The caller owns fd until this resolves. Explicit byte positions leave the
 // descriptor at offset zero for the original-file fallback, even after errors.
-function localPreview(fd, stat, width) {
+function localPreview(fd, stat, width, cacheable = true) {
     if (!WIDTHS.has(String(width)) || stat.size < 4096 || stat.size > MAX_BYTES) return null;
-    const key = [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs, width].join(':');
+    const key = [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs, width, cacheable].join(':');
     if (cache.has(key)) return cache.get(key);
     if (inFlight.has(key)) return inFlight.get(key);
     if (inFlight.size >= MAX_JOBS) return null;
     const request = new Promise(resolve => {
         queue.push({ task: () => resize(fd, stat.size, width), resolve });
         schedule();
-    }).then(result => remember(key, result)).finally(() => inFlight.delete(key));
+    }).then(result => cacheable ? remember(key, result) : result).finally(() => inFlight.delete(key));
     inFlight.set(key, request);
     return request;
 }
@@ -101,4 +107,28 @@ function publicPreview(asset, width, settings) {
     return url && /^https:\/\/[^/]+\.aliyuncs\.com\//i.test(url) ? url : '';
 }
 
-module.exports = { previewWidth, localPreview, publicPreview };
+// Share work only while a request is running. In particular, recheck
+// permission even for the second caller and retain no private thumbnail.
+const transfers = new Map();
+function proxiedPreview(asset, width, storage) {
+    if (process.env.OSS_IMAGE_RESIZE === 'false' || !WIDTHS.has(String(width)) ||
+        !INPUT_TYPES.has(String(asset.mime_type || '').toLowerCase()) || !asset.storage_key) return null;
+    const key = JSON.stringify([asset.id, asset.storage_key, asset.updated_at, width]);
+    if (transfers.has(key)) return transfers.get(key);
+    if (transfers.size >= 10) return null;
+    const maxBytes = 2 * 1024 * 1024;
+    const work = Promise.resolve().then(() => storage.getObject(asset.storage_key, {
+        thumbnailWidth: width, maxBytes, timeoutMs: 5000
+    })).then(object => {
+        const body = object?.buffer;
+        if (object?.status !== 200 || !Buffer.isBuffer(body) || body.length < 20 || body.length > maxBytes
+            || body.toString('latin1', 0, 4) !== 'RIFF' || body.readUInt32LE(4) + 8 !== body.length
+            || body.toString('latin1', 8, 12) !== 'WEBP'
+            || !['VP8 ', 'VP8L', 'VP8X'].includes(body.toString('latin1', 12, 16))) return null;
+        return body;
+    }).catch(() => null).finally(() => transfers.delete(key));
+    transfers.set(key, work);
+    return work;
+}
+
+module.exports = { previewWidth, localPreview, publicPreview, authorizedWidth, proxiedPreview };
