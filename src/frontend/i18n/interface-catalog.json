@@ -1,4 +1,320 @@
 {
+  "阅读设置": {
+    "en": "Reading settings",
+    "ja": "読書設定"
+  },
+  "字体与字号": {
+    "en": "Font and size",
+    "ja": "書体とサイズ"
+  },
+  "调整正文排版": {
+    "en": "Change text layout",
+    "ja": "本文の組版を調整"
+  },
+  "宋体": {
+    "en": "Serif",
+    "ja": "明朝体"
+  },
+  "黑体": {
+    "en": "Sans serif",
+    "ja": "ゴシック体"
+  },
+  "缩小字号": {
+    "en": "Reduce font size",
+    "ja": "文字を小さく"
+  },
+  "增大字号": {
+    "en": "Increase font size",
+    "ja": "文字を大きく"
+  },
+  "阅读进度": {
+    "en": "Reading progress",
+    "ja": "読書の進捗"
+  },
+  "使用宋体": {
+    "en": "Use serif type",
+    "ja": "明朝体を使用"
+  },
+  "查看完整封面": {
+    "en": "View full cover",
+    "ja": "表紙を拡大"
+  },
+  "封面加载失败": {
+    "en": "Cover unavailable",
+    "ja": "表紙の読み込みに失敗しました"
+  },
+  "在新标签页打开文章": {
+    "en": "Open story in a new tab",
+    "ja": "新しいタブで記事を開く"
+  },
+  "主舞台": {
+    "en": "Main Stage",
+    "ja": "メインステージ"
+  },
+  "更多": {
+    "en": "More",
+    "ja": "その他"
+  },
+  "快速预览": {
+    "en": "Quick look",
+    "ja": "プレビュー"
+  },
+  "阅读全文": {
+    "en": "Read article",
+    "ja": "全文を読む"
+  },
+  "收藏文章": {
+    "en": "Save article",
+    "ja": "記事を保存"
+  },
+  "状态读取失败，请重试": {
+    "en": "Could not sync. Please try again.",
+    "ja": "同期できませんでした。もう一度お試しください。"
+  },
+  "推荐阅读": {
+    "en": "Recommended",
+    "ja": "おすすめ記事"
+  },
+  "无效的文章编号": {
+    "en": "Invalid article ID",
+    "ja": "記事 ID が無効です"
+  },
+  "精选": {
+    "en": "Featured",
+    "ja": "おすすめ"
+  },
+  "月下旅人": {
+    "en": "Moonlit traveler",
+    "ja": "月下の旅人"
+  },
+  "月读百科": {
+    "en": "Tsukuyomi Wiki",
+    "ja": "月読百科"
+  },
+  "全屏欣赏完整主视觉": {
+    "en": "View full artwork",
+    "ja": "メインビジュアルを全画面表示"
+  },
+  "轮播": {
+    "en": "Carousel",
+    "ja": "カルーセル"
+  },
+  "探索月读": {
+    "en": "Explore",
+    "ja": "月読を巡る"
+  },
+  "月下精选": {
+    "en": "Spotlight",
+    "ja": "月下のおすすめ"
+  },
+  "月读动态": {
+    "en": "From the community",
+    "ja": "月読の新着"
+  },
+  "漫游月读": {
+    "en": "Explore Tsukuyomi",
+    "ja": "月読を歩く"
+  },
+  "查看全部": {
+    "en": "See all",
+    "ja": "すべて見る"
+  },
+  "前往月读广场": {
+    "en": "Visit the plaza",
+    "ja": "月読広場へ"
+  },
+  "推荐": {
+    "en": "For you",
+    "ja": "おすすめ"
+  },
+  "从鸟居到主街": {
+    "en": "From the torii to the high street",
+    "ja": "鳥居から大通りへ"
+  },
+  "广场": {
+    "en": "Plaza",
+    "ja": "広場"
+  },
+  "全部文章": {
+    "en": "All articles",
+    "ja": "すべての記事"
+  },
+  "轮播图": {
+    "en": "Carousel",
+    "ja": "カルーセル"
+  },
+  "这条评论已删除或暂未公开": {
+    "en": "This comment was deleted or is awaiting review",
+    "ja": "コメントは削除されたか、承認待ちです"
+  },
+  "评论暂时没有加载成功": {
+    "en": "Could not load comments",
+    "ja": "コメントを読み込めませんでした"
+  },
+  "操作失败，请稍后重试": {
+    "en": "Something went wrong. Please try again.",
+    "ja": "処理できませんでした。時間をおいてお試しください"
+  },
+  "发送超时，重试不会重复发送": {
+    "en": "Request timed out. You can safely try again.",
+    "ja": "タイムアウトしました。再試行しても二重送信されません"
+  },
+  "评论已发表": {
+    "en": "Comment posted",
+    "ja": "コメントを投稿しました"
+  },
+  "已提交审核，通过后公开显示": {
+    "en": "Your comment will appear after review.",
+    "ja": "審査後に公開されます"
+  },
+  "回复 {0}": {
+    "en": "Reply to {0}",
+    "ja": "{0} さんに返信"
+  },
+  "取消回复": {
+    "en": "Cancel reply",
+    "ja": "返信をやめる"
+  },
+  "这幅画里，哪里最打动你？": {
+    "en": "What caught your eye?",
+    "ja": "どこが一番心に残りましたか？"
+  },
+  "发送中…": {
+    "en": "Sending…",
+    "ja": "送信中…"
+  },
+  "发表回复": {
+    "en": "Reply",
+    "ja": "返信する"
+  },
+  "发表评论": {
+    "en": "Post comment",
+    "ja": "投稿する"
+  },
+  "登录后发表评论": {
+    "en": "Sign in to comment",
+    "ja": "ログインしてコメント"
+  },
+  "审核中": {
+    "en": "In review",
+    "ja": "審査中"
+  },
+  "删除这条评论？": {
+    "en": "Delete this comment?",
+    "ja": "このコメントを削除しますか？"
+  },
+  "确认删除": {
+    "en": "Delete",
+    "ja": "削除する"
+  },
+  "正在加载评论…": {
+    "en": "Loading comments…",
+    "ja": "コメントを読み込み中…"
+  },
+  "查看更多评论": {
+    "en": "Show older comments",
+    "ja": "以前のコメントを表示"
+  },
+  "还没有评论，来聊聊这张图吧。": {
+    "en": "What do you think of this picture? Your comment could be the first.",
+    "ja": "まだコメントはありません。感想を聞かせてください。"
+  },
+  "插画": {
+    "en": "Art",
+    "ja": "イラスト"
+  },
+  "场景": {
+    "en": "Scenes",
+    "ja": "風景"
+  },
+  "剧照": {
+    "en": "Stills",
+    "ja": "場面写"
+  },
+  "月读画廊": {
+    "en": "Gallery",
+    "ja": "月読画廊"
+  },
+  "管理": {
+    "en": "Manage",
+    "ja": "管理"
+  },
+  "幻灯大图": {
+    "en": "Slideshow",
+    "ja": "スライド"
+  },
+  "默认排序": {
+    "en": "Sort",
+    "ja": "標準順"
+  },
+  "我的收藏": {
+    "en": "Saved",
+    "ja": "お気に入り"
+  },
+  "取消收藏": {
+    "en": "Remove bookmark",
+    "ja": "保存を解除"
+  },
+  "收藏图片": {
+    "en": "Save image",
+    "ja": "画像を保存"
+  },
+  "点赞：{0}": {
+    "en": "Like {0}",
+    "ja": "「{0}」にいいね"
+  },
+  "图片评论 {0} 条": {
+    "en": "View {0} image comments",
+    "ja": "画像のコメント {0} 件"
+  },
+  "正在加载原图…": {
+    "en": "Loading original…",
+    "ja": "原寸画像を読み込み中…"
+  },
+  "适应窗口": {
+    "en": "Fit to window",
+    "ja": "画面に合わせる"
+  },
+  "放大图片": {
+    "en": "Zoom in",
+    "ja": "拡大"
+  },
+  "{0} 条评论": {
+    "en": "{0} comments",
+    "ja": "コメント {0} 件"
+  },
+  "无效的图片编号": {
+    "en": "Invalid image ID",
+    "ja": "画像 ID が無効です"
+  },
+  "图片评论": {
+    "en": "Image comments",
+    "ja": "画像コメント"
+  },
+  "{0} 评论了你的图片": {
+    "en": "{0} commented on your image",
+    "ja": "{0}さんがあなたの画像にコメントしました"
+  },
+  "{0} 回复了你的图片评论": {
+    "en": "{0} replied to your image comment",
+    "ja": "{0}さんがあなたの画像コメントに返信しました"
+  },
+  "打开画廊查看这张图片下的讨论。": {
+    "en": "Open the gallery to read the discussion.",
+    "ja": "ギャラリーでこの画像のコメントを確認できます。"
+  },
+  "删除这条图片评论？其他人的回复会保留。": {
+    "en": "Delete this image comment? Other replies will stay visible.",
+    "ja": "このコメントを削除しますか？他の人の返信は残ります。"
+  },
+  "查看原图": {
+    "en": "View original",
+    "ja": "元の画像を見る"
+  },
+  "评论已删除": {
+    "en": "Comment deleted",
+    "ja": "コメントを削除しました"
+  },
   "与八千代聊天": {
     "en": "Chat with Yachiyo",
     "ja": "ヤチヨと話す"

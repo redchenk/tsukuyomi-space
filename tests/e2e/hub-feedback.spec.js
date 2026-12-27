@@ -18,7 +18,14 @@ test('a direct visit preloads only the first portrait and fetches seasonal artwo
   expect(images.filter(url => url === src)).toHaveLength(1);
 
   expect(src).toContain('still-yachiyo');
-  await page.locator('.hero-caption button').click();
+  await page.locator('.hero-expand').click();
+  const expanded = page.locator('dialog.hero-lightbox');
+  await expect(expanded).toBeVisible();
+  await expanded.getByRole('button', { name: '查看季节插画' }).click();
+  await expect(expanded.locator('img')).not.toHaveAttribute('src', /still-yachiyo/);
+  await page.keyboard.press('Escape');
+  await expect(expanded).toHaveCount(0);
+  await expect(page.locator('.hero-expand')).toBeFocused();
   await expect(hero).toHaveCount(1);
   await expect(hero).not.toHaveAttribute('src', new RegExp('still-yachiyo'));
   const seasonal = await hero.evaluate(img => img.currentSrc);
@@ -71,7 +78,7 @@ test('Hub preserves available stories and restores keyboard focus after retrying
   await retry.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.home-message')).toContainText('晚安');
-  await expect(page.locator('#community-title')).toBeFocused();
+  await expect(page.locator('#journal-title')).toBeFocused();
   await expect(page.locator('.home-error')).toHaveCount(0);
   expect(requests).toBe(2);
 });

@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const { promisify } = require('node:util');
 const read = promisify(fs.read);
 
-const WIDTHS = new Set(['320', '640', '960']);
+const WIDTHS = new Set(['320', '640', '960', '1200']);
 const INPUT_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_PIXELS = 16 * 1024 * 1024;

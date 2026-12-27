@@ -2,7 +2,19 @@
 import { useVisibleOnce } from '../composables/useVisibleOnce';
 import { imagePreview, recoverImage } from '../utils/imagePreview.mjs';
 import { RouterLink } from 'vue-router';
-import { computed, ref } from 'vue';
+import LoadingSkeleton from '../components/LoadingSkeleton.vue';
+import { computed, defineAsyncComponent, h, onDeactivated, ref } from 'vue';
+import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import { uiText } from '../i18n/runtime';
+import { useStoryActions } from '../composables/useStoryActions';
+import TsSectionLabel from '../components/TsSectionLabel.vue';
+import StoryRow from '../components/StoryRow.vue';
+import StoryPeek from '../components/StoryPeek.vue';
+import StoryTile from '../components/StoryTile.vue';
+import yachiyo from '../assets/portraits/still-yachiyo.webp?dock-avatar';
+import kaguya from '../assets/portraits/still-kaguya.webp?dock-avatar';
+import iroha from '../assets/portraits/still-iroha.webp?dock-avatar';
+import akira from '../assets/portraits/still-akira.webp?dock-avatar';
 import { apiUrl } from '../api/client';
 import { useHubContent } from '../composables/useHubContent';
 import { siteArt } from '../data/siteArt';
@@ -16,7 +28,7 @@ import HubHeroScene from '../components/HubHeroScene.vue';
 import wikiArt from '../assets/navigation/wiki-study.webp';
 import gameArt from '../assets/navigation/kaguya-run.webp';
 import driftArt from '../assets/drift/lantern/lake-wide.webp';
-const props = defineProps({ lang: { type: String, default: 'zh' }, t: Object });
+const props = defineProps({ lang: { type: String, default: 'zh' }, t: Object, user: Object });
 const emit = defineEmits(['go']);
 const {
   content, featured, latest, messages, storiesLoading, messagesLoading,
@@ -43,22 +55,45 @@ const places = computed(() => [
   { path: '/wiki', title: tr('走进月读世界', 'The world of Tsukuyomi', '月読の世界へ'), label: tr('百科', 'WIKI', '百科事典'), desc: tr('人物、音乐，还有故事的另一面。', 'Characters, music and untold stories.', '登場人物や音楽、物語の裏側まで。'), image: wikiArt },
   { path: '/game', title: tr('一起玩一会儿', 'A little time to play', '少し遊ぼう'), label: tr('游戏中心', 'PLAY', 'ゲーム'), desc: tr('暂时放下忙碌，来一局吧。', 'Take a break. Share a game.', 'ひと息ついて、一緒に遊ぼう。'), image: gameArt }
 ]);
+const featuredPlaces = computed(() => [places.value[2], places.value[1], places.value[0], places.value[3]]);
 const discoveryRail = ref(null);
 const discoveryVisible = useVisibleOnce(() => messagesLoading.value ? null : discoveryRail.value);
 const driftCover = ref(null);
 const showDriftCover = useVisibleOnce(driftCover);
-const currentPlace = ref(0);
-function updateCurrentPlace() {
-  const rail = discoveryRail.value;
-  if (rail.scrollWidth <= rail.clientWidth) { currentPlace.value = 0; return; }
-  const stride = rail.children[1].offsetLeft - rail.children[0].offsetLeft;
-  currentPlace.value = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 1
-    ? places.value.length - 1 : Math.round(rail.scrollLeft / stride);
+
+// Load the same card, viewer and moderation client as the full gallery only
+// when a visitor approaches this row and the site has gallery content.
+const GallerySelection = defineAsyncComponent({
+  loader: async () => {
+    const [module] = await Promise.all([import('./GalleryPage.vue'), import('../styles/routes/gallery.css')]);
+    return module.default;
+  },
+  delay: 0,
+  loadingComponent: () => h(LoadingSkeleton, { class: 'artwork-grid', variant: 'gallery', count: 4 })
+});
+const picks = ref(null);
+const showPicks = useVisibleOnce(picks, 220);
+const selection = ref('mix');
+const choices = computed(() => [
+  ['mix', uiText('推荐')], ['articles', uiText('文章')], ['illustration', uiText('插画')],
+  ['scene', uiText('场景')], ['still', uiText('剧照')]
+]);
+const showArt = computed(() => selection.value !== 'articles' && content.value?.gallery);
+const flow = ref('all');
+const peek = ref(null);
+const articles = computed(() => [featured.value, ...latest.value].filter(Boolean));
+const actions = useStoryActions(() => articles.value, () => props.user?.id);
+const people = computed(() => [
+  [yachiyo, 'yachiyo', tr('月见八千代', 'Yachiyo Runami', '月見ヤチヨ'), 'Yachiyo Runami'],
+  [kaguya, 'kaguya', tr('辉夜', 'Kaguya', 'かぐや'), 'Kaguya'],
+  [iroha, 'iroha', tr('酒寄彩叶', 'Iroha Sakayori', '酒寄彩葉'), 'Iroha Sakayori'],
+  [akira, 'akira', tr('帝アキラ', 'Akira Mikado', '帝アキラ'), 'Akira Mikado']
+]);
+function explore() {
+  picks.value?.focus({ preventScroll: true });
+  picks.value?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 }
-function showPlace(index) {
-  const rail = discoveryRail.value;
-  rail.scrollTo({ left: rail.children[index].offsetLeft - rail.children[0].offsetLeft });
-}
+onDeactivated(() => { peek.value = null; });
 const articlePath = article => article?.id ? `/articles/${encodeURIComponent(article.id)}${article.slug ? `/${encodeURIComponent(article.slug)}` : ''}` : '/stage';
 const published = article => article.published_at || article.created_at || article.publish_date;
 const date = value => String(value || '').slice(0, 10).replaceAll('-', '.');
@@ -75,6 +110,124 @@ function enterRoom(text = draft.value) {
       <div class="home-hero-content">
         <h1 id="home-title"><span>{{ t.title }}</span></h1>
         <p class="hero-description">{{ tr('《超时空辉夜姬！》非官方同人社区', 'An unofficial Cosmic Princess Kaguya fan community', '『超かぐや姫！』非公式ファンコミュニティ') }}</p>
+        <div class="hero-actions">
+          <TsButtonLink variant="primary" to="/room"><TsIcon name="message" :size="18" />{{ uiText('与八千代聊天') }}</TsButtonLink>
+          <TsButton @click="explore">{{ uiText('探索月读') }}<TsIcon name="arrowDown" :size="16" /></TsButton>
+        </div>
+      </div>
+    </HubHeroScene>
+    <div class="home-content">
+      <section id="picks" ref="picks" class="home-picks" tabindex="-1" aria-labelledby="picks-title">
+        <header class="edition-bar">
+          <TsSectionLabel id="picks-title" icon="sparkles">{{ uiText('月下精选') }}</TsSectionLabel>
+          <ToggleGroupRoot type="single" class="edition-segment" :aria-label="uiText('月下精选')"
+            :model-value="selection" @update:model-value="value => { if (value) selection = value }">
+            <ToggleGroupItem v-for="[key,label] in choices" :key="key" :value="key" data-ui="choice">{{ label }}</ToggleGroupItem>
+          </ToggleGroupRoot>
+          <RouterLink class="edition-more" :to="selection === 'articles' ? '/stage' : '/gallery'">
+            {{ uiText('查看全部') }}<TsIcon name="arrowRight" :size="15" />
+          </RouterLink>
+        </header>
+        <LoadingSkeleton v-if="!showPicks || (messagesLoading && selection !== 'articles')" class="artwork-grid" variant="gallery" :count="4" :label="t.loading" />
+        <GallerySelection v-else-if="showArt" spotlight :user="user" :lang="lang" :selection="selection === 'mix' ? '' : selection"
+          @reset="selection = 'mix'" @go="emit('go', $event)">
+          <template v-if="selection === 'mix' && featured" #story>
+            <StoryTile :article="featured" :actions="actions" :to="articlePath(featured)" @preview="peek = $event" />
+          </template>
+          <template #fallback><TsButtonLink to="/gallery">{{ uiText('月读画廊') }}</TsButtonLink></template>
+        </GallerySelection>
+        <div v-else-if="articles.length" class="artwork-grid">
+          <StoryTile v-for="item in articles.slice(0,4)" :key="item.id" :article="item" :actions="actions" :to="articlePath(item)" @preview="peek = $event" />
+        </div>
+        <LoadingSkeleton v-else-if="storiesLoading" class="artwork-grid" variant="gallery" :count="4" :label="t.loading" />
+        <TsButtonLink v-else to="/gallery">{{ uiText('月读画廊') }}<TsIcon name="arrowRight" :size="16" /></TsButtonLink>
+      </section>
+
+      <div class="edition-columns home-columns">
+        <section id="under-the-moon" tabindex="-1" class="home-feed" aria-labelledby="journal-title">
+          <header class="edition-bar">
+            <TsSectionLabel id="journal-title" icon="message" tone="sea" tabindex="-1">{{ uiText('月读动态') }}</TsSectionLabel>
+            <ToggleGroupRoot type="single" class="edition-segment" :aria-label="uiText('月读动态')"
+              :model-value="flow" @update:model-value="value => { if (value) flow = value }">
+              <ToggleGroupItem value="all" data-ui="choice">{{ uiText('全部') }}</ToggleGroupItem>
+              <ToggleGroupItem value="articles" data-ui="choice">{{ uiText('文章') }}</ToggleGroupItem>
+              <ToggleGroupItem value="messages" data-ui="choice">{{ uiText('广场') }}</ToggleGroupItem>
+            </ToggleGroupRoot>
+          </header>
+          <div v-if="flow !== 'messages'" class="home-journal" :aria-busy="storiesLoading">
+            <LoadingSkeleton v-if="storiesLoading" variant="stage" :count="2" :label="t.loading" />
+            <div v-else-if="articles.length" class="home-stories">
+              <StoryRow v-for="(article,index) in articles.slice(0,flow === 'all' ? 2 : 5)" :key="article.id" home
+                :featured="index === 0" :to="articlePath(article)" :actions="actions" :article="article" :lang="lang" @preview="peek = $event" />
+              <div v-if="storiesError" class="ui-inline-message" role="alert">
+                {{ tr('文章加载失败', 'Unable to load recent stories.', '最近の記事を読み込めません。') }}
+                <TsButton @click="retryStories">{{ uiText('重试') }}</TsButton>
+              </div>
+            </div>
+        <div v-else-if="storiesError" class="ui-inline-message home-error" role="alert">
+          {{ tr('文章加载失败', 'Unable to load stories.', '記事を読み込めません。') }}
+          <TsButton @click="retryStories">{{ tr('重试', 'Try again', '再試行') }}</TsButton>
+        </div>
+        <div v-else class="ui-empty home-state">
+          <TsIcon name="book" :size="28" />
+          <p>{{ tr('还没有文章，写下第一篇故事吧。', 'No stories yet. Write the first one.', 'まだ記事がありません。最初の物語を書いてみませんか。') }}</p>
+          <TsButtonLink to="/editor">{{ tr('写文章', 'Write a story', '記事を書く') }}<TsIcon name="arrowRight" :size="16" /></TsButtonLink>
+        </div>
+          </div>
+        <div v-if="flow !== 'articles'" class="home-messages" :aria-busy="messagesLoading">
+          <LoadingSkeleton v-if="messagesLoading" variant="list" :count="3" :label="tr('正在加载留言', 'Loading messages', 'メッセージを読み込んでいます')" />
+          <div v-else-if="error && !content" class="ui-inline-message home-error" role="alert">
+            {{ tr('广场留言暂时无法加载。', 'Plaza messages are unavailable.', '広場のメッセージを読み込めません。') }}
+            <TsButton @click="retryPreview">{{ tr('重试', 'Try again', '再試行') }}</TsButton>
+          </div>
+          <div v-else-if="!messages.length" class="ui-empty home-state">
+            <TsIcon name="message" :size="28" />
+            <p>{{ tr('安静的广场，等你留下第一句问候。', 'A quiet plaza, waiting for your first hello.', '静かな広場で、最初の挨拶を待っています。') }}</p>
+          </div>
+          <template v-else>
+            <RouterLink v-for="message in messages.slice(0,flow === 'all' ? 2 : 3)" :key="message.id" :to="`/plaza#msg-${message.id}`" class="home-message">
+              <span class="message-avatar" aria-hidden="true">
+                <span>{{ nameInitial(author(message)) }}</span>
+                <img v-if="message.avatar" :key="message.avatar" :src="imagePreview(message.avatar, 320)" alt="" loading="lazy" @error="recoverImage($event, message.avatar)">
+              </span>
+              <div>
+                <div class="message-byline"><strong>{{ author(message) }}</strong><time v-if="message.created_at">{{ date(message.created_at) }}</time></div>
+                <p>{{ message.content }}</p>
+              </div>
+            </RouterLink>
+          </template>
+        </div>
+
+          <TsButtonLink class="home-all" :to="flow === 'articles' ? '/stage' : '/plaza'">
+            {{ flow === 'articles' ? uiText('全部文章') : uiText('前往月读广场') }}<TsIcon name="arrowRight" :size="17" />
+          </TsButtonLink>
+        </section>
+
+        <aside class="home-discover" aria-labelledby="discover-title">
+          <header class="edition-bar">
+            <TsSectionLabel id="discover-title" icon="compass" tone="gold">{{ uiText('漫游月读') }}</TsSectionLabel>
+          </header>
+          <div ref="discoveryRail" class="discovery-grid">
+            <RouterLink v-for="(place,i) in featuredPlaces.slice(0,2)" :key="place.path" :to="place.path" class="discovery-item edition-invite">
+              <img :key="place.image" :src="discoveryVisible ? imagePreview(place.image) : undefined" :alt="place.alt || ''"
+                :class="{ 'pixel-preview': place.pixel }" :style="place.pixel ? { backgroundColor: place.pixel.background_color } : undefined"
+                width="600" height="260" loading="lazy" decoding="async" @error="recoverImage($event, place.image, place.fallback)">
+              <div class="discovery-title">
+                <span>{{ i ? 'Pixel studio' : 'World guide' }}</span>
+                <h3>{{ i ? uiText('月光像素工坊') : uiText('从鸟居到主街') }}</h3>
+              </div>
+              <TsIcon name="arrowUpRight" :size="19" />
+            </RouterLink>
+          </div>
+          <nav class="portrait-links edition-panel" :aria-label="uiText('月读百科')">
+            <RouterLink v-for="[image,slug,name,en] in people" :key="slug" :to="'/wiki/characters/' + slug">
+              <img :src="image" width="60" height="44" loading="lazy" alt="">
+              <span>{{ name }}<small v-if="lang !== 'en'">{{ en }}</small></span>
+              <TsIcon name="chevronRight" :size="15" />
+            </RouterLink>
+          </nav>
+          <section class="home-inbox" aria-labelledby="room-draft-heading">
+            <TsSectionLabel id="room-draft-heading" icon="moon">{{ uiText('与八千代聊天') }}</TsSectionLabel>
         <form class="hero-composer" @submit.prevent="enterRoom()">
           <TsIcon name="message" :size="21" />
           <label class="sr-only" for="home-chat">{{ tr('和八千代说点什么', 'Say something to Yachiyo', '八千代に話しかける') }}</label>
@@ -90,10 +243,7 @@ function enterRoom(text = draft.value) {
             {{ text }}<TsIcon name="arrowUpRight" :size="13" />
           </TsButton>
         </div>
-      </div>
-    </HubHeroScene>
-
-    <div class="home-content">
+          </section>
       <details v-if="notice" class="home-notice" @toggle="noticeExpanded = $event.currentTarget.open">
         <summary>
           <span class="notice-label"><TsIcon name="bell" :size="16" />{{ tr('月读公告', 'NOTICE', 'お知らせ') }}</span>
@@ -107,113 +257,20 @@ function enterRoom(text = draft.value) {
         <p v-if="!notice.renderer" class="home-notice-content">{{ notice.content }}</p>
         <component v-else-if="noticeExpanded" :is="notice.renderer" class="home-notice-content" :content="notice.content" />
       </details>
-      <section id="under-the-moon" tabindex="-1" class="home-section home-journal" aria-labelledby="journal-title" :aria-busy="storiesLoading">
-        <header class="home-section-heading">
-          <div>
-            <span class="eyebrow" aria-hidden="true">01 — UNDER THE MOON</span>
-            <h2 id="journal-title" tabindex="-1">{{ tr('月下新鲜事', 'Under the moon', '月の下の新着') }}</h2>
-          </div>
-          <TsButtonLink variant="secondary" to="/stage" class="ghost-btn">{{ tr('全部文章', 'All stories', '記事一覧') }}<TsIcon name="arrowRight" :size="18" /></TsButtonLink>
-        </header>
-        <LoadingSkeleton v-if="storiesLoading" variant="hub" :count="2" :label="tr('正在加载文章', 'Loading stories', '記事を読み込んでいます')" />
-        <div v-else-if="featured" class="home-stories" :class="{ 'single-story': !latest.length && !storiesError }">
-          <RouterLink class="featured-story" :to="articlePath(featured)">
-            <div class="media-frame">
-              <img :src="imagePreview(featured.cover_image, 960) || siteArt.articleCover" alt="" loading="lazy" width="960" height="540" @error="recoverImage($event, featured.cover_image, siteArt.articleCover)">
-            </div>
-            <span class="story-category">{{ featured.category || tr('月读手记', 'JOURNAL', '月読ノート') }}</span>
-            <h3>{{ featured.title }}</h3>
-            <p v-if="featured.excerpt">{{ featured.excerpt }}</p>
-            <div class="story-byline">
-              <span>{{ author(featured) }}</span>
-              <time v-if="published(featured)">{{ date(published(featured)) }}</time>
-              <TsIcon name="arrowUpRight" :size="18" />
-            </div>
-          </RouterLink>
-          <div v-if="latest.length" class="latest-stories">
-            <div class="latest-label">{{ tr('最近写下', 'Recent stories', '最近の記事') }}</div>
-            <RouterLink v-for="(article, index) in latest" :key="article.id" class="latest-story" :to="articlePath(article)">
-              <span class="story-number" aria-hidden="true">0{{ index + 1 }}</span>
-              <div>
-                <span v-if="article.category" class="story-category">{{ article.category }}</span>
-                <h3>{{ article.title }}</h3>
-                <p>{{ author(article) }} <time v-if="published(article)">{{ date(published(article)) }}</time></p>
-              </div>
-              <TsIcon name="arrowUpRight" :size="18" />
+          <nav class="discovery-dots" :aria-label="uiText('更多')">
+            <RouterLink v-for="place in featuredPlaces.slice(2)" :key="place.path" :to="place.path" class="discovery-item">
+              <img v-if="place.path === '/gallery' && content?.gallery?.url" :src="discoveryVisible ? imagePreview(place.image, 320) : undefined"
+                alt="" width="26" height="26" decoding="async" loading="lazy" @error="recoverImage($event, place.image, place.fallback)">
+              {{ place.label }}<TsIcon name="arrowUpRight" :size="15" />
             </RouterLink>
-          </div>
-          <div v-else-if="storiesError" class="ui-empty home-state" role="alert">
-            {{ tr('文章加载失败', 'Unable to load recent stories.', '最近の記事を読み込めません。') }}
-            <TsButton @click="retryStories">{{ tr('重试', 'Try again', '再試行') }}</TsButton>
-          </div>
-        </div>
-        <div v-else-if="storiesError" class="ui-inline-message home-error" role="alert">
-          {{ tr('文章加载失败', 'Unable to load stories.', '記事を読み込めません。') }}
-          <TsButton @click="retryStories">{{ tr('重试', 'Try again', '再試行') }}</TsButton>
-        </div>
-        <div v-else class="ui-empty home-state">
-          <TsIcon name="book" :size="28" />
-          <p>{{ tr('还没有文章，写下第一篇故事吧。', 'No stories yet. Write the first one.', 'まだ記事がありません。最初の物語を書いてみませんか。') }}</p>
-          <TsButtonLink to="/editor">{{ tr('写文章', 'Write a story', '記事を書く') }}<TsIcon name="arrowRight" :size="16" /></TsButtonLink>
-        </div>
-      </section>
-      <section class="home-section home-discover" aria-labelledby="discover-title">
-        <header class="home-section-heading"><div><span class="eyebrow" aria-hidden="true">02 — WANDER A LITTLE</span><h2 id="discover-title">{{ tr('随心逛逛', 'Follow your curiosity', '気ままに歩こう') }}</h2></div><p>{{ tr('喜欢的事，都能在这里找到一席之地。', 'A little space for everything you love.', '好きなものがきっと見つかる。') }}</p></header>
-        <div ref="discoveryRail" class="discovery-grid" @scroll.passive="updateCurrentPlace">
-          <RouterLink v-for="place in places" :key="place.path" :to="place.path" class="discovery-item">
-            <div class="media-frame">
-              <img :key="place.image" :src="discoveryVisible ? imagePreview(place.image) : undefined" :alt="place.alt || ''"
-                :class="{ 'pixel-preview': place.pixel }" :style="place.pixel ? { backgroundColor: place.pixel.background_color } : undefined" loading="lazy" width="480" height="600"
-                @error="recoverImage($event, place.image, place.fallback)">
-              <span>{{ place.label }}</span>
-            </div>
-            <div class="discovery-title">
-              <div><h3>{{ place.title }}</h3><p>{{ place.desc }}</p></div>
-              <TsIcon name="arrowUpRight" :size="19" />
-            </div>
-          </RouterLink>
-        </div>
-        <div class="discovery-dots" role="group" :aria-label="tr('浏览入口', 'Browse destinations', '行き先を選ぶ')">
-          <TsButton v-for="(place, index) in places" :key="place.path" variant="icon"
-            :aria-label="place.title" :aria-current="index === currentPlace ? 'true' : undefined" @click="showPlace(index)"><span class="discovery-mark" aria-hidden="true"></span></TsButton>
-        </div>
-      </section>
-      <section class="home-section home-community" aria-labelledby="community-title">
-        <div class="community-intro">
-          <span class="eyebrow" aria-hidden="true">03 — SMALL MOMENTS, SHARED</span>
-          <h2 id="community-title" tabindex="-1">{{ tr('月光下的声音', 'Meet under the moon', '月明かりの下の声') }}</h2>
-          <p>{{ tr('今天的小事、想分享的心情，', 'Small moments, little thoughts,', '今日の出来事も、誰かに伝えたい気持ちも、') }}<br>{{ tr('总有人愿意听。', 'and someone who’s here to listen.', '誰かが耳を傾けてくれる。') }}</p>
-          <TsButtonLink to="/plaza" variant="primary">{{ tr('去广场坐坐', 'Visit the plaza', '広場に行く') }}<TsIcon name="arrowRight" :size="16" /></TsButtonLink>
-        </div>
-        <div class="home-messages" :aria-busy="messagesLoading">
-          <LoadingSkeleton v-if="messagesLoading" variant="list" :count="3" :label="tr('正在加载留言', 'Loading messages', 'メッセージを読み込んでいます')" />
-          <div v-else-if="error && !content" class="ui-inline-message home-error" role="alert">
-            {{ tr('广场留言暂时无法加载。', 'Plaza messages are unavailable.', '広場のメッセージを読み込めません。') }}
-            <TsButton @click="retryPreview">{{ tr('重试', 'Try again', '再試行') }}</TsButton>
-          </div>
-          <div v-else-if="!messages.length" class="ui-empty home-state">
-            <TsIcon name="message" :size="28" />
-            <p>{{ tr('安静的广场，等你留下第一句问候。', 'A quiet plaza, waiting for your first hello.', '静かな広場で、最初の挨拶を待っています。') }}</p>
-          </div>
-          <template v-else>
-            <RouterLink v-for="message in messages" :key="message.id" :to="`/plaza#msg-${message.id}`" class="home-message">
-              <span class="message-avatar" aria-hidden="true">
-                <span>{{ nameInitial(author(message)) }}</span>
-                <img v-if="message.avatar" :key="message.avatar" :src="imagePreview(message.avatar, 320)" alt="" loading="lazy" @error="recoverImage($event, message.avatar)">
-              </span>
-              <div>
-                <div class="message-byline"><strong>{{ author(message) }}</strong><time v-if="message.created_at">{{ date(message.created_at) }}</time></div>
-                <p>{{ message.content }}</p>
-              </div>
+            <RouterLink to="/drift" class="home-letter">
+              <img ref="driftCover" :src="showDriftCover ? driftArt : undefined" width="48" height="30" alt="" loading="lazy">
+              {{ tr('星海来信', 'Drift', '星海の手紙') }} <TsIcon name="arrowUpRight" :size="15" />
             </RouterLink>
-          </template>
-        </div>
-      </section>
-      <RouterLink to="/drift" class="home-letter">
-        <img ref="driftCover" :src="showDriftCover ? driftArt : undefined" alt="" loading="lazy">
-        <div><span class="eyebrow">{{ tr('写给远方的某个人', 'A LETTER TO SOMEONE, SOMEWHERE', 'どこかの誰かへの手紙') }}</span><h2>{{ tr('把心事，交给星海。', 'Let a little thought drift away.', '想いを星の海に。') }}</h2><p>{{ tr('写一封信，让月光带它去遇见一个陌生人。', 'Write a letter. Let the moon find someone to read it.', '月明かりに手紙を託して、まだ見ぬ誰かへ。') }}</p></div>
-        <span class="letter-arrow"><TsIcon name="arrowUpRight" :size="28" /></span>
-      </RouterLink>
+          </nav>
+        </aside>
+      </div>
     </div>
+    <StoryPeek :story="peek" :to="articlePath(peek)" @close="peek = null" />
   </main>
 </template>

@@ -282,13 +282,17 @@ describe('frontend navigation routes', () => {
 
     it('links the story section to Stage and individual previews to their article', () => {
         const hub = source('src/frontend/pages/HubPage.vue');
-        assert.match(hub, /<TsButtonLink variant="secondary" to="\/stage" class="ghost-btn">/);
-        assert.match(hub, /class="featured-story" :to="articlePath\(featured\)"/);
+        assert.match(hub, /:to="selection === 'articles' \? '\/stage' : '\/gallery'"/);
+        assert.match(hub, /<StoryRow[\s\S]*:to="articlePath\(article\)"/);
+        assert.match(hub, /<StoryTile :article="featured" :actions="actions" :to="articlePath\(featured\)"/);
+        const row = source('src/frontend/components/StoryRow.vue');
+        assert.match(row, /<RouterLink :to="to" class="journal-title"/);
+        assert.match(row, /<RouterLink v-if="article.cover_image" class="journal-cover entry-cover" :to="to"/);
         assert.match(hub, /const articlePath = article => article\?\.id \?/);
     });
 
     it('shows the immutable article publication time to the minute on the stage', () => {
-        const stage = source('src/frontend/pages/StagePage.vue');
+        const stage = source('src/frontend/components/StoryRow.vue');
         const article = source('src/frontend/pages/ArticlePage.vue');
         const routes = source('backend/routes/articles.js');
         const adminRepository = source('backend/repositories/admin-repository.js');
@@ -299,8 +303,9 @@ describe('frontend navigation routes', () => {
         assert.match(adminRepository, /COALESCE\(published_at, CURRENT_TIMESTAMP\)/);
         assert.match(stage, /formatDateMinute/);
         assert.match(stage, /article\?\.published_at \|\| article\?\.created_at \|\| article\?\.publish_date/);
-        assert.match(stage, /<time :datetime="publishedAt\(article\)">/);
-        assert.match(article, /formatPublishedDate\(article\.published_at \|\| article\.created_at \|\| article\.publish_date\)/);
+        assert.match(stage, /<time v-if="published" :datetime="published" :title="date">{{ date }}/);
+        assert.match(article, /article\.value\?\.published_at \|\| article\.value\?\.created_at \|\| article\.value\?\.publish_date/);
+        assert.match(article, /<time v-if="published" :datetime="published">{{ formatPublishedDate\(published\) }}/);
     });
 
     it('stores attachment-library article covers through the durable same-origin URL', () => {
@@ -726,7 +731,7 @@ describe('unified async loading states', () => {
         assert.match(plaza, /LoadingSkeleton v-if="plaza\.loading"[\s\S]*v-else-if="plaza\.loadError"[^>]*role="alert"[\s\S]*v-else-if="!plazaMessages\.length"/);
         assert.match(userCenter, /LoadingSkeleton v-if="uc\.articleLoading && !uc\.articles\.length"[\s\S]*v-else-if="uc\.articleError && !uc\.articles\.length"[^>]*role="alert"/);
         assert.match(userCenter, /v-if="uc\.articleError && uc\.articles\.length"[^>]*role="alert"/);
-        assert.match(hub, /LoadingSkeleton v-if="storiesLoading" variant="hub"[\s\S]*LoadingSkeleton v-if="messagesLoading" variant="list"[\s\S]*v-else-if="error && !content"[^>]*role="alert"/);
+        assert.match(hub, /LoadingSkeleton v-if="storiesLoading" variant="stage"[\s\S]*LoadingSkeleton v-if="messagesLoading" variant="list"[\s\S]*v-else-if="error && !content"[^>]*role="alert"/);
     });
 
     it('loads the notification inbox in bounded server-side pages', () => {

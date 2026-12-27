@@ -46,7 +46,7 @@ module.exports = defineConfig({
             name: 'webkit-mobile',
             testMatch: [
                 ...mobile,
-                /(?:design-system|growth-report|github-oauth|google-oauth|qq-binding|partner-oauth|route-return|access-i18n|gallery-liked-feedback)\.spec\.js/,
+                /(?:design-system|growth-report|github-oauth|google-oauth|qq-binding|partner-oauth|route-return|access-i18n|gallery-liked-feedback|gallery-comments)\.spec\.js/,
                 /(?:room-oneclick-tts|room-gpt-sovits-remote|room-season-scene|room-settings-(?:redesign|hub)|room-model-catalog|room-model-runtime)\.spec\.js/,
                 /(?:room-reading-recording|room-images-article-replies|article-jump|unified-navigation|directed-replies)\.spec\.js/,
                 /(?:content-translation-drafts|user-nickname|search-password-forms|netease-music)\.spec\.js/

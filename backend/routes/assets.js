@@ -129,8 +129,9 @@ function hasOriginImageFallback(asset) {
         && cleanMime(asset.mime_type).startsWith('image/');
 }
 
-function galleryPreview(asset, width, settings) {
-    if (!hasOriginImageFallback(asset) || !['image/jpeg', 'image/png', 'image/webp'].includes(cleanMime(asset.mime_type))) return '';
+function publicPreview(asset, width, settings) {
+    if (asset.metadata?.visibility !== 'public' || asset.metadata?.storage !== 'oss'
+        || !isBrowserPreviewMedia(asset) || !['image/jpeg', 'image/png', 'image/webp'].includes(cleanMime(asset.mime_type))) return '';
     if (process.env.OSS_IMAGE_RESIZE === 'false') return '';
     // A custom CDN may discard x-oss-process in its cache key. Process on
     // the storage service and leave public originals on their original CDN.
@@ -166,11 +167,11 @@ function normalizeAsset(row, { signUrl = false, settings } = {}) {
                 preferPublicBase: true, settings
             }) || asset.access_url
             : asset.access_url;
-        const preview = galleryPreview(asset, 640, settings);
+        const preview = publicPreview(asset, 640, settings);
         if (preview) {
             asset.thumbnail_url = preview;
-            asset.thumbnail_small_url = galleryPreview(asset, 320, settings);
-            asset.thumbnail_large_url = galleryPreview(asset, 960, settings);
+            asset.thumbnail_small_url = publicPreview(asset, 320, settings);
+            asset.thumbnail_large_url = publicPreview(asset, 960, settings);
         }
         if (hasOriginImageFallback(asset)) asset.fallback_url = `/api/assets/gallery-fallback/${encodeURIComponent(asset.id)}`;
     } else {
@@ -417,7 +418,7 @@ async function streamOssAsset(req, res, asset, metadata, originFallback = false)
     if (hasPublicVisibility(asset) && isBrowserPreviewMedia(asset) && !originFallback) {
         const width = previewWidth(req, asset);
         const settings = objectStorage.getSettings();
-        const redirectUrl = (width && galleryPreview(asset, width, settings)) || objectStorage.aliyunV1SignatureUrl(asset.storage_key, {
+        const redirectUrl = (width && publicPreview(asset, width, settings)) || objectStorage.aliyunV1SignatureUrl(asset.storage_key, {
             settings,
             expiresSeconds: 6 * 60 * 60,
             preferPublicBase: true,

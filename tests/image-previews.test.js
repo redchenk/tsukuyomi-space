@@ -42,6 +42,7 @@ test('only explicit public raster requests without a byte range can be resized',
     const width = (thumb, type = 'image/jpeg', visibility = 'public', range = '') =>
         previewWidth({ query: { thumb }, headers: { range } }, { mime_type: type, metadata: { visibility } });
     assert.equal(width('640'), 640);
+    assert.equal(width('1200'), 1200);
     assert.equal(width('640', 'image/jpeg', 'private'), 0);
     assert.equal(width('640', 'image/jpeg', 'public', 'bytes=0-200'), 0);
     for (const type of ['text/html', 'video/mp4', 'image/svg+xml', 'image/gif']) assert.equal(width('640', type), 0);

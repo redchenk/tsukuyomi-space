@@ -1,0 +1,90 @@
+/* A single native dialog. Only the information column scrolls on wide screens.
+   On phones the artwork scrolls with the comments so the keyboard fits. */
+:root dialog.gallery-viewer {
+  position: fixed; inset: 0; margin: auto; width: 95vw; height: 82dvh; max-width: none; max-height: none;
+  padding: 0; border: 0; border-radius: var(--modal-round); background: var(--card); color: var(--print);
+  overflow: hidden; box-shadow: var(--sheet-shadow); overscroll-behavior: contain;
+}
+:root dialog.gallery-viewer[open] { display: grid; grid-template-columns: minmax(0,1fr) clamp(320px,26vw,400px); grid-template-rows: minmax(0,1fr); }
+:root dialog.gallery-viewer::backdrop { background: rgb(19 25 42 / .54); backdrop-filter: blur(8px); }
+.gallery-viewer .gallery-viewer-close { z-index: 5; top: 14px; right: 14px; }
+.gallery-viewer-stage { position: relative; min-height: 0; color: var(--on-frame); background: var(--frame); touch-action: pan-y pinch-zoom; }
+.gallery-viewer-image { background: center / contain no-repeat; position: absolute; inset: 0; overflow: hidden; display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.gallery-viewer-image > img { width: 100%; height: 100%; object-fit: contain; min-width: 0; min-height: 0; cursor: zoom-in; opacity: 0; }
+.gallery-viewer-image > img.ready { opacity: 1; }
+.gallery-viewer-image.zoomed { overflow: auto; overscroll-behavior: contain; touch-action: auto; }
+.gallery-viewer-stage:has(.zoomed) { touch-action: auto; }
+.gallery-viewer-image.zoomed > img { cursor: zoom-out; width: 180%; max-width: none; height: 180%; }
+.gallery-preview-error, .preview-wait { margin: auto; display: grid; gap: 14px; place-items: center; text-align: center; }
+.preview-wait { position: absolute; inset: 0; width: fit-content; height: fit-content; font-size: var(--hint-type); }
+@media (prefers-reduced-motion: no-preference) {
+  .preview-wait svg { animation: photo-wait 1.2s linear infinite; }
+  .gallery-viewer-image > img { transition: opacity .2s ease; }
+}
+@keyframes photo-wait { to { transform: rotate(1turn); } }
+.gallery-viewer-stage :is(.photo-back,.photo-next) { top: calc(50% - 19px); right: 14px; }
+.gallery-viewer-stage .photo-back { right: auto; left: 14px; }
+.gallery-viewer-stage .photo-zoom { top: auto; bottom: 14px; right: 14px; }
+.gallery-position {
+  position: absolute; left: 14px; bottom: 16px; padding: 6px 13px; background: var(--frame-control);
+  border-radius: var(--pill); font: 520 var(--tag-type)/1.6 var(--edition-font); letter-spacing: .13em;
+}
+.gallery-viewer-footer { min-height: 0; padding: 52px 26px 30px; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; scrollbar-width: thin; }
+.picture-number { color: var(--lagoon); font-weight: 720; font-size: var(--tag-type); letter-spacing: .09em; }
+:root body .gallery-viewer-info h2 { margin: 10px 0 9px; font-size: 1.375rem; line-height: 1.4; }
+.gallery-viewer-meta, .gallery-viewer-tags, .gallery-viewer-actions, .gallery-lightbox-uploader { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.gallery-viewer-meta, .gallery-viewer-tags { font-size: var(--hint-type); color: var(--print-muted); }
+.gallery-viewer-meta time { font-variant-numeric: tabular-nums; }
+.gallery-caption { color: var(--print-soft); line-height: 1.8; margin-top: 16px; }
+.gallery-viewer-tags { margin-top: 10px; }
+.gallery-viewer-tags span { padding: 3px 9px; border-radius: var(--pill); background: var(--mist); }
+.gallery-viewer-actions { margin-top: 22px; padding: 14px 0; border-top: var(--hairline); color: var(--print-soft); font-size: var(--hint-type); gap: 5px; }
+:root .gallery-viewer-actions [data-ui="icon"] { --ui-action-height: 36px; inline-size: 36px; min-width: 36px; }
+:root .gallery-viewer-actions [data-ui="ghost"] { margin-left: auto; padding-inline: 0; color: var(--print-muted); font-size: var(--hint-type); }
+.gallery-uploader-avatar, .note-avatar {
+  position: relative; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--mist); overflow: hidden; color: var(--print-soft); font-size: var(--hint-type);
+}
+.gallery-uploader-avatar img, .note-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.photo-notes { font-size: var(--link-type); }
+.photo-notes .comments-line, .note-form > div, .note-options {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 4px 10px; color: var(--print-muted); font-size: var(--tag-type);
+}
+.photo-notes .comments-line { margin-top: 20px; }
+:root body .photo-notes h3 { color: var(--print); font-size: 1.0625rem; font-weight: 730; }
+.note-form { padding: 12px; margin: 13px 0 0; border: 1px solid var(--rule-strong); border-radius: var(--round); background: var(--canvas); }
+.note-form:focus-within { border-color: var(--lagoon); box-shadow: 0 0 0 3px var(--lagoon-soft); }
+.note-form textarea { border: 0; width: 100%; background: transparent; outline: none; min-height: 54px; max-height: 26vh; padding: 0; font: inherit; }
+.note-form textarea::placeholder { color: var(--print-muted); }
+.note-form .target-photo { margin-bottom: 6px; }
+.target-photo span { max-width: 65%; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+:root .note-form [data-ui="primary"] { min-height: 37px; padding-inline: 14px; }
+:root .note-form [data-ui="primary"]:disabled { box-shadow: none; background: var(--mist); color: var(--print-muted); opacity: 1; border-color: var(--rule); }
+.photo-notes .note-login { margin-block: 14px 4px; width: 100%; }
+.photo-notes > p { color: var(--print-muted); font-size: var(--hint-type); margin-top: 14px; }
+.photo-notes .note-error { color: var(--danger); }
+.story-note { display: grid; grid-template-columns: 32px minmax(0,1fr); align-items: start; gap: 10px; padding: 17px 0 9px; border-bottom: var(--hairline); }
+.note-avatar { width: 32px; height: 32px; }
+.story-note a { font-weight: 650; }
+.story-note a:hover { color: var(--lagoon); }
+.story-note.note-target { background: var(--lagoon-soft); padding-inline: 8px; border-radius: var(--round); }
+.story-note small { display: block; margin: 4px 0 0; color: var(--print-muted); font-size: var(--tag-type); }
+.story-note p { font-size: var(--button-type); margin-top: 4px; line-height: 1.65; white-space: pre-wrap; }
+.note-options { justify-content: flex-start; gap: 2px 16px; }
+:root .note-options [data-ui="ghost"] { padding-inline: 0; font: inherit; gap: 5px; color: var(--print-muted); }
+:root .note-options [aria-pressed="true"] { color: var(--danger); }
+.photo-notes .more-comments { margin-top: 12px; width: 100%; }
+@media (max-width: 767px) {
+  :root dialog.gallery-viewer[open] {
+    display: block; width: calc(100vw - 24px); height: min(91dvh,var(--ts-visual-height,91dvh));
+    overflow: auto; border-radius: var(--cut); scrollbar-width: thin; padding: 0;
+  }
+  .gallery-viewer .gallery-viewer-close { position: sticky; display: grid; top: 9px; margin: 0 9px -38px auto; right: auto; }
+  .gallery-viewer-stage { width: 100%; height: clamp(180px,55vw,40dvh); }
+  .gallery-viewer-stage .photo-zoom, .gallery-position { bottom: 9px; }
+  .gallery-viewer-stage .photo-next, .gallery-viewer-stage .photo-zoom { right: 9px; }
+  .gallery-viewer-stage .photo-back, .gallery-position { left: 9px; }
+  .gallery-viewer-footer { overflow: visible; padding: 22px 18px calc(20px + env(safe-area-inset-bottom)); }
+  .note-form textarea { font-size: max(16px,1em); }
+}

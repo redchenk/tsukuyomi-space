@@ -222,7 +222,7 @@ test('hub previews load their media and keep the pixel studio accessible', async
     }
 
     await page.goto('/hub');
-    const media = page.locator('.featured-story img, .discovery-item[href="/gallery"] img');
+    const media = page.locator('.home-journal [data-article-id="hub-article"] .journal-cover img, .discovery-item[href="/gallery"] img');
     await expect(media).toHaveCount(2);
     for (const image of await media.all()) { await image.scrollIntoViewIfNeeded(); await expect(image).toHaveJSProperty('complete', true); expect(await image.evaluate(el => el.naturalWidth)).toBe(1200); }
     await expect(page.locator('.discovery-item[href="/pixel"]')).toBeVisible();
@@ -271,8 +271,11 @@ test('image cards retain readable text in the mobile light theme', async ({ page
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript(() => localStorage.setItem('tsukuyomi_theme', 'light'));
     await page.goto('/hub');
-    await expect(page.locator('.discovery-title h3').first()).toHaveCSS('color', await page.locator('.discovery-item').first().evaluate(el => { const probe = document.createElement('span'); probe.style.color = 'var(--ink)'; el.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; }));
-    expect(await page.locator('.site-background-shell').evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('.webp');
+    const invitation = page.locator('.discovery-item.edition-invite').first();
+    await expect(invitation.locator('h3')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    expect(await invitation.evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('linear-gradient');
+    await invitation.scrollIntoViewIfNeeded();
+    await expect.poll(() => invitation.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
 });
 
 
@@ -300,16 +303,27 @@ test('reader remembers larger type and only copies the stable public article URL
     });
     await readerFixture(page);
     await page.goto('/article?id=3&from=%2Fstage%3Fpage%3D2');
-    const type = page.getByRole('button', { name: '大字阅读' });
+    const type = page.getByRole('button', { name: '阅读设置', exact: true });
+    const sheet = page.getByRole('dialog', { name: '阅读设置' });
+    const finish = async () => {
+        await sheet.getByRole('button', { name: '完成' }).click();
+        await expect(sheet).toHaveCount(0);
+    };
     const paragraph = page.locator('.article-content p').first();
     const size = () => paragraph.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
     const before = await size();
     await type.click();
+    await sheet.getByRole('button', { name: '增大字号' }).click();
+    await expect(sheet.locator('output')).toHaveText('19');
+    await finish();
     await expect.poll(size).toBeGreaterThan(before);
     await page.getByRole('button', { name: '复制文章链接' }).click();
     await expect.poll(() => page.evaluate(() => window.lastCopiedUrl)).toBe(new URL('/articles/3', page.url()).href);
     await page.reload();
-    await expect(type).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(size).toBeGreaterThan(before);
     await type.click();
+    await expect(sheet.locator('output')).toHaveText('19');
+    await sheet.getByRole('button', { name: '恢复默认' }).click();
+    await finish();
     await expect.poll(size).toBe(before);
 });

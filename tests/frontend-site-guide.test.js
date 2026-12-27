@@ -30,7 +30,7 @@ describe('global AI guide and visible user levels', () => {
         const pages = [
             'src/frontend/pages/UserCenterPage.vue',
             'src/frontend/pages/UserProfilePage.vue',
-            'src/frontend/pages/StagePage.vue',
+            'src/frontend/components/StoryRow.vue',
             'src/frontend/pages/ArticlePage.vue',
             'src/frontend/pages/PlazaPage.vue',
             'src/frontend/pages/GalleryPage.vue',
@@ -44,6 +44,7 @@ describe('global AI guide and visible user levels', () => {
         assert.match(badge, /@media \(prefers-reduced-motion: reduce\)/);
         assert.match(badge, /data-performance="reduced"/);
         assert.match(badge, /Lv\.\{\{ value \}\}/);
+        assert.match(source('src/frontend/pages/StagePage.vue'), /<StoryRow[^>]+:level="userLevel\(article.author_id\)"/);
         pages.forEach((page) => assert.match(source(page), /UserLevelBadge/, page));
     });
 });

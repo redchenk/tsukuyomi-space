@@ -7,7 +7,7 @@
 [data-ui-layout="content"] :where(h1, h2, h3, .ui-heading p) { text-wrap: balance; }
 [data-ui-layout="content"] :where(p, li, dd) { text-wrap: pretty; }
 :where(main, dialog) :where(time, [role="timer"], [role="progressbar"]) { font-variant-numeric: tabular-nums; }
-body .page[data-ui-layout="content"]:is(.stage-page, .plaza-page, .gallery-page, .wiki-page, .wiki-entry-page,
+body .page[data-ui-layout="content"]:where(:not(.edition-page)):is(.stage-page, .plaza-page, .gallery-page, .wiki-page, .wiki-entry-page,
   .article-page, .notifications-page, .friend-link-page, .payments-page, .attachments-page,
   .privacy-page, .growth-page, .reality-page, .download-page, .apply-page, .game-center-page) {
   padding-block-start: var(--ui-page-start);
@@ -82,41 +82,6 @@ body .page[data-ui-layout="content"]:is(.stage-page, .plaza-page, .gallery-page,
   :is(.stage-heading, .plaza-intro) .ui-heading p { grid-area: 2 / 1 / 3 / -1; text-wrap: pretty; }
   :is(.stage-heading, .plaza-intro) > .ui-actions { grid-area: 1 / 2; }
   .plaza-page .plaza-layout { gap: .75rem; }
-  .gallery-workspace .gallery-main { gap: 1rem; }
-  .gallery-workspace .ui-page-header { gap: .625rem; padding-bottom: 0; border: none; }
-  .gallery-workspace .ui-page-header > .ui-heading { min-width: 0; flex: 1 1 max-content; }
-  .gallery-workspace .ui-page-header .ui-actions { gap: .5rem; --ui-action-inset: .625rem; }
-  .gallery-workspace .ui-page-header .ui-heading p { display: none; }
-  .gallery-workspace .gallery-card-meta { margin-block-start: .25rem; }
-  .gallery-workspace .gallery-card-actions { margin-block-start: 0; }
-  .gallery-workspace .gallery-breadcrumb { margin-block-end: .75rem; }
-  .gallery-workspace .gallery-discovery { gap: .625rem; padding-block: 0 .75rem; }
-  .gallery-workspace .gallery-result-title { gap: .125rem .625rem; }
-  .gallery-workspace .gallery-filter-group { gap: .125rem; }
-  :root .gallery-workspace .gallery-filter-button[data-ui] { --ui-action-inset: .5rem; }
-  .gallery-workspace .gallery-more-tags summary { min-height: var(--ui-touch); padding-inline: .5rem; }
-}
-@media (min-width: 861px) {
-  .gallery-workspace .ui-page-header-art {
-    min-height: clamp(10rem, 12.2vw, 12rem);
-    padding: 1.25rem clamp(1.5rem, 2.4vw, 2.25rem);
-    gap: 1rem;
-  }
-  .gallery-workspace .ui-header-art { width: 48%; object-position: 65% 24%; }
-  .gallery-workspace .ui-page-header-art .ui-heading {
-    display: flex;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: .5rem 1.25rem;
-  }
-  .gallery-workspace .gallery-discovery { padding-block: 0 .875rem; gap: .625rem; }
-}
-@media (min-width: 20em) and (max-width: 680px) {
-  .gallery-workspace .gallery-discovery { grid-template-columns: minmax(0, 1fr) auto; }
-  .gallery-workspace :is(.gallery-discovery-top, .gallery-discovery-bottom) { display: contents; }
-  .gallery-workspace .gallery-view-options { grid-area: 1 / 2; }
-  .gallery-workspace :is(.gallery-discovery-actions, .gallery-filter-group) { grid-column: 1 / -1; }
-  .gallery-workspace .gallery-sort-control select { min-block-size: var(--ui-touch); }
 }
 @media (max-width: 360px) {
   .plaza-page .plaza-intro { display: flex; }
@@ -146,7 +111,7 @@ body .page.privacy-page[data-ui-layout="content"] { padding-block-start: max(2.5
 }
 .download-page .download-beta-note a { display: inline-flex; align-items: center; }
 @media (max-width: 680px) {
-  .gallery-workspace .gallery-uploader, .journal-row .journal-author, .article-page .article-author-link {
+  .journal-row .journal-author, .article-page .article-author-link {
     min-block-size: var(--ui-compact); align-items: center;
   }
   .gomoku-options details summary { min-height: var(--ui-touch); }
@@ -157,12 +122,3 @@ body .page.privacy-page[data-ui-layout="content"] { padding-block-start: max(2.5
   .reality-hero .ui-actions { gap: .25rem 1rem; }
   .friend-link-hero .friend-link-hero-icon { display: none; }
 }
-
-.article-reader.article-large-type .article-content {
-  --ui-prose: clamp(1.1875rem, 1.125rem + .32vw, 1.375rem);
-  font-size: var(--ui-prose);
-  line-height: 2;
-}
-.article-large-type .article-content :where(li, blockquote, p) { font-size: inherit; line-height: 2; }
-.article-large-type .article-content :is(h2, h3) { font-size: 1.5em; }
-.article-large-type .article-content h3 { font-size: 1.25em; }

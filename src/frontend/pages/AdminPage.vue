@@ -21,6 +21,7 @@ const router = useRouter();
 const tabs = [
   { id: 'articles', label: '文章', icon: 'fileText' },
   { id: 'messages', label: '留言', icon: 'message' },
+  { id: 'galleryComments', label: '图片评论', icon: 'message' },
   { id: 'gallery', label: '图库', icon: 'image' },
   { id: 'attachments', label: '附件', icon: 'paperclip' },
   { id: 'drift', label: '星海来信', icon: 'moonStar' }
@@ -51,12 +52,14 @@ const state = reactive({
   attachments: [],
   summary: {
     articles: 0,
+    galleryComments: { all: 0, pending: 0, approved: 0 },
     messages: { all: 0, pending: 0, approved: 0 },
     gallery: 0,
     attachments: 0
   },
   pagination: {
     articles: { page: 1, limit: 10, total: 0, totalPages: 1 },
+    galleryComments: { page: 1, limit: 10, total: 0, totalPages: 1 },
     messages: { page: 1, limit: 10, total: 0, totalPages: 1 },
     gallery: { page: 1, limit: 12, total: 0, totalPages: 1 },
     attachments: { page: 1, limit: 12, total: 0, totalPages: 1 },
@@ -72,6 +75,7 @@ const isAllowedRole = computed(() => ['admin', 'super_admin'].includes(state.adm
 const tabCounts = computed(() => ({
   articles: state.summary.articles,
   messages: state.summary.messages.all,
+  galleryComments: state.summary.galleryComments.all,
   gallery: state.summary.gallery,
   attachments: state.summary.attachments,
   drift: state.driftCount
@@ -131,9 +135,9 @@ function activeEndpoint(tab, page) {
   if (state.search.trim()) query.set('search', state.search.trim());
 
   if (tab === 'articles') return `/api/moderation/articles?${query}`;
-  if (tab === 'messages') {
+  if (tab === 'messages' || tab === 'galleryComments') {
     query.set('status', state.messageFilter);
-    return `/api/moderation/messages?${query}`;
+    return `${discussionEndpoint(tab === 'galleryComments')}?${query}`;
   }
   query.set('scope', 'all');
   if (tab === 'gallery') return `/api/assets/gallery?${query}`;
@@ -143,7 +147,7 @@ function activeEndpoint(tab, page) {
 
 function assignPage(tab, payload) {
   if (tab === 'articles') state.articles = Array.isArray(payload?.items) ? payload.items : [];
-  if (tab === 'messages') state.messages = Array.isArray(payload?.items) ? payload.items : [];
+  if (tab === 'messages' || tab === 'galleryComments') state.messages = Array.isArray(payload?.items) ? payload.items : [];
   if (tab === 'gallery') state.gallery = normalizedAssets(payload);
   if (tab === 'attachments') state.attachments = normalizedAssets(payload);
   if (tab === 'drift') {
@@ -168,6 +172,7 @@ async function loadSummary() {
     state.summary.messages.all = Number(summary?.messages?.all || 0);
     state.summary.messages.pending = Number(summary?.messages?.pending || 0);
     state.summary.messages.approved = Number(summary?.messages?.approved || 0);
+    for (const { id } of messageFilters) state.summary.galleryComments[id] = Number(summary?.galleryComments?.[id] || 0);
     state.summary.gallery = Number(summary?.gallery || 0);
     state.summary.attachments = Number(summary?.attachments || 0);
   } catch (error) {
@@ -244,7 +249,7 @@ function scheduleSearch() {
 function setMessageFilter(filter) {
   if (filter === state.messageFilter) return;
   state.messageFilter = filter;
-  state.pagination.messages.page = 1;
+  state.pagination[state.active].page = 1;
   loadActivePage();
 }
 
@@ -309,11 +314,15 @@ function messageRiskHosts(item) {
   return Array.isArray(item?.moderation?.externalHosts) ? item.moderation.externalHosts : [];
 }
 
+function discussionEndpoint(photoComment) {
+  return photoComment ? '/api/moderation/gallery-comments' : '/api/moderation/messages';
+}
+
 function approveMessage(item) {
   const externalHosts = messageRiskHosts(item);
   if (externalHosts.length && !confirm(`留言包含外部链接：${externalHosts.join('、')}。确认通过？`)) return;
   return runAction(`message-approve-${item.id}`, async () => {
-    await adminApi(`/api/moderation/messages/${encodeURIComponent(item.id)}/approve`, {
+    await adminApi(`${discussionEndpoint(item.asset_id)}/${encodeURIComponent(item.id)}/approve`, {
       method: 'POST',
       body: JSON.stringify({
         reviewDigest: item.moderation?.reviewDigest || '',
@@ -325,10 +334,10 @@ function approveMessage(item) {
 }
 
 function deleteMessage(item) {
-  if (!confirm('删除这条留言及其回复？')) return;
+  if (!confirm(item.asset_id ? '删除这条图片评论？其他人的回复会保留。' : '删除这条留言及其回复？')) return;
   return runAction(`message-delete-${item.id}`, async () => {
-    await adminApi(`/api/moderation/messages/${encodeURIComponent(item.id)}/delete`, { method: 'POST', body: '{}' });
-    await reloadAfterAction('留言已删除');
+    await adminApi(`${discussionEndpoint(item.asset_id)}/${encodeURIComponent(item.id)}/delete`, { method: 'POST', body: JSON.stringify({ asset_id: item.asset_id }) });
+    await reloadAfterAction(item.asset_id ? '评论已删除' : '留言已删除');
   });
 }
 
@@ -432,11 +441,11 @@ onUnmounted(() => {
           <template v-if="state.active === 'articles'">
             <TsButton variant="primary" class="primary-btn compact" type="button" @click="$emit('go', '/editor')"><TsIcon name="plus" :size="16" />新建</TsButton>
           </template>
-          <template v-else-if="state.active === 'messages'">
+          <template v-else-if="state.active === 'messages' || state.active === 'galleryComments'">
             <ToggleGroupRoot class="admin-filter-group" aria-label="留言状态" type="single" :model-value="state.messageFilter"
               @update:model-value="value => { if (value !== undefined) setMessageFilter(value) }">
               <ToggleGroupItem data-ui="choice" :value="filter.id" v-for="filter in messageFilters" :key="filter.id" class="admin-filter-btn" :class="{ active: state.messageFilter === filter.id }">
-                {{ filter.label }} <b>{{ state.summary.messages[filter.id] }}</b>
+                {{ filter.label }} <b>{{ state.summary[state.active][filter.id] }}</b>
               </ToggleGroupItem>
             </ToggleGroupRoot>
           </template>
@@ -474,12 +483,16 @@ onUnmounted(() => {
         <div v-if="!state.articles.length" class="admin-empty">暂无文章</div>
       </section>
 
-      <section v-else-if="state.active === 'messages'" class="admin-list" aria-label="留言审核">
+      <section v-else-if="state.active === 'messages' || state.active === 'galleryComments'" class="admin-list" aria-label="留言审核">
         <article v-for="item in state.messages" :key="item.id" class="admin-row admin-message-row">
           <div class="admin-row-main">
             <strong>{{ item.nickname || item.username }}</strong>
             <p>{{ item.content }}</p>
-            <span>{{ item.article_title || '留言板' }} · {{ formatDate(item.created_at) }}</span>
+            <span v-if="item.asset_id">
+              <TsButtonLink variant="ghost" size="sm" :to="{ path: '/gallery', query: { image: item.asset_id } }">查看原图</TsButtonLink>
+              {{ formatDate(item.created_at) }}
+            </span>
+            <span v-else>{{ item.article_title || '留言板' }} · {{ formatDate(item.created_at) }}</span>
             <div v-if="messageRiskHosts(item).length" class="admin-risk" role="alert">外链：{{ messageRiskHosts(item).join('、') }}</div>
             <div v-if="item.moderation?.blocked" class="admin-risk" role="alert">{{ item.moderation?.reasons?.join('、') || '内容未通过安全检查' }}</div>
           </div>

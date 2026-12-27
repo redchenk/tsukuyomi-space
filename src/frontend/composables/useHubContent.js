@@ -59,7 +59,10 @@ export function useHubContent(language) {
     if (next?.content !== previous?.content) noticeExpanded.value = false;
   });
   const content = preview.state;
-  const featured = computed(() => content.value?.article || listing.state.value[0]);
+  const featured = computed(() => {
+    const story = content.value?.article;
+    return story ? listing.state.value.find(item => String(item.id) === String(story.id)) || story : listing.state.value[0];
+  });
   const latest = computed(() => listing.state.value.filter(item => String(item.id) !== String(featured.value?.id)).slice(0, 4));
   const messages = computed(() => Array.isArray(content.value?.messages) ? content.value.messages.slice(0, 3) : []);
   const storiesLoading = computed(() => !featured.value && (preview.isLoading.value || listing.isLoading.value));

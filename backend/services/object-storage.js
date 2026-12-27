@@ -292,7 +292,7 @@ function aliyunV1SignatureUrl(objectKey, { expiresSeconds = 21600, contentType =
     if (String(settings.ossPublicBaseUrl || '').trim().startsWith('https://') || String(settings.ossEndpoint || '').trim().startsWith('https://')) {
         url.protocol = 'https:';
     }
-    if ([320, 640, 960].includes(thumbnailWidth)) {
+    if ([320, 640, 960, 1200].includes(thumbnailWidth)) {
         const format = webpPreview ? '/quality,q_82/format,webp' : '';
         url.searchParams.set('x-oss-process', 'image/resize,m_lfit,w_' + thumbnailWidth + ',limit_1' + format);
     }
