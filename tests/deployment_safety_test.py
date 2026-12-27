@@ -150,6 +150,54 @@ class DeploymentSafetyTest(unittest.TestCase):
             self.assertEqual(host.read_text(), original)
             validate.assert_called_with(release.sha(host), reload=True)
 
+    def test_linked_english_root_is_managed_and_cannot_be_retargeted(self):
+        args, host, original = self.english_route_fixture()
+        front = self.base.resolve() / 'served'
+        front.symlink_to(self.front.resolve(), target_is_directory=True)
+        args.frontend = str(front)
+        with patch.object(release, 'ENGLISH_ROOT', front), patch.object(release, 'validate_openresty'), \
+                patch.object(release.subprocess, 'check_call'), patch.object(release, 'fetch', side_effect=self.mock_fetch):
+            state = release.prepare(args)
+            self.assertIn('english_routes', state)
+            self.assertEqual(state['frontend_real'], str(self.front.resolve()))
+            release.activate(state)
+            self.assertIn(release.ENGLISH_LOCATIONS, host.read_text())
+            front.unlink()
+            front.symlink_to(self.base.resolve(), target_is_directory=True)
+            with self.assertRaisesRegex(RuntimeError, 'outside release'):
+                release.check_english_routes(state, 'after')
+            front.unlink()
+            front.symlink_to(self.front.resolve(), target_is_directory=True)
+            release.rollback(state)
+            self.assertEqual(host.read_text(), original)
+
+    def test_production_origin_verifies_every_route_and_rejects_404s_or_unprotected_shells(self):
+        state = dict(status='active', translation=True, english_routes=True, base_url=release.ENGLISH_BASE,
+                     resolve=release.ENGLISH_RESOLVE, index_after=hashlib.sha256(b'current').hexdigest())
+        def response(path):
+            if path == '/atelier?show=1':
+                return 301, b'', b'', (release.ENGLISH_BASE+'/pixel?show=1').encode()
+            if path in ('/pages', '/about', '/picks'):
+                return 200, b'content-language: en', b'data-seo-fallback '+(release.ENGLISH_BASE+path).encode(), b''
+            return 200, b'x-robots-tag: noindex, follow\r\ncache-control: private, no-store', b'current', b''
+        with patch.object(release, 'english_response', side_effect=response) as probe:
+            release.verify_english_origin(state)
+            self.assertEqual(probe.call_count, 7)
+        for failed, bad in [('/about', (404, b'', b'', b'')), ('/mine', (200, b'', b'current', b'')),
+                            ('/atelier?show=1', (301, b'', b'', b'https://tsukuyomi-space.com/pixel'))]:
+            with patch.object(release, 'english_response', side_effect=lambda path: bad if path == failed else response(path)):
+                with self.assertRaises(RuntimeError):
+                    release.verify_english_origin(state)
+        with patch.object(release, 'run', return_value=b'HTTP/1.1 200 OK\r\nKey: value\r\n\r\ntext\n200\n'):
+            self.assertEqual(release.english_response('/mine'), (200, b'http/1.1 200 ok\r\nkey: value', b'text', b''))
+
+    def test_production_translation_cannot_silently_skip_route_setup(self):
+        _, args = self.renderer_fixture()
+        args.base_url = release.ENGLISH_BASE
+        args.resolve = release.ENGLISH_RESOLVE
+        with patch.object(release, 'ENGLISH_ROOT', self.base / 'different'), self.assertRaisesRegex(RuntimeError, 'pinned live'):
+            release.prepare(args)
+
     def test_english_config_validation_failure_immediately_restores_previous_routes(self):
         args, host, original = self.english_route_fixture()
         with patch.object(release, 'validate_openresty', side_effect=[None, RuntimeError('invalid config'), None]), \
@@ -159,6 +207,19 @@ class DeploymentSafetyTest(unittest.TestCase):
                 release.activate(state)
             self.assertEqual(host.read_text(), original)
             release.rollback(state)
+
+    def test_renderer_gateway_failures_can_serve_the_app_but_unknown_paths_still_return_404(self):
+        current = (PROJECT / 'deploy/overseas-openresty.conf').read_text()
+        self.assertEqual(release.english_vhost_text(current), current)
+        self.assertNotIn('404', release.ENGLISH_HANDLER)
+        for prior in ('', release.ENGLISH_COLLECTIONS):
+            old = current.replace(release.ENGLISH_LOCATIONS, prior).replace(
+                '\n' + release.ENGLISH_HANDLER, '').replace(release.ENGLISH_CHAIN, release.ENGLISH_DISPATCH)
+            result = release.english_vhost_text(old)
+            self.assertEqual(result.count(release.ENGLISH_LOCATIONS), 1)
+            self.assertEqual(result.count(release.ENGLISH_HANDLER), 1)
+            self.assertEqual(result.count(release.ENGLISH_CHAIN), 2)
+            self.assertEqual(release.english_vhost_text(result), result)
 
     def test_existing_english_route_or_target_drift_fails_closed(self):
         args, host, original = self.english_route_fixture()

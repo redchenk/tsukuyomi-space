@@ -186,3 +186,40 @@ test('the public-read deadline covers the body and leaves no stuck cache entry',
   assert.equal(f.requests.length, 1);
   assert.equal(cleared, 2);
 });
+
+test('only one initial gallery read is handed off and no result crosses language, account or moderation changes', async () => {
+  const f = fixture();
+  const timers = [];
+  f.context.setTimeout = fn => { timers.push(fn); return timers.length; };
+  vm.runInContext(source('services/galleryRevision.js'), f.context);
+  vm.runInContext(source('services/galleryEntry.js') +
+    '\nthis.gallery = { firstPage, warmGalleryEntry, readGalleryListing, galleryChanged, clearSession };', f.context);
+  const { firstPage, warmGalleryEntry, readGalleryListing, galleryChanged, clearSession } = f.context.gallery;
+  warmGalleryEntry();
+  warmGalleryEntry();
+  const read = await readGalleryListing(firstPage);
+  assert.match(read.data.url, /^\/en-api\/live\/[^/]+\/assets\/gallery\?/);
+  assert.equal(f.requests.length, 1);
+  await readGalleryListing(firstPage);
+  assert.equal(f.requests.length, 2);
+  warmGalleryEntry();
+  f.setContentTranslationEnabled(false);
+  assert.match((await readGalleryListing(firstPage)).data.url, /^\/api\/live\//);
+  assert.equal(f.requests.length, 4);
+  warmGalleryEntry();
+  galleryChanged();
+  await readGalleryListing(firstPage);
+  assert.equal(f.requests.length, 6);
+  warmGalleryEntry();
+  clearSession();
+  await readGalleryListing(firstPage);
+  assert.equal(f.requests.length, 8);
+  warmGalleryEntry();
+  await readGalleryListing(firstPage + '&category=still');
+  await readGalleryListing(firstPage);
+  assert.equal(f.requests.length, 10);
+  warmGalleryEntry();
+  timers.at(-1)();
+  await readGalleryListing(firstPage);
+  assert.equal(f.requests.length, 12);
+});

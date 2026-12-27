@@ -6,6 +6,7 @@ import App from './App.vue';
 import LoadingSkeleton from './components/LoadingSkeleton.vue';
 import StatusLoader from './components/StatusLoader.vue';
 import { router } from './router';
+import { warmGalleryEntry } from './services/galleryEntry';
 import './utils/assetUrl';
 import { initializePerformanceProfile } from './utils/performance';
 import { uiText, prepareInterfaceLanguage } from './i18n/runtime';
@@ -16,6 +17,11 @@ import './styles/global.css';
 
 initializePerformanceProfile();
 initializeSeasonTheme();
+
+// Request metadata in parallel with the gallery's lazy JS and CSS.
+if (/^\/gallery\/?$/.test(location.pathname) && !new URLSearchParams(location.search).has('image')) {
+  warmGalleryEntry();
+}
 
 // Load the first portrait alongside the Hub chunk, only on direct Hub visits.
 if (/^\/hub\/?$/i.test(window.location.pathname)) {

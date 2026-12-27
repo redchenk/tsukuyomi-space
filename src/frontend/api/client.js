@@ -73,6 +73,7 @@ export function getAuthToken() {
 let sessionRequest = null;
 let sessionRequestCanClear = true;
 let sessionRevision = 0;
+export function currentSessionRevision() { return sessionRevision; }
 let trustedSessionUntil = 0;
 let publicStatsRequest = null;
 let publicStatsCache = null;

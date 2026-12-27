@@ -17,6 +17,11 @@ await publish(directory, async () => {
   if (data.reason==='insufficient_credit') return {state:'down',evidence:'insufficient_credit',at:data.checkedAt};
   if (!data.online && !billingUnavailable) return {state:'down',evidence:'voice_offline',at:data.checkedAt};
   if (cfg.nativeProbe) return {state:'up',evidence:'generated_audio',at:data.checkedAt};
+  const origin=process.env.YACHIYO_LOCAL_VOICE_SAMPLE_ORIGIN;
+  if (cfg.protocol==='gpt-sovits' && origin) {
+    const {localVoice}=await import('./local-voice.mjs');
+    return localVoice(directory,cfg,origin);
+  }
   if (cfg.protocol!=='fish-audio') {
     return {state:'unknown',evidence:'readiness_only',at:data.checkedAt};
   }

@@ -98,6 +98,32 @@ class OverseasSeoTests(unittest.TestCase):
             fetch.assert_not_called()
             schedule.assert_called_once_with("/pixel")
 
+    def test_cold_artwork_and_article_keep_english_canonical_and_label_untranslated_content(self):
+        for kind, source, destination in (("CollectionPage", "/pixel?art=12", "/pixel?art=12"),
+                                         ("Article", "/articles/4/original", "/articles/4")):
+            url = "https://yachiyo.hk" + source
+            schema = {"@type": kind, "inLanguage": "zh-CN", "url": url, "mainEntityOfPage": url,
+                      "author": {"url": "https://elsewhere.example/avatar"}}
+            html = f"""<html lang="zh-CN"><head><link rel="canonical" href="{url}">
+                <link rel="alternate" hreflang="zh-Hans" href="{url}">
+                <meta property="og:url" content="{url}"><meta property="og:locale" content="zh_CN">
+                <script type="application/ld+json">{json.dumps(schema)}</script>
+                </head><body><div id="app"><div data-seo-fallback>原作</div></div></body></html>"""
+            result = self.service.untranslated_public_shell(html.encode(), source)
+            soup = BeautifulSoup(result, 'html.parser')
+            self.assertEqual(soup.html["lang"], "en")
+            self.assertEqual(soup.select_one("[data-seo-fallback]")["lang"], "zh-CN")
+            self.assertEqual(soup.select_one('[hreflang=zh-Hans]')["href"], url)
+            translated = json.loads(soup.select_one('script[type="application/ld+json"]').string)
+            expected = "https://tsukuyomi-space.com" + destination
+            self.assertEqual(soup.select_one('link[rel=canonical]')["href"], expected)
+            self.assertEqual(soup.select_one('[property="og:url"]')["content"], expected)
+            self.assertEqual(soup.select_one('[property="og:locale"]')["content"], "en_US")
+            self.assertEqual(translated["author"], schema["author"])
+            self.assertEqual(translated["url"], expected)
+            self.assertEqual(translated["mainEntityOfPage"], expected)
+            self.assertEqual(translated["inLanguage"], "en")
+
     def test_cold_document_is_real_public_content_and_translation_is_deferred(self):
         with mock.patch.object(self.service.STORE, "get_document", return_value=None), mock.patch.object(self.service, "fetch_upstream", return_value=(200, "text/html", self.document)) as fetch, mock.patch.object(self.service, "schedule_seo_refresh") as schedule, mock.patch.object(self.service, "translator") as translator:
             result = self.service.translated_seo("/pixel")

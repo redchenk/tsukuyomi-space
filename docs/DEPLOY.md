@@ -293,7 +293,15 @@ CI 从通过冒烟测试的 Linux x64 镜像提取生产依赖和同版本 Node�
 
 完整发布使用 `--translation-source` 同步英文渲染脚本与 `seo-pages-en.json`。只允许 `deploy/safe-release.py` 的 `TRANSLATION_FILES` 中已审阅的旧版或目标文件。更新二者时同时审核基准和目标 SHA-256，并运行 `python3 -B -m unittest discover -s tests -p "deployment_safety_test.py"` 及 `overseas*_test.py`。未知内容、软链接和目标变更都会中止发布。仅更新前端的手动发布保持英文服务原样。
 
-预检会确认运行单元和语言健康状态，保存新旧文件。文件发生变动时按原权限原子替换，仅重启对应的英文渲染服务。回滚使用同一版本目录内的 `translation.before`。模型、翻译缓存、服务单元、代理配置和密钥不参与切换。发布后检查两个域名的 `/llms.txt`、站点地图、`/wiki`、`/room` 与角色详情，确认 `/drift` 和账号操作页面仍然禁止索引。
+预检会确认运行单元和语言健康状态，保存新旧文件。文件发生变动时按原权限原子替换，仅重启对应的英文渲染服务。回滚使用同一版本目录内的 `translation.before`。模型、翻译缓存、服务单元和密钥保持原样。完整海外发布同时校验 1Panel 的站点目录和挂载配置。`frontend` 可以是软链接，目标在部署中必须保持不变。只增补已审阅的公开集合页、私有工具页、旧像素画入口及英文渲染器不可用时的应用回退。记录站点配置和文件权限后，先做 Nginx 配置检查，再平滑重载。回退时先恢复翻译服务，最后恢复站点配置。发布后检查两个域名的 `/llms.txt`、站点地图、`/wiki`、`/room` 与角色详情，确认 `/drift` 和账号操作页面仍然禁止索引。
+
+生产验证直接连本机源站，检查 `/pages`、`/picks`、`/about` 的英文正文，`/mine`、`/online`、`/admin/account-deletions` 的禁止收录和禁止缓存响应头，以及 `/atelier?show=1` 到 `/pixel?show=1` 的重定向。源站验证后再对照两个公网域名的 `/llms.txt` 和构建产物，避免将 CDN 的过期响应当成新入口。
+
+### 主音源的实际合成检查
+
+`deploy/status-monitor/tts.mjs` 先读取应用的就绪状态。独立的状态采集器可配合 `local-voice.mjs` 对已授权的本机 GPT-SoVITS 中继试音。在采集器服务中显式设置 `YACHIYO_LOCAL_VOICE_SAMPLE_ORIGIN` 为该中继的 HTTP 回环地址及端口，并将 `TimeoutStartSec` 设为 115 秒以覆盖就绪查询和 90 秒合成时限。两个脚本与 `sample.mjs`、`audio.mjs` 放在同一目录，发布代码不会自动替换系统已安装的监控文件。
+
+采集器只接受同一来源的 `/health` 与 `/tts`，需要已有的中继鉴权。忙碌时让用户请求先运行。最多每 15 分钟合成一次固定短句，校验 WAV 文件格式和数据长度。状态文件只保存结果、时间和配置摘要。未启用该检查时，单纯就绪不能证明实际合成成功。
 
 ### 两站发布顺序
 

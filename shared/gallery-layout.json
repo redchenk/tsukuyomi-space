@@ -1,0 +1,4 @@
+{
+  "spacious": "(max-width: 920px) 46vw, (max-width: 1440px) 30vw, 426px",
+  "compact": "(max-width: 920px) 46vw, (max-width: 1440px) 23vw, 314px"
+}

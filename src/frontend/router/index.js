@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { warmGalleryEntry } from '../services/galleryEntry';
 import { installMobileRouteTransitions } from '../utils/mobileRouteTransition';
 import { initializeOneclickTts } from '../services/room/oneclickTts.mjs';
 import { applyRouteSeo } from '../utils/seo';
@@ -488,6 +489,9 @@ export function warmRoutePath(path) {
         category: resolved.query.category,
         search: resolved.query.q
       });
+    }
+    if (resolved.name === 'gallery' && !resolved.query.image && router.currentRoute.value.name !== 'gallery') {
+      warmGalleryEntry();
     }
     if (resolved.name === 'plaza' && !resolved.hash) {
       prefetchPlazaData({ search: resolved.query.topic ? `#${resolved.query.topic}` : '' });

@@ -1018,6 +1018,10 @@ def attach_frontend(rendered: bytes) -> bytes:
         shell_theme = base.html.get("data-theme") if base.html else None
         soup.html["data-theme"] = "dark" if shell_theme == "dark" else "light"
     apply_editorial_copy(soup, canonical)
+    # A translated document can be served from the stale cache or for a
+    # deep-linked photo. It must not replay expired signed preview requests.
+    for hint in soup.select('link[data-gallery-preview]'):
+        hint.decompose()
 
     def shell_asset(node):
         return ((node.name == "script" and node.get("type") != "application/ld+json")
@@ -1092,6 +1096,36 @@ def untranslated_public_shell(body, path):
     soup = BeautifulSoup(body.decode("utf-8", "replace"), "html.parser")
     identity = re.match(r"^/articles/([1-9]\d*)", path)
     canonical_path = f"/articles/{identity.group(1)}" if identity else path
+    canonical_url = OVERSEAS + canonical_path
+    # The UI is already English while the translation queue fills. Mark the
+    # untranslated source block explicitly and keep the English page identity
+    # consistent across the initial response, the cache and the hydrated page.
+    if soup.html:
+        original_lang = soup.html.get("lang", "zh-CN")
+        soup.html["lang"] = "en"
+        for source in soup.select("[data-seo-fallback], article[itemprop=articleBody]"):
+            source["lang"] = original_lang
+    def localize(value):
+        if isinstance(value, str) and value.startswith(UPSTREAM + "/"):
+            suffix = value[len(UPSTREAM):]
+            return OVERSEAS + re.sub(r"^/articles/([1-9]\d*)(?:/[^?#]*)?", r"/articles/\1", suffix)
+        if isinstance(value, dict):
+            return {k: localize(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [localize(v) for v in value]
+        return value
+
+    for script in soup.select('script[type="application/ld+json"]'):
+        try:
+            data = localize(json.loads(script.string))
+        except (ValueError, TypeError):
+            continue
+        if isinstance(data, dict) and data.get("@type") in ("WebPage", "Article", "AboutPage", "CollectionPage", "ProfilePage"):
+            data["inLanguage"] = "en"
+            data["url"] = canonical_url
+            if isinstance(data.get("mainEntityOfPage"), str):
+                data["mainEntityOfPage"] = canonical_url
+        script.string = safe_json_for_html(data)
     for tag in soup.find_all(["meta", "link"]):
         if tag.name == "link" and tag.get("hreflang") == "zh-Hans":
             continue
@@ -1099,7 +1133,13 @@ def untranslated_public_shell(body, path):
             if tag.has_attr(attr):
                 tag[attr] = str(tag[attr]).replace(UPSTREAM, OVERSEAS)
         if tag.name == "link" and tag.get("rel") == ["canonical"]:
-            tag["href"] = OVERSEAS + canonical_path
+            tag["href"] = canonical_url
+        if tag.name == "meta" and tag.get("property") == "og:url":
+            tag["content"] = canonical_url
+        if tag.name == "meta" and tag.get("property") == "og:locale":
+            tag["content"] = "en_US"
+        if tag.name == "meta" and str(tag.get("http-equiv", "")).lower() == "content-language":
+            tag["content"] = "en"
     title, description = SEO_ROUTE_COPY.get(path, (None, None))
     if title and soup.title:
         soup.title.string = title

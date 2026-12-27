@@ -1,5 +1,7 @@
 <script setup>
 import { galleryChanged, galleryRevision } from '../services/galleryRevision';
+import { readGalleryListing } from '../services/galleryEntry';
+import galleryLayout from '../../../shared/gallery-layout.json';
 import { uiText } from '../i18n/runtime';
 import { useWarmImage } from '../composables/useWarmImage';
 import TsArtwork from '../components/TsArtwork.vue';
@@ -142,9 +144,7 @@ function fullImage(asset) {
   return asset?.metadata?.storage === 'oss' ? (asset?.preview_url || asset?.access_url || reliableImageUrl(asset)) : reliableImageUrl(asset);
 }
 
-const density = computed(() => state.columns === 3
-  ? '(max-width: 920px) 46vw, (max-width: 1440px) 30vw, 426px'
-  : '(max-width: 920px) 46vw, (max-width: 1440px) 23vw, 314px');
+const density = computed(() => state.columns === 3 ? galleryLayout.spacious : galleryLayout.compact);
 
 function imageCategory(asset) {
   const category = asset.metadata?.category;
@@ -555,15 +555,17 @@ async function loadImages(page = 1, { background = false, search = state.search.
     else if (state.savedOnly) params.set('scope', 'saved');
     const personal = isManageMode.value || state.savedOnly;
     const fromHub = props.spotlight && page === 1 && !state.category && !search && Array.isArray(props.highlights);
-    const response = fromHub ? null : personal
-      ? await fetch(apiUrl(noStoreUrl(`/api/assets/gallery?${params}`)), {
+    let result;
+    if (fromHub) result = { success: true, data: { assets: highlightCards() } };
+    else if (personal) {
+      const response = await fetch(apiUrl(noStoreUrl(`/api/assets/gallery?${params}`)), {
         credentials: 'include', headers: authHeaders(),
         cache: 'no-store'
-      })
-      : await apiFetch(`/api/assets/gallery?${params}`, {
-        headers: { Accept: 'application/json' }
       });
-    const result = fromHub ? { success: true, data: { assets: highlightCards() } } : await parseResponse(response);
+      result = await parseResponse(response);
+    } else {
+      result = await readGalleryListing(`/api/assets/gallery?${params}`);
+    }
     if (!result.success) throw new Error(result.message || '图库读取失败');
     const images = result.data?.assets || [];
     if (requestId !== listRequestId) return;
