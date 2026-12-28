@@ -23,12 +23,12 @@ export const artwork = {
 };
 const names = { classic: '和室', spring: '樱花', summer: '夏日', autumn: '红叶', winter: '冬雪' };
 
-export function useRoomBackdrop(preferences) {
+export function useRoomBackdrop(preferences, defaults) {
   const { theme } = inject('siteTheme', {});
   const clock = ref(new Date());
   const { preference } = useSeasonTheme();
-  const display = ref(preferences || readRoomDisplay());
-  if (!preferences) watch(preference, () => { display.value = readRoomDisplay(); });
+  const display = ref(preferences || readRoomDisplay(defaults));
+  if (!preferences) watch(preference, () => { display.value = readRoomDisplay(defaults); });
   const requestedKey = computed(() => roomDisplayKey(display.value, activeSeason.value, clock.value, theme?.value));
   const displayedKey = ref(requestedKey.value);
   const ready = ref(false);

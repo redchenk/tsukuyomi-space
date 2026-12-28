@@ -8,12 +8,12 @@ export const umbrellaArt = '/assets/images/wiki/entries/characters/yachiyo-tsuku
 
 // Existing visitors who picked a site season retain their clock-driven room.
 // Browsing the settings preview alone must never pin a selection.
-export function readRoomDisplay() {
+export function readRoomDisplay({ defaultSky = 'theme' } = {}) {
   const saved = readJson(key, {});
   const linked = !!readJson(SEASON_STORAGE_KEY, null);
   return {
     scene: [...roomScenes, 'site'].includes(saved.scene) ? saved.scene : linked ? 'site' : 'classic',
-    sky: ['day', 'night', 'auto', 'theme'].includes(saved.sky) ? saved.sky : linked ? 'auto' : 'theme',
+    sky: ['day', 'night', 'auto', 'theme'].includes(saved.sky) ? saved.sky : linked ? 'auto' : defaultSky,
     character: ['live', 'art', 'off'].includes(saved.character) ? saved.character : 'live',
     quick: saved.quick !== false,
     layout: saved.layout === 'right' ? 'right' : 'left',

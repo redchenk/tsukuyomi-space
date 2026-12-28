@@ -434,6 +434,7 @@ test('room appearance choices are device-local and independent of unsaved model 
   const a = setup();
   assert.equal(a.display.scene, 'classic');
   assert.equal(a.display.sky, 'theme');
+  assert.equal(a.readRoomDisplay({ defaultSky: 'night' }).sky, 'night');
   assert.equal(a.roomDisplayKey(a.display, 'autumn', new Date(), 'light'), 'classic-day');
   assert.equal(a.roomDisplayKey(a.display, 'autumn', new Date(), 'dark'), 'classic-night');
   a.set('tsukuyomi_season_theme_v1', { version: 1, mode: 'autumn', hemisphere: 'north' });
@@ -441,6 +442,7 @@ test('room appearance choices are device-local and independent of unsaved model 
   a.updateDisplay({ scene: 'winter', sky: 'day', character: 'off', quick: false, glass: 87 });
   assert.equal(a.hasUnsavedSettings.value, false);
   assert.equal(a.readRoomDisplay().character, 'off');
+  assert.equal(a.readRoomDisplay({ defaultSky: 'night' }).sky, 'day');
   assert.equal(a.readRoomDisplay().quick, false);
   assert.equal(a.roomDisplayKey(a.readRoomDisplay(), 'autumn', new Date()), 'winter-day');
   a.fail();
