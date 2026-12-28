@@ -20,7 +20,7 @@ export async function uploadArtwork(file, artwork, progress, stillOpen) {
     alt: artwork.title, collection: 'gallery', artwork
   }, { headers: authHeaders(), onProgress: progress.update });
   const result = await parseResponse(response);
-  if (!result.success || !result.data?.id) throw new Error(result.message || uiText('图片上传失败'));
+  if (!result.success) throw new Error(result.message || uiText('图片上传失败'));
   galleryChanged();
   return result;
 }

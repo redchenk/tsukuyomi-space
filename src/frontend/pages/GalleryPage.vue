@@ -681,7 +681,7 @@ async function saveWork(artwork) {
     state.listing = 'all';
     state.savedOnly = false;
     await loadImages(1);
-    followPublication(result.data.id);
+    if (result.data?.id) followPublication(result.data.id);
   } catch (error) {
     if (pendingWork.value === work) imageUpload.fail(error);
   } finally {

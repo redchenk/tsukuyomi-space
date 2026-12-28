@@ -13,7 +13,7 @@ export function readRoomDisplay() {
   const linked = !!readJson(SEASON_STORAGE_KEY, null);
   return {
     scene: [...roomScenes, 'site'].includes(saved.scene) ? saved.scene : linked ? 'site' : 'classic',
-    sky: ['day', 'night', 'auto'].includes(saved.sky) ? saved.sky : linked ? 'auto' : 'night',
+    sky: ['day', 'night', 'auto', 'theme'].includes(saved.sky) ? saved.sky : linked ? 'auto' : 'theme',
     character: ['live', 'art', 'off'].includes(saved.character) ? saved.character : 'live',
     quick: saved.quick !== false,
     layout: saved.layout === 'right' ? 'right' : 'left',
@@ -26,7 +26,8 @@ export function saveRoomDisplay(value) {
   const { scene, sky, character, quick, layout, bubble, glass } = value;
   writeJson(key, { scene, sky, character, quick, layout, bubble, glass });
 }
-export function roomDisplayKey(settings, season, date) {
-  const sky = settings.sky === 'auto' ? roomDayPart(date) : settings.sky;
+export function roomDisplayKey(settings, season, date, theme = 'light') {
+  const sky = settings.sky === 'theme' ? (theme === 'dark' ? 'night' : 'day')
+    : settings.sky === 'auto' ? roomDayPart(date) : settings.sky;
   return (settings.scene === 'site' ? season : settings.scene) + '-' + sky;
 }

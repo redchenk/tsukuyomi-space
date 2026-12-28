@@ -1527,6 +1527,10 @@
     "en": "Lighting",
     "ja": "部屋の明るさ"
   },
+  "跟随网站明暗": {
+    "en": "Match site light or dark mode",
+    "ja": "サイトの明暗に合わせる"
+  },
   "跟随时间": {
     "en": "Local time",
     "ja": "時間に合わせる"

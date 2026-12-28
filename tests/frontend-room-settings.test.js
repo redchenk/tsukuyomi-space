@@ -433,8 +433,9 @@ test('changing only public retrieval is tracked, saved, restored and discardable
 test('room appearance choices are device-local and independent of unsaved model settings', () => {
   const a = setup();
   assert.equal(a.display.scene, 'classic');
-  assert.equal(a.display.sky, 'night');
-  assert.equal(a.roomDisplayKey(a.display, 'autumn', new Date()), 'classic-night');
+  assert.equal(a.display.sky, 'theme');
+  assert.equal(a.roomDisplayKey(a.display, 'autumn', new Date(), 'light'), 'classic-day');
+  assert.equal(a.roomDisplayKey(a.display, 'autumn', new Date(), 'dark'), 'classic-night');
   a.set('tsukuyomi_season_theme_v1', { version: 1, mode: 'autumn', hemisphere: 'north' });
   assert.equal(a.readRoomDisplay().scene, 'site');
   a.updateDisplay({ scene: 'winter', sky: 'day', character: 'off', quick: false, glass: 87 });

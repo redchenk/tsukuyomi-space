@@ -42,6 +42,7 @@ async function attach() {
       progress, () => pending.value === file);
     if (pending.value !== file) return;
     if (result.growth) applyGrowthResult(result.growth);
+    if (!result.data?.id) throw new Error(uiText('图片上传失败'));
     selectPicture(result.data);
     cancel();
   } catch (error) {
