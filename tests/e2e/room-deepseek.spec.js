@@ -54,8 +54,11 @@ test('DeepSeek streams citations and keeps signed sources and file context acros
   if (info.project.name.includes('mobile')) {
     const panel = page.locator('.room-conversation-surface');
     await expect(panel).toHaveAttribute('data-detent', /half|full/);
-    // The dark conversation surface uses the device's default opacity, across both detents.
-    await expect(panel).toHaveCSS('background-color', /(?:rgba\(14, 21, 38, 0\.82\)|color\(srgb .+ \/ 0\.82\))/);
+    // Both palettes retain the mobile opacity, including after a streamed reply and reload.
+    await expect(panel).toHaveCSS('background-color', 'rgba(250, 252, 255, 0.82)');
+    await page.locator('.site-header .header-theme').click();
+    await expect(panel).toHaveCSS('background-color', 'rgba(14, 21, 38, 0.82)');
+    await expect(panel.locator('.chat-message.assistant:not([aria-busy="true"])')).toHaveCount(2);
   }
 });
 test('OCR puts recognized text into the composer and never sends it automatically', async ({ page }) => {
