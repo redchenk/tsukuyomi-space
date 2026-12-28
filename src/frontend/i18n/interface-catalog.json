@@ -1528,16 +1528,16 @@
     "ja": "部屋の明るさ"
   },
   "跟随网站明暗": {
-    "en": "Match site light or dark mode",
-    "ja": "サイトの明暗に合わせる"
+    "en": "Site light/dark",
+    "ja": "サイトの明暗"
   },
   "跟随时间": {
     "en": "Local time",
     "ja": "時間に合わせる"
   },
   "跟随全站": {
-    "en": "Site theme",
-    "ja": "サイトと同期"
+    "en": "Season & mode",
+    "ja": "季節と明暗"
   },
   "场景暂时没有加载成功，请重新选择。": {
     "en": "Scene unavailable. Choose another to try again.",
