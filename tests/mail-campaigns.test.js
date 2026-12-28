@@ -59,7 +59,8 @@ test('preview fixes the recipient snapshot, escapes content and never sends',asy
     const before=sent.length, input=draft({mode:'filtered',search:'mail-user-',role:'user'});
     const result=await api('/preview',{method:'POST',body:input});
     assert.equal(result.status,200); assert.equal(result.body.data.campaign.total,11); assert.equal(result.body.data.campaign.status,'draft');
-    assert.match(result.body.data.html,/data:image\/png;base64,/); assert.match(result.body.data.html,/&lt;script&gt;/); assert.doesNotMatch(result.body.data.html,/<script>/);
+    assert.match(result.body.data.html,/Content-Security-Policy/); assert.match(result.body.data.html,/Tsukuyomi Space/);
+    assert.doesNotMatch(result.body.data.html,/<img|data:image|cid:/); assert.match(result.body.data.html,/&lt;script&gt;/); assert.doesNotMatch(result.body.data.html,/<script>/);
     assert.equal(sent.length,before); assert.equal(await campaigns.runOnce({send}),false);
     createUser('mail-user-new','new-reader@example.test');
     const replay=await api('/preview',{method:'POST',body:input});
@@ -135,12 +136,12 @@ test('history and per-recipient results survive new reads and omit full mail bod
     const reopened = db.dialect === 'postgres' ? new (require('../backend/db/postgres/connection').PostgresConnection)(process.env.DATABASE_URL) : new (require('better-sqlite3'))(config.dbPath,{readonly:true});
     assert.ok(reopened.prepare("SELECT COUNT(*) n FROM mail_campaigns WHERE status!='draft'").get().n); reopened.close();
 });
-test('custom email uses existing MIME artwork, full text, line breaks and a private single recipient',async () => {
+test('custom email uses the lightweight template, full text, line breaks and a private single recipient',async () => {
     const campaign={subject:'更新 <测试>',body:'第一段\n\n第二段 & 结束',actionUrl:'/stage',actionLabel:'打开主舞台'};
     const eml=mailer.buildCampaignMessage({fromName:'月读空间',fromEmail:'sender@example.test',toEmail:'reader@example.test',campaign});
     const parsed=await PostalMime.parse(eml);
     assert.equal(parsed.to.length,1); assert.equal(parsed.to[0].address,'reader@example.test'); assert.equal(parsed.subject,'【月读空间】更新 <测试>');
     assert.match(parsed.text,/第一段\n\n第二段 & 结束/); assert.match(parsed.html,/第一段<br><br>第二段 &amp; 结束/);
-    assert.equal(parsed.attachments.length,2); assert.match(parsed.html,/sakura-banner-v2@tsukuyomi/); assert.match(parsed.html,/name="color-scheme" content="light only"/);
-    assert.ok(Buffer.byteLength(eml)<96*1024); assert.doesNotMatch(eml,/^Bcc:/m);
+    assert.equal(parsed.attachments.length,0); assert.match(parsed.html,/Tsukuyomi Space/); assert.match(parsed.html,/name="color-scheme" content="light only"/);
+    assert.ok(Buffer.byteLength(eml)<12*1024); assert.doesNotMatch(eml,/^Bcc:/m);
 });

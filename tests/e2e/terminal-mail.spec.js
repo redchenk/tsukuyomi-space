@@ -37,7 +37,9 @@ test('desktop searches a single recipient, previews the branded email and sends 
   await expect(dialog).toContainText('本批将发送给 1 个邮箱');
   const frame = page.frameLocator('iframe[title="邮件样式预览"]');
   await expect(frame.getByRole('heading', { name: '本周更新 · 桌面单人验收' })).toBeVisible();
-  await expect(frame.getByRole('img', { name: '月下樱花与八千代' })).toBeVisible();
+  await expect(frame.getByText('Tsukuyomi Space', { exact: true })).toBeVisible();
+  await expect(frame.locator('img')).toHaveCount(0);
+  await expect(frame.getByRole('link', { name: /去看看新文章/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/terminal-mail-desktop-preview.png', animations: 'disabled' });
   let id;
   const recorded = page.waitForResponse(response => /\/mail-campaigns\/[^/]+\/send$/.test(new URL(response.url()).pathname));
@@ -69,12 +71,16 @@ test('mobile filters all pages, keeps cross-page selections and submits the revi
   await expect(page.locator('.terminal-mail-selected summary')).toContainText('已勾选 12 人');
   await page.getByRole('radio', { name: '群发给全部匹配用户' }).check();
   await compose(page, '本周更新 · 手机群发验收');
+  const longLabel = 'W'.repeat(30);
+  await page.getByRole('textbox', { name: '按钮文字' }).fill(longLabel);
   await page.getByRole('button', { name: '预览并确认收件人' }).click();
   const dialog = page.getByRole('dialog', { name: '确认邮件与收件人' });
   await expect(dialog).toContainText('本批将发送给 12 个邮箱');
   expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   const frame = page.frameLocator('iframe[title="邮件样式预览"]');
   await expect(frame.getByRole('heading', { name: '本周更新 · 手机群发验收' })).toBeVisible();
+  await expect(frame.getByRole('link')).toContainText(longLabel);
+  expect(await frame.locator('html').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/terminal-mail-mobile-preview.png', animations: 'disabled' });
   const response = page.waitForResponse(response => /\/mail-campaigns\/[^/]+\/send$/.test(new URL(response.url()).pathname));
   await dialog.getByRole('button', { name: '确认发送给 12 个邮箱' }).click();

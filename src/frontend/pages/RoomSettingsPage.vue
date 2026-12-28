@@ -32,8 +32,9 @@ const emit = defineEmits(['go']);
 const route = useRoute();
 const activeSection = ref(route.query.setup === '1' ? 'llm' : roomSettingsNavigation.some(item => item.id === route.query.section) ? route.query.section : 'overview');
 const settingsSearch = ref('');
-const guidedSetup = ref(useRoute().query.setup === '1');
-const setupStep = ref(1);
+const guidedSetup = ref(route.query.setup === '1');
+const resumeSiteSetup = guidedSetup.value && route.query.service === 'site';
+const setupStep = ref(resumeSiteSetup ? 2 : 1);
 const savingSettings = ref(false);
 const settingsPanel = ref(null);
 const settingsNavigation = roomSettingsNavigation;
@@ -58,6 +59,22 @@ const {
   llm, connectionCheck, llmSetupReady, testedConnectionStatus, connectionStatusText, showOllamaRepairAction,
   copyOllamaRepairCommand, saveLLM, setupLlmMode, officialSupply, queueModelCatalogRefresh
 } = chatSettings;
+
+// Choosing the site as a guest is a navigation choice, not a model edit.
+// Leave the actual form (including any provider key) intact until sign-in.
+const pendingSiteLogin = ref(false);
+const needsSiteLogin = computed(() => guidedSetup.value && !props.user?.id
+  && (pendingSiteLogin.value || setupLlmMode.value === 'site'));
+const setupHint = computed(() => {
+  if (setupStep.value === 1) return '选择适合你的连接方式';
+  if (setupStep.value === 3) return connectionStatusText.value;
+  if (needsSiteLogin.value) return '登录后继续选择模型';
+  return llmSetupReady.value ? '信息已填写，可以继续' : '请填写当前服务所需的信息';
+});
+function selectChatMode(mode) {
+  pendingSiteLogin.value = guidedSetup.value && !props.user?.id && mode === 'site';
+  if (!pendingSiteLogin.value) chatSettings.panel.chooseSetupLlmMode(mode);
+}
 
 const voiceSettings = useVoiceSettings({ ...actions, props, testDialog });
 const {
@@ -97,8 +114,13 @@ const {
   model, saveModel, display, displayError, updateDisplay
 } = appearanceSettings;
 
+const hasUnsavedSettings = computed(() => pendingSections.value.length > 0 || hasKnowledgeDraft.value || hasMemoryDraft.value || Boolean(dialoguePanel.value?.dirty));
 const { currentPanel, panelLoading, panelError, needsRefresh, loadPanel, warmPanel } = useSettingsPanels(activeSection, {
-  llm: { ...chatSettings.panel, guidedSetup, setupStep, emit },
+  llm: {
+    ...chatSettings.panel, guidedSetup, setupStep, emit, needsSiteLogin, hasUnsavedSettings,
+    setupLlmMode: computed(() => needsSiteLogin.value ? 'site' : setupLlmMode.value),
+    chooseSetupLlmMode: selectChatMode
+  },
   tts: { ...voiceSettings.panel, user: computed(() => props.user), activeSection },
   memory: memorySettings.panel,
   diary: diarySettings.panel,
@@ -108,7 +130,6 @@ const { currentPanel, panelLoading, panelError, needsRefresh, loadPanel, warmPan
   model: appearanceSettings.panel
 });
 
-const hasUnsavedSettings = computed(() => pendingSections.value.length > 0 || hasKnowledgeDraft.value || hasMemoryDraft.value || Boolean(dialoguePanel.value?.dirty));
 const filteredSettingsGroups = computed(() => ['基础与陪伴', '房间个性化', '进阶功能'].map(groupId => ({
   label: uiText(groupId),
   items: settingsNavigation.filter(item => item.group === groupId && `${uiText(item.label)} ${item.label} ${item.keywords}`.toLowerCase().includes(settingsSearch.value.trim().toLowerCase()))
@@ -141,7 +162,10 @@ function refreshSettingsPage() {
 
 async function selectSettingsSection(id) {
   if (id !== 'overview' && !settingsNavigation.some(item => item.id === id)) return;
-  if (id === 'overview') guidedSetup.value = false;
+  if (id === 'overview') {
+    guidedSetup.value = false;
+    pendingSiteLogin.value = false;
+  }
   settingsSearch.value = '';
   activeSection.value = id;
   const loading = loadPanel(id);
@@ -310,6 +334,7 @@ watch(() => props.user?.id || '', (userId, previousUserId) => {
   if (userId === previousUserId) return;
   officialSupply.dashboard = null;
   if (setupLlmMode.value === 'site') queueModelCatalogRefresh();
+  else if (userId && pendingSiteLogin.value) selectChatMode('site');
   refreshRoomMemorySync();
   resetMemoryIdentity();
   loadDiaryArchive();
@@ -319,6 +344,7 @@ watch(() => props.user?.id || '', (userId, previousUserId) => {
 onMounted(() => {
   if (activeSection.value === 'memory') memory.managerOpen = true;
   loadSettings();
+  if (resumeSiteSetup) selectChatMode('site');
   memorySettings.start();
   if (activeSection.value === 'llm') chatSettings.start();
   diarySettings.start();
@@ -554,9 +580,12 @@ onBeforeUnmount(() => {
       </details>
     </div>
     <footer v-if="guidedSetup" class="settings-savebar"><div class="settings-savebar-inner">
-      <p role="status">{{ $ui('第 {0} 步，共 {1} 步', [setupStep, 3]) }} · {{ setupStep === 3 ? $ui(connectionStatusText) : setupStep === 2 ? (llmSetupReady ? '信息已填写，可以继续' : '请填写当前服务所需的信息') : '选择适合你的连接方式' }}</p>
+      <p role="status">{{ $ui('第 {0} 步，共 {1} 步', [setupStep, 3]) }} · {{ $ui(setupHint) }}</p>
       <div class="button-row"><TsButton variant="secondary" v-if="setupStep > 1" type="button" class="ghost-btn" :disabled="connectionCheck.status === 'loading'" @click="moveSetupStep(setupStep - 1)">上一步</TsButton>
-        <TsButton variant="primary" v-if="setupStep < 3" type="button" class="primary-btn" :disabled="setupStep === 2 && !llmSetupReady" @click="moveSetupStep(setupStep + 1)">下一步</TsButton>
+        <TsButtonLink v-if="setupStep === 2 && needsSiteLogin" variant="primary" class="primary-btn"
+          :to="{ name: 'login', query: { redirect: '/room/settings?setup=1&service=site' } }"
+          :target="hasUnsavedSettings ? '_blank' : undefined" rel="noopener">登录账号</TsButtonLink>
+        <TsButton variant="primary" v-else-if="setupStep < 3" type="button" class="primary-btn" :disabled="setupStep === 2 && !llmSetupReady" @click="moveSetupStep(setupStep + 1)">下一步</TsButton>
         <TsButton variant="primary" v-else type="button" class="primary-btn" :disabled="!llmSetupReady || connectionCheck.status === 'loading'" @click="finishGuidedSetup">{{ testedConnectionStatus === 'success' ? '保存，去说第一句话' : '跳过测试并保存' }}</TsButton>
       </div>
     </div></footer>

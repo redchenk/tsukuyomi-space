@@ -1,4 +1,6 @@
-# 邮件内嵌素材
+# 旧版邮件内嵌素材
+
+以下素材留作历史参考。当前模板使用文字字标和内联样式，发件及后台预览均不读取这些图片。
 
 - `sakura-logo-v2.png`：现有网站 `src/frontend/assets/sakura/sakura-moon-logo.webp` 的 PNG 邮箱兼容版，96 × 96，约 14.4 KiB。
 - `sakura-banner-v2.jpg`：使用内置 imagegen 对确认横幅做局部修改，还原用户参考图中的粉色小章鱼玩偶；JPEG 邮箱兼容版，640 × 256，约 31.1 KiB。

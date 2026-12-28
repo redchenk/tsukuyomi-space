@@ -5,7 +5,7 @@ import TerminalPagination from './TerminalPagination.vue';
 import { formatDateTime } from '../../utils/time';
 
 const props = defineProps({ request: { type: Function, required: true }, revision: { type: Number, default: 0 } });
-const form = reactive({ subject: '', body: '', actionUrl: '', actionLabel: '查看详情' });
+const form = reactive({ subject: '', body: '', actionUrl: '', actionLabel: '' });
 const filter = reactive({ search: '', role: 'all' });
 const mode = ref('selected'), selected = ref({}), users = ref({ items: [], total: 0, page: 1, totalPages: 1 });
 const configured = ref(false), loading = ref(true), searching = ref(false), preparing = ref(false), sending = ref(false);
@@ -59,7 +59,7 @@ async function prepare() {
   if (preparing.value || searching.value || !count.value) return;
   preparing.value = true; error.value = ''; previewError.value = ''; message.value = '';
   const audience = mode.value === 'filtered' ? { mode: mode.value, ...filter } : { mode: mode.value, userIds: Object.keys(selected.value) };
-  const payload = { ...form, audience };
+  const payload = { ...form, actionLabel: form.actionLabel.trim() || '查看详情', audience };
   const fingerprint = JSON.stringify(payload);
   if (pendingPreview?.fingerprint !== fingerprint) pendingPreview = { fingerprint, id: crypto.randomUUID() };
   try {
@@ -162,7 +162,7 @@ onUnmounted(() => { disposed = true; sequence++; detailSequence++; clearTimeout(
           <label>按钮链接（选填）<input v-model="form.actionUrl" maxlength="1000" placeholder="本站路径，例如 /stage"></label>
           <label>按钮文字<input v-model="form.actionLabel" maxlength="30" placeholder="查看详情"></label>
         </div>
-        <p class="terminal-mail-note">主题、正文和按钮均可自定义；正文按文本呈现，保留换行。邮件自动使用网站统一横幅和卡片样式。</p>
+        <p class="terminal-mail-note">正文保留换行。填写本站链接后，邮件会显示按钮。确认发送前可预览完整样式。</p>
         <TsButton variant="primary" class="primary-btn" type="submit" :disabled="loading || searching || !count || preparing || sending">{{ preparing ? '正在生成预览…' : '预览并确认收件人' }}</TsButton>
       </fieldset>
     </form>

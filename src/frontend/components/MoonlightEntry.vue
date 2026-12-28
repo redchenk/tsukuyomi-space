@@ -2,7 +2,7 @@
 import '../styles/access-transition.css';
 import { computed, ref } from 'vue';
 import corridor from '../assets/entry/moonlight-corridor.webp';
-import welcome from '../assets/entry/yachiyo-room-guide.webp?room-guide';
+import { umbrellaArt } from '../services/room/roomDisplay';
 
 const props = defineProps({
   lang: { type: String, default: 'zh' },
@@ -25,7 +25,7 @@ const guideReady = ref(false);
     <div class="moon-entry-lightwell"></div>
     <div class="moon-entry-welcome">
       <div class="moon-entry-portrait">
-        <img :src="welcome" alt="" width="1055" height="1490" data-image-bloom="off" fetchpriority="high"
+        <img :src="umbrellaArt" alt="" width="1440" height="1800" data-image-bloom="off" fetchpriority="high"
           @load="guideReady = true" @error="$event.target.hidden = true">
         <span v-show="guideReady" class="moon-entry-hand-light">
           <i class="moon-entry-hand-ring"></i>

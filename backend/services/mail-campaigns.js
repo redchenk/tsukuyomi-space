@@ -3,7 +3,6 @@ const db = require('../db');
 const config = require('../config');
 const { publicEmail, isEmail } = require('../validators');
 const mailer = require('./mailer');
-const { getMailArtwork } = require('./mail-design');
 const MAX_RECIPIENTS = 10000;
 const DRAFT_TTL = 30 * 60000;
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
@@ -88,9 +87,8 @@ function getCampaign(id) {
 }
 
 function previewHtml(campaign) {
-    let html = mailer.renderCampaignEmail(campaign).html;
-    for (const asset of getMailArtwork()) html = html.replaceAll(`cid:${asset.cid}`, `data:${asset.contentType};base64,${asset.content.toString('base64')}`);
-    return html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'">');
+    const html = mailer.renderCampaignEmail(campaign).html;
+    return html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">');
 }
 
 const prepare = db.transaction((creatorId, input) => {

@@ -57,6 +57,69 @@ test('Live2D discovery destination supports direct loads and explains action fee
   expect(await page.evaluate(() => localStorage.getItem('roomLLMSettings'))).toBeNull();
 });
 
+test('guest site setup keeps an edited provider draft in the original tab during sign-in', async ({ page }) => {
+  await fixtures(page);
+  await page.goto('/room/settings?setup=1');
+  const next = page.getByRole('button', { name: '下一步', exact: true });
+  const back = page.getByRole('button', { name: '上一步', exact: true });
+  const cloud = page.getByRole('radio', { name: /云端 API/ });
+  await cloud.check();
+  await next.click();
+  await page.locator('#settings-llm-key').fill('private-draft');
+  await back.click();
+  await page.getByRole('radio', { name: /站内直供/ }).check();
+  await next.click();
+  const login = page.locator('.settings-savebar').getByRole('link', { name: '登录账号' });
+  await expect(login).toHaveAttribute('target', '_blank');
+  const popup = page.waitForEvent('popup');
+  await login.click();
+  const tab = await popup;
+  await expect(tab.locator('#loginAccount')).toBeVisible();
+  expect(tab.url()).not.toContain('private-draft');
+  await tab.close();
+  await back.click();
+  await cloud.check();
+  await next.click();
+  await expect(page.locator('#settings-llm-key')).toHaveValue('private-draft');
+  await page.locator('.settings-page-heading').getByRole('link', { name: '返回房间' }).click();
+  await expect(page.getByRole('dialog', { name: '保存修改后离开？' })).toBeVisible();
+});
+
+for (const width of [320, 1280]) {
+  test(`guest site setup signs in directly and resumes model selection at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+    await fixtures(page);
+    let dashboards = 0;
+    await page.route('**/official-api/api/dashboard', route => {
+      dashboards++;
+      return route.fulfill({ json: {
+        enabled: true, me: { account_id: 'fixture', nickname: '测试用户' }, wallet: { available_atoms: 0 },
+        models: [{ id: 'site-fixture', enabled: true, max_output_tokens: 512 }]
+      } });
+    });
+    await page.goto(width === 320 ? '/room/settings?setup=1' : '/room/settings');
+    if (width !== 320) await page.locator('.settings-home-help').getByRole('button', { name: '查看配置指引' }).click();
+    await page.getByRole('radio', { name: /站内直供/ }).check();
+    const next = page.getByRole('button', { name: '下一步', exact: true });
+    await next.click();
+    const login = page.locator('.settings-savebar').getByRole('link', { name: '登录账号' });
+    await expect(login).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#settings-llm-model')).toHaveCount(0);
+    expect(dashboards).toBe(0);
+    await login.click();
+    await expect(page.locator('#loginAccount')).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('redirect')).toBe('/room/settings?setup=1&service=site');
+    await page.locator('#loginAccount').fill('e2e-user');
+    await page.locator('#loginPassword').fill('e2e-password');
+    await page.getByRole('button', { name: '登录', exact: true }).click();
+    await expect(page.locator('.settings-flow [aria-current=step]')).toContainText('填写连接信息');
+    await expect(page.locator('#settings-llm-model')).toHaveValue('site-fixture');
+    await expect(next).toBeEnabled();
+    expect(dashboards).toBe(1);
+    expect(await page.evaluate(() => localStorage.getItem('roomLLMSettings'))).toBeNull();
+  });
+}
+
 for (const width of [390, 1280]) {
   test(`first-use flow preserves drafts, invalidates tests and saves at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 844 });

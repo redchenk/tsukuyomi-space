@@ -336,7 +336,7 @@ export function useChatModelSettings({ sectionSnapshot, testDialog, showToast, p
     cancelModelCatalog();
     modelCatalog.models = [];
     queueModelCatalogRefresh();
-    if (mode === 'site') void syncModelCatalog(false);
+    if (mode === 'site' && modelCatalogReady) void syncModelCatalog(false);
     return;
   }
 

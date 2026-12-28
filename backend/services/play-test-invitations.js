@@ -3,7 +3,6 @@ const db = require('../db');
 const config = require('../config');
 const mailer = require('./mailer');
 const settings = require('./play-test-invitation-settings');
-const { getMailArtwork } = require('./mail-design');
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const configured = () => Boolean(config.smtp.user && config.smtp.pass);
 function application(id) {
@@ -23,9 +22,7 @@ function previousDelivery(id) {
 function preview(id) {
     const content = settings.content(), row = application(id), delivery = state(id, content.actionUrl);
     const rendered = mailer.renderPlayTestInvitation(content.actionUrl);
-    let html = rendered.html;
-    for (const asset of getMailArtwork()) html = html.replaceAll(`cid:${asset.cid}`, `data:${asset.contentType};base64,${asset.content.toString('base64')}`);
-    html = html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'">');
+    const html = rendered.html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">');
     return { applicationId: id, email: row.email, ...content, subject: rendered.subject, html, configured: configured(), delivery, attemptId: randomUUID(), previousAttemptId: delivery?.id || null };
 }
 const claim = db.transaction((id, input, creatorId) => {
