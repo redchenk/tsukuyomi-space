@@ -160,7 +160,8 @@
   :root .mast-row .site-brand img { flex: none; width: 30px; height: 30px; }
   :root .mast-row .site-brand .site-wordmark { width: min(104px, 100vw - 280px); }
 }
-@media (max-width: 347px) {
-  :root .mast-row .site-brand { width: 44px; height: 44px; justify-content: center; }
-  :root .mast-row .site-brand .site-wordmark { position: absolute; width: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 351px) {
+  :root .mast-row .site-brand { flex-direction: column; justify-content: center; gap: 1px; }
+  :root .mast-row .site-brand img { width: 22px; height: 22px; }
+  :root .mast-row .site-brand .site-wordmark { width: 72px; }
 }
