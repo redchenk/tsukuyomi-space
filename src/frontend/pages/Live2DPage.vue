@@ -32,7 +32,8 @@ const stageLabels = {
   Left: ['左倾','左へ'], Right: ['右倾','右へ'], Bounce: ['轻跳','弾む'], Hit: ['强调','強調']
 };
 const live2d = useLive2D();
-const backdrop = useRoomBackdrop();
+// Start a first rehearsal on the night stage. Never persist a preview switch.
+const backdrop = useRoomBackdrop(null, { defaultSky: 'night' });
 const { scene, style: backdropStyle } = backdrop;
 const studioKey = 'tsukuyomi.studio.controls';
 function savedControls() {
