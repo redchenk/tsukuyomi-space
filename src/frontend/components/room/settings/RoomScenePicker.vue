@@ -25,13 +25,13 @@ const labels = computed(() => ({
   classic: uiText('和室'), spring: uiText('春樱'), summer: uiText('夏夜'), autumn: uiText('秋枫'), winter: uiText('冬雪')
 }));
 const selected = computed(() => props.display.scene === 'site' ? activeSeason.value : props.display.scene);
-const natural = computed(() => props.display.sky === 'auto' && props.display.scene === 'site');
+const natural = computed(() => props.display.sky === 'theme' && props.display.scene === 'site');
 const pose = computed(() => ({
   left: (50 + Number(props.model.xOffset) / 9.6) + '%', top: (47 + Number(props.model.yOffset) / 7.2) + '%',
   transform: 'translate(-50%, -50%) scale(' + Number(props.model.scale) / 100 + ')'
 }));
 function light(value) {
-  emit('change', value === 'site' ? { sky: 'auto', scene: 'site' } : { sky: value, scene: selected.value });
+  emit('change', value === 'site' ? { sky: 'theme', scene: 'site' } : { sky: value, scene: selected.value });
 }
 </script>
 
@@ -53,6 +53,7 @@ function light(value) {
           <select aria-label="房间光线" :value="natural ? 'site' : display.sky" @change="light($event.target.value)">
             <option value="night">夜晚</option>
             <option value="day">日间</option>
+            <option value="theme">跟随网站明暗</option>
             <option value="auto">跟随时间</option>
             <option value="site">跟随全站</option>
           </select>

@@ -1,5 +1,5 @@
 import { uiText } from '../../i18n/runtime';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { activeSeason, useSeasonTheme } from '../useSeasonTheme';
 import { readRoomDisplay, roomDisplayKey } from '../../services/room/roomDisplay';
 import classicDay from '../../assets/room/classic-day.webp';
@@ -24,11 +24,12 @@ export const artwork = {
 const names = { classic: '和室', spring: '樱花', summer: '夏日', autumn: '红叶', winter: '冬雪' };
 
 export function useRoomBackdrop(preferences) {
+  const { theme } = inject('siteTheme', {});
   const clock = ref(new Date());
   const { preference } = useSeasonTheme();
   const display = ref(preferences || readRoomDisplay());
   if (!preferences) watch(preference, () => { display.value = readRoomDisplay(); });
-  const requestedKey = computed(() => roomDisplayKey(display.value, activeSeason.value, clock.value));
+  const requestedKey = computed(() => roomDisplayKey(display.value, activeSeason.value, clock.value, theme?.value));
   const displayedKey = ref(requestedKey.value);
   const ready = ref(false);
   const failed = ref(false);
