@@ -167,7 +167,7 @@ test('the intro preview shares the room scene, keeps drafts, and never starts Li
   await expect(page.locator('.settings-stage img')).toHaveCSS('transform', /^matrix\(1\.01,/);
   let releasePortrait;
   const portrait = new Promise(resolve => { releasePortrait = resolve; });
-  const guide = '**/*yachiyo-room-guide-*.webp';
+  const guide = '**/yachiyo-tsukuyomi.webp*';
   let requested = false;
   await page.route(guide, async route => {
     requested = true;

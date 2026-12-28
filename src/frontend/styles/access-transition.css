@@ -169,8 +169,8 @@
     grid-area: portrait;
     position: relative;
     justify-self: center;
-    width: min(100%, 58svh);
-    aspect-ratio: 1055 / 1490;
+    width: min(100%, 74svh);
+    aspect-ratio: 4 / 5;
     opacity: 0;
     transform-origin: 50% 65%;
     filter: drop-shadow(0 10px 24px #100a27ad);
@@ -179,13 +179,12 @@
     display: block;
     width: 100%;
     height: auto;
-    mask-image: linear-gradient(#000 82%, transparent 100%);
 }
-/* The light sits just above the open palm in the illustration. */
+/* Keep the lantern in the opening between the sleeve and the umbrella. */
 .moon-entry-hand-light {
     position: absolute;
-    left: 12%;
-    top: 37%;
+    left: 21%;
+    top: 34%;
     width: 16px;
     height: 16px;
     margin: -8px;
@@ -265,7 +264,7 @@
         gap: 8px;
         padding: max(58px, env(safe-area-inset-top)) 6% max(54px, env(safe-area-inset-bottom));
     }
-    .moon-entry-portrait { width: min(96%, 42svh, calc((100svh - 235px) * .7)); }
+    .moon-entry-portrait { width: min(100%, 51svh, calc((100svh - 235px) * .8)); }
     .moon-entry-slogan { margin: 0; padding: 0; text-align: center; }
     .moon-entry-speaker { justify-content: center; }
     .moon-entry-speaker::after { content: ''; width: 2.2em; height: 1px; background: currentColor; }

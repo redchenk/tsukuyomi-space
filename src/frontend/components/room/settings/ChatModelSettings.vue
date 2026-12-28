@@ -10,7 +10,7 @@ import TsIcon from '../../TsIcon.vue';
 import { useSettingsPanel } from '../../../composables/room/useSettingsPanels';
 
 const {
-  setupLlmMode, chooseSetupLlmMode, guidedSetup, setupStep, officialSupply, officialMoney,
+  setupLlmMode, chooseSetupLlmMode, guidedSetup, setupStep, needsSiteLogin, hasUnsavedSettings, officialSupply, officialMoney,
   officialSelectedModel, emit, modelCatalog, llmProviderKey, selectProviderPreset,
   applyAdvancedLlmPreset, LLM_PRESETS, ALIYUN_LLM_PRESETS, MIMO_LLM_PRESETS,
   queueModelCatalogRefresh, llm, showLlmKey, syncModelCatalog, syncedModelOptions,
@@ -64,7 +64,15 @@ const {
           @change="chooseSetupLlmMode('ollama')"
       /></label>
     </div>
-    <div v-show="!guidedSetup || setupStep === 2">
+    <div v-if="needsSiteLogin" v-show="setupStep === 2" class="settings-note settings-official-supply">
+      <TsIcon name="shield" :size="19" />
+      <div>
+        <strong>用月读空间账号直接聊天</strong>
+        <p>登录后读取可用模型，使用网站现有余额；无需购买或填写服务商密钥。</p>
+        <p v-if="hasUnsavedSettings">将在新标签页登录，保留此页未保存的修改。</p>
+      </div>
+    </div>
+    <div v-else v-show="!guidedSetup || setupStep === 2">
     <div v-if="setupLlmMode === 'site'" class="settings-note settings-official-supply">
       <TsIcon name="shield" :size="19" />
       <div>

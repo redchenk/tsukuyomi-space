@@ -65,7 +65,7 @@ test('SPA entry covers route loading, then reveals the same live room and releas
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   const room = await page.locator('.room-page').elementHandle();
   const portrait = film.locator('.moon-entry-portrait img');
-  await expect(portrait).toHaveAttribute('src', /yachiyo-room-guide/);
+  await expect(portrait).toHaveAttribute('src', /yachiyo-tsukuyomi/);
   await expect.poll(() => portrait.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
   await expectRoomWelcome(film);
   await expect(portrait).toBeInViewport({ ratio: 1 });
@@ -88,24 +88,58 @@ test('SPA entry covers route loading, then reveals the same live room and releas
   expect(await page.evaluate(() => window.roomInitCount)).toBe(1);
 });
 
-test('direct loads and reloads hand off to Room, and skipping still waits for readiness', async ({ page }) => {
+test('skipping counts for today and reloads still wait for a ready Room without fetching the intro', async ({ page }) => {
   await controlledRenderer(page);
+  const scenes = [];
+  page.on('request', request => {
+    if (/MoonlightEntry-|moonlightEntryMotion-|moonlight-corridor|yachiyo-tsukuyomi/.test(request.url())) scenes.push(request.url());
+  });
   for (let visit = 0; visit < 2; visit++) {
+    scenes.length = 0;
     if (visit) await page.reload({ waitUntil: 'domcontentloaded' });
     else await page.goto('/room', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'loading');
     await expect(page.locator('#boot-splash')).toHaveCount(0);
     await expect(page.locator('#app')).not.toHaveAttribute('inert', '');
     await expect(page.locator('.app-shell')).toHaveAttribute('inert', '');
-    if (visit) {
+    if (!visit) {
       expect(await filmContrast(page.locator('.moon-entry-skip'))).toBeGreaterThanOrEqual(4.5);
       await page.getByRole('button', { name: '跳过开场' }).press('Escape');
       await expect(page.getByRole('dialog', { name: '月光之门' })).toHaveCount(0);
       await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'loading');
+    } else {
+      await expect(page.locator('.moonlight-entry')).toHaveCount(0);
     }
     await completeRenderer(page);
     await expect(page.locator('.room-entry-splash')).toHaveCount(0);
+    if (visit) expect(scenes).toEqual([]);
   }
+});
+
+test.describe('daily Room intro', () => {
+  test.use({ timezoneId: 'Asia/Shanghai' });
+  test('finishing the intro suppresses a same-day visit and resets at local midnight', async ({ page }) => {
+    await configureRoomFixture(page);
+    await controlledRenderer(page);
+    await page.clock.setFixedTime(new Date('2026-12-31T15:59:00Z'));
+    await page.goto('/room');
+    await expectRoomWelcome(page.locator('.moonlight-entry'));
+    await completeRenderer(page);
+    await waitForRoom(page);
+    await openHub(page);
+    await enterRoom(page);
+    await expect(page.locator('.room-entry-splash')).toHaveAttribute('data-phase', 'loading');
+    await expect(page.locator('.moonlight-entry')).toHaveCount(0);
+    await completeRenderer(page);
+    await waitForRoom(page);
+
+    await page.clock.setFixedTime(new Date('2026-12-31T16:01:00Z'));
+    await page.reload();
+    await expect(page.locator('.moon-entry-doors')).toBeVisible();
+    await page.getByRole('button', { name: '跳过开场' }).click();
+    await completeRenderer(page);
+    await waitForRoom(page);
+  });
 });
 
 // Drive the optional import and its deadlines independently of Playwright's
@@ -199,7 +233,7 @@ test('a portrait still decoding keeps the doors closed and Escape can skip it im
   let release;
   const blocked = new Promise(resolve => { release = resolve; });
   let requested = false;
-  await page.route('**/*yachiyo-room-guide-*.webp', async route => {
+  await page.route('**/yachiyo-tsukuyomi.webp*', async route => {
     requested = true;
     await blocked;
     await route.continue();
@@ -631,7 +665,7 @@ test('a synchronous renderer error leaves no stale readiness timeout', async ({ 
 test('opt-in direct entry skips the film assets while still waiting for a ready room', async ({ page }) => {
   const scenes = [];
   page.on('request', request => {
-    if (/MoonlightEntry-|moonlight-corridor|yachiyo-room-guide/.test(request.url())) scenes.push(request.url());
+    if (/MoonlightEntry-|moonlight-corridor|yachiyo-tsukuyomi/.test(request.url())) scenes.push(request.url());
   });
   await configureRoomFixture(page);
   await controlledRenderer(page);

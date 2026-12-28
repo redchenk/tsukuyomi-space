@@ -91,7 +91,7 @@ onDeactivated(() => { previewTrigger.value = null; });
       <label class="settings-toggle-row">
         <span>
           <strong>跳过房间开场</strong>
-          <small>在这台设备上，角色和背景准备好后直接进入聊天。</small>
+          <small>默认每天首次进入时播放。开启后，这台设备将始终跳过开场。</small>
         </span>
         <input id="settings-skip-intro" v-model="model.skipIntro" type="checkbox" role="switch" aria-label="跳过房间开场" />
       </label>

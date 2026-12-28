@@ -5,10 +5,12 @@ import { lockPageScroll } from '../utils/pageScrollLock';
 import { preloadRoomBinary } from '../services/room/roomModelPreload';
 import { readRoomDisplay } from '../services/room/roomDisplay';
 import { readJson } from '../services/room/roomStorage';
+import { readPreference, writePreference } from '../services/preferences.mjs';
 import { routeViewKey } from '../utils/routeNavigation';
 
 const SCRIPT_GRACE = 1200;
 const IMAGE_GRACE = 1800;
+const INTRO_DAY_KEY = 'tsukuyomi_room_intro_day';
 
 export const isRoom = route => route.name === 'room' || (route.name === 'roomShared' && route.query.continue === '1');
 
@@ -34,6 +36,18 @@ export function useRoomEntryTransition({ route, router }) {
   let deadline;
   let releaseScroll;
   let revealing = false;
+  let lastIntroDay = '';
+
+  function seenToday() {
+    const today = new Date().toDateString();
+    return lastIntroDay === today || readPreference(INTRO_DAY_KEY) === today;
+  }
+
+  function rememberIntro() {
+    // Keep SPA visits quiet even when this browser blocks persistent storage.
+    lastIntroDay = new Date().toDateString();
+    writePreference(INTRO_DAY_KEY, lastIntroDay);
+  }
 
   function stopFilm() {
     film?.dispose();
@@ -72,7 +86,7 @@ export function useRoomEntryTransition({ route, router }) {
     height = window.innerHeight;
     phase.value = 'loading';
     cinematic.value = motionAllowed() && !document.hidden
-      && readJson('roomModelSettings', {}).skipIntro !== true;
+      && readJson('roomModelSettings', {}).skipIntro !== true && !seenToday();
     releaseScroll = lockPageScroll(() => false);
     // Slow connections stay covered, with an escape route instead of a trap.
     deadline = window.setTimeout(() => {
@@ -112,8 +126,10 @@ export function useRoomEntryTransition({ route, router }) {
           promiseTimeout(IMAGE_GRACE)
         ]);
         if (run !== revision || !cinematic.value) return;
-        if (!painted) { stopFilm(); return; }
+        // A different tab may have started the intro while the images decoded.
+        if (!painted || seenToday()) { stopFilm(); return; }
         film = motion.playMoonlightEntry(element);
+        rememberIntro();
       } catch (_) {
         if (run === revision) stopFilm();
         return;
@@ -180,6 +196,11 @@ export function useRoomEntryTransition({ route, router }) {
     if (animation) animation.finish();
     else stopFilm();
   }
+  function skipIntro() {
+    // An explicit skip counts even before the scene loads. Automatic fallbacks don't.
+    if (cinematic.value && !film) rememberIntro();
+    skip();
+  }
   function resize() {
     if (animation || Math.abs(window.innerWidth - width) > 36 || Math.abs(window.innerHeight - height) > 100) skip();
   }
@@ -210,5 +231,5 @@ export function useRoomEntryTransition({ route, router }) {
     reset();
     removeGuard(); removeAfter(); removeError();
   });
-  return { splash, phase, active, cinematic, intro, waiting, roomReady, reveal, retry, leave, skip };
+  return { splash, phase, active, cinematic, intro, waiting, roomReady, reveal, retry, leave, skip: skipIntro };
 }

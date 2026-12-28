@@ -4183,9 +4183,9 @@
     "en": "View details",
     "ja": "詳細を見る"
   },
-  "主题、正文和按钮均可自定义；正文按文本呈现，保留换行。邮件自动使用网站统一横幅和卡片样式。": {
-    "en": "Customize the subject, body and button. The body is plain text with line breaks preserved. Emails use the site’s standard banner and card layout.",
-    "ja": "件名・本文・ボタンを編集できます。本文は改行を保持したテキストで表示し、サイト共通のバナーとカード書式を使用します。"
+  "正文保留换行。填写本站链接后，邮件会显示按钮。确认发送前可预览完整样式。": {
+    "en": "Line breaks are preserved. Add a link to this site to include a button. Preview the full email before sending.",
+    "ja": "本文の改行は保持されます。サイト内のリンクを入力するとボタンが表示されます。送信前にメール全体をプレビューできます。"
   },
   "正在生成预览…": {
     "en": "Generating preview…",
@@ -5018,6 +5018,14 @@
   "可用余额 ¥{0}": {
     "en": "Available balance ¥{0}",
     "ja": "利用可能残高 ¥{0}"
+  },
+  "登录后继续选择模型": {
+    "en": "Sign in to choose a model",
+    "ja": "ログイン後にモデルを選択してください"
+  },
+  "将在新标签页登录，保留此页未保存的修改。": {
+    "en": "Sign-in opens in a new tab so your unsaved changes stay here.",
+    "ja": "このページの未保存の変更を残したまま、新しいタブでログインします。"
   },
   "登录后读取可用模型，使用网站现有余额；无需购买或填写服务商密钥。": {
     "en": "Sign in to load available models and use your site balance. No provider key is needed.",
@@ -16979,9 +16987,9 @@
     "en": "Skip the room intro",
     "ja": "入室時の演出をスキップ"
   },
-  "在这台设备上，角色和背景准备好后直接进入聊天。": {
-    "en": "On this device, start chatting as soon as the character and background are ready.",
-    "ja": "この端末では、キャラクターと背景の準備ができ次第チャットに入ります。"
+  "默认每天首次进入时播放。开启后，这台设备将始终跳过开场。": {
+    "en": "The intro plays on your first visit each day. Turn this on to always skip it on this device.",
+    "ja": "通常は毎日最初の入室時に再生します。オンにすると、この端末では常にスキップします。"
   },
   "无权编辑此文章": {
     "en": "You do not have permission to edit this article.",

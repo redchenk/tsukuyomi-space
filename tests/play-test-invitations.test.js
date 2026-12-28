@@ -35,7 +35,8 @@ test('private preview displays exact internal link and recipient without sending
  const p=await api(id,'invitation-preview');assert.equal(p.status,200);assert.equal(p.data.email,'legacy@example.test');assert.equal(p.data.delivery,null);
  assert.equal(p.data.subject,mailer.renderPlayTestInvitation().subject);
  assert.equal(p.data.actionUrl,'https://play.google.com/apps/internaltest/4701667283312409674');assert.match(p.data.body,/不计入.*连续 14 天/);
- assert.match(p.data.html,/sakura|data:image/);assert.equal(deliveries.length,0);assert.equal(db.prepare('SELECT count(*) n FROM play_test_invitations').get().n,0);
+ assert.match(p.data.html,/Content-Security-Policy/);assert.match(p.data.html,/Tsukuyomi Space/);assert.doesNotMatch(p.data.html,/<img|data:image|cid:/);
+ assert.equal(deliveries.length,0);assert.equal(db.prepare('SELECT count(*) n FROM play_test_invitations').get().n,0);
 });
 test('confirmation, current content, recipient, credentials and CSRF are required',async()=>{
  const id=applicant('validation'),p=(await api(id,'invitation-preview')).data;
@@ -83,11 +84,11 @@ test('unknown outcome and stale in-flight delivery never auto-resend or falsely 
  db.prepare("UPDATE play_test_invitations SET status='sending',updated_at=? WHERE application_id=?").run(Date.now()-6*60000,id);
  assert.equal(invitations.state(id).status,'unknown');assert.equal(deliveries.filter(x=>x==='uncertain@example.test').length,0);
 });
-test('MIME retains branded artwork, actual Google CTA and one private recipient',async()=>{
+test('MIME retains text branding, actual Google CTA and one private recipient',async()=>{
  const mime=mailer.buildPlayTestInvitationMessage({fromName:'月读空间',fromEmail:'sender@example.test',toEmail:'recipient@example.test'});
  const parsed=await PostalMime.parse(mime);assert.equal(parsed.subject,'【月读空间】'+content.subject);assert.equal(parsed.to.length,1);assert.equal(parsed.to[0].address,'recipient@example.test');
- assert.ok(parsed.text.includes(content.actionUrl));assert.ok(parsed.html.includes('href="'+content.actionUrl+'"'));assert.equal(parsed.attachments.length,2);assert.doesNotMatch(mime,/^Bcc:/m);
- assert.match(parsed.text,/不计入.*连续 14 天/);assert.ok(Buffer.byteLength(mime)<100*1024);
+ assert.ok(parsed.text.includes(content.actionUrl));assert.ok(parsed.html.includes('href="'+content.actionUrl+'"'));assert.equal(parsed.attachments.length,0);assert.match(parsed.html,/Tsukuyomi Space/);assert.doesNotMatch(mime,/^Bcc:/m);
+ assert.match(parsed.text,/不计入.*连续 14 天/);assert.ok(Buffer.byteLength(mime)<12*1024);
  const general=mailer.renderCampaignEmail({subject:'general',body:'body',actionUrl:content.actionUrl});assert.ok(!general.html.includes('href="'+content.actionUrl+'"'),'general campaign URL protection remains');
 });
 const invitationSettings=require('../backend/services/play-test-invitation-settings');
