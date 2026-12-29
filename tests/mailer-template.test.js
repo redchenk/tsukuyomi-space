@@ -1,3 +1,4 @@
+const { assertInlineStills } = require('./mail-stills.cjs');
 const assert = require('node:assert/strict');
 const { describe, it } = require('node:test');
 const PostalMime = require('postal-mime');
@@ -12,7 +13,10 @@ const {
 } = require('../backend/services/mailer');
 
 function assertLightweightHtml(html) {
-    assert.doesNotMatch(html, /<(?:script|iframe|form|img|link|source|object)\b|<[a-z][^<>]*\bonerror\s*=|url\s*\(|cid:|data:image/i);
+    assert.doesNotMatch(html, /<(?:script|iframe|form|link|source|object)\b|<[a-z][^<>]*\bonerror\s*=|url\s*\(|data:image/i);
+    assert.equal(html.match(/<img\b/g)?.length, 3);
+    assert.equal(html.match(/src="cid:still-(?:kaguya|iroha|yachiyo)-v1@yachiyo\.hk"/g)?.length, 3);
+    assert.doesNotMatch(html, /src="https?:/);
     assert.match(html, /name="color-scheme" content="light only"/);
     assert.doesNotMatch(html, /prefers-color-scheme:dark/);
     assert.match(html, /Tsukuyomi Space/);
@@ -21,10 +25,10 @@ function assertLightweightHtml(html) {
 }
 
 function assertLightweightMessage(parsed, message) {
-    assert.equal(parsed.attachments.length, 0);
-    assert.doesNotMatch(message, /multipart\/related|Content-ID:|Content-Type: image/i);
+    assertInlineStills(parsed);
+    assert.match(message, /multipart\/related; type="text\/html"/i);
     assertLightweightHtml(parsed.html);
-    assert.ok(Buffer.byteLength(message) < 12 * 1024, 'Sample mail exceeds the delivery size budget');
+    assert.ok(Buffer.byteLength(message) < 32 * 1024, 'Sample mail exceeds the delivery size budget');
 }
 
 describe('verification email template', () => {
@@ -126,7 +130,7 @@ describe('verification email template', () => {
             assert.match(parsed.text, /^008123 [^\n]*5 分钟内有效/);
             assert.match(parsed.html, /<body[^>]*>\s*<div [^>]*>008123 [^<]*5 分钟内有效/);
             assert.match(parsed.html, /class="mail-code"[^>]*>008123<\/div>/);
-            assert.ok(Buffer.byteLength(message) < 9 * 1024);
+            assert.ok(Buffer.byteLength(message) < 29 * 1024);
             assertLightweightMessage(parsed, message);
         }
     });
@@ -134,6 +138,26 @@ describe('verification email template', () => {
     it('never puts unexpected code data into the subject', () => {
         for (const code of ['12345', '1234567', '123456\r\nBcc: stranger@example.com']) {
             assert.equal(renderVerificationEmail({ code, purpose: 'login' }).subject, '【月读空间】登录验证码');
+        }
+    });
+
+    it('preserves the text, code and action when artwork is unavailable', async () => {
+        const { stills } = require('../backend/services/mail-stills');
+        const saved = stills.splice(0);
+        try {
+            const message = buildVerificationMessage({
+                fromEmail: 'notice@example.com', toEmail: 'user@example.com',
+                code: '009123', purpose: 'login', ttlMinutes: 5, siteUrl: 'https://yachiyo.hk'
+            });
+            const parsed = await PostalMime.parse(message);
+            assert.equal(parsed.attachments.length, 0);
+            assert.doesNotMatch(message, /multipart\/related/i);
+            assert.doesNotMatch(parsed.html, /<img|cid:|data:image/);
+            assert.match(parsed.text, /^009123 .*5 分钟内有效/);
+            assert.match(parsed.html, /class="mail-code"[^>]*>009123<\/div>/);
+            assert.match(parsed.html, /href="https:\/\/yachiyo\.hk"/);
+        } finally {
+            stills.push(...saved);
         }
     });
 

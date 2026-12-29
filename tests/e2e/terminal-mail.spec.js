@@ -38,7 +38,8 @@ test('desktop searches a single recipient, previews the branded email and sends 
   const frame = page.frameLocator('iframe[title="邮件样式预览"]');
   await expect(frame.getByRole('heading', { name: '本周更新 · 桌面单人验收' })).toBeVisible();
   await expect(frame.getByText('Tsukuyomi Space', { exact: true })).toBeVisible();
-  await expect(frame.locator('img')).toHaveCount(0);
+  await expect(frame.locator('img')).toHaveCount(3);
+  await expect.poll(() => frame.locator('img').evaluateAll(images => images.filter(i => i.naturalWidth === 199).length)).toBe(3);
   await expect(frame.getByRole('link', { name: /去看看新文章/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/terminal-mail-desktop-preview.png', animations: 'disabled' });
   let id;

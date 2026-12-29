@@ -3,6 +3,7 @@ const db = require('../db');
 const config = require('../config');
 const { publicEmail, isEmail } = require('../validators');
 const mailer = require('./mailer');
+const { previewHtml: renderPreview } = require('./mail-stills');
 const MAX_RECIPIENTS = 10000;
 const DRAFT_TTL = 30 * 60000;
 const fail = (message, status = 400) => { throw Object.assign(new Error(message), { status }); };
@@ -88,7 +89,7 @@ function getCampaign(id) {
 
 function previewHtml(campaign) {
     const html = mailer.renderCampaignEmail(campaign).html;
-    return html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">');
+    return renderPreview(html);
 }
 
 const prepare = db.transaction((creatorId, input) => {

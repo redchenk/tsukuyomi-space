@@ -2,6 +2,7 @@ const { randomUUID } = require('node:crypto');
 const db = require('../db');
 const config = require('../config');
 const mailer = require('./mailer');
+const { previewHtml: renderPreview } = require('./mail-stills');
 const settings = require('./play-test-invitation-settings');
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const configured = () => Boolean(config.smtp.user && config.smtp.pass);
@@ -22,7 +23,7 @@ function previousDelivery(id) {
 function preview(id) {
     const content = settings.content(), row = application(id), delivery = state(id, content.actionUrl);
     const rendered = mailer.renderPlayTestInvitation(content.actionUrl);
-    const html = rendered.html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">');
+    const html = renderPreview(rendered.html);
     return { applicationId: id, email: row.email, ...content, subject: rendered.subject, html, configured: configured(), delivery, attemptId: randomUUID(), previousAttemptId: delivery?.id || null };
 }
 const claim = db.transaction((id, input, creatorId) => {
