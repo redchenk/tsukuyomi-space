@@ -112,22 +112,45 @@ for (const slow of ['preview', 'listing']) {
   });
 }
 
-test('four portraits link to the matching Wiki and switching never loses a draft', async ({ page }) => {
+test('all Hub portraits link to the matching Wiki and switching never loses a draft', async ({ page }) => {
   await page.goto('/hub');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   const cast = page.locator('.hero-faces button');
-  await expect(cast).toHaveCount(4);
+  const slugs = ['yachiyo', 'kaguya', 'iroha', 'akira', 'rai', 'noi', 'roka', 'mami', 'fushi', 'doge', 'otako', 'terukoto'];
+  await expect(cast).toHaveCount(slugs.length);
+  await expect(page.locator('.portrait-links a')).toHaveCount(slugs.length);
   await page.locator('#home-chat').fill('月夜的风');
-  for (const [index, slug] of ['yachiyo', 'kaguya', 'iroha', 'akira'].entries()) {
+  for (const [index, slug] of slugs.entries()) {
+    await expect(page.locator('.portrait-links a').nth(index)).toHaveAttribute('href', '/wiki/characters/' + slug);
     await cast.nth(index).click();
+    await expect(page.locator('.hero-count')).toHaveText(String(index + 1).padStart(2, '0') + ' / 12');
     await expect(page.locator('.hero-profile')).toHaveAttribute('href', '/wiki/characters/' + slug);
     const art = page.locator('.home-hero-art[src*="still-' + slug + '"]');
     await expect.poll(() => art.evaluate(el => el.naturalWidth)).toBeGreaterThan(0);
     await expect(page.locator('#home-chat')).toHaveValue('月夜的风');
   }
+  await page.getByRole('button', { name: '下一位', exact: true }).click();
+  await expect(cast.first()).toBeInViewport({ ratio: 1 });
+  await cast.first().press('ArrowLeft');
+  await expect(cast.last()).toBeFocused();
+  await cast.last().press('Enter');
+  await expect(page.locator('.home-hero')).toHaveAttribute('data-person', 'terukoto');
+  await page.getByRole('button', { name: '下一位', exact: true }).click();
+  await expect(page.locator('.home-hero')).toHaveAttribute('data-person', 'yachiyo');
+  await page.getByRole('button', { name: '上一位', exact: true }).click();
+  await expect(cast.last()).toBeInViewport({ ratio: 1 });
+  const clipped = await page.locator('.hero-faces').evaluate(strip => {
+    const { left, right } = strip.getBoundingClientRect();
+    return [...strip.querySelectorAll('button')].some(button => {
+      const rect = button.getBoundingClientRect();
+      const inside = Math.min(right, rect.right) - Math.max(left, rect.left);
+      return inside > 1 && inside < rect.width - 1;
+    });
+  });
+  expect(clipped).toBe(false);
   await page.locator('.hero-profile').click();
-  await expect(page).toHaveURL(/\/wiki\/characters\/akira$/);
-  await expect(page.locator('main h1')).toContainText('帝アキラ');
+  await expect(page).toHaveURL(/\/wiki\/characters\/terukoto$/);
+  await expect(page.locator('main h1')).toContainText('乙事照琴');
 });
 
 test('home paints its public selection while a private reaction read stalls and can retry without a second shelf fetch', async ({ page, baseURL }, info) => {

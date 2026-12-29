@@ -187,6 +187,7 @@ onUnmounted(() => { disposed = true; sequence++; detailSequence++; clearTimeout(
       <div class="terminal-mail-section-title"><h2 id="mail-preview-title">确认邮件与收件人</h2><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="sending" @click="closePreview">返回编辑</TsButton></div>
       <p><strong>本批将发送给 {{ preview.campaign.total }} 个邮箱</strong> · {{ audienceText(preview.campaign) }}</p>
       <details><summary>查看收件邮箱{{ preview.campaign.total > 20 ? '（前 20 个）' : '' }}</summary><p v-for="recipient in preview.recipients" :key="recipient.email">{{ recipient.email }}</p></details>
+      <p class="terminal-mail-note">每封邮件随机搭配一张八千代剧照和对应配色，实际样式可能与预览不同。</p>
       <iframe title="邮件样式预览" :srcdoc="preview.html" sandbox="" referrerpolicy="no-referrer"></iframe>
       <p class="terminal-mail-note">每位收件人收到独立邮件，不会看到其他人的邮箱。确认后后台继续发送，关闭页面不影响进度。</p>
       <p v-if="previewError" class="form-message error" role="alert">{{ previewError }}</p>

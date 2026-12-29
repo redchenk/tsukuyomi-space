@@ -161,10 +161,10 @@ test('Character and term secondary pages support direct production access', asyn
     { slug: 'iroha', title: '酒寄彩叶', alt: '酒寄彩叶现实形象清晰设定图', tsukuyomiAlt: '酒寄彩叶月夜见形象清晰设定图', switches: 4 },
     { slug: 'yachiyo', title: '月见八千代', alt: '月见八千代清晰角色设定图', switches: 3 },
     { slug: 'akira', title: '帝アキラ', alt: '酒寄朝日月夜见形象清晰设定图', switches: 3 },
-    { slug: 'rai', title: '驹泽雷', alt: '驹泽雷月夜见形象清晰设定图', switches: 2 },
-    { slug: 'noi', title: '驹泽乃依', alt: '驹泽乃依月夜见形象清晰设定图', switches: 2 },
-    { slug: 'roka', title: '绫䌷芦花', alt: '绫䌷芦花现实形象清晰设定图', tsukuyomiAlt: '绫䌷芦花月夜见形象清晰设定图', switches: 3 },
-    { slug: 'mami', title: '谏山真实', alt: '谏山真实现实形象清晰设定图', tsukuyomiAlt: '谏山真实月夜见形象清晰设定图', switches: 3 }
+    { slug: 'rai', title: '驹泽雷', alt: '驹泽雷月夜见形象清晰设定图', switches: 3 },
+    { slug: 'noi', title: '驹泽乃依', alt: '驹泽乃依月夜见形象清晰设定图', switches: 3 },
+    { slug: 'roka', title: '绫䌷芦花', alt: '绫䌷芦花现实形象清晰设定图', tsukuyomiAlt: '绫䌷芦花月夜见形象清晰设定图', switches: 4 },
+    { slug: 'mami', title: '谏山真实', alt: '谏山真实现实形象清晰设定图', tsukuyomiAlt: '谏山真实月夜见形象清晰设定图', switches: 4 }
   ];
 
   for (const character of sourceCharacters) {
@@ -256,20 +256,25 @@ test('Wiki looks up entries above the mobile contents and loads portraits on app
   await page.setViewportSize({ width: 375, height: 812 });
   const portraits = [];
   page.on('request', request => {
-    if (request.url().includes('/wiki/entries/characters/')) portraits.push(request.url());
+    if (/\/still-[a-z]+-banner-/.test(request.url())) portraits.push(request.url());
   });
   await page.goto('/wiki');
   const field = page.getByRole('searchbox', { name: '词条速查' });
   await expect(field).toBeInViewport();
+  // The first rows of the index may enter the 240px preload margin on page load.
+  const loadedLast = () => portraits.some(url => url.includes('still-terukoto-banner-'));
+  expect(loadedLast()).toBe(false);
   await field.fill('八千代');
   await expect(page.locator('.wiki-matches').getByRole('link').first()).toBeVisible();
   await field.clear();
   await expect(page.locator('.wiki-matches')).toHaveCount(0);
-  expect(portraits).toEqual([]);
+  expect(loadedLast()).toBe(false);
   await page.locator('.archive-index a[href*="characters"]').click();
   await expect(page.getByText('页面目录', { exact: true })).toBeVisible();
   await expect(page.locator('.wiki-character-card img').first()).toBeInViewport({ timeout: 5000 });
-  await expect.poll(() => portraits.length).toBeGreaterThan(0);
+  await expect.poll(() => portraits.some(url => url.includes('still-kaguya-banner-'))).toBe(true);
+  await page.locator('.wiki-character-card img').last().scrollIntoViewIfNeeded();
+  await expect.poll(loadedLast).toBe(true);
   const link = page.getByRole('link', { name: '查看辉夜角色词条' });
   await expect(link).toHaveAttribute('href', /\/wiki\/characters\/kaguya/);
   await link.press('Enter');
@@ -330,4 +335,26 @@ test('Archive search supports chapters, songs and no match recovery', async ({ p
   const hash = (await song.getAttribute('href')).split('#')[1];
   await song.click();
   await expect(page.locator('#'+hash)).toBeInViewport();
+});
+
+test('each Wiki character has a clear film portrait and access to the original artwork', async ({ page }) => {
+  await page.goto('/wiki');
+  const cards = page.locator('.archive-person');
+  await expect(cards).toHaveCount(12);
+  for (const card of await cards.all()) {
+    const slug = await card.getAttribute('data-person');
+    const photo = card.locator('img');
+    await card.scrollIntoViewIfNeeded();
+    await expect(photo).toHaveAttribute('src', new RegExp('still-' + slug + '-banner-'));
+    await expect.poll(() => photo.evaluate(node => node.naturalWidth)).toBeGreaterThanOrEqual(832);
+  }
+  for (const slug of ['fushi', 'doge', 'otako', 'terukoto']) {
+    await page.goto('/wiki/characters/' + slug);
+    const photo = page.locator('.wiki-entry-image-frame img');
+    await expect(photo).toHaveAttribute('src', new RegExp('still-' + slug + '-'));
+    await expect.poll(() => photo.evaluate(node => node.naturalWidth)).toBeGreaterThanOrEqual(1056);
+    await page.getByRole('button', { name: '设定图', exact: true }).click();
+    await expect(photo).toHaveAttribute('src', new RegExp('/wiki/entries/characters/' + slug + '\\.'));
+    await expect.poll(() => photo.evaluate(node => node.naturalWidth)).toBeGreaterThan(0);
+  }
 });

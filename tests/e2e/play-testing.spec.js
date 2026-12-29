@@ -81,6 +81,7 @@ for (const width of [1440,390]) test(`invitation preview, explicit send and pers
   const dialog=page.getByRole('dialog'); await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(email);
   await expect(dialog.getByRole('link')).toHaveAttribute('href','https://play.google.com/apps/internaltest/4701667283312409674');
+  await expect(page.getByText('每封邮件随机搭配一张八千代剧照', { exact: false })).toBeVisible();
   const mail=page.frameLocator('iframe[title="测试邀请邮件预览"]');
   await expect(mail.getByRole('link',{name:/^加入 Google Play 内部测试/})).toHaveAttribute('href','https://play.google.com/apps/internaltest/4701667283312409674');
   await expect(mail.locator('body')).toContainText('这是内部测试，不计入');

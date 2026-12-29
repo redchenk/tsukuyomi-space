@@ -1,4 +1,4 @@
-/* Hero geometry is shared by all four film stills. Reserve the frame before
+/* Hero geometry is shared by the cast. Reserve the frame before
    anything decodes, and let larger text expand the copy when needed. */
 .edition-hero {
   --hero-inset: max(var(--edge), (100% - 1320px) / 2);
@@ -63,12 +63,17 @@
 :root .edition-hero .hero-actions [data-ui]:not([data-ui-part]) {
   min-height: 48px; font-size: var(--body-type); padding-inline: 24px; --ui-gap: 9px;
 }
-.hero-pager { position: absolute; left: -6px; bottom: var(--foot); gap: 8px; }
-:root .hero-pager button[data-ui="icon"] { width: 36px; height: 40px; color: var(--print-soft); }
-.hero-faces { gap: 10px; }
+.hero-pager { --faces: 6; --space: 10px; max-width: 46%; position: absolute; left: -6px; bottom: var(--foot); gap: 8px; }
+:root .hero-pager button[data-ui="icon"] { flex: none; width: 44px; height: 40px; color: var(--print-soft); }
+.hero-faces {
+  position: relative; min-width: 0; gap: var(--space); padding: 5px;
+  width: calc(var(--faces) * (var(--round-face) + var(--space)) - var(--space) + 10px);
+  overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-padding-inline: 5px;
+}
 :root .hero-faces button {
   position: relative; isolation: isolate; display: grid; place-items: center; padding: 3px;
-  flex: none; width: var(--round-face); height: var(--round-face);
+  flex: none; width: var(--round-face); height: var(--round-face); scroll-snap-align: start;
 }
 .hero-faces button::before {
   content: ''; position: absolute; inset: -1px; padding: 1.5px;
@@ -78,7 +83,7 @@
 .hero-faces [data-state="on"]::before { padding: 2.5px; background: var(--glow); }
 .hero-faces span { display: block; width: 100%; aspect-ratio: 1; border-radius: 50%; background-size: cover; }
 .hero-faces [data-state="off"] span { filter: saturate(.75); opacity: .84; }
-.hero-count { padding-left: 15px; margin-left: 2px; border-left: var(--hairline); font-variant-numeric: tabular-nums; letter-spacing: .08em; font-size: var(--hint-type); }
+.hero-count { white-space: nowrap; padding-left: 10px; margin-left: 2px; border-left: var(--hairline); font-variant-numeric: tabular-nums; letter-spacing: .08em; font-size: var(--hint-type); }
 :root dialog.hero-lightbox { position: fixed; margin: auto; padding: 0; width: 97vw; height: 93dvh; max-height: none; max-width: none; background: var(--frame); border: 0; border-radius: var(--cut); overflow: hidden; }
 :root dialog.hero-lightbox[open] { display: grid; grid-template-rows: minmax(0,1fr) auto; }
 .hero-lightbox img { width: 100%; height: 100%; object-fit: contain; }
@@ -92,8 +97,12 @@
     .hero-profile:hover svg { transform: translate(2px, -2px); }
   }
 }
+@media (max-width: 1240px) {
+  .hero-pager { --faces: 5; }
+}
 @media (max-width: 1180px) {
-  .edition-hero { --frame-height: clamp(445px,43.6vw,520px); --round-face: 42px; --foot: 22px; }
+  .hero-pager { --faces: 4; }
+  .edition-hero { --frame-height: clamp(445px,43.6vw,520px); --round-face: 44px; --foot: 22px; }
   .home-hero-content { width: 43%; }
   :root .edition-hero .hero-actions [data-ui]:not([data-ui-part]) { min-height: 46px; padding-inline: 20px; font-size: var(--link-type); }
 }
@@ -104,16 +113,15 @@
   :root body .home-hero-content h1 { width: 99%; }
   .hero-description { font-size: var(--link-type); letter-spacing: .02em; margin: 12px 0 20px; }
   :root .edition-hero .hero-actions [data-ui]:not([data-ui-part]) { min-height: 44px; padding-inline: 16px; --ui-gap: 6px; }
-  .hero-pager { gap: 4px; }
-  .hero-faces { gap: 8px; }
-  .hero-count { display: none; }
+  .hero-pager { gap: 4px; --faces: 3; --space: 6px; }
+  .hero-count { padding-left: 6px; letter-spacing: 0; font-size: var(--tag-type); }
   .hero-caption { bottom: 18px; }
   .hero-profile { padding: 7px 13px; }
   .hero-profile small { font-size: .5625rem; }
 }
 @media (max-width: 767px) and (orientation: portrait), (max-width:767px) and (min-height:521px) {
   .edition-hero {
-    --frame-height: clamp(228px,min(72vw,36svh),338px); --foot: 14px; --round-face: 40px;
+    --frame-height: clamp(228px,min(72vw,36svh),338px); --foot: 14px;
     --window: ellipse(84% 94% at 50% 6%); --copy-space: clamp(264px,71.8vw,304px);
   }
   .hero-picture { inset: 0 0 auto; height: var(--frame-height); }
@@ -131,21 +139,27 @@
   .hero-description { font-size: var(--link-type); margin: 10px 0 17px; letter-spacing: .025em; }
   .hero-actions { justify-content: center; gap: 12px; }
   :root .edition-hero .hero-actions [data-ui]:not([data-ui-part]) { padding-inline: 17px; }
-  .hero-pager { left: 50%; transform: translateX(-50%); gap: 6px; }
-  .hero-faces { gap: 10px; }
+  .hero-pager { max-width: calc(100% + 20px); --faces: 5; --space: 8px; left: 50%; transform: translateX(-50%); }
+}
+@media (max-width: 439px) {
+  .hero-pager { --faces: 4; --space: 6px; }
+}
+@media (max-width: 379px) {
+  .hero-pager { --faces: 3; }
 }
 @media (max-width: 430px) and (max-height: 640px) and (orientation: portrait) {
-  .edition-hero { --frame-height: max(207px,49svh - 57px); --copy-space: max(215px,51svh - 60px); --foot: 9px; --round-face: 36px; }
-  .home-hero-content { padding-bottom: 59px; }
+  .edition-hero { --frame-height: max(207px,49svh - 57px); --copy-space: max(215px,51svh - 60px); --foot: 9px; }
+  .home-hero-content { padding-bottom: 69px; }
   :root body .home-hero-content h1 { width: min(72vw,242px); }
   .hero-description { margin: 7px 0 12px; font-size: var(--hint-type); }
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .edition-hero { --frame-height: max(280px,100svh - var(--mast)); --foot: 8px; --round-face: 34px; }
+  .edition-hero { --frame-height: max(280px,100svh - var(--mast)); --foot: 8px; }
   .hero-copy { padding-block: 10px 12px; }
-  .home-hero-content { width: 44%; padding-bottom: 44px; }
-  .hero-pager { gap: 1px; }
-  .hero-faces, .hero-actions { gap: 6px; }
+  .home-hero-content { width: 44%; padding-bottom: 58px; }
+  .hero-pager { gap: 1px; --space: 6px; --faces: 3; }
+  .hero-count { display: none; }
+  .hero-actions { gap: 6px; }
   .hero-description { margin: 5px 0 9px; font-size: var(--tag-type); }
   .hero-caption { bottom: 12px; gap: 6px; }
   .hero-profile { padding-inline: 8px; font-size: var(--tag-type); }

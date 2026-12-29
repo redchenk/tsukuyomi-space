@@ -167,6 +167,7 @@ onMounted(() => load()); onUnmounted(() => { disposed = true; });
         <p v-if="previewChanged" class="apply-note" role="status">链接尚未保存，请先保存并检查更新后的邮件预览。</p>
         <p class="apply-note">{{ invitation.track === 'internal' ? '内部测试邀请 · 不计入封闭测试的连续 14 天' : '封闭测试邀请 · 曾加入内部测试的用户需先退出内部测试' }}</p>
         <p><a :href="invitation.actionUrl" target="_blank" rel="noopener noreferrer">{{ invitation.actionUrl }}</a></p>
+        <p class="apply-hint">每封邮件随机搭配一张八千代剧照和对应配色，实际样式可能与预览不同。</p>
         <iframe title="测试邀请邮件预览" :srcdoc="invitation.html" sandbox="" referrerpolicy="no-referrer"></iframe>
         <p v-if="inviteError" role="alert" class="apply-error">{{ inviteError }}</p>
         <p v-if="invitation.delivery && ['sent','sending','unknown'].includes(invitation.delivery.status)" role="status" class="apply-note">{{ uiText(deliveryLabels[invitation.delivery.status]) }} · {{ invitation.delivery.result }}。不会重复发送。</p>

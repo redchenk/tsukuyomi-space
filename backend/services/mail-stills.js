@@ -1,23 +1,35 @@
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
-// These are the three existing website thumbnails, encoded as JPEG for mail.
-// Do not read per recipient, fetch remote content, or resolve a path from mail text.
-const stills = [
-    ['kaguya', '辉夜', '#ff8386'],
-    ['iroha', '彩叶', '#70dacf'],
-    ['yachiyo', '八千代', '#b9a8ff']
-].map(([name, alt, color]) => {
-    const cid = `still-${name}-v1@yachiyo.hk`;
+// Each local frame has its own ink, stage lighting and accent colours.
+// Keep the media pool independent of recipients, message content and codes.
+const scenes = [
+    ['dusk',   '#18162f', '#49355c', '#efc9ff', '#9a85dd'],
+    ['prism',  '#24183d', '#60406f', '#ffcfdf', '#ee84b8'],
+    ['breeze', '#182144', '#465785', '#bfdcff', '#829ce9'],
+    ['sky',    '#102d44', '#356b87', '#adf6f7', '#5dc6d4'],
+    ['bloom',  '#401e36', '#824449', '#ffe1b8', '#f6a38a'],
+    ['leap',   '#2f1831', '#693144', '#ffc4d2', '#fa759b']
+];
+
+const stills = [];
+for (const [name, ink, light, highlight, accent] of scenes) {
     try {
         const base64 = fs.readFileSync(path.join(__dirname, 'mail-assets', name + '.jpg'), 'base64');
-        return { alt, color, cid, base64, wire: base64.match(/.{1,76}/g).join('\r\n') };
+        if (base64) stills.push({
+            cid: `still-yachiyo-${name}-v3@yachiyo.hk`, ink, light, highlight, accent,
+            base64, wire: base64.match(/.{1,76}/g).join('\r\n')
+        });
     } catch (error) {
-        // A missing decoration must never prevent delivery of a sign-in code.
-        console.warn('Mail still unavailable', name, error.code);
-        return null;
+        // One missing decoration must not disable the rest or prevent delivery.
+        console.warn('Mail portrait unavailable', name, error.code);
     }
-}).filter(Boolean);
+}
+
+function pickPortrait() {
+    return stills.length ? stills[crypto.randomInt(stills.length)] : null;
+}
 
 function previewHtml(html) {
     const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">`;
@@ -27,4 +39,4 @@ function previewHtml(html) {
     return html.replace('<head>', '<head>' + csp);
 }
 
-module.exports = { stills, previewHtml };
+module.exports = { stills, pickPortrait, previewHtml };

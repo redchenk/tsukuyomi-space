@@ -12,10 +12,7 @@ import TsSectionLabel from '../components/TsSectionLabel.vue';
 import StoryRow from '../components/StoryRow.vue';
 import StoryPeek from '../components/StoryPeek.vue';
 import StoryTile from '../components/StoryTile.vue';
-import yachiyo from '../assets/portraits/still-yachiyo.webp?dock-avatar';
-import kaguya from '../assets/portraits/still-kaguya.webp?dock-avatar';
-import iroha from '../assets/portraits/still-iroha.webp?dock-avatar';
-import akira from '../assets/portraits/still-akira.webp?dock-avatar';
+import { localizedCast } from '../data/castPortraits';
 import { clearPlazaMessageCache } from '../services/plazaMessages';
 import { applyGrowthResult } from '../services/userGrowth';
 import { authFetch, authHeaders, parseResponse, apiUrl } from '../api/client';
@@ -118,12 +115,7 @@ async function sendQuick() {
 }
 const articles = computed(() => [featured.value, ...latest.value].filter(Boolean));
 const actions = useStoryActions(() => articles.value, () => props.user?.id);
-const people = computed(() => [
-  [yachiyo, 'yachiyo', tr('月见八千代', 'Yachiyo Runami', '月見ヤチヨ'), 'Yachiyo Runami'],
-  [kaguya, 'kaguya', tr('辉夜', 'Kaguya', 'かぐや'), 'Kaguya'],
-  [iroha, 'iroha', tr('酒寄彩叶', 'Iroha Sakayori', '酒寄彩葉'), 'Iroha Sakayori'],
-  [akira, 'akira', tr('帝アキラ', 'Akira Mikado', '帝アキラ'), 'Akira Mikado']
-]);
+const people = computed(() => localizedCast(tr));
 function explore() {
   picks.value?.focus({ preventScroll: true });
   picks.value?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
@@ -273,10 +265,9 @@ function enterRoom(text = draft.value) {
             </RouterLink>
           </div>
           <nav class="portrait-links edition-panel" :aria-label="uiText('月读百科')">
-            <RouterLink v-for="[image,slug,name,en] in people" :key="slug" :to="'/wiki/characters/' + slug">
-              <img :src="image" width="60" height="44" loading="lazy" alt="">
-              <span>{{ name }}<small v-if="lang !== 'en'">{{ en }}</small></span>
-              <TsIcon name="chevronRight" :size="15" />
+            <RouterLink v-for="person in people" :key="person.slug" :to="'/wiki/characters/' + person.slug" :title="person.name">
+              <img :src="person.thumb" :style="{ objectPosition: person.face + ' center' }" width="96" height="60" loading="lazy" alt="">
+              <span>{{ person.name }}</span>
             </RouterLink>
           </nav>
           <section class="home-inbox" aria-labelledby="room-draft-heading">

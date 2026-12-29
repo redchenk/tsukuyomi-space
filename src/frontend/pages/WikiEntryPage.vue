@@ -7,10 +7,7 @@ import ArchiveActions from '../components/ArchiveActions.vue';
 import TsIconButton from '../components/TsIconButton.vue';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsExhibit from '../components/TsExhibit.vue';
-import kaguya from '../assets/portraits/still-kaguya.webp';
-import iroha from '../assets/portraits/still-iroha.webp';
-import yachiyo from '../assets/portraits/still-yachiyo.webp';
-import akira from '../assets/portraits/still-akira.webp';
+import { castBySlug } from '../data/castPortraits';
 import TsIcon from '../components/TsIcon.vue';
 import {
   entrySongs,
@@ -38,8 +35,7 @@ const trustedSourceLinks = computed(() => (entry.value?.sourceLinks || [])
   .map((source) => ({ ...source, url: trustedWikiSourceUrl(source.url) }))
   .filter((source) => source.url));
 const activeImageVariantId = ref(null);
-const scenes = { kaguya, iroha, yachiyo, akira };
-const scene = computed(() => scenes[entry.value?.slug]);
+const scene = computed(() => entry.value?.kind === 'character' ? castBySlug[entry.value.slug]?.art.original : null);
 const savedSize = useStorage('tsukuyomi_reading_size_v1', 17, undefined, { writeDefaults: false });
 const size = computed({
   get: () => [15,17,19,21,23].includes(savedSize.value) ? savedSize.value : 17,
@@ -47,10 +43,10 @@ const size = computed({
 });
 const imageVariants = computed(() => {
   const current = entry.value, choices = [...(current?.imageVariants || [])];
+  if (scene.value) choices.push({ id: 'frame', label: uiText('剧照'), imageAlt: current.title + ' · ' + uiText('剧照') });
   if (choices.length && current.guide) {
     choices.push({ ...current.guide, id: 'guide', label: uiText('设定图'), imageAlt: current.title + ' · ' + uiText('设定图') });
   }
-  if (scene.value) choices.push({ id: 'frame', label: uiText('剧照'), imageAlt: current.title + ' · ' + uiText('剧照') });
   return choices;
 });
 const activeImage = computed(() => {
