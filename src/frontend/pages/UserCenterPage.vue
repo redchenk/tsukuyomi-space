@@ -6,6 +6,7 @@ import { useUploadPicker } from '../composables/useUploadPicker';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
 import TsField from '../components/TsField.vue';
+import TwoFactorSettings from '../components/TwoFactorSettings.vue';
 import UploadProgress from '../components/UploadProgress.vue';
 import { useUploadProgress } from '../composables/useUploadProgress';
 
@@ -1305,6 +1306,7 @@ onUnmounted(() => {
             </div>
             <div v-if="uc.passwordMsg" class="form-message" :class="uc.passwordMsgType">{{ uc.passwordMsg }}</div>
             <div class="uc-security-grid">
+              <TwoFactorSettings :key="ucUser?.id" />
               <form id="uc-password-form" autocomplete="on" @submit.prevent="ucChangePassword">
                 <input type="hidden" name="username" :value="ucUser?.username" autocomplete="username">
                 <div class="form-grid">

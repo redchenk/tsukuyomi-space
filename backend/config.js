@@ -20,6 +20,10 @@ function csvEnv(name) {
 
 const jwtSecret = process.env.JWT_SECRET || (isProduction ? '' : 'dev-only-change-me-' + crypto.randomBytes(16).toString('hex'));
 const mailCredentialSecret = process.env.MAIL_CREDENTIAL_KEY || jwtSecret;
+const twoFactorSecret = process.env.TWO_FACTOR_KEY || jwtSecret;
+if (process.env.TWO_FACTOR_KEY && twoFactorSecret.length < 32) {
+    throw new Error('TWO_FACTOR_KEY must be at least 32 characters when configured.');
+}
 
 if (isProduction && jwtSecret.length < 32) {
     throw new Error('JWT_SECRET must be set to at least 32 characters in production.');
@@ -59,6 +63,7 @@ module.exports = {
     host: process.env.HOST || '0.0.0.0',
     jwtSecret,
     mailCredentialSecret,
+    twoFactorSecret,
     jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
     adminJwtExpiresIn: process.env.ADMIN_JWT_EXPIRES_IN || '24h',
     redis: {

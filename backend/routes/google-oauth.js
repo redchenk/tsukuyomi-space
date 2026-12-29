@@ -4,6 +4,7 @@ const config = require('../config');
 const googleOAuth = require('../services/google-oauth');
 const authRepository = require('../repositories/auth-repository');
 const authState = require('../services/auth-state');
+const factors = require('../services/two-factor');
 const oauthBrowser = require('../services/oauth-browser');
 const { authenticateToken, optionalAuth } = require('../middleware/auth');
 const { normalizeEmail, isEmail, isOAuthPlaceholderEmail, publicEmail } = require('../validators');
@@ -75,6 +76,9 @@ module.exports = function registerGoogleOAuth(router, helpers) {
                 return res.redirect(url.toString());
             }
             if (linkedUser && !isUserMissingPublicEmail(linkedUser)) {
+                if (await factors.challenge(res, linkedUser, safeRedirectPath(payload.redirectPath))) {
+                    return res.redirect(new URL('/login?two_factor=1', redirectUri).href);
+                }
                 setUserLoginSession(req, res, linkedUser);
                 return res.redirect(new URL(safeRedirectPath(payload.redirectPath), redirectUri).toString());
             }
@@ -119,8 +123,11 @@ module.exports = function registerGoogleOAuth(router, helpers) {
             if (existingUser) ensureLinkable(profile, existingUser);
             // A password is needed only for a new account. Linking never resets an existing password.
             const newPassword = target ? '' : validatedNewPassword(req.body.newPassword);
-            if (!(await authState.consumeVerificationCode(email, 'oauth_bind', emailCode))) throw httpError(400, '验证码无效或已过期');
+            if (!(await authState.consumeVerificationCode(email, 'oauth_bind', emailCode, {
+                beforeConsume: () => target && factors.verify(req, target.id)
+            }))) throw httpError(400, '验证码无效或已过期');
             if (!(await authState.consumeOAuthPending(ticket, 'google', binding))) throw httpError(409, '登录请求已处理，请重新授权');
+            if (target) factors.assertVerified(req, target.id);
             let user;
             if (existingUser) user = authRepository.linkOAuthAccount(oauthAccountFromProfile(profile, existingUser.id));
             else if (owner) user = authRepository.updateUserEmailWithOAuthAccount({ userId: owner.id, email,

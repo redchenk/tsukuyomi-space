@@ -6,6 +6,8 @@ const { setPrivateNoStore } = require('../services/public-cache');
 
 const AUTH_PATHS = [
     '/api/auth/login',
+    '/api/auth/two-factor',
+    '/api/auth/register-link',
     '/api/auth/register',
     '/api/auth/email-code',
     '/api/auth/password/reset',

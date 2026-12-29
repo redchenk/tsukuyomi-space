@@ -1025,10 +1025,34 @@ class DeploymentSafetyTest(unittest.TestCase):
             release.rollback(state)
         self.assertEqual((room.read_bytes(), room.stat().st_mtime_ns), original)
 
-    def install_discussion_fixture(self):
-        for name, digest in release.DISCUSSION_RELEASE.items():
+    def test_only_pinned_063_can_adopt_a_preinstalled_two_factor_table(self):
+        for name, digest in release.FACTOR_RELEASE.items():
             self.assertEqual(release.sha(PROJECT / name), digest)
             self.write(self.root / name, (PROJECT / name).read_text())
+        self.git('add', 'backend/db')
+        self.git('commit', '-qm', 'reviewed 063 files')
+        with patch.object(release, 'verify_postgres') as verify:
+            state = self.prepare()
+            verify.assert_called_once_with(self.root, factors=True)
+            verify.side_effect = RuntimeError('two factor schema changed')
+            with self.assertRaisesRegex(RuntimeError, 'schema changed'):
+                release.activate(state)
+            self.assertEqual(verify.call_count, 2)
+            self.assertEqual(state['status'], 'prepared')
+        # prepare() checked out the old server tree. Restore just the reviewed files.
+        self.git('checkout', 'codex-deploy', '--', 'backend/db')
+        self.write(self.root / 'backend/db/postgres/063_user_two_factor.sql', 'unexpected change')
+        self.git('commit', '-qm', 'different migration', '--', 'backend/db')
+        with self.assertRaisesRegex(RuntimeError, 'migration release'):
+            release.check_git(self.root, self.before, 'HEAD')
+
+    def install_discussion_fixture(self):
+        for name, digest in release.DISCUSSION_RELEASE.items():
+            source = (PROJECT / name).read_text()
+            if name.endswith('/init.js'):
+                source = source.replace("latest?.version !== '063'", "latest?.version !== '062'")
+            self.write(self.root / name, source)
+            self.assertEqual(release.sha(self.root / name), digest)
         self.git('add', 'backend/db')
         self.git('commit', '-qm', 'reviewed 062 files')
 
@@ -1043,7 +1067,7 @@ class DeploymentSafetyTest(unittest.TestCase):
                 self.git('commit', '-qam', 'different content')
                 with self.assertRaisesRegex(RuntimeError, 'migration release'):
                     release.check_git(self.root, self.before, 'HEAD')
-                self.write(self.root / name, (PROJECT / name).read_text())
+                self.git('restore', '--source=HEAD^', '--', name)
         self.git('rm', '-f', sql)
         self.git('commit', '-qam', 'partial set')
         with self.assertRaisesRegex(RuntimeError, 'migration release'):

@@ -36,13 +36,20 @@ class MemoryStore {
         return 'OK';
     }
 
+    async deleteIfEqual(key, expected) {
+        const item = this.items.get(key);
+        if (!item || item.value !== expected || (item.expiresAt && item.expiresAt <= Date.now())) return false;
+        return this.items.delete(key);
+    }
+
     async del(key) {
         return this.items.delete(key) ? 1 : 0;
     }
 
     async incr(key) {
-        const next = Number(await this.get(key) || 0) + 1;
-        const item = this.items.get(key);
+        const current = this.items.get(key);
+        const item = current?.expiresAt && current.expiresAt <= Date.now() ? null : current;
+        const next = Number(item?.value || 0) + 1;
         this.items.set(key, {
             value: String(next),
             expiresAt: item?.expiresAt || null
@@ -119,6 +126,11 @@ class RedisStore {
             : this.useClient(client => client.set(key, String(value)));
     }
 
+    async deleteIfEqual(key, expected) {
+        const script = "if redis.call('GET',KEYS[1])==ARGV[1] then return redis.call('DEL',KEYS[1]) else return 0 end";
+        return this.useClient(client => client.eval(script, { keys: [key], arguments: [expected] }));
+    }
+
     async del(key) {
         return this.useClient(client => client.del(key));
     }
@@ -190,5 +202,6 @@ module.exports = {
     setJson,
     del,
     incrementWithTtl,
+    deleteIfEqual: (key, expected) => safely(store => store.deleteIfEqual(key, expected)),
     isRedisEnabled: () => primaryStore.isRedisEnabled()
 };

@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const config = require('../config');
 const adminRepository = require('../repositories/admin-repository');
 const authState = require('../services/auth-state');
+const factors = require('../services/two-factor');
 const { queueLoginLocationCheck } = require('../services/login-location-alert');
 const { readModerationSettings } = require('../services/message-moderation');
 const { messageModerationView } = require('../services/message-review');
@@ -48,13 +49,15 @@ router.post('/login', async (req, res) => {
         }
 
         await authState.clearLoginFailures(identity);
+        const existing = adminRepository.findUserByUsername(admin.username);
+        if (existing) await factors.verify(req, existing.id);
         const siteUser = adminRepository.ensureSiteUserForAdmin(admin);
-        const adminToken = generateToken(adminTokenPayload(admin), config.adminJwtExpiresIn);
+        const adminToken = generateToken(adminTokenPayload(admin), config.adminJwtExpiresIn, req);
         const userToken = generateToken({
             id: siteUser.id,
             username: siteUser.username,
             role: siteUser.role
-        }, '7d');
+        }, '7d', req);
         setAuthCookie(req, res, USER_SESSION_COOKIE, userToken, {
             maxAge: 7 * 24 * 60 * 60 * 1000,
             sameSite: 'lax'
@@ -73,6 +76,7 @@ router.post('/login', async (req, res) => {
             user: sanitizeUser(siteUser)
         }, '登录成功');
     } catch (error) {
+        if (error.status) return fail(res, error.status, error.message);
         console.error('Admin login error:', error);
         fail(res, 500, '服务器错误');
     }

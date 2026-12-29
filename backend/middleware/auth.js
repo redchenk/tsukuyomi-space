@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const config = require('../config');
 const authState = require('../services/auth-state');
+const factors = require('../services/two-factor');
 const authRepository = require('../repositories/auth-repository');
 const adminRepository = require('../repositories/admin-repository');
 
@@ -113,6 +114,7 @@ function currentUserForClaims(claims) {
             return null;
         }
         const siteUser = adminRepository.findUserByUsername(admin.username);
+        if ((claims.factorVersion || '') !== factors.version(siteUser?.id)) return null;
         return {
             ...claims,
             id: `admin-${admin.id}`,
@@ -127,6 +129,7 @@ function currentUserForClaims(claims) {
 
     const user = authRepository.findUserById(claims?.id);
     if (!user || user.role === 'banned' || !hasCurrentCredentials(claims, user.password_hash)) return null;
+    if ((claims.factorVersion || '') !== factors.version(user.id)) return null;
     return { ...claims, id: user.id, username: user.username, nickname: user.nickname || user.username, role: user.role };
 }
 
@@ -279,13 +282,17 @@ async function optionalAuth(req, res, next) {
     next();
 }
 
-function generateToken(payload, expiresIn = config.jwtExpiresIn) {
+function generateToken(payload, expiresIn = config.jwtExpiresIn, req) {
     const account = payload?.scope === 'admin'
         ? adminRepository.findAdminById(Number(payload.adminId))
         : authRepository.findUserById(payload?.id);
     if (!account?.password_hash) throw new Error('Cannot issue a token for a missing account');
+    const siteId = payload.scope === 'admin' ? adminRepository.findUserByUsername(account.username)?.id : account.id;
+    // Sign only the exact enrollment version verified on this request.
+    const factorVersion = factors.assertVerified(req, siteId);
     return jwt.sign({
         ...payload,
+        factorVersion: factorVersion || undefined,
         credentialVersion: credentialVersion(account.password_hash),
         jti: payload.jti || crypto.randomUUID()
     }, config.jwtSecret, { algorithm: JWT_ALGORITHM, expiresIn });
