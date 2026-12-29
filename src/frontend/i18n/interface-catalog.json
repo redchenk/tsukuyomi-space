@@ -4279,6 +4279,10 @@
     "en": "(first 20)",
     "ja": "（最初の 20 件）"
   },
+  "每封邮件随机搭配一张八千代剧照和对应配色，实际样式可能与预览不同。": {
+    "en": "Each email gets a randomly selected Yachiyo still and matching colors. The delivered email may look different from this preview.",
+    "ja": "メールごとにヤチヨの場面写真と配色をランダムに選ぶため、実際のメールはプレビューと異なる場合があります。"
+  },
   "邮件样式预览": {
     "en": "Email preview",
     "ja": "メールのプレビュー"

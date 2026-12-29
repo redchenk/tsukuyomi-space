@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const tls = require('tls');
 const { stills } = require('./mail-stills');
 const config = require('../config');
-const { escapeHtml, renderMailFrame, renderMailHeading, renderMailPanel, renderMailNotice, renderMailAction } = require('./mail-design');
+const { escapeHtml, renderMailFrame, renderMailHeading, renderMailPanel, renderMailNotice } = require('./mail-design');
 
 const EMAIL_CODE_TTL_MS = config.emailCodeTtlMs;
 const EMAIL_CODE_COOLDOWN_MS = config.emailCodeCooldownMs;
@@ -82,12 +82,13 @@ function renderVerificationEmail({
         `返回月读空间：${safeSiteUrl}`,
         `Tsukuyomi Space · ${new URL(safeSiteUrl).hostname}`
     ].join('\r\n');
-    const body = renderMailHeading({ center: true, label: `✦  ${copy.englishLead}  ✦`, title: copy.title, lead: copy.instruction })
-        + renderMailPanel(`<div class="mail-code" dir="ltr" style="color:#20232b; font-family:'Helvetica Neue',Arial,sans-serif; font-variant-numeric:tabular-nums; font-size:42px; line-height:1.2; font-weight:800; letter-spacing:5px; text-shadow:-1px 1px #ffb0c8,1px -1px #79e5e0; text-align:center; -webkit-user-select:all; user-select:all;">${escapeHtml(safeCode)}</div>
-            <p style="margin:6px 0 0; color:#006e74; font-size:13px; line-height:1.6; text-align:center;">${safeTtlMinutes} 分钟内有效 · Valid for ${safeTtlMinutes} ${safeTtlMinutes === 1 ? 'minute' : 'minutes'}</p>`, { code: true })
-        + renderMailNotice(`请勿分享验证码。非本人操作请忽略。\n${disclaimer}`, true)
-        + renderMailAction(safeSiteUrl, '返回月读空间');
-    const html = renderMailFrame({ subject: copy.title, preheader, body, siteUrl: safeSiteUrl });
+    const html = renderMailFrame({
+        subject: copy.title, preheader, siteUrl: safeSiteUrl,
+        verification: { code: safeCode, ttl: safeTtlMinutes, label: copy.englishLead },
+        body: `<p style="margin:0;text-align:center;font-size:16px;line-height:1.65;font-weight:650">${escapeHtml(copy.instruction)}</p>`
+            + renderMailNotice(`请勿分享验证码。非本人操作请忽略。\n${disclaimer}`, true),
+        actionUrl: safeSiteUrl, actionLabel: '返回月读空间'
+    });
     return { subject, text, html };
 }
 
@@ -208,10 +209,12 @@ function renderNotificationEmail({
         + (actor ? `<p style="margin:14px 0 0; color:#636874; font-size:13px; line-height:1.8; overflow-wrap:anywhere; word-break:break-word;">来自 <strong style="color:#20232b;">${escapeHtml(actor)}</strong></p>` : '')
         + (details.length ? renderMailPanel(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%; table-layout:fixed;">${detailRows}</table>`) : '')
         + (excerpt ? renderMailPanel(escapeHtml(excerpt)) : '')
-        + (notice ? renderMailNotice(notice) : '')
-        + renderMailAction(actionUrl, copy.action);
+        + (notice ? renderMailNotice(notice) : '');
     const preheader = [actor, excerpt || copy.lead].filter(Boolean).join(' · ');
-    const html = renderMailFrame({ subject, preheader: mailPreview(preheader, 100), body, siteUrl: normalizeSiteUrl(siteUrl) });
+    const html = renderMailFrame({
+        subject, preheader: mailPreview(preheader, 100), body, siteUrl: normalizeSiteUrl(siteUrl),
+        actionUrl, actionLabel: copy.action
+    });
     return { subject, text, html };
 }
 
@@ -276,8 +279,8 @@ function renderCampaignEmail({ subject, body, actionUrl = '', actionLabel = '查
     const html = renderMailFrame({
         subject: `【月读空间】${title}`, preheader: mailPreview(content, 100), siteUrl: normalizeSiteUrl(siteUrl),
         body: renderMailHeading({ label: '来自月读空间', title })
-            + renderMailPanel(escapeHtml(content).replace(/\n/g, '<br>'))
-            + (url ? renderMailAction(url, actionLabel) : '')
+            + renderMailPanel(escapeHtml(content).replace(/\n/g, '<br>')),
+        actionUrl: url, actionLabel
     });
     return { subject: `【月读空间】${title}`, text, html };
 }
@@ -301,8 +304,8 @@ function renderPlayTestInvitation(invitationUrl) {
         text: `${body}\n\n${actionLabel}：${actionUrl}\n\n此邮件由月读空间发送，请使用正文中的联系邮箱反馈。`,
         html: renderMailFrame({ subject, preheader: `使用报名邮箱${actionLabel}，安装月读空间。`, siteUrl: normalizeSiteUrl(config.publicSiteUrl),
             body: renderMailHeading({ label: content.track === 'internal' ? 'GOOGLE PLAY · 内部测试' : 'GOOGLE PLAY · 封闭测试', title: subject })
-                + renderMailPanel(escapeHtml(body).replace(/\n/g, '<br>'))
-                + renderMailAction(actionUrl, actionLabel) })
+                + renderMailPanel(escapeHtml(body).replace(/\n/g, '<br>')),
+            actionUrl, actionLabel })
     };
 }
 

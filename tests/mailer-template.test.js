@@ -15,7 +15,7 @@ const {
 function assertLightweightHtml(html) {
     assert.doesNotMatch(html, /<(?:script|iframe|form|link|source|object)\b|<[a-z][^<>]*\bonerror\s*=|url\s*\(|data:image/i);
     assert.equal(html.match(/<img\b/g)?.length, 1);
-    assert.equal(html.match(/src="cid:still-yachiyo-v2@yachiyo\.hk"/g)?.length, 1);
+    assert.equal(html.match(/src="cid:still-yachiyo-[a-z]+-v3@yachiyo\.hk"/g)?.length, 1);
     assert.doesNotMatch(html, /src="https?:/);
     assert.match(html, /name="color-scheme" content="light only"/);
     assert.doesNotMatch(html, /prefers-color-scheme:dark/);
@@ -139,6 +139,35 @@ describe('verification email template', () => {
         for (const code of ['12345', '1234567', '123456\r\nBcc: stranger@example.com']) {
             assert.equal(renderVerificationEmail({ code, purpose: 'login' }).subject, '【月读空间】登录验证码');
         }
+    });
+
+    it('draws once per message and keeps the matching artwork, palette and preview together', async t => {
+        const { stills, previewHtml } = require('../backend/services/mail-stills');
+        let index = 0;
+        const draws = t.mock.method(require('node:crypto'), 'randomInt', limit => {
+            assert.equal(limit, stills.length);
+            return index++;
+        });
+        const seen = new Set();
+        for (const scene of stills) {
+            const message = buildVerificationMessage({
+                fromEmail: 'notice@example.com', toEmail: 'user@example.com',
+                code: '008123', purpose: 'login', ttlMinutes: 5
+            });
+            const parsed = await PostalMime.parse(message);
+            assertInlineStills(parsed);
+            seen.add(parsed.attachments[0].contentId);
+            assert.ok(parsed.html.includes(scene.cid));
+            assert.ok(parsed.html.includes(scene.ink) && parsed.html.includes(scene.accent));
+            assert.equal(parsed.subject, '008123 · 月读空间登录验证码');
+            assert.match(parsed.html, /class="mail-code"[^>]*>008123<\/div>/);
+            const preview = previewHtml(parsed.html);
+            assert.ok(preview.includes(scene.base64));
+            assert.doesNotMatch(preview, /src="cid:/);
+            assert.ok(Buffer.byteLength(message) < 29 * 1024);
+        }
+        assert.equal(seen.size, 6);
+        assert.equal(draws.mock.callCount(), 6);
     });
 
     it('preserves the text, code and action when artwork is unavailable', async () => {

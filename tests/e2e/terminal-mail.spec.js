@@ -35,11 +35,12 @@ test('desktop searches a single recipient, previews the branded email and sends 
   const dialog = page.getByRole('dialog', { name: '确认邮件与收件人' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('本批将发送给 1 个邮箱');
+  await expect(dialog).toContainText('每封邮件随机搭配一张八千代剧照');
   const frame = page.frameLocator('iframe[title="邮件样式预览"]');
   await expect(frame.getByRole('heading', { name: '本周更新 · 桌面单人验收' })).toBeVisible();
   await expect(frame.getByText('Tsukuyomi Space', { exact: true })).toBeVisible();
   await expect(frame.locator('img')).toHaveCount(1);
-  await expect(frame.getByAltText('月见八千代')).toHaveJSProperty('naturalWidth', 512);
+  await expect(frame.getByAltText('月见八千代')).toHaveJSProperty('naturalWidth', 320);
   await expect(frame.getByRole('link', { name: /去看看新文章/ })).toBeVisible();
   await page.screenshot({ path: 'test-results/terminal-mail-desktop-preview.png', animations: 'disabled' });
   let id;
@@ -78,6 +79,7 @@ test('mobile filters all pages, keeps cross-page selections and submits the revi
   const dialog = page.getByRole('dialog', { name: '确认邮件与收件人' });
   await expect(dialog).toContainText('本批将发送给 12 个邮箱');
   expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await expect(dialog).toContainText('每封邮件随机搭配一张八千代剧照');
   const frame = page.frameLocator('iframe[title="邮件样式预览"]');
   await expect(frame.getByRole('heading', { name: '本周更新 · 手机群发验收' })).toBeVisible();
   await expect(frame.getByRole('link')).toContainText(longLabel);
