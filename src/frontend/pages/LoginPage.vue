@@ -1,5 +1,6 @@
 <script setup>
 import { Toggle, ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import TwoFactorField from '../components/TwoFactorField.vue';
 import TsButton from '../components/TsButton.vue';
 import TsSectionHeading from '../components/TsSectionHeading.vue';
 import AuthFrame from '../components/AuthFrame.vue';
@@ -16,6 +17,8 @@ const props = defineProps({
 
 const emit = defineEmits(['auth-changed', 'go']);
 
+const factorStep = ref(null);
+const factorCode = ref('');
 const authRedirect = computed(() => getAuthRedirectFromLocation('/hub'));
 const registerPath = computed(() => withAuthRedirect('/register', authRedirect.value));
 
@@ -131,6 +134,48 @@ const oauthErrorText = {
   google_login_required: '请先登录网站，再在用户中心绑定 Google'
 };
 
+function requestFactor(action, result) {
+  activeForm.value.message = factorStep.value ? result.message : '';
+  activeForm.value.type = 'error';
+  factorCode.value = '';
+  factorStep.value = action;
+}
+
+async function finishLogin() {
+  login.message = '';
+  login.submitting = true;
+  try {
+    const result = await parseResponse(await apiFetch('/api/auth/two-factor/complete', {
+      method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ twoFactorCode: factorCode.value })
+    }));
+    if (!result.success) throw new Error(result.message || props.t.unknown);
+    saveUserSession('', result.data.user);
+    await loadCurrentSession({ allowClear: false });
+    emit('auth-changed', result.data.user);
+    emit('go', sanitizeAuthRedirect(result.data.redirect, authRedirect.value));
+  } catch (error) {
+    factorCode.value = '';
+    showMessage('error', error.message);
+  } finally {
+    login.submitting = false;
+  }
+}
+
+async function cancelFactor() {
+  if (factorStep.value === finishLogin) {
+    login.submitting = true;
+    await apiFetch('/api/auth/two-factor/cancel', { method: 'POST', credentials: 'include' }).catch(() => {});
+    login.submitting = false;
+    if (new URLSearchParams(window.location.search).has('two_factor')) {
+      window.history.replaceState(window.history.state, '', '/login');
+    }
+  }
+  factorStep.value = null;
+  factorCode.value = '';
+  activeForm.value.message = '';
+}
+
 function showMessage(type, message) {
   login.type = type;
   login.message = message;
@@ -242,11 +287,13 @@ async function submitForgotPassword() {
       body: JSON.stringify({
         email: forgot.email.trim(),
         emailCode: forgot.emailCode.trim(),
+        ...(factorCode.value ? { twoFactorCode: factorCode.value } : {}),
         newPassword: forgot.newPassword,
         redirect: authRedirect.value
       })
     });
     const result = await parseResponse(response);
+    if (response.status === 428) return requestFactor(submitForgotPassword, result);
     if (!result.success) throw new Error(result.message || props.t.resetPasswordFailed);
     saveUserSession('', result.data.user);
     await loadCurrentSession({ allowClear: false });
@@ -272,10 +319,17 @@ async function submitLogin() {
         username: login.username.trim(),
         password: login.password,
         emailCode: login.emailCode.trim(),
+        redirect: authRedirect.value,
         loginMethod: login.method
       })
     });
     const result = await parseResponse(response);
+    if (response.status === 428 && result.twoFactorRequired) {
+      login.password = '';
+      login.emailCode = '';
+      requestFactor(finishLogin, result);
+      return;
+    }
     if (!result.success) throw new Error(result.message || props.t.unknown);
     saveUserSession('', result.data.user);
     await loadCurrentSession({ allowClear: false });
@@ -383,6 +437,7 @@ async function submitOAuthBind() {
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify({
+        ...(factorCode.value ? { twoFactorCode: factorCode.value } : {}),
         ticket: oauth.ticket,
         username: oauth.identity.trim(),
         password: oauth.password,
@@ -391,6 +446,7 @@ async function submitOAuthBind() {
       })
     });
     const result = await parseResponse(response);
+    if (response.status === 428) return requestFactor(submitOAuthBind, result);
     if (!result.success) throw new Error(result.message || 'QQ 绑定失败');
     await finishOAuthLogin(result, 'QQ 已绑定到当前账号');
   } catch (error) {
@@ -417,6 +473,7 @@ async function submitOAuthEmailBind() {
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify({
+        ...(factorCode.value ? { twoFactorCode: factorCode.value } : {}),
         ticket: oauth.ticket,
         email: oauth.email.trim(),
         emailCode: oauth.emailCode.trim(),
@@ -425,6 +482,7 @@ async function submitOAuthEmailBind() {
       })
     });
     const result = await parseResponse(response);
+    if (response.status === 428) return requestFactor(submitOAuthEmailBind, result);
     if (!result.success) throw new Error(result.message || `${oauthProviderName.value} 邮箱绑定失败`);
     await finishOAuthLogin(result, `${oauthProviderName.value} 邮箱绑定成功`);
   } catch (error) {
@@ -443,11 +501,13 @@ async function submitOAuthCreate() {
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify({
+        ...(factorCode.value ? { twoFactorCode: factorCode.value } : {}),
         ticket: oauth.ticket,
         username: oauth.createUsername.trim()
       })
     });
     const result = await parseResponse(response);
+    if (response.status === 428) return requestFactor(submitOAuthCreate, result);
     if (!result.success) throw new Error(result.message || 'QQ 登录失败');
     await finishOAuthLogin(result, 'QQ 登录成功');
   } catch (error) {
@@ -463,6 +523,10 @@ function go(path) {
 
 onMounted(() => {
   const params = new URLSearchParams(window.location.search || '');
+  if (params.get('two_factor') === '1') {
+    factorStep.value = finishLogin;
+    return;
+  }
   const oauthError = params.get('oauth_error');
   if (oauthError) {
     showMessage('error', uiText(oauthErrorText[oauthError] || 'QQ 登录失败，请稍后再试'));
@@ -483,12 +547,13 @@ onMounted(() => {
     <AuthFrame>
       <section class="auth-card" :class="{ 'oauth-panel': hasOAuthTicket }" data-material="content" :aria-busy="activeForm.submitting || (hasOAuthTicket && oauth.loading)">
         <div class="auth-card-head">
-          <TsSectionHeading :title="authTitle" :section="hasOAuthTicket ? 'OAuth' : forgotMode ? 'Recover' : 'Sign In'" />
-          <p v-if="hasOAuthTicket || forgotMode" class="panel-subtitle">{{ authSubtitle }}</p>
+          <TsSectionHeading v-if="factorStep" :title="uiText('二次验证')" section="Verify" />
+          <TsSectionHeading v-else :title="authTitle" :section="hasOAuthTicket ? 'OAuth' : forgotMode ? 'Recover' : 'Sign In'" />
+          <p v-if="!factorStep && (hasOAuthTicket || forgotMode)" class="panel-subtitle">{{ authSubtitle }}</p>
         </div>
 
         <div class="auth-feedback">
-          <p v-if="!hasOAuthTicket && !forgotMode && !activeForm.message && !activeForm.submitting" class="panel-links">
+          <p v-if="!factorStep && !hasOAuthTicket && !forgotMode && !activeForm.message && !activeForm.submitting" class="panel-links">
             {{ t.noAccount }} <a :href="registerPath" @click.prevent="go(registerPath)">{{ uiText('注册月读空间') }} <TsIcon name="arrowRight" :size="14" /></a>
           </p>
           <div
@@ -499,7 +564,12 @@ onMounted(() => {
           <StatusLoader v-if="activeForm.submitting" :label="submittingLabel" compact />
         </div>
 
-        <StatusLoader v-if="hasOAuthTicket && oauth.loading" :label="oauthCopy.loading" />
+        <form v-if="factorStep" v-field-validation :aria-busy="activeForm.submitting" @submit.prevent="factorStep()">
+          <TwoFactorField v-model="factorCode" />
+          <TsButton variant="primary" type="submit" :disabled="activeForm.submitting" :aria-busy="activeForm.submitting">{{ uiText('验证并继续') }}</TsButton>
+          <TsButton variant="quiet" type="button" :disabled="activeForm.submitting" @click="cancelFactor">{{ uiText('返回上一步') }}</TsButton>
+        </form>
+        <StatusLoader v-else-if="hasOAuthTicket && oauth.loading" :label="oauthCopy.loading" />
         <template v-else-if="hasOAuthTicket">
           <div v-if="oauth.profile" class="oauth-profile">
             <img v-if="oauth.profile.avatar" :src="oauth.profile.avatar" :alt="oauth.profile.nickname">
@@ -705,7 +775,7 @@ onMounted(() => {
         <AuthProviders :redirect="authRedirect" @error="showMessage('error', $event)" />
         </template>
 
-        <div v-if="forgotMode && !hasOAuthTicket" class="auth-card-footer forgot-password-footer">
+        <div v-if="!factorStep && forgotMode && !hasOAuthTicket" class="auth-card-footer forgot-password-footer">
           <TsButton variant="quiet" class="auth-inline-link" type="button" @click="closeForgotPassword">
             <TsIcon name="arrowLeft" :size="14" />
             <span>{{ t.backToLogin }}</span>

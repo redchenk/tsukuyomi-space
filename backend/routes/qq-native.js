@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const factors = require('../services/two-factor');
 const { optionalAuth } = require('../middleware/auth');
 const authState = require('../services/auth-state');
 const binding = require('../services/oauth-browser');
@@ -36,6 +37,9 @@ module.exports = (router, { safeRedirectPath, setUserLoginSession, oauthAccountF
             }
             if (user?.role === 'banned') return res.status(403).json({ success: false, message: '账号已停用' });
             if (user && !isUserMissingPublicEmail(user)) {
+                if (flow.action !== 'bind' && await factors.challenge(res, user, flow.redirectPath)) {
+                    return res.status(428).json({ success: false, twoFactorRequired: true, message: '请完成二次验证' });
+                }
                 const sessionUser = setUserLoginSession(req, res, user);
                 return res.json({ success: true, data: { user: sessionUser, redirect: flow.redirectPath } });
             }

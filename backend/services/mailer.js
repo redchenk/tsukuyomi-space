@@ -62,6 +62,7 @@ function wrapBase64(value) {
 function renderVerificationEmail({
     code,
     purpose = 'register',
+    registrationToken = '',
     ttlMinutes = 10,
     siteUrl = config.publicSiteUrl
 }) {
@@ -72,10 +73,13 @@ function renderVerificationEmail({
     // Some clients only show the subject. Only a six-digit code belongs in the header.
     const subject = /^\d{6}$/.test(safeCode) ? `${safeCode} · 月读空间${copy.title}` : `【月读空间】${copy.title}`;
     const preheader = `${safeCode} 是你的月读空间${copy.title}，${safeTtlMinutes} 分钟内有效。请勿向他人透露。`;
+    const confirmUrl = purpose === 'register' && /^[\w-]{43}$/.test(registrationToken)
+        ? new URL('/register#verify=' + registrationToken, normalizeSiteUrl(siteUrl)).href : '';
     const disclaimer = '月读空间不会向你索要密码或验证码。';
     const text = [
         preheader,
         `${copy.instruction} ${copy.englishLead}.`,
+        ...(confirmUrl ? ['也可直接确认邮箱并继续注册', confirmUrl, '验证码与链接任选其一，注册后同时失效。'] : []),
         '若非本人操作，请忽略这封邮件。',
         disclaimer,
         '',
@@ -85,9 +89,9 @@ function renderVerificationEmail({
     const html = renderMailFrame({
         subject: copy.title, preheader, siteUrl: safeSiteUrl,
         verification: { code: safeCode, ttl: safeTtlMinutes, label: copy.englishLead },
-        body: `<p style="margin:0;text-align:center;font-size:16px;line-height:1.65;font-weight:650">${escapeHtml(copy.instruction)}</p>`
+        body: `<p style="margin:0;text-align:center;font-size:16px;line-height:1.65;font-weight:650">${escapeHtml(confirmUrl ? '输入上方验证码，或点击下方按钮确认邮箱。' : copy.instruction)}</p>`
             + renderMailNotice(`请勿分享验证码。非本人操作请忽略。\n${disclaimer}`, true),
-        actionUrl: safeSiteUrl, actionLabel: '返回月读空间'
+        actionUrl: confirmUrl || safeSiteUrl, actionLabel: confirmUrl ? '确认邮箱并继续注册' : '返回月读空间'
     });
     return { subject, text, html };
 }
@@ -327,11 +331,12 @@ function buildVerificationMessage({
     code,
     purpose,
     ttlMinutes,
+    registrationToken,
     siteUrl
 }) {
     return buildMultipartMessage({
         fromName, fromEmail, toEmail,
-        content: renderVerificationEmail({ code, purpose, ttlMinutes, siteUrl })
+        content: renderVerificationEmail({ code, purpose, ttlMinutes, siteUrl, registrationToken })
     });
 }
 
@@ -391,7 +396,7 @@ function createSmtpClient() {
     return { socket, read, write };
 }
 
-async function sendVerificationEmail(email, code, purpose) {
+async function sendVerificationEmail(email, code, purpose, registrationToken = '', siteUrl = config.publicSiteUrl) {
     const smtp = config.smtp;
     if (!smtp.user || !smtp.pass) {
         throw new Error('SMTP credentials are not configured');
@@ -404,7 +409,8 @@ async function sendVerificationEmail(email, code, purpose) {
         code,
         purpose,
         ttlMinutes: Math.floor(EMAIL_CODE_TTL_MS / 60000),
-        siteUrl: config.publicSiteUrl
+        registrationToken,
+        siteUrl
     });
 
     await sendSmtpMessage(email, message);

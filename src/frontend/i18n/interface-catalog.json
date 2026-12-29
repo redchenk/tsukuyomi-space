@@ -17166,5 +17166,181 @@
   "作品导览": {
     "en": "Explore the film",
     "ja": "作品ガイド"
+  },
+  "确认链接无效或已过期，请重新发送": {
+    "en": "This link is invalid or expired. Request another email.",
+    "ja": "リンクが無効か期限切れです。もう一度送信してください。"
+  },
+  "验证已过期，请重新登录": {
+    "en": "Verification expired. Sign in again.",
+    "ja": "認証の有効期限が切れました。もう一度ログインしてください。"
+  },
+  "动态码或恢复码无效，请重新输入": {
+    "en": "Invalid or used code. Try a new code.",
+    "ja": "コードが無効または使用済みです。新しいコードを入力してください。"
+  },
+  "验证次数过多，请在 5 分钟后重试": {
+    "en": "Too many attempts. Try again in 5 minutes.",
+    "ja": "試行回数が上限に達しました。5 分後に再試行してください。"
+  },
+  "当前密码不正确": {
+    "en": "Incorrect current password.",
+    "ja": "現在のパスワードが違います。"
+  },
+  "二次验证已开启": {
+    "en": "Two-step verification is on.",
+    "ja": "2 段階認証は有効です。"
+  },
+  "设置已过期，请重新开始": {
+    "en": "Setup expired. Start again.",
+    "ja": "設定の有効期限が切れました。最初からやり直してください。"
+  },
+  "动态码无效，请检查设备时间后重试": {
+    "en": "Invalid code. Check your device clock and try again.",
+    "ja": "コードが無効です。端末の時刻を確認して再試行してください。"
+  },
+  "请输入身份验证器动态码或恢复码": {
+    "en": "Enter an authenticator code or recovery code.",
+    "ja": "認証アプリのコードまたは復旧コードを入力してください。"
+  },
+  "请完成二次验证": {
+    "en": "Complete two-step verification.",
+    "ja": "2 段階認証を完了してください。"
+  },
+  "验证服务暂不可用，请稍后重试": {
+    "en": "Verification unavailable. Try again later.",
+    "ja": "認証サービスを利用できません。しばらくしてから再試行してください。"
+  },
+  "发送链接": {
+    "en": "Send link",
+    "ja": "リンクを送信"
+  },
+  "邮箱已确认，填写其余信息即可注册。": {
+    "en": "Email confirmed. Complete the form to register.",
+    "ja": "メールアドレスを確認しました。残りを入力して登録してください。"
+  },
+  "邮件已发送，可输入验证码或点击邮件里的确认链接。": {
+    "en": "Email sent. Enter the code or follow the link in the email.",
+    "ja": "送信しました。コードを入力するか、メールのリンクを開いてください。"
+  },
+  "请先点击邮件中的确认链接。": {
+    "en": "Open the confirmation link in your email first.",
+    "ja": "メールの確認リンクを開いてください。"
+  },
+  "正在确认邮箱": {
+    "en": "Confirming email",
+    "ja": "メールアドレスを確認中"
+  },
+  "邮箱验证方式": {
+    "en": "Verify your email",
+    "ja": "メール認証方法"
+  },
+  "邮件链接": {
+    "en": "Email link",
+    "ja": "メールリンク"
+  },
+  "更换邮箱": {
+    "en": "Change email",
+    "ja": "変更"
+  },
+  "点击邮件里的按钮即可确认邮箱。跨设备时，可在打开链接的设备继续注册，或回到这里输入同一封邮件里的验证码。": {
+    "en": "Open the link in your email. On another device, finish there or enter the code from the same email here.",
+    "ja": "メールのリンクを開いてください。別の端末で開いた場合はそのまま登録するか、同じメールのコードをここに入力できます。"
+  },
+  "二次验证": {
+    "en": "Two-step verification",
+    "ja": "2 段階認証"
+  },
+  "验证并继续": {
+    "en": "Verify and continue",
+    "ja": "認証して続ける"
+  },
+  "返回上一步": {
+    "en": "Go back",
+    "ja": "前に戻る"
+  },
+  "恢复码": {
+    "en": "Recovery code",
+    "ja": "復旧コード"
+  },
+  "身份验证器动态码": {
+    "en": "Authenticator code",
+    "ja": "認証アプリのコード"
+  },
+  "每个恢复码只能使用一次。": {
+    "en": "Each recovery code works once.",
+    "ja": "復旧コードは 1 回のみ使用できます。"
+  },
+  "打开身份验证器，输入月读空间的 6 位动态码。": {
+    "en": "Enter the 6-digit code for Tsukuyomi Space from your authenticator.",
+    "ja": "認証アプリで月読空間の 6 桁のコードを確認し、入力してください。"
+  },
+  "使用动态码": {
+    "en": "Use authenticator",
+    "ja": "認証アプリを使う"
+  },
+  "使用恢复码": {
+    "en": "Use recovery code",
+    "ja": "復旧コードを使う"
+  },
+  "登录二次验证": {
+    "en": "Two-step sign-in",
+    "ja": "ログイン時の 2 段階認証"
+  },
+  "开启后，使用密码、邮箱或第三方账号登录时，还需输入身份验证器动态码。": {
+    "en": "After signing in with a password, email or linked account, enter a code from your authenticator app.",
+    "ja": "パスワード、メール、外部アカウントでのログイン時に、認証アプリのコードも必要になります。"
+  },
+  "剩余 {0} 个恢复码": {
+    "en": "Recovery codes left · {0}",
+    "ja": "残りの復旧コード {0} 個"
+  },
+  "正在读取验证设置": {
+    "en": "Loading verification settings",
+    "ja": "認証設定を読み込み中"
+  },
+  "关闭二次验证": {
+    "en": "Turn off two-step verification",
+    "ja": "2 段階認証をオフにする"
+  },
+  "开启二次验证": {
+    "en": "Set up two-step verification",
+    "ja": "2 段階認証を設定"
+  },
+  "二次验证已开启。请离线保存以下恢复码，每个只能用一次，关闭后不再显示。": {
+    "en": "Two-step verification is on. Save these single-use recovery codes offline. They won’t be shown again.",
+    "ja": "2 段階認証が有効です。使い切りの復旧コードをオフラインで保管してください。再表示はできません。"
+  },
+  "复制恢复码": {
+    "en": "Copy recovery codes",
+    "ja": "復旧コードをコピー"
+  },
+  "我已保存": {
+    "en": "I saved them",
+    "ja": "保存しました"
+  },
+  "用身份验证器扫描二维码，或手动输入下方密钥。请在 10 分钟内完成验证。": {
+    "en": "Scan the QR code with your authenticator or enter the key below. Verify within 10 minutes.",
+    "ja": "認証アプリで QR コードを読み取るか、下のキーを入力してください。10 分以内に認証を完了してください。"
+  },
+  "身份验证器配对二维码": {
+    "en": "Authenticator setup QR code",
+    "ja": "認証アプリ設定用 QR コード"
+  },
+  "确认开启": {
+    "en": "Verify and enable",
+    "ja": "認証して有効にする"
+  },
+  "确认关闭": {
+    "en": "Confirm and disable",
+    "ja": "確認して無効にする"
+  },
+  "动态码已使用，请等待下一个动态码。": {
+    "en": "This code was already used. Wait for the next code.",
+    "ja": "このコードは使用済みです。次のコードをお待ちください。"
+  },
+  "邮箱已确认。可在这里完成注册，也可返回同一浏览器的原注册页继续。": {
+    "en": "Email confirmed. Finish here or return to the original sign-up tab in this browser.",
+    "ja": "メールアドレスを確認しました。ここで登録を完了するか、同じブラウザの元の登録タブにお戻りください。"
   }
 }

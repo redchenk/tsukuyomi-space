@@ -106,6 +106,17 @@ DISCUSSION_RELEASE = {
 }
 
 
+FACTOR_RELEASE = {
+    'backend/db/migrations/init.js': '26c25684a795878ed70d13697da430536084f437fad0319075a73cac662ce899',
+    'backend/db/migrations/063_user_two_factor.js': '2c319b708aabe40ba79d895c09e9dc897243e8d00e8f59781775df75e89ba56e',
+    'backend/db/postgres/063_user_two_factor.sql': 'bcdfb6ce9082dae7ff66e6ea3e5a300639bec729e270f53e1a70fcfd9d7d4119',
+}
+
+
+def adopts_factors(paths):
+    return 'backend/db/migrations/063_user_two_factor.js' in paths
+
+
 def adopts_discussion(paths):
     return 'backend/db/migrations/062_gallery_discussion.js' in paths
 
@@ -117,12 +128,13 @@ def check_schema_files(root, target, paths):
     if not any(name.startswith('backend/db/migrations/') or
                re.match(r'backend/db/postgres/[0-9]+_.*\.sql$', name) for name in changed):
         return
-    require(changed == DISCUSSION_RELEASE.keys(),
+    reviewed = FACTOR_RELEASE if adopts_factors(changed) else DISCUSSION_RELEASE
+    require(changed == reviewed.keys(),
             'Database migration changes require a separate migration release: ' + ', '.join(sorted(changed)))
-    for path, digest in DISCUSSION_RELEASE.items():
+    for path, digest in reviewed.items():
         require(git(root, 'ls-tree', target, '--', path)
                 and hashlib.sha256(git(root, 'show', target + ':' + path)).hexdigest() == digest,
-                'Unexpected file in the 062 migration release: ' + path)
+                'Unexpected file in the reviewed migration release: ' + path)
 
 
 def check_git(root, before, after, environment_release=False, brand_release=False, retire_room_artwork=False,
@@ -219,7 +231,21 @@ DISCUSSION_PREFLIGHT = """
     """
 
 
-def verify_postgres(root, discussion=False):
+FACTOR_PREFLIGHT = """
+        const applied = db.querySync('SELECT version, name FROM schema_migrations ORDER BY version DESC LIMIT 2');
+        if (applied[0]?.version !== '063' || applied[0]?.name !== 'user_two_factor' ||
+            applied[1]?.version !== '062' || applied[1]?.name !== 'gallery_discussion') process.exitCode = 46;
+        db.querySync('SELECT user_id, version, secret, recovery, last_step FROM public.user_two_factor LIMIT 0');
+        const access = db.querySync(`
+            SELECT CASE WHEN has_table_privilege('public.user_two_factor','INSERT')
+                AND has_table_privilege('public.user_two_factor','UPDATE')
+                AND NOT has_schema_privilege('public','CREATE')
+                THEN 'ok' ELSE 'missing' END AS status`);
+        if (access[0]?.status !== 'ok') process.exitCode = 47;
+    """
+
+
+def verify_postgres(root, discussion=False, factors=False):
     """Read the schema and permissions as the app account. No SQL migrations."""
     # Keep the database URL inside the host environment and out of command
     # arguments, serialized release state and Actions output.
@@ -236,7 +262,7 @@ def verify_postgres(root, discussion=False):
         db.connectSync(process.env.DATABASE_URL);
         db.querySync('BEGIN READ ONLY');
         const result = db.querySync('SELECT version FROM site_pg_baseline');
-    """ + (DISCUSSION_PREFLIGHT if discussion else '') + """
+    """ + (FACTOR_PREFLIGHT if factors else DISCUSSION_PREFLIGHT if discussion else '') + """
         db.querySync('ROLLBACK');
         db.end();
         if (result.length !== 1 || result[0].version !== '061-pg-1') process.exitCode = 43;
@@ -247,9 +273,11 @@ def verify_postgres(root, discussion=False):
     reason = {41: 'PostgreSQL is not configured', 42: 'Native backup command unavailable',
               43: 'PostgreSQL baseline does not match 061-pg-1',
               44: 'Separate 062 gallery_discussion database release not found',
-              45: 'PostgreSQL gallery permissions do not match the application role'}
+              45: 'PostgreSQL gallery permissions do not match the application role',
+              46: 'Separate 063 user_two_factor database release not found',
+              47: 'PostgreSQL two-factor permissions do not match the application role'}
     require(result.returncode == 0, reason.get(result.returncode, 'Read-only PostgreSQL preflight failed'))
-    print('PostgreSQL 061-pg-1' + (' and 062' if discussion else '') + ' confirmed in a read-only transaction')
+    print('PostgreSQL 061-pg-1' + (' and 063' if factors else ' and 062' if discussion else '') + ' confirmed in a read-only transaction')
 
 
 def published_versions(root, before, paths):
@@ -1098,6 +1126,8 @@ def prepare(args):
         print('Checking domestic Git baseline', before[:12], 'against', target[:12])
         paths = check_git(root, before, target, environment_release, bool(brand_source), retire_room_artwork,
                           bool(archive), reconcile)
+        if adopts_factors(paths):
+            verify_postgres(root, factors=True)
         if adopts_discussion(paths):
             verify_postgres(root, discussion=True)
         state['retained'] = retained_room_source(root, before, target, paths, reconcile)
@@ -1210,6 +1240,8 @@ def activate(state):
                              bool(state.get('brand')), bool(state.get('retired_artwork')),
                              bool(state.get('runtime_sha256')),
                              'alignment' in state)
+        if adopts_factors(incoming):
+            verify_postgres(state['root'], factors=True)
         if adopts_discussion(incoming):
             verify_postgres(state['root'], discussion=True)
         if state.get('runtime_sha256'):

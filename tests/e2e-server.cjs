@@ -34,6 +34,11 @@ config.smtp.user = 'fixture-sender@example.test';
 config.smtp.pass = 'fixture-only';
 const fixtureMailer = require('../backend/services/mailer');
 for (const name of ['sendCampaignEmail', 'sendNotificationEmail', 'sendVerificationEmail', 'sendPlayTestInvitation']) fixtureMailer[name] = async () => {};
+// Capture only synthetic registration mail inside this loopback-only test fixture.
+const registrationLinks = new Map();
+fixtureMailer.sendVerificationEmail = async (address, code, purpose, token) => {
+    if (purpose === 'register' && /^factor-[a-z0-9-]+@example\.test$/.test(address)) registrationLinks.set(address, token);
+};
 // Only progress tests emulate the private object store. The real image route,
 // authentication, validation and database receipt still run in this fixture.
 const fixtureRequest = new (require('node:async_hooks').AsyncLocalStorage)();
@@ -221,6 +226,14 @@ const serveRequest = process.env.JINGYUE_DESIGN_PREVIEW === '1' && process.env.J
 // timeout can expire during a multi-page assertion just as a worker posts.
 const server = require('node:http').createServer({ keepAliveTimeout: 65_000 }, (req, res) => {
     const fixtureUrl = new URL(req.url, 'http://127.0.0.1');
+    if (req.method === 'GET' && fixtureUrl.pathname === '/__e2e/registration-link') {
+        const email = fixtureUrl.searchParams.get('email');
+        const token = registrationLinks.get(email);
+        registrationLinks.delete(email);
+        res.writeHead(token ? 200 : 404, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ token }));
+        return;
+    }
     // Each analytics run needs a fresh article, even on retries in a shared
     // test database. Backdate it so it never replaces the newest article.
     if (req.method === 'POST' && fixtureUrl.pathname === '/__e2e/report-article') {

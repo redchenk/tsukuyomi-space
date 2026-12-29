@@ -16,6 +16,7 @@ const {
 const authRepository = require('../repositories/auth-repository');
 const adminRepository = require('../repositories/admin-repository');
 const authState = require('../services/auth-state');
+const factors = require('../services/two-factor');
 const { queueLoginLocationCheck } = require('../services/login-location-alert');
 const qqOAuth = require('../services/qq-oauth');
 const oauthBrowser = require('../services/oauth-browser');
@@ -23,10 +24,6 @@ const { EMAIL_CODE_TTL_MS, EMAIL_CODE_COOLDOWN_MS, sendVerificationEmail } = req
 const { normalizeEmail, isEmail, isOAuthPlaceholderEmail, publicEmail } = require('../validators');
 
 const router = express.Router();
-
-function issueTokenForUser(user) {
-    return generateToken({ id: user.id, username: user.username, role: user.role }, '7d');
-}
 
 function publicOAuthAccounts(userId) {
     return authRepository.listOAuthAccountsByUser(userId).map(account => ({
@@ -57,8 +54,8 @@ function userResponse(user) {
 
 function setUserLoginSession(req, res, user) {
     if (user?.role === 'banned') throw httpError(403, '账号已停用');
+    const token = generateToken({ id: user.id, username: user.username, role: user.role }, '7d', req);
     oauthBrowser.clear(res);
-    const token = issueTokenForUser(user);
     clearAuthCookie(req, res, ADMIN_SESSION_COOKIE, 'strict');
     setAuthCookie(req, res, USER_SESSION_COOKIE, token, { maxAge: 7 * 24 * 60 * 60 * 1000, sameSite: 'lax' });
     queueLoginLocationCheck(req, user);
@@ -107,7 +104,7 @@ function loginIdentity(value) {
     return normalizeEmail(value) || String(value || '').trim().toLowerCase();
 }
 
-async function verifyUserLogin({ username, password, emailCode, loginMethod }) {
+async function verifyUserLogin({ username, password, emailCode, loginMethod, bindingRequest }) {
     if (!username) {
         throw httpError(400, '请输入用户名或邮箱');
     }
@@ -128,7 +125,9 @@ async function verifyUserLogin({ username, password, emailCode, loginMethod }) {
         if (!emailCode) {
             throw httpError(400, '请填写邮箱验证码');
         }
-        if (!(await authState.consumeVerificationCode(normalizeEmail(user.email), 'login', emailCode))) {
+        if (!(await authState.consumeVerificationCode(normalizeEmail(user.email), 'login', emailCode, {
+            beforeConsume: () => bindingRequest && factors.verify(bindingRequest, user.id)
+        }))) {
             await authState.recordLoginFailure(identity);
             throw httpError(401, '验证码无效或已过期');
         }
@@ -146,6 +145,7 @@ async function verifyUserLogin({ username, password, emailCode, loginMethod }) {
         throw httpError(403, '账号已停用');
     }
 
+    if (bindingRequest && loginMethod !== 'code') await factors.verify(bindingRequest, user.id);
     await authState.clearLoginFailures(identity);
     return user;
 }
@@ -298,7 +298,7 @@ router.post('/email-code', async (req, res) => {
         }
 
         const code = crypto.randomInt(100000, 999999).toString();
-        await authState.createVerificationCode({
+        const registrationToken = await authState.createVerificationCode({
             email,
             code,
             purpose,
@@ -306,7 +306,10 @@ router.post('/email-code', async (req, res) => {
             cooldownMs: EMAIL_CODE_COOLDOWN_MS
         });
 
-        await sendVerificationEmail(email, code, purpose);
+        // Never construct an email link from Host or an arbitrary redirect.
+        const origin = req.headers.origin === 'https://tsukuyomi-space.com'
+            ? 'https://tsukuyomi-space.com' : config.publicSiteUrl;
+        await sendVerificationEmail(email, code, purpose, registrationToken, origin);
         res.json({ success: true, message: '验证码已发送' });
     } catch (error) {
         console.error('Send email code failed:', error);
@@ -317,6 +320,14 @@ router.post('/email-code', async (req, res) => {
     }
 });
 
+router.post('/register-link', async (req, res) => {
+    const email = await authState.registrationEmail(String(req.body?.token || ''));
+    if (!email || authRepository.findUserByEmail(email)) {
+        return res.status(400).json({ success: false, message: '确认链接无效或已过期，请重新发送' });
+    }
+    res.json({ success: true, data: { email } });
+});
+
 router.post('/register', async (req, res) => {
     try {
         const username = String(req.body?.username || '').trim();
@@ -324,7 +335,8 @@ router.post('/register', async (req, res) => {
         const emailCode = String(req.body?.emailCode || '').trim();
         const email = normalizeEmail(req.body.email);
 
-        if (!username || !email || !password || !emailCode) {
+        const link = String(req.body.registrationToken || '');
+        if (!username || !email || !password || !(emailCode || link)) {
             return res.status(400).json({ success: false, message: '请完整填写注册信息和验证码' });
         }
         if (!isEmail(email)) {
@@ -341,7 +353,8 @@ router.post('/register', async (req, res) => {
         if (existingUser) {
             return res.status(400).json({ success: false, message: '用户名或邮箱已被注册' });
         }
-        if (!(await authState.consumeVerificationCode(email, 'register', emailCode))) {
+        if (!(await authState.consumeVerificationCode(email, 'register', emailCode, { link }))) {
+            if (link) return res.status(400).json({ success: false, code: 'REGISTRATION_LINK_INVALID', message: '确认链接无效或已过期，请重新发送' });
             return res.status(400).json({ success: false, message: '验证码无效或已过期' });
         }
 
@@ -370,6 +383,9 @@ router.post('/login', async (req, res) => {
         const { username, password, emailCode } = req.body;
         const loginMethod = req.body.loginMethod === 'code' ? 'code' : 'password';
         const user = await verifyUserLogin({ username, password, emailCode, loginMethod });
+        if (await factors.challenge(res, user, safeRedirectPath(req.body.redirect))) {
+            return res.status(428).json({ success: false, twoFactorRequired: true, message: '请完成二次验证' });
+        }
         const sessionUser = setUserLoginSession(req, res, user);
         res.json({
             success: true,
@@ -398,10 +414,13 @@ router.post('/password/reset', async (req, res) => {
         if (!user || user.role === 'banned') {
             return res.status(400).json({ success: false, message: '邮箱或验证码无效' });
         }
-        if (!(await authState.consumeVerificationCode(email, 'password_reset', emailCode))) {
+        if (!(await authState.consumeVerificationCode(email, 'password_reset', emailCode, {
+            beforeConsume: () => factors.verify(req, user.id)
+        }))) {
             return res.status(400).json({ success: false, message: '验证码无效或已过期' });
         }
 
+        factors.assertVerified(req, user.id);
         const changed = adminRepository.resetUserPassword(user.id, bcrypt.hashSync(newPassword, 10));
         if (!changed) return res.status(400).json({ success: false, message: '密码重设失败' });
         await Promise.all([
@@ -485,6 +504,9 @@ router.get('/oauth/qq/callback', optionalAuth, async (req, res) => {
                 });
                 return res.redirect(oauthPendingLoginUrl(ticket));
             }
+            if (await factors.challenge(res, linkedUser, safeRedirectPath(statePayload.redirectPath))) {
+                return res.redirect(new URL('/login?two_factor=1', config.oauth.qq.redirectUri).href);
+            }
             setUserLoginSession(req, res, linkedUser);
             return res.redirect(siteUrl(safeRedirectPath(statePayload.redirectPath)));
         }
@@ -561,6 +583,7 @@ router.post('/oauth/qq/create', async (req, res) => {
         }
         const linkedUser = authRepository.findUserByOAuthAccount('qq', profile.providerUserId);
         if (linkedUser) {
+            await factors.verify(req, linkedUser.id);
             await authState.consumeOAuthPending(ticket, 'qq', oauthBrowser.readBinding(req));
             const sessionUser = setUserLoginSession(req, res, linkedUser);
             return res.json({ success: true, message: '登录成功', data: { user: sessionUser, redirect: safeRedirectPath(pending.redirectPath) } });
@@ -579,6 +602,7 @@ router.post('/oauth/qq/create', async (req, res) => {
             return res.status(409).json({ success: false, message: '该 QQ 已绑定其他账号，或用户名已被使用' });
         }
         if (error.status === 422) return res.status(422).json({ success: false, code: error.code, message: error.message });
+        if (error.status) return res.status(error.status).json({ success: false, message: error.message });
         console.error('Create QQ OAuth account failed:', error);
         res.status(500).json({ success: false, message: '服务器错误' });
     }
@@ -604,15 +628,16 @@ router.post('/oauth/qq/email', async (req, res) => {
         if (!emailCode) {
             return res.status(400).json({ success: false, message: '请输入邮箱验证码' });
         }
-        if (!(await authState.consumeVerificationCode(email, 'oauth_bind', emailCode))) {
-            return res.status(400).json({ success: false, message: '验证码无效或已过期' });
-        }
-
         const profile = oauthProfileWithEmail(compactOAuthProfile(pending.profile), email);
         const existingEmailUser = authRepository.findUserByEmail(email);
         const linkedUser = authRepository.findUserByOAuthAccount('qq', profile.providerUserId);
         let user = null;
         let createdWithPassword = false;
+        const target = existingEmailUser || linkedUser;
+        if (!(await authState.consumeVerificationCode(email, 'oauth_bind', emailCode, {
+            beforeConsume: () => target && factors.verify(req, target.id)
+        }))) return res.status(400).json({ success: false, message: '验证码无效或已过期' });
+        if (target) factors.assertVerified(req, target.id);
 
         if (existingEmailUser) {
             user = authRepository.linkOAuthAccount(oauthAccountFromProfile(profile, existingEmailUser.id));
@@ -650,6 +675,7 @@ router.post('/oauth/qq/email', async (req, res) => {
             return res.status(409).json({ success: false, message: '该邮箱或 QQ 已绑定其他账号' });
         }
         if (error.status === 422) return res.status(422).json({ success: false, code: error.code, message: error.message });
+        if (error.status) return res.status(error.status).json({ success: false, message: error.message });
         console.error('Complete QQ OAuth email binding failed:', error);
         res.status(500).json({ success: false, message: '服务器错误' });
     }
@@ -675,6 +701,7 @@ router.post('/oauth/qq/bind', optionalAuth, async (req, res) => {
                 username: req.body.username,
                 password: req.body.password,
                 emailCode: req.body.emailCode,
+                bindingRequest: req,
                 loginMethod
             });
         }
@@ -687,6 +714,7 @@ router.post('/oauth/qq/bind', optionalAuth, async (req, res) => {
             return res.status(409).json({ success: false, message: '该 QQ 已绑定其他账号' });
         }
 
+        factors.assertVerified(req, user.id);
         const linkedUser = authRepository.linkOAuthAccount(oauthAccountFromProfile(profile, user.id));
         await authState.consumeOAuthPending(ticket, 'qq', oauthBrowser.readBinding(req));
         const sessionUser = setUserLoginSession(req, res, linkedUser || user);
@@ -749,7 +777,10 @@ require('./google-oauth')(router, { httpError, siteUrl, safeRedirectPath, compac
 
 require('./qq-native')(router, { safeRedirectPath, setUserLoginSession, oauthAccountFromProfile, isUserMissingPublicEmail });
 
+require('./two-factor')(router, { setUserLoginSession, safeRedirectPath });
+
 router.post('/logout', async (req, res) => {
+    await factors.cancel(req, res);
     const tokens = readAuthTokens(req);
     await Promise.all(tokens.map(token => authState.blacklistToken(token)));
     clearAllAuthCookies(req, res);

@@ -34,7 +34,7 @@ export function createRouteHistory(router, { limit = 32 } = {}) {
       for (const key of entries.keys()) if (key >= next) entries.delete(key);
     }
     cursor = next;
-    const sensitive = /^fushi-/.test(String(route.name))
+    const sensitive = /^fushi-/.test(String(route.name)) || /^#verify=/.test(route.hash || '')
       || Object.keys(route.query || {}).some(key => /^(?:code|state|token|password|secret|key)$/i.test(key));
     if (sensitive) entries.delete(next);
     else entries.set(next, route.fullPath);

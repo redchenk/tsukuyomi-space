@@ -46,6 +46,9 @@
 .auth-card-head > .panel-links { margin-block: 12px 22px; }
 .auth-switches a:hover,.auth-card-footer a:hover,.auth-card .panel-links a:hover { color: var(--lagoon); text-decoration: underline; text-underline-offset: 4px; }
 .auth-card form > .form-group { min-width: 0; }
+.auth-page-register .form-hint { margin-block: 0 16px; }
+.factor-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.factor-field .auth-inline-link { justify-self: start; }
 .auth-card .form-group > label { font: 580 var(--link-type)/1.56 var(--edition-font); }
 .auth-card .auth-input-shell input { border-radius: 12px; width: 100%; min-width: 0; padding-left: 43px; min-height: 50px; background: transparent; }
 .auth-input-shell { position: relative; display: flex; align-items: center; width: 100%; }

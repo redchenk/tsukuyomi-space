@@ -1,6 +1,7 @@
 <script setup>
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { useResizeObserver } from '@vueuse/core';
+import TwoFactorField from '../components/TwoFactorField.vue';
 import TsButton from '../components/TsButton.vue';
 import TerminalOverview from '../components/terminal/TerminalOverview.vue';
 import ContentAnalysisOverview from '../components/terminal/ContentAnalysisOverview.vue';
@@ -57,7 +58,8 @@ const terminal = reactive({
   ossCredentialsEditing: false,
   moderationPreference: { emailNotifyModeration: false, email: '', canReceive: false },
   clock: '',
-  login: { username: '', password: '' },
+  login: { username: '', password: '', twoFactorCode: '' },
+  needsFactor: false,
   stats: { articles: 0, pendingMessages: 0, todayViews: 0, users: 0 },
   analytics: { todayViews: 0, weekViews: 0, monthViews: 0, totalViews: 0 },
   articles: [],
@@ -366,10 +368,16 @@ async function login() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify(terminal.login)
+      body: JSON.stringify({ ...terminal.login, twoFactorCode: terminal.login.twoFactorCode || undefined })
     });
     const result = await parseJsonResponse(response);
+    if (response.status === 428) {
+      terminal.needsFactor = true;
+      terminal.login.twoFactorCode = '';
+    }
     if (!response.ok || !result.success) throw new Error(result.message || '登录失败');
+    terminal.needsFactor = false;
+    terminal.login.twoFactorCode = '';
     terminal.admin = result.data.admin;
     terminal.login.password = '';
     localStorage.removeItem('admin_token');
@@ -986,6 +994,7 @@ onUnmounted(() => {
         <div v-if="terminal.loginMessage" class="form-message error" role="alert">{{ terminal.loginMessage }}</div>
         <label>管理员账号<input name="terminal-login-username" v-model="terminal.login.username" autocomplete="username" required></label>
         <label>密码<input name="terminal-login-password" v-model="terminal.login.password" type="password" autocomplete="current-password" required></label>
+        <TwoFactorField v-if="terminal.needsFactor" v-model="terminal.login.twoFactorCode" />
         <TsButton variant="primary" class="primary-btn" type="submit" :disabled="terminal.loading" :aria-busy="terminal.loading">{{ terminal.loading ? '连接中...' : '连接终端' }}</TsButton>
         <StatusLoader v-if="terminal.loading" label="正在连接终端" compact />
       </form>

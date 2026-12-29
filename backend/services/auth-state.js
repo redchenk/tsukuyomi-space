@@ -38,13 +38,18 @@ async function latestVerificationCode(email, purpose) {
 
 async function createVerificationCode({ email, code, purpose, ttlMs, cooldownMs }) {
     const now = Date.now();
+    const link = purpose === 'register' ? crypto.randomBytes(32).toString('base64url') : '';
+    const expiresIn = Math.ceil(ttlMs / 1000);
+    if (link) await store.set('auth:register-link:' + sha256(link), email, expiresIn);
     await store.setJson(verificationKey(email, purpose), {
+        link_hash: link ? sha256(link) : '',
         code_hash: bcrypt.hashSync(String(code), 10),
         used_at: null,
         expires_at: now + ttlMs,
         created_at: now
     }, Math.ceil(ttlMs / 1000));
     await store.set(verificationCooldownKey(email, purpose), '1', Math.ceil(cooldownMs / 1000));
+    return link;
 }
 
 async function verificationCooldownTtl(email, purpose) {
@@ -55,15 +60,32 @@ async function verificationCooldownTtl(email, purpose) {
     return Math.max(0, Math.ceil((config.emailCodeCooldownMs - (Date.now() - row.created_at)) / 1000));
 }
 
-async function consumeVerificationCode(email, purpose, code) {
+// Looking up the link never spends it. Prefetchers cannot create accounts or invalidate the code.
+async function registrationEmail(link) {
+    if (!/^[\w-]{43}$/.test(link)) return null;
+    const digest = sha256(link);
+    const email = await store.get('auth:register-link:' + digest);
+    const row = email && await latestVerificationCode(email, 'register');
+    return row && row.link_hash === digest && !row.used_at && row.expires_at > Date.now() ? email : null;
+}
+
+async function consumeVerificationCode(email, purpose, code, { link, beforeConsume } = {}) {
     const key = verificationKey(email, purpose);
     const row = await store.getJson(key);
     const now = Date.now();
     if (!row || row.used_at || row.expires_at < now) return false;
-    if (!bcrypt.compareSync(String(code || '').trim(), row.code_hash)) return false;
-    row.used_at = now;
-    await store.setJson(key, row, Math.max(1, Math.ceil((row.expires_at - now) / 1000)));
-    return true;
+    if (link) {
+        if (purpose !== 'register' || !/^[\w-]{43}$/.test(link) || row.link_hash !== sha256(link)) return false;
+    } else {
+        const value = String(code || '').trim();
+        if (!/^\d{6}$/.test(value)) return false;
+        const attempts = await store.incrementWithTtl('auth:code-attempt:' + sha256(row.code_hash),
+            Math.max(1, Math.ceil((row.expires_at - now) / 1000)));
+        if (attempts.count > 8 || !bcrypt.compareSync(value, row.code_hash)) return false;
+    }
+    if (beforeConsume) await beforeConsume();
+    // The same proof can be redeemed by code OR link, once, even across workers.
+    return Boolean(await store.deleteIfEqual(key, JSON.stringify(row)));
 }
 
 async function recordLoginFailure(identity) {
@@ -158,6 +180,7 @@ async function consumeOAuthPending(ticket, provider, browserBinding) {
 
 module.exports = {
     latestVerificationCode,
+    registrationEmail,
     createVerificationCode,
     verificationCooldownTtl,
     consumeVerificationCode,

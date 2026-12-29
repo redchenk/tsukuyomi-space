@@ -131,6 +131,12 @@
   .uc-security-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .uc-security-grid > * { min-width: 0; }
   .uc-security-card { padding: 20px; }
+  .factor-panel, .factor-form { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  .factor-panel .uc-oauth-title span, .factor-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .factor-qr { max-width: 100%; height: auto; justify-self: center; }
+  .factor-key, .factor-codes code { overflow-wrap: anywhere; user-select: all; }
+  .factor-key { text-align: center; }
+  .factor-codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20ch), 1fr)); gap: 10px; }
   .uc-security-card h3 { margin: 22px 0 10px; font-size: 14px; }
   .uc-security-card p, .uc-security-card small { font-size: 12px; line-height: 1.8; color: var(--uc-muted); }
   .uc-oauth-status { display: flex; gap: 12px; }
