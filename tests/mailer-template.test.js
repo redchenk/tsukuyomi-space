@@ -14,8 +14,8 @@ const {
 
 function assertLightweightHtml(html) {
     assert.doesNotMatch(html, /<(?:script|iframe|form|link|source|object)\b|<[a-z][^<>]*\bonerror\s*=|url\s*\(|data:image/i);
-    assert.equal(html.match(/<img\b/g)?.length, 3);
-    assert.equal(html.match(/src="cid:still-(?:kaguya|iroha|yachiyo)-v1@yachiyo\.hk"/g)?.length, 3);
+    assert.equal(html.match(/<img\b/g)?.length, 1);
+    assert.equal(html.match(/src="cid:still-yachiyo-v2@yachiyo\.hk"/g)?.length, 1);
     assert.doesNotMatch(html, /src="https?:/);
     assert.match(html, /name="color-scheme" content="light only"/);
     assert.doesNotMatch(html, /prefers-color-scheme:dark/);

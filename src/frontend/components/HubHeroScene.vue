@@ -1,28 +1,15 @@
 <script setup>
 import { computed, onDeactivated, ref, watch } from 'vue';
 import { FocusScope, ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
-import { useMediaQuery, usePointerSwipe } from '@vueuse/core';
+import { useMediaQuery, usePointerSwipe, useResizeObserver } from '@vueuse/core';
 import TsIcon from './TsIcon.vue';
 import TsIconButton from './TsIconButton.vue';
 import TsToggle from './TsToggle.vue';
-import { firstPortrait as yachiyo } from '../data/heroPortraits';
+import { localizedCast } from '../data/castPortraits';
 import { compactPortrait, largePortrait, portraitSize } from '../utils/portraitSource';
 import { useWarmImage } from '../composables/useWarmImage';
 import { useModalDialog } from '../composables/useModalDialog';
 import { uiText } from '../i18n/runtime';
-import kaguyaOriginal from '../assets/portraits/still-kaguya.webp';
-import kaguyaSmall from '../assets/portraits/still-kaguya.webp?banner';
-import kaguyaMedium from '../assets/portraits/still-kaguya.webp?share-cover';
-import irohaOriginal from '../assets/portraits/still-iroha.webp';
-import irohaSmall from '../assets/portraits/still-iroha.webp?banner';
-import irohaMedium from '../assets/portraits/still-iroha.webp?share-cover';
-import akiraOriginal from '../assets/portraits/still-akira.webp';
-import akiraSmall from '../assets/portraits/still-akira.webp?banner';
-import akiraMedium from '../assets/portraits/still-akira.webp?share-cover';
-import yachiyoThumb from '../assets/portraits/still-yachiyo.webp?dock-avatar';
-import kaguyaThumb from '../assets/portraits/still-kaguya.webp?dock-avatar';
-import irohaThumb from '../assets/portraits/still-iroha.webp?dock-avatar';
-import akiraThumb from '../assets/portraits/still-akira.webp?dock-avatar';
 
 const props = defineProps({ art: String, alt: String, season: String, lang: String, seasonName: String });
 const tr = (zh, en, ja) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
@@ -34,19 +21,8 @@ const expanded = ref(false);
 let opener;
 const lightbox = useModalDialog(() => expanded.value, { returnFocus: () => opener });
 onDeactivated(() => { expanded.value = false; });
-const kaguya = { original: kaguyaOriginal, small: kaguyaSmall, medium: kaguyaMedium };
-const iroha = { original: irohaOriginal, small: irohaSmall, medium: irohaMedium };
-const akira = { original: akiraOriginal, small: akiraSmall, medium: akiraMedium };
-const people = computed(() => [
-  { slug: 'yachiyo', name: tr('月见八千代', 'Yachiyo Runami', '月見ヤチヨ'), english: 'Yachiyo Runami',
-    art: yachiyo, thumb: yachiyoThumb, position: '46% 14%', face: '50%' },
-  { slug: 'kaguya', name: tr('辉夜', 'Kaguya', 'かぐや'), english: 'Kaguya',
-    art: kaguya, thumb: kaguyaThumb, position: '31% 12%', face: '46%' },
-  { slug: 'iroha', name: tr('酒寄彩叶', 'Iroha Sakayori', '酒寄彩葉'), english: 'Iroha Sakayori',
-    art: iroha, thumb: irohaThumb, position: '72% 9%', face: '80%' },
-  { slug: 'akira', name: tr('帝アキラ', 'Akira Mikado', '帝アキラ'), english: 'Akira Mikado',
-    art: akira, thumb: akiraThumb, position: '54% 30%', face: '53%' }
-]);
+const people = computed(() => localizedCast(tr));
+const pager = ref(null);
 const selected = ref('yachiyo');
 const seasonal = ref(false);
 const picture = ref(null);
@@ -59,6 +35,16 @@ const seasonLabel = computed(() => seasonal.value ? tr('查看角色', 'Show cha
   : tr('查看季节插画', 'Show seasonal artwork', '季節のイラストを見る'));
 watch(() => props.season, () => { seasonal.value = true; });
 watch(source, () => { failed.value = false; });
+// Move only the thumbnail strip, even when the dialog is open or the user is
+// partway down the page. Keep the selected face visible after rotation as well.
+function revealSelection() {
+  const strip = pager.value?.querySelector('.hero-faces');
+  const button = strip?.querySelector('[data-state="on"]');
+  if (!button) return;
+  strip.scrollLeft = button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2;
+}
+watch([selected, seasonal], revealSelection, { flush: 'post' });
+useResizeObserver(pager, revealSelection);
 function prepareNext() {
   if (seasonal.value || expanded.value) return;
   preload.warm(people.value[(index.value + 1) % people.value.length].art[resolution.value], { delay: 650 });
@@ -108,9 +94,9 @@ usePointerSwipe(picture, {
     </div>
     <div class="hero-copy">
       <slot />
-      <div class="hero-pager">
+      <div ref="pager" class="hero-pager">
         <TsIconButton icon="chevronLeft" :label="tr('上一位', 'Previous', '前へ')" @click="step(-1)" />
-        <ToggleGroupRoot type="single" class="hero-faces" :model-value="seasonal ? '' : selected"
+        <ToggleGroupRoot type="single" orientation="horizontal" loop class="hero-faces" :model-value="seasonal ? '' : selected"
           :aria-label="tr('选择角色', 'Choose a character', 'キャラクターを選択')" @update:model-value="choose">
           <ToggleGroupItem v-for="person in people" :key="person.slug" data-ui-part="media"
             @pointerenter="preload.warm(person.art[resolution], { delay: 100 })" @focus="preload.warm(person.art[resolution])"
@@ -119,7 +105,7 @@ usePointerSwipe(picture, {
           </ToggleGroupItem>
         </ToggleGroupRoot>
         <TsIconButton icon="chevronRight" :label="tr('下一位', 'Next', '次へ')" @click="step(1)" />
-        <span class="hero-count" aria-hidden="true">{{ seasonal ? seasonName : '0' + (index + 1) + '  /  04' }}</span>
+        <span class="hero-count" aria-hidden="true">{{ seasonal ? seasonName : String(index + 1).padStart(2, '0') + ' / ' + people.length }}</span>
       </div>
     </div>
     <Teleport to="body">

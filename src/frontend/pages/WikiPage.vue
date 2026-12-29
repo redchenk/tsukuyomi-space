@@ -21,12 +21,8 @@ import { decodeWikiHash, trustedWikiAssetPath, trustedWikiSourceUrl } from '../u
 import * as sourceWiki from '../data/cosmicKaguyaWiki';
 import { localizeWikiData } from '../services/wikiLocalization';
 import { interfaceLanguage, uiText } from '../i18n/runtime';
-import kaguya from '../assets/portraits/still-kaguya.webp?banner';
-import iroha from '../assets/portraits/still-iroha.webp?banner';
-import yachiyo from '../assets/portraits/still-yachiyo.webp?banner';
-import akira from '../assets/portraits/still-akira.webp?banner';
+import { castBySlug } from '../data/castPortraits';
 
-const highlights = { kaguya, iroha, yachiyo, akira };
 const stops = computed(archiveWalk);
 const route = useRoute(), router = useRouter();
 const indexInput = ref(null);
@@ -40,7 +36,8 @@ const nextChapter = computed(() => chapters.value[(chapters.value.indexOf(chapte
 const full = computed(() => chapter.value === 'full');
 const shows = id => full.value || chapter.value === id;
 const slugFor = character => character.id.slice(6);
-const portraitFor = character => highlights[slugFor(character)] || trustedWikiAssetPath(character.image);
+const portraitFor = character => castBySlug[slugFor(character)]?.art.small || trustedWikiAssetPath(character.image);
+const portraitPosition = character => (castBySlug[slugFor(character)]?.face || '50%') + ' center';
 const termArt = id => trustedWikiAssetPath(getWikiEntry('term', id)?.image);
 function clearInput() {
   searchQuery.value = '';
@@ -83,7 +80,8 @@ const indexItems = computed(() => {
       const character = data.characters.find(person => person.id === entry.id);
       const original = sourceWiki.quickEntries[i];
       return { ...entry, keywords: [...entry.keywords, original.label, ...original.keywords],
-        image: character ? portraitFor(character) : termArt(entry.id.slice(6)), icon: character ? 'user' : 'book' };
+        image: character ? castBySlug[slugFor(character)]?.thumb || portraitFor(character) : termArt(entry.id.slice(6)),
+        icon: character ? 'user' : 'book' };
     }),
     ...data.music.map((song,i) => ({
       id: song.id, label: song.title, meta: song.type + ' · ' + song.performer, icon: 'music',
@@ -302,9 +300,9 @@ onBeforeUnmount(() => {
             <div class="archive-cast">
               <RouterLink v-for="person in filteredCharacters" :key="person.id" class="archive-person"
                 :to="wikiEntryPath('character', slugFor(person))" :aria-label="uiText('查看{0}角色词条', [person.name])"
-                :data-person="slugFor(person)" :class="{ 'still-frame': highlights[slugFor(person)] }">
+                :data-person="slugFor(person)">
                 <span class="archive-portrait">
-                  <TsArtwork v-if="portraitFor(person)" :source="portraitFor(person)" sizes="(max-width: 680px) 46vw, 310px" />
+                  <TsArtwork v-if="portraitFor(person)" :source="portraitFor(person)" :style="{ objectPosition: portraitPosition(person) }" sizes="(max-width: 680px) 46vw, 310px" />
                 </span>
                 <b>{{ person.name }}<TsIcon name="arrowUpRight" :size="16" /></b><small>CV　{{ person.cv }}</small>
               </RouterLink>
@@ -446,7 +444,8 @@ onBeforeUnmount(() => {
                 class="wiki-character-card"
                 tabindex="-1"
               >
-                <img v-if="showPortraits && trustedWikiAssetPath(character.image)" :src="trustedWikiAssetPath(character.image)" width="160" height="160" :alt="character.imageAlt" loading="lazy" decoding="async" data-image-bloom>
+                <img v-if="showPortraits && portraitFor(character)" :src="portraitFor(character)" :style="{ objectPosition: portraitPosition(character) }"
+                  width="160" height="160" :alt="character.name" loading="lazy" decoding="async" data-image-bloom>
                 <div v-else class="wiki-character-placeholder" aria-hidden="true">{{ character.name.slice(0, 1) }}</div>
                 <div class="wiki-character-copy">
                   <div class="wiki-character-title">

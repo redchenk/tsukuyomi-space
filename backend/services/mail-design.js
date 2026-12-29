@@ -34,11 +34,12 @@ function renderMailAction(url, label) {
     </table>`;
 }
 
-function renderFilmStrip() {
-    if (!stills.length) return '';
-    return `<tr><td><table ${table}><tr>${stills.map(({ alt, cid, color }) =>
-        `<td valign="middle" align="center" bgcolor="#28243e" style="border-bottom:5px solid ${color};color:white;font-size:12px"><img src="cid:${cid}" width="186" alt="${alt}" style="display:block;border:0;width:100%;height:auto;color:white"></td>`
-    ).join('')}</tr></table></td></tr>`;
+function renderPortrait() {
+    const portrait = stills[0];
+    if (!portrait) return '';
+    return `<tr><td align="center" bgcolor="#211b38" style="border-bottom:4px solid #c8b8fb">
+      <img src="cid:${portrait.cid}" alt="${portrait.alt}" width="512" style="display:block;width:100%;height:auto;border:0;color:#fff">
+    </td></tr>`;
 }
 
 // The text comes first in both inbox previews. No remote styles or images.
@@ -68,16 +69,16 @@ function renderMailFrame({ subject, preheader, body, siteUrl }) {
   <div aria-hidden="true" style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;mso-hide:all">${escapeHtml(preheader)}</div>
   <table ${table} bgcolor="#fafafb">
     <tr><td class="mail-outer" align="center" style="padding:28px 8px;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',Arial,sans-serif;color:#20232b;background-image:linear-gradient(125deg,#fff2f5 0%,#f3f2ff 48%,#e5faf6 100%)">
-      <!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:560px;table-layout:fixed;background-color:#fff;border:1px solid #e5e4f0;border-radius:20px;box-shadow:0 8px 26px #2920490d">
+      <!--[if mso]><table role="presentation" width="512" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:512px;table-layout:fixed;background-color:#fff;border:1px solid #e5e4f0;border-radius:20px;box-shadow:0 8px 26px #2920490d">
         <tr><td class="mail-brand" style="padding:18px 24px">
           <table ${table}><tr>
             <td align="left" width="132" style="font-size:23px;line-height:1.25;font-weight:900;font-style:italic;letter-spacing:-1px;color:#181a2d;text-shadow:-1.5px 1px #ff93b4,1.5px -1px #6de5df">月读空间<span style="color:#fe507d">✦</span>
               <div style="margin-top:3px;font:800 9px/1.4 Arial,sans-serif;color:#38394f;text-shadow:none;letter-spacing:1px;text-transform:uppercase">Tsukuyomi Space</div>
-            </td><td align="right" style="color:#312b54;font-size:14px;line-height:1.4;font-weight:800;font-style:italic">超时空辉夜姬！<div lang="ja" style="font-size:10px;letter-spacing:2px;color:#9d3c64">超かぐや姫！</div></td>
+            </td><td align="right" style="color:#312b54;font-size:14px;line-height:1.4;font-weight:800;font-style:italic">月见八千代<div lang="ja" style="font-size:10px;letter-spacing:2px;color:#9d3c64">月見ヤチヨ</div></td>
           </tr></table>
         </td></tr>
-        ${renderFilmStrip()}
+        ${renderPortrait()}
         <tr><td class="mail-pad" align="left" style="padding:24px 28px 28px">
           ${body}
         </td></tr>
