@@ -1,6 +1,12 @@
-# 旧版邮件内嵌素材
+# 月读空间邮件剧照
 
-以下素材留作历史参考。当前模板使用文字字标和内联样式，发件及后台预览均不读取这些图片。
+`kaguya.jpg`、`iroha.jpg`、`yachiyo.jpg` 是站内辉夜、彩叶、八千代三张原片剧照的邮件兼容版。用网站构建产物 `still-{角色名}-dock-avatar-*.webp` 原有的 199 × 112 缩略图转为 JPEG，保留原构图。三张合计 13,185 字节。
+
+更新时从相同站点构建读取缩略图，用项目的 sharp 以 `.jpeg({quality:72,mozjpeg:true})` 编码，并递增 `mail-stills.js` 中的资源版本。发件只读取这三个固定文件，不访问外部地址。邮件预览会把引用解析为本地数据。
+
+## 旧版素材
+
+以下素材留作历史参考。发件及后台预览均不读取以下两张图片。
 
 - `sakura-logo-v2.png`：现有网站 `src/frontend/assets/sakura/sakura-moon-logo.webp` 的 PNG 邮箱兼容版，96 × 96，约 14.4 KiB。
 - `sakura-banner-v2.jpg`：使用内置 imagegen 对确认横幅做局部修改，还原用户参考图中的粉色小章鱼玩偶；JPEG 邮箱兼容版，640 × 256，约 31.1 KiB。

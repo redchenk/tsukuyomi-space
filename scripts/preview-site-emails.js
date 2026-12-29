@@ -36,7 +36,14 @@ async function main() {
     for (const [name, label, data] of samples) {
         const message = buildSample(data);
         const parsed = await PostalMime.parse(Buffer.from(message));
-        fs.writeFileSync(path.join(out, `${name}.html`), parsed.html);
+        let html = parsed.html;
+        for (const asset of parsed.attachments) {
+            if (asset.mimeType !== 'image/jpeg' || !asset.contentId) throw new Error('Unexpected preview resource');
+            const cid = asset.contentId.replace(/^<|>$/g, '');
+            html = html.replace(`src="cid:${cid}"`, `src="data:image/jpeg;base64,${Buffer.from(asset.content).toString('base64')}"`);
+        }
+        if (html.includes('src="cid:')) throw new Error('Unresolved preview resource');
+        fs.writeFileSync(path.join(out, `${name}.html`), html);
         fs.writeFileSync(path.join(out, `${name}.eml`), message);
         const preview = parsed.html.match(/<div aria-hidden="true"[^>]*>([^<]*)<\/div>/)?.[1] || '';
         fixtures.push({ name, label, subject: parsed.subject, preview, bytes: Buffer.byteLength(message) });

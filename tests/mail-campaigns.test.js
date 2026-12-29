@@ -1,3 +1,4 @@
+const { assertInlineStills, assertLocalPreview } = require('./mail-stills.cjs');
 const assert = require('node:assert/strict');
 const { test, before, after } = require('node:test');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), crypto = require('node:crypto');
@@ -60,7 +61,7 @@ test('preview fixes the recipient snapshot, escapes content and never sends',asy
     const result=await api('/preview',{method:'POST',body:input});
     assert.equal(result.status,200); assert.equal(result.body.data.campaign.total,11); assert.equal(result.body.data.campaign.status,'draft');
     assert.match(result.body.data.html,/Content-Security-Policy/); assert.match(result.body.data.html,/Tsukuyomi Space/);
-    assert.doesNotMatch(result.body.data.html,/<img|data:image|cid:/); assert.match(result.body.data.html,/&lt;script&gt;/); assert.doesNotMatch(result.body.data.html,/<script>/);
+    assertLocalPreview(result.body.data.html); assert.match(result.body.data.html,/&lt;script&gt;/); assert.doesNotMatch(result.body.data.html,/<script>/);
     assert.equal(sent.length,before); assert.equal(await campaigns.runOnce({send}),false);
     createUser('mail-user-new','new-reader@example.test');
     const replay=await api('/preview',{method:'POST',body:input});
@@ -142,6 +143,6 @@ test('custom email uses the lightweight template, full text, line breaks and a p
     const parsed=await PostalMime.parse(eml);
     assert.equal(parsed.to.length,1); assert.equal(parsed.to[0].address,'reader@example.test'); assert.equal(parsed.subject,'【月读空间】更新 <测试>');
     assert.match(parsed.text,/第一段\n\n第二段 & 结束/); assert.match(parsed.html,/第一段<br><br>第二段 &amp; 结束/);
-    assert.equal(parsed.attachments.length,0); assert.match(parsed.html,/Tsukuyomi Space/); assert.match(parsed.html,/name="color-scheme" content="light only"/);
-    assert.ok(Buffer.byteLength(eml)<12*1024); assert.doesNotMatch(eml,/^Bcc:/m);
+    assertInlineStills(parsed); assert.match(parsed.html,/Tsukuyomi Space/); assert.match(parsed.html,/name="color-scheme" content="light only"/);
+    assert.ok(Buffer.byteLength(eml)<32*1024); assert.doesNotMatch(eml,/^Bcc:/m);
 });

@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const tls = require('tls');
+const { stills } = require('./mail-stills');
 const config = require('../config');
 const { escapeHtml, renderMailFrame, renderMailHeading, renderMailPanel, renderMailNotice, renderMailAction } = require('./mail-design');
 
@@ -81,10 +82,10 @@ function renderVerificationEmail({
         `返回月读空间：${safeSiteUrl}`,
         `Tsukuyomi Space · ${new URL(safeSiteUrl).hostname}`
     ].join('\r\n');
-    const body = renderMailHeading({ label: `邮箱验证 · ${copy.englishLead}`, title: copy.title, lead: copy.instruction })
-        + renderMailPanel(`<div class="mail-code" dir="ltr" style="color:#20232b; font-family:ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace; font-size:42px; line-height:1.25; font-weight:700; letter-spacing:3px; text-align:center; -webkit-user-select:all; user-select:all;">${escapeHtml(safeCode)}</div>
+    const body = renderMailHeading({ center: true, label: `✦  ${copy.englishLead}  ✦`, title: copy.title, lead: copy.instruction })
+        + renderMailPanel(`<div class="mail-code" dir="ltr" style="color:#20232b; font-family:'Helvetica Neue',Arial,sans-serif; font-variant-numeric:tabular-nums; font-size:42px; line-height:1.2; font-weight:800; letter-spacing:5px; text-shadow:-1px 1px #ffb0c8,1px -1px #79e5e0; text-align:center; -webkit-user-select:all; user-select:all;">${escapeHtml(safeCode)}</div>
             <p style="margin:6px 0 0; color:#006e74; font-size:13px; line-height:1.6; text-align:center;">${safeTtlMinutes} 分钟内有效 · Valid for ${safeTtlMinutes} ${safeTtlMinutes === 1 ? 'minute' : 'minutes'}</p>`, { code: true })
-        + renderMailNotice(`请勿分享验证码。非本人操作请忽略。\n${disclaimer}`)
+        + renderMailNotice(`请勿分享验证码。非本人操作请忽略。\n${disclaimer}`, true)
         + renderMailAction(safeSiteUrl, '返回月读空间');
     const html = renderMailFrame({ subject: copy.title, preheader, body, siteUrl: safeSiteUrl });
     return { subject, text, html };
@@ -218,6 +219,8 @@ function buildMultipartMessage({ fromName, fromEmail, toEmail, content }) {
     const sender = normalizeMailboxAddress(fromEmail);
     const recipient = normalizeMailboxAddress(toEmail);
     const boundary = `tsukuyomi_${crypto.randomBytes(18).toString('hex')}`;
+    const related = 'stills_' + crypto.randomBytes(18).toString('hex');
+    const images = stills.filter(({ cid }) => content.html.includes(`src="cid:${cid}"`));
     const messageId = `${crypto.randomBytes(18).toString('hex')}@${sender.split('@')[1]}`;
     return [
         `From: ${encodeMimeWord(fromName || '月读空间')} <${sender}>`,
@@ -236,10 +239,21 @@ function buildMultipartMessage({ fromName, fromEmail, toEmail, content }) {
         '',
         wrapBase64(content.text),
         `--${boundary}`,
+        ...(images.length ? [`Content-Type: multipart/related; type="text/html"; boundary="${related}"`, '', `--${related}`] : []),
         'Content-Type: text/html; charset=UTF-8',
         'Content-Transfer-Encoding: base64',
         '',
         wrapBase64(content.html),
+        ...images.flatMap(({ cid, wire }) => [
+            `--${related}`,
+            'Content-Type: image/jpeg',
+            'Content-Transfer-Encoding: base64',
+            `Content-ID: <${cid}>`,
+            'Content-Disposition: inline',
+            '',
+            wire
+        ]),
+        ...(images.length ? [`--${related}--`] : []),
         `--${boundary}--`,
         ''
     ].join('\r\n');
