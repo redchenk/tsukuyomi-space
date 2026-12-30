@@ -74,7 +74,7 @@ const navItems = computed(() => [
   { path: '/reality', key: 'reality', label: props.t.reality, icon: 'compass', active: props.routeName === 'reality', spa: true },
   { path: '/', key: 'opening', label: tr('重看开场', 'Revisit the entrance', 'オープニングを見る'), icon: 'play', active: false, spa: true },
   ...(import.meta.env.VITE_SITE_LANGUAGE === 'en' ? [] : [
-    { path: '/roam/', key: 'roam', label: tr('灯海漫游', 'Lantern Bay', '灯りの海を巡る'), icon: 'compass', active: false, spa: false }
+    { path: '/roam/', key: 'roam', label: tr('潮镜漫游', 'Tide Mirror', '潮鏡散策'), icon: 'compass', active: false, spa: false }
   ]),
   { path: '/agent-os', key: 'agentOs', label: props.t.agentOs, icon: 'bot', active: false, spa: false },
   { path: '/rss.xml', key: 'rss', label: copy.value.rss, icon: 'rss', active: false, spa: false }

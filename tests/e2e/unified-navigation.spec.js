@@ -91,28 +91,73 @@ test('search cycles through real links and lets an IME finish without navigating
   await expect(dialog).not.toBeVisible();
 });
 
-test('the standalone Lantern Bay viewer opens from desktop, mobile and search without preloading the scene', async ({ page }) => {
+test('the standalone Tide Mirror viewer opens from desktop, mobile and search without preloading the scene', async ({ page }) => {
   const requests = [];
   await page.route('**/roam/**', route => {
+    if (/\/thumb\d+\.webp$/.test(route.request().url())) return route.abort();
     requests.push(route.request().resourceType());
-    return route.fulfill({ contentType: 'text/html', body: '<title>Lantern Bay fixture</title>' });
+    return route.fulfill({ contentType: 'text/html', body: '<title>Tide Mirror fixture</title>' });
   });
   for (const width of [1280, 390]) {
     await hub(page, width);
     await page.locator(width === 390 ? '.header-more' : '.desktop-nav button').click();
     const link = page.locator('#site-navigation a[href="/roam/"]:visible');
-    await expect(link).toContainText('灯海漫游');
+    await expect(link).toContainText('潮镜漫游');
     await link.click();
-    await expect(page).toHaveTitle('Lantern Bay fixture');
+    await expect(page).toHaveTitle('Tide Mirror fixture');
   }
   await hub(page);
   await page.keyboard.press('Control+k');
   const field = page.locator('#site-search').getByRole('combobox');
-  await field.fill('自由漫游');
-  await expect(page.locator('#site-search a[href="/roam/"]')).toBeVisible();
+  for (const query of ['自由漫游', '潮镜']) {
+    await field.fill(query);
+    await expect(page.locator('#site-search a[href="/roam/"]')).toContainText('潮镜漫游');
+  }
   await field.press('Enter');
-  await expect(page).toHaveTitle('Lantern Bay fixture');
+  await expect(page).toHaveTitle('Tide Mirror fixture');
   expect(requests).toEqual(['document', 'document', 'document']);
+});
+
+test('Hub rolls a new Tide Mirror stop per visit and links to the displayed preview', async ({ page }) => {
+  const { tideStops } = await import('../../src/frontend/data/tideStops.mjs');
+  const thumbs = [];
+  await page.route('**/roam/**', route => {
+    if (route.request().isNavigationRequest()) {
+      return route.fulfill({ contentType: 'text/html', body: '<title>Tide Mirror fixture</title>' });
+    }
+    thumbs.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270"/>' });
+  });
+  await hub(page, 390);
+  const card = page.locator('.home-discover a[href^="/roam/#"]');
+  async function stop() {
+    await card.scrollIntoViewIfNeeded();
+    const href = await card.getAttribute('href');
+    const id = Number(href.split('#')[1]);
+    expect(id).toBeGreaterThanOrEqual(1);
+    expect(id).toBeLessThanOrEqual(80);
+    await expect(card.locator('h3')).toHaveText(tideStops[id - 1][0]);
+    await expect(card).toContainText('潮镜漫游');
+    await expect(card.locator('img')).toHaveAttribute('src', new RegExp('/thumb' + id + '\\.webp$'));
+    return href;
+  }
+  const first = await stop();
+  await expect(card.locator('img')).toHaveCSS('content', 'normal');
+  await expect.poll(() => thumbs).toEqual([await card.locator('img').getAttribute('src')]);
+  await page.locator('#home-chat').fill('保留草稿');
+  await expect(card).toHaveAttribute('href', first);
+  await page.locator('.home-discover a[href="/pixel"]').click();
+  await expect(page).toHaveURL(/\/pixel$/);
+  await page.goBack();
+  const second = await stop();
+  expect(second).not.toBe(first);
+  await expect(page.locator('#home-chat')).toHaveValue('保留草稿');
+  await page.reload();
+  const third = await stop();
+  expect(third).not.toBe(second);
+  await card.click();
+  await expect(page).toHaveURL(new URL(third, page.url()).href);
+  await expect(page).toHaveTitle('Tide Mirror fixture');
 });
 
 test('an interrupted Drift import opens in a fresh tab without losing the Hub draft', async ({ page, context, browserName }, testInfo) => {
