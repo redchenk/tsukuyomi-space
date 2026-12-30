@@ -546,3 +546,82 @@ test('a failed application bundle exposes a reload action instead of an endless 
   await page.clock.fastForward(10050);
   await expect(page.locator('.boot-splash-retry')).toBeVisible();
 });
+
+test.describe('New Year opening', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/settings*', route => route.fulfill({
+      json: { success: true, data: { newYear2027Enabled: true } }
+    }));
+  });
+
+  test('the optional show paints the sky, keeps the entrance and restores keyboard focus', async ({ page }) => {
+    await connection(page, '4g');
+    const chunks = [];
+    page.on('request', request => { if (request.url().includes('/newYearOpening-')) chunks.push(request.url()); });
+    await entry(page);
+    const preview = page.locator('.access-fireworks');
+    const film = page.locator('.new-year-film');
+    await expect(preview).toBeInViewport({ ratio: 1 });
+    expect(chunks).toEqual([]);
+    await preview.press('Enter');
+    await expect(page.locator('.access-stop-preview')).toBeFocused();
+    await expect(page.locator('.access-content')).toHaveAttribute('inert', '');
+    await expect(film.locator('.new-year-wish')).toHaveCSS('opacity', '1');
+    const lit = await film.locator('canvas').evaluate(canvas => {
+      const { width, height } = canvas;
+      const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+      let gold = 0, water = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (i < data.length * .4 && data[i] > 220 && data[i + 3] > 150) gold++;
+        if (i > data.length * .7 && data[i + 3] > 5) water++;
+      }
+      return { gold, water };
+    });
+    expect(lit.gold).toBeGreaterThan(200);
+    expect(lit.water).toBeGreaterThan(40);
+    await expect(preview).toBeFocused();
+    await expect(page).toHaveURL(/\/$/);
+    await preview.press('Enter');
+    await expect(film).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(preview).toBeFocused();
+    await expect(film).toHaveCount(0);
+    expect(chunks).toHaveLength(1);
+  });
+
+  test('a night preview can be interrupted and normal entrance skips to one Hub', async ({ page }) => {
+    await connection(page, '4g');
+    await entry(page);
+    await page.locator('.access-night').click();
+    await page.locator('.access-fireworks').click();
+    await page.locator('.access-stop-preview').click();
+    await expect(page.locator('.access-night')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.access-enter').press('Enter');
+    await expect(page.locator('.new-year-film')).toBeVisible();
+    await page.locator('.access-skip').click();
+    await expect(page.locator('.hub h1')).toBeFocused();
+    await expect(page.locator('.new-year-film')).toHaveCount(0);
+    await page.goBack();
+    await expect(page.locator('.access-enter')).toBeEnabled();
+  });
+
+  test('motion preference cancels the preview and entry stays usable', async ({ page }) => {
+    await connection(page, '4g');
+    await entry(page);
+    await page.locator('.access-fireworks').click();
+    await expect(page.locator('.new-year-film')).toBeVisible();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(page.locator('.new-year-film, .access-fireworks')).toHaveCount(0);
+    await page.locator('.access-enter').click();
+    await expect(page.locator('.hub h1')).toBeFocused();
+  });
+
+  test('entrance completes even if the effect chunk is unavailable', async ({ page }) => {
+    await connection(page, '4g');
+    await page.route('**/newYearOpening-*.js', route => route.abort());
+    await entry(page);
+    await page.locator('.access-enter').click();
+    await expect(page.locator('.hub h1')).toBeFocused();
+    await expect(page.locator('.access-gate')).toHaveCount(0);
+  });
+});

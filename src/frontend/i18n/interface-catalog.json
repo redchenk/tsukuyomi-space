@@ -1,4 +1,40 @@
 {
+  "2027 元旦特别版": {
+    "en": "New Year 2027",
+    "ja": "2027年 お正月特別版"
+  },
+  "已上线": {
+    "en": "Live",
+    "ja": "公開中"
+  },
+  "已下架": {
+    "en": "Off",
+    "ja": "公開停止中"
+  },
+  "全站皮肤与开场动画同步启停，立即保存。下架后恢复访客原有的季节主题。": {
+    "en": "The site theme and opening animation switch together. Changes save immediately. Turning them off restores each visitor’s seasonal theme.",
+    "ja": "サイト全体のテーマとオープニングを一緒に切り替え、すぐに保存します。公開を停止すると、各ユーザーの元の季節テーマに戻ります。"
+  },
+  "下架元旦特别版": {
+    "en": "Turn off New Year edition",
+    "ja": "お正月特別版を停止"
+  },
+  "上线元旦特别版": {
+    "en": "Enable New Year edition",
+    "ja": "お正月特別版を公開"
+  },
+  "元旦特别版已上线": {
+    "en": "New Year edition is live",
+    "ja": "お正月特別版を公開しました"
+  },
+  "元旦特别版已下架": {
+    "en": "New Year edition is off",
+    "ja": "お正月特別版を停止しました"
+  },
+  "元旦快乐": {
+    "en": "Happy New Year",
+    "ja": "謹賀新年"
+  },
   "展开标签": {
     "en": "Show more tags",
     "ja": "タグを展開"
@@ -16043,9 +16079,9 @@
     "en": "Hold released; no charge",
     "ja": "保留解除済み。課金なし"
   },
-  "默认春日樱花；选择自动时按设备日期切换。浅色／暗色独立。": {
-    "en": "Spring cherry blossoms are the default. Auto follows your device’s date. Light and dark modes are independent.",
-    "ja": "標準は春の桜です。自動では端末の日付に合わせて季節を切り替えます。ライト／ダークは別に設定できます。"
+  "选择自动时按设备日期切换。浅色和深色可单独设置。": {
+    "en": "Auto follows your device’s date. Light and dark modes are independent.",
+    "ja": "自動では端末の日付に合わせて季節を切り替えます。ライト／ダークは別に設定できます。"
   },
   "音乐播放器": {
     "en": "Music player",

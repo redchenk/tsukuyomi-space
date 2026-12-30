@@ -8,6 +8,7 @@ import { NOTIFICATION_BADGE_EVENT, inboxVisitKey, lastInboxVisit, normalizeNotif
 import { editorialLinks, navigationCopy } from '../services/siteNavigation';
 import { warmRoutePath } from '../router';
 import { useMobileKeyboard } from '../composables/useMobileKeyboard';
+import { isNewYear } from '../composables/useSeasonTheme';
 import PaymentCenterLink from '../components/PaymentCenterLink.vue';
 import TsIcon from '../components/TsIcon.vue';
 import NotificationIcon from '../components/NotificationIcon.vue';
@@ -238,6 +239,7 @@ onUnmounted(() => unreadRequest?.abort());
         <a href="/hub" class="site-brand" @click="navigate($event, { path: '/hub' })">
           <img :src="brandLogo" width="43" height="43" alt="" data-image-bloom="off">
           <span class="site-wordmark">{{ t.brand }}</span>
+          <span v-if="isNewYear" class="new-year-seal" aria-hidden="true">{{ tr('元旦', '27', '元旦') }}</span>
         </a>
         <nav class="desktop-nav" :aria-label="t.navigation">
           <a v-for="item in primaryItems" :key="item.key" :href="item.path" :aria-current="item.active ? 'page' : undefined"

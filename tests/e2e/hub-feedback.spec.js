@@ -3,6 +3,67 @@ const { test, expect } = require('../e2e-fixtures.cjs');
 const preview = /\/api\/(?:live\/[^/]+\/)?hub-preview(?:\?|$)/;
 const listing = /\/api\/(?:live\/[^/]+\/)?articles\?/;
 
+test('New Year edition follows appearance, preserves the cast and restores the chosen edition', async ({ page }) => {
+  let enabled = true;
+  await page.route('**/api/settings*', route => route.fulfill({
+    json: { success: true, data: { newYear2027Enabled: enabled } }
+  }));
+  await page.addInitScript(() => {
+    const key = 'tsukuyomi_season_theme_v1';
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ mode: 'autumn', hemisphere: 'south' }));
+  });
+  const requests = [];
+  page.on('request', request => {
+    if (request.resourceType() === 'image' && /\/(first-sun|midnight)-/.test(request.url())) requests.push(request.url());
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/hub');
+  await expect(page.locator('#boot-splash')).toHaveCount(0);
+  const image = page.locator('.home-hero-art');
+  const toggle = page.locator('.new-year-slide');
+  await expect(page.locator('html')).toHaveAttribute('data-season', 'new-year');
+  await expect(page.locator('.new-year-greeting')).toContainText('元旦快乐');
+  await expect(page.locator('.hero-faces button')).toHaveCount(12);
+  await expect.poll(() => image.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  const first = await image.evaluate(img => img.currentSrc);
+  expect(first).toContain('first-sun-');
+  expect(requests).toEqual([first]);
+  expect(await page.locator('link[rel="preload"][as="image"]').evaluate(link => link.href)).toBe(first);
+  await page.locator('.header-theme').click();
+  await expect(image).toHaveCount(1);
+  await expect(image).toHaveAttribute('src', /midnight-/);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.hero-expand').click();
+  await expect(page.locator('dialog.hero-lightbox img')).toHaveAttribute('src', /midnight-/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hero-expand')).toBeFocused();
+  await page.locator('.hero-faces button').nth(1).click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(image).toHaveCount(1);
+  await expect(image).toHaveAttribute('src', /still-kaguya/);
+  await toggle.click();
+  await expect(image).toHaveCount(1);
+  await expect(image).toHaveAttribute('src', /midnight-/);
+  await page.locator('.header-account').click();
+  await page.locator('.site-season-picker summary').click();
+  const mode = page.locator('#site-season-mode');
+  await mode.selectOption('winter');
+  await expect(toggle).toHaveCount(0);
+  await expect(page.locator('.new-year-greeting')).toHaveCount(0);
+  await mode.selectOption('new-year');
+  await expect(toggle).toBeVisible();
+  await page.reload();
+  await expect(image).toHaveAttribute('src', /midnight-/);
+  await expect(page.locator('html')).toHaveAttribute('data-season', 'new-year');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  enabled = false;
+  await page.goto('/gallery');
+  await expect(page.locator('html')).toHaveAttribute('data-season', 'autumn');
+  await expect(page.locator('.new-year-seal, option[value="new-year"]')).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tsukuyomi_season_theme_v1'))))
+    .toEqual({ mode: 'autumn', hemisphere: 'south' });
+});
+
 test('a direct visit preloads only the first portrait and fetches seasonal artwork on demand', async ({ page }) => {
   const images = [];
   page.on('request', request => {

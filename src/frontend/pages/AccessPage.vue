@@ -2,6 +2,8 @@
 import { editorialLinks, navigationCopy } from '../services/siteNavigation';
 import { useEventListener, unrefElement } from '@vueuse/core';
 import TsButtonLink from '../components/TsButtonLink.vue';
+import NewYearGreeting from '../components/NewYearGreeting.vue';
+import { isNewYear } from '../composables/useSeasonTheme';
 import TsToggle from '../components/TsToggle.vue';
 import MobileSheet from '../components/MobileSheet.vue';
 import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
@@ -11,7 +13,7 @@ import wideMoon from '../assets/access/shrine/shrine-moon-wide.webp';
 import desktopMoon from '../assets/access/shrine/shrine-moon.webp';
 import tabletMoon from '../assets/access/shrine/shrine-moon-tablet.webp';
 import mobileMoon from '../assets/access/shrine/shrine-moon-mobile.webp';
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import BeianLink from '../components/BeianLink.vue';
 import TsButton from '../components/TsButton.vue';
 import TsIcon from '../components/TsIcon.vue';
@@ -33,6 +35,9 @@ const props = defineProps({
 const emit = defineEmits(['enter', 'warm', 'skip']);
 const tr = (zh, en, ja) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
 const controls = computed(() => ({
+  fireworks: tr('元旦开场', 'New Year intro', '新春の幕開け'),
+  preview: tr('预览元旦开场', 'Preview New Year intro', '新春のオープニングを見る'),
+  wish: tr('元旦快乐', 'Happy New Year', '謹賀新年'),
   direct: tr('直接进入', 'Enter directly', 'すぐに入る'),
   explore: tr('探索', 'Explore', '探す'), close: tr('关闭', 'Close', '閉じる'),
   play: tr('播放序章', 'Play prologue', '序章を見る'), stop: tr('回到水面', 'Back to the lake', '湖に戻る'),
@@ -63,7 +68,8 @@ async function toggleFrame(hidden) {
 }
 useEventListener('keydown', event => {
   if (event.key !== 'Escape' || event.defaultPrevented || menu.value || event.isComposing) return;
-  if (clear.value) toggleFrame(false);
+  if (previewing.value) closePreview();
+  else if (clear.value) toggleFrame(false);
   else if (props.entering && !props.skipping && !props.entryFailed) emit('skip');
   else if (!standbyEnded.value) stopOpening();
 });
@@ -73,6 +79,15 @@ const nightfallEl = ref(null);
 const shrine = ref(null);
 const liveEntering = ref(false);
 const nightfall = ref('');
+const fireworkLayer = ref(null);
+const lakePoster = ref(null);
+const stillLake = ref(false);
+const celebration = ref('');
+const previewing = ref(false);
+const previewButton = ref(null);
+const closeButton = ref(null);
+let previewController;
+let showController;
 // Keep the opening's playback position when the device rotates. Prepare the
 // matching ending for the current orientation while the visitor is waiting.
 const orientation = window.matchMedia('(orientation: portrait)');
@@ -160,6 +175,7 @@ async function syncMotionPreference() {
   const slowLink = ['slow-2g', '2g', '3g'].includes(connection?.effectiveType);
   motionAllowed.value = motionAvailable.value && (requestedFilm || !slowLink);
   if (!motionAllowed.value) {
+    showController?.abort();
     liveFailed.value = false;
     finishNightfall?.();
     playVersion++;
@@ -174,13 +190,20 @@ async function syncMotionPreference() {
 }
 
 function syncVisibility() {
-  if (document.hidden) { finishNightfall?.(); playVersion++; videoEl.value?.pause(); }
+  if (document.hidden) {
+    closePreview();
+    showController?.abort();
+    finishNightfall?.();
+    playVersion++;
+    videoEl.value?.pause();
+  }
   else tryPlayAccessVideo();
 }
 
 function restoreEntry(event) {
   // Safari can restore a page captured during the exit fade from BFCache.
   // Entry controls must never depend on video playback, focus, or a gesture.
+  if (event?.persisted && previewing.value) closePreview();
   if (event?.persisted || !document.hidden) {
     tryPlayAccessVideo();
   }
@@ -262,8 +285,91 @@ function playNightfall(signal) {
   });
 }
 
+// The camera and the firework score start on the same gesture. Keep loading
+// Hub in parallel, and retain the final frame through its normal dissolve.
+async function playArrival(signal) {
+  if (!isNewYear.value || !motionAllowed.value || userPaused.value || document.hidden) return playNightfall(signal);
+  const controller = new AbortController();
+  showController = controller;
+  stillLake.value = false;
+  const camera = Promise.resolve(playNightfall(signal)).then(arrived => {
+    if (showController === controller && !signal.aborted) stillLake.value = !nightfall.value;
+    return arrived;
+  });
+  celebration.value = 'playing';
+  signal.addEventListener('abort', () => {
+    controller.abort();
+    if (showController === controller) celebration.value = '';
+  }, { once: true });
+  const film = new Promise(resolve => {
+    const finish = completed => {
+      window.clearTimeout(timeout);
+      resolve(completed);
+    };
+    let timeout = window.setTimeout(() => controller.abort(), 900);
+    controller.signal.addEventListener('abort', () => finish(false), { once: true });
+    import('../utils/newYearOpening.js').then(({ playNewYearOpening }) => {
+      if (controller.signal.aborted || !fireworkLayer.value) return;
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(() => controller.abort(), 5500);
+      playNewYearOpening(fireworkLayer.value, controller.signal, finish);
+    }).catch(() => controller.abort());
+  });
+  const [arrived, played] = await Promise.all([camera, film]);
+  if (showController === controller && !signal.aborted) celebration.value = played ? 'finished' : '';
+  return arrived || played;
+}
+
+function closePreview() {
+  if (!previewing.value) return;
+  previewController.abort();
+  previewController = null;
+  previewing.value = false;
+  nextTick(() => unrefElement(previewButton)?.focus({ preventScroll: true }));
+}
+
+async function previewOpening() {
+  if (previewing.value || props.entering || !motionAvailable.value) return;
+  const controller = new AbortController();
+  const { signal } = controller;
+  const wasPaused = userPaused.value;
+  const wasRequested = requestedFilm;
+  signal.addEventListener('abort', () => {
+    userPaused.value = wasPaused;
+    requestedFilm = wasRequested && motionAvailable.value;
+    if (!disposed) syncMotionPreference();
+  }, { once: true });
+  previewController = controller;
+  previewing.value = true;
+  userPaused.value = false;
+  requestedFilm = true;
+  try {
+    await syncMotionPreference();
+    await nextTick();
+    if (disposed || signal.aborted || !motionAllowed.value || props.entering) return;
+    unrefElement(closeButton)?.focus({ preventScroll: true });
+    const played = await playArrival(signal);
+    // Dissolve back to the same lake before restoring the live camera.
+    if (played && !signal.aborted && motionAllowed.value && !document.hidden && lakePoster.value?.naturalWidth) {
+      const fade = lakePoster.value.animate([{ opacity: 0, zIndex: 4 }, { opacity: 1, zIndex: 4 }],
+        { duration: 420, easing: 'ease-in-out', fill: 'forwards' });
+      signal.addEventListener('abort', () => fade.cancel(), { once: true });
+      await fade.finished.catch(() => {});
+    }
+  } finally {
+    if (previewController === controller && !disposed) closePreview();
+  }
+}
+
+watch(isNewYear, enabled => {
+  if (enabled) return;
+  closePreview();
+  showController?.abort();
+  celebration.value = '';
+});
+
 function startAccess() {
-  if (!props.entering && !disposed) emit('enter', playNightfall);
+  if (!props.entering && !previewing.value && !disposed) emit('enter', playArrival);
 }
 
 function entryReady() {
@@ -292,6 +398,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   disposed = true;
+  showController?.abort();
+  previewController?.abort();
   finishNightfall?.();
   playVersion++;
   window.clearTimeout(splashTimer);
@@ -313,14 +421,14 @@ onBeforeUnmount(() => {
 
 <template>
   <main data-ui-layout="scene" class="page center-page access-page"
-    :class="{ 'video-ready': videoState.ready, 'uses-live-shrine': liveEntering, 'frame-only': clear }"
-    :data-nightfall="nightfall || undefined" :data-light="night ? 'night' : 'sunset'" :aria-busy="entering">
+    :class="{ 'video-ready': videoState.ready, 'uses-live-shrine': liveEntering || (celebration && !nightfall), 'frame-only': clear }"
+    :data-nightfall="celebration || nightfall || undefined" :data-light="night ? 'night' : 'sunset'" :aria-busy="entering">
     <div class="access-media" aria-hidden="true">
       <picture>
         <source media="(aspect-ratio > 16/9)" :srcset="night ? wideMoon : widePoster">
         <source media="(min-aspect-ratio: 68/65)" :srcset="night ? desktopMoon : desktopPoster">
         <source media="(min-aspect-ratio: 2/3)" :srcset="night ? tabletMoon : tabletPoster">
-        <img class="access-poster" :src="night ? mobileMoon : mobilePoster" alt="" fetchpriority="high" decoding="async"
+        <img ref="lakePoster" class="access-poster" :src="night ? mobileMoon : mobilePoster" alt="" fetchpriority="high" decoding="async"
           data-image-bloom="off" @load="entryReady" @error="entryReady">
       </picture>
       <AccessShrine v-if="bootDismissed && showMotion" ref="shrine" :holding="standbyEnded && !nightfall"
@@ -334,14 +442,25 @@ onBeforeUnmount(() => {
       <video v-if="showMotion" ref="nightfallEl" class="access-nightfall" :src="accessNightfallSrc"
         preload="none" muted playsinline webkit-playsinline disablepictureinpicture disableremoteplayback
         tabindex="-1" @webkitbeginfullscreen="nightfallEl?.webkitExitFullscreen?.(); finishNightfall?.()"></video>
+      <div v-if="celebration" ref="fireworkLayer" class="new-year-film" :class="{ 'still-lake': !nightfall }">
+        <picture v-if="stillLake && !night">
+          <source media="(aspect-ratio > 16/9)" :srcset="wideMoon">
+          <source media="(min-aspect-ratio: 68/65)" :srcset="desktopMoon">
+          <source media="(min-aspect-ratio: 2/3)" :srcset="tabletMoon">
+          <img :src="mobileMoon" alt="" data-image-bloom="off">
+        </picture>
+        <canvas></canvas>
+        <span class="new-year-wish">{{ controls.wish }}</span>
+      </div>
       <div class="access-overlay"></div>
     </div>
-    <div class="access-content" :inert="!!nightfall || clear">
+    <div class="access-content" :inert="!!nightfall || !!celebration || clear">
       <header class="access-brand">
         <img :src="brandLogo" alt="" data-image-bloom="off" width="44" height="44">
         <h1 class="access-title"><span class="site-wordmark">{{ t.title }}</span></h1>
       </header>
       <div class="access-actions" data-ui-tone="inverse">
+        <NewYearGreeting v-if="isNewYear && !entryFailed" />
         <TsButton variant="primary" size="lg" class="access-enter" :disabled="entering"
           :aria-busy="entering" @pointerenter="emit('warm')" @focus="emit('warm')" @click="startAccess">
           <span v-if="entering" class="access-enter-spinner" aria-hidden="true"></span>
@@ -354,7 +473,10 @@ onBeforeUnmount(() => {
       <footer class="access-beian"><BeianLink /></footer>
     </div>
     <div v-if="!clear" class="access-controls" data-ui-tone="inverse">
-      <TsButton v-if="!entering" ref="explore" class="access-explore" :aria-expanded="menu" aria-haspopup="dialog"
+      <TsButton v-if="previewing" ref="closeButton" class="access-stop-preview" @click="closePreview">
+        {{ controls.close }} <TsIcon name="x" :size="16" />
+      </TsButton>
+      <TsButton v-else-if="!entering" ref="explore" class="access-explore" :aria-expanded="menu" aria-haspopup="dialog"
         @click="menu = true">{{ controls.explore }} <TsIcon name="menu" :size="16" /></TsButton>
       <TsButton v-if="!entryFailed" v-show="entering" class="access-skip" :busy="skipping" :title="t.accessSkip" :aria-label="t.accessSkip"
         @click="emit('skip')">
@@ -362,10 +484,14 @@ onBeforeUnmount(() => {
         <TsIcon name="skipForward" :size="16" />
       </TsButton>
     </div>
-    <div v-if="!entering" class="access-tools" data-ui-tone="inverse">
+    <div v-if="!entering && !previewing" class="access-tools" data-ui-tone="inverse">
       <TsButton v-if="clear" ref="restoreButton" :title="controls.reset" :aria-label="controls.reset"
         @click="toggleFrame(false)"><TsIcon name="minimize" :size="18" /></TsButton>
       <template v-else>
+        <TsButton v-if="isNewYear && motionAvailable && standbyEnded" ref="previewButton" class="access-fireworks"
+          :title="controls.preview" :aria-label="controls.preview" @click="previewOpening">
+          <TsIcon name="sparkles" :size="17" /><span>{{ controls.fireworks }}</span>
+        </TsButton>
         <TsButton v-if="!standbyEnded" class="access-stop-opening" :title="controls.stop" :aria-label="controls.stop"
           @click="stopOpening"><TsIcon name="x" :size="18" /></TsButton>
         <TsToggle v-else v-model:pressed="night" class="access-night" :title="night ? controls.day : controls.night"
@@ -397,7 +523,7 @@ onBeforeUnmount(() => {
       </TsButton>
       <p class="access-copyright">{{ t.accessCopyright }}</p>
     </MobileSheet>
-    <span class="access-entry-status" :class="{ 'is-waiting': nightfall === 'finished' }"
+    <span class="access-entry-status" :class="{ 'is-waiting': (celebration || nightfall) === 'finished' && entering }"
       role="status" aria-live="polite">{{ entering ? t.accessOpening : '' }}</span>
   </main>
 </template>
