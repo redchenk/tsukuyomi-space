@@ -1,5 +1,6 @@
 <script setup>
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
+import { applyNewYearSetting } from '../composables/useSeasonTheme';
 import { useResizeObserver } from '@vueuse/core';
 import TwoFactorField from '../components/TwoFactorField.vue';
 import TsButton from '../components/TsButton.vue';
@@ -94,6 +95,8 @@ const terminal = reactive({
   linkReviewFilter: 'pending',
   linkPage: 1,
   linkPageSize: 10,
+  newYearEnabled: null,
+  newYearSaving: false,
   settings: {
     siteTitle: '',
     siteAnnouncement: '',
@@ -416,7 +419,7 @@ async function logout() {
 
 function initialPanel(fallback) {
   const panel = new URLSearchParams(window.location.search).get('panel');
-  return ['articles', 'messages', 'notifications', 'analytics', ...(canManageAccounts.value ? ['mail','payments','official-services'] : [])].includes(panel) ? panel : fallback;
+  return ['articles', 'messages', 'notifications', 'analytics', 'settings', ...(canManageAccounts.value ? ['mail','payments','official-services'] : [])].includes(panel) ? panel : fallback;
 }
 
 async function loadPanel(panel = terminal.activePanel) {
@@ -474,8 +477,9 @@ async function loadPanel(panel = terminal.activePanel) {
     if (panel === 'links') terminal.links = await read('/links') || [];
     if (panel === 'analytics') terminal.analytics = { ...terminal.analytics, ...(await read('/analytics') || {}) };
     if (panel === 'settings' || (panel === 'notifications' && canManageAccounts.value)) {
-      const { mailConfigured, ossCredentialsConfigured, ...settings } = await read('/settings') || {};
+      const { mailConfigured, ossCredentialsConfigured, newYear2027Enabled, ...settings } = await read('/settings') || {};
       terminal.mailConfigured = mailConfigured === true;
+      terminal.newYearEnabled = typeof newYear2027Enabled === 'boolean' ? newYear2027Enabled : null;
       terminal.ossCredentialsConfigured = ossCredentialsConfigured === true;
       terminal.ossCredentialsEditing = false;
       terminal.settings = { ...terminal.settings, ...settings, ossAccessKeySecret: '' };
@@ -730,6 +734,20 @@ async function deleteLink(id) {
   await adminApi(`/links/${id}`, { method: 'DELETE' });
   showMessage('友链已删除');
   await loadPanel('links');
+}
+
+// Save only the edition key. Other settings forms must never replay a stale switch.
+async function toggleNewYear() {
+  if (terminal.newYearSaving || terminal.newYearEnabled === null) return;
+  const enabled = !terminal.newYearEnabled;
+  terminal.newYearSaving = true;
+  try {
+    await adminApi('/settings', { method: 'POST', body: JSON.stringify({ newYear2027Enabled: enabled }) });
+    terminal.newYearEnabled = enabled;
+    applyNewYearSetting(enabled);
+    showMessage(uiText(enabled ? '元旦特别版已上线' : '元旦特别版已下架'));
+  } catch (error) { showMessage(error.message, 'error'); }
+  finally { terminal.newYearSaving = false; }
 }
 
 async function saveSettings() {
@@ -1415,6 +1433,16 @@ onUnmounted(() => {
           </form>
 
           <form v-show="!terminal.loading && !terminal.loadError && terminal.activePanel === 'settings'" class="terminal-settings" autocomplete="off" :aria-busy="terminal.ossTest.loading || terminal.ossImport.loading || terminal.ossImport.scanning" @submit.prevent="saveSettings">
+            <div v-if="terminal.newYearEnabled !== null" class="terminal-settings-block terminal-settings-grid">
+              <div class="terminal-settings-title">
+                <strong>{{ $ui('2027 元旦特别版') }}</strong>
+                <span role="status">{{ $ui(terminal.newYearEnabled ? '已上线' : '已下架') }}</span>
+              </div>
+              <p class="terminal-setting-note">{{ $ui('全站皮肤与开场动画同步启停，立即保存。下架后恢复访客原有的季节主题。') }}</p>
+              <TsButton :variant="terminal.newYearEnabled ? 'secondary' : 'primary'" :loading="terminal.newYearSaving" @click="toggleNewYear">
+                {{ $ui(terminal.newYearEnabled ? '下架元旦特别版' : '上线元旦特别版') }}
+              </TsButton>
+            </div>
             <div class="terminal-settings-block terminal-settings-grid">
               <div class="terminal-settings-title">
                 <strong>基础信息</strong>

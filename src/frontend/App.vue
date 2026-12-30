@@ -9,7 +9,8 @@ import { syncThemeColor } from './utils/browserAppearance';
 import AppShell from './layouts/AppShell.vue';
 import RouteViewFrame from './components/RouteViewFrame.vue';
 import { createRouteHistory, ROUTE_CACHE_LIMIT, shouldCacheRoute } from './utils/routeHistory';
-import { startSeasonTracking } from './composables/useSeasonTheme';
+import { useIntervalFn } from '@vueuse/core';
+import { applyNewYearSetting, startSeasonTracking } from './composables/useSeasonTheme';
 import { useRoomMusic } from './composables/room/useRoomMusic';
 import { setPublicAssetBaseUrl } from './utils/assetUrl';
 import { isAuthPath, withAuthRedirect } from './utils/authRedirect';
@@ -331,20 +332,29 @@ async function logout() {
 async function applyPublicSettings() {
   try {
     const settings = await loadPublicSettings();
+    applyNewYearSetting(settings.newYear2027Enabled);
     setPublicAssetBaseUrl(settings.publicAssetBaseUrl || '');
   } catch (error) {
     console.warn('Public settings failed:', error);
   }
 }
 
+// Existing tabs follow the same switch as new visits. Hidden tabs refresh
+// when resumed, without a background polling loop of network requests.
+useIntervalFn(() => {
+  if (document.visibilityState === 'visible') applyPublicSettings();
+}, 60000);
+
 function handlePageShow(event) {
   if (!event?.persisted) return;
+  applyPublicSettings();
   hydrateCachedUser();
   refreshUser();
 }
 
 function handleVisibilityChange() {
   if (document.visibilityState !== 'visible') return;
+  applyPublicSettings();
   hydrateCachedUser();
   refreshUser();
 }

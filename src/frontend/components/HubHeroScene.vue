@@ -11,7 +11,7 @@ import { useWarmImage } from '../composables/useWarmImage';
 import { useModalDialog } from '../composables/useModalDialog';
 import { uiText } from '../i18n/runtime';
 
-const props = defineProps({ art: String, alt: String, season: String, lang: String, seasonName: String });
+const props = defineProps({ art: String, special: Object, alt: String, season: String, lang: String, seasonName: String });
 const tr = (zh, en, ja) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
 const small = useMediaQuery(compactPortrait);
 const large = useMediaQuery(largePortrait);
@@ -24,13 +24,16 @@ onDeactivated(() => { expanded.value = false; });
 const people = computed(() => localizedCast(tr));
 const pager = ref(null);
 const selected = ref('yachiyo');
-const seasonal = ref(false);
+const seasonal = ref(Boolean(props.special));
 const picture = ref(null);
 const current = computed(() => people.value.find(person => person.slug === selected.value) || people.value[0]);
 const index = computed(() => people.value.indexOf(current.value));
 const failed = ref(false);
-const source = computed(() => seasonal.value ? props.art : current.value.art[resolution.value]);
-const full = computed(() => seasonal.value ? props.art : current.value.art.original);
+const source = computed(() => seasonal.value && props.special
+  ? props.special[resolution.value]
+  : seasonal.value ? props.art : current.value.art[resolution.value]);
+const full = computed(() => seasonal.value ? props.special?.original || props.art : current.value.art.original);
+const position = computed(() => seasonal.value ? (props.special ? 'var(--first-light-focus, 18% 8%)' : '72% center') : current.value.position);
 const seasonLabel = computed(() => seasonal.value ? tr('查看角色', 'Show characters', 'キャラクターを見る')
   : tr('查看季节插画', 'Show seasonal artwork', '季節のイラストを見る'));
 watch(() => props.season, () => { seasonal.value = true; });
@@ -55,6 +58,7 @@ function choose(slug) {
 }
 function step(shift) {
   const cast = people.value;
+  if (seasonal.value && props.special) return choose(cast[shift > 0 ? 0 : cast.length - 1].slug);
   choose(cast[(index.value + cast.length + shift) % cast.length].slug);
 }
 usePointerSwipe(picture, {
@@ -68,13 +72,13 @@ usePointerSwipe(picture, {
 </script>
 
 <template>
-  <section class="home-hero edition-hero" aria-roledescription="轮播" :data-art-season="season" :data-person="current.slug" aria-labelledby="home-title">
+  <section class="home-hero edition-hero" aria-roledescription="轮播" :data-art-season="season" :data-person="seasonal ? 'yachiyo' : current.slug" aria-labelledby="home-title">
     <div ref="picture" class="hero-picture">
       <div class="hero-aperture">
         <Transition name="hero-still">
           <img v-if="!failed" :key="source" class="home-hero-art" :src="source" :alt="seasonal ? alt : current.name"
             width="1920" height="1080" draggable="false" fetchpriority="high" data-image-bloom="off"
-            :style="{ objectPosition: seasonal ? '72% center' : current.position }" @load="prepareNext" @error="failed = true">
+            :style="{ objectPosition: position }" @load="prepareNext" @error="failed = true">
         </Transition>
         <div v-if="failed" class="hero-unavailable">
           <TsIcon name="image" :size="28" />
@@ -84,8 +88,8 @@ usePointerSwipe(picture, {
       </div>
       <div class="hero-caption" data-ui-tone="inverse">
         <RouterLink class="hero-profile" :to="'/wiki/characters/' + (seasonal ? 'yachiyo' : current.slug)">
-          <span aria-live="polite">{{ seasonal ? seasonName : current.name }}
-            <small v-if="lang !== 'en' && !seasonal">{{ current.english }}</small>
+          <span aria-live="polite">{{ seasonal ? (special ? people[0].name : seasonName) : current.name }}
+            <small v-if="lang !== 'en' && (special || !seasonal)">{{ seasonal ? people[0].english : current.english }}</small>
           </span>
           <TsIcon name="arrowUpRight" :size="16" />
         </RouterLink>
@@ -95,6 +99,8 @@ usePointerSwipe(picture, {
     <div class="hero-copy">
       <slot />
       <div ref="pager" class="hero-pager">
+        <TsToggle v-if="special" v-model:pressed="seasonal" variant="icon" class="new-year-slide"
+          :aria-label="seasonName" :title="seasonName"><TsIcon name="sparkles" :size="19" /></TsToggle>
         <TsIconButton icon="chevronLeft" :label="tr('上一位', 'Previous', '前へ')" @click="step(-1)" />
         <ToggleGroupRoot type="single" orientation="horizontal" loop class="hero-faces" :model-value="seasonal ? '' : selected"
           :aria-label="tr('选择角色', 'Choose a character', 'キャラクターを選択')" @update:model-value="choose">

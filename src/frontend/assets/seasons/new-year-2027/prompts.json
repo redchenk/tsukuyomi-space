@@ -1,0 +1,25 @@
+{
+  "generator": "Built-in imagegen",
+  "assets": [
+    {
+      "webp": "first-sun.webp",
+      "references": [
+        "portraits/still-yachiyo.webp",
+        "seasons/winter-v1/hero-scene.webp"
+      ],
+      "prompt": "Use case: identity-preserve. Generate one polished 16:9 horizontal full-bleed key visual illustration for the January 1 New Year edition of an anime fan website. Image 1 is the authoritative identity and line/cel art reference for Tsukimi Yachiyo and her tiny white shoulder mascot. Image 2 gives only lakeside setting and winter clothing inspiration. Create a completely new scene.\nA luminous New Year's sunrise over a tranquil Japanese lake. The first low round sun on the left beyond snowy mountains, warm apricot light sparkling across the water, tiny vermilion torii on the lake and pine boughs near a shrine, slender dark plum branches with sparse white and crimson blossoms and little flakes of snow framing the corners. Deep clear turquoise-blue upper sky into peach and gold horizon with wispy clouds. This is a quiet, dazzling January morning. \nMain figure is Yachiyo in three-quarter bust view turning back to smile directly at the viewer, hair and ribbons flowing to the right in a light breeze, softly delighted expression, the small white fluffy round mascot with two dark ears peeks up at her cheek. She wears an elegant vermilion New Year furisode with restrained gold embroidered cranes and plum blossom motifs, hints of deep indigo and jade, soft white fluffy winter stole. Hands naturally outside frame. Her face is large with eyes at x=56% y=41% of canvas. Fit her whole crown including two distinctive large open circular hair loops with generous headroom of 8 percent. Faithfully reproduce image 1's ivory-white long hair with soft pink undersides, twin ring shaped loops, paired straight gold hairpins, thin bangs, eye shape and mint-to-violet irises, fine clean 2D ink lines, expressive mouth. Keep simple anime feature-film cel shadows on the character and atmospheric hand-painted landscape. Sunlight gleaming at edges and reflected in her eyes. Fresh vivid yet gentle palette, art directed with clarity and scale, unbusy. No parasol. No additional people. No writing, numbers, signatures, graphic overlays, borders, lettering, watermarks or UI."
+    },
+    {
+      "webp": "midnight.webp",
+      "references": [
+        "new-year-2027/first-sun.webp"
+      ],
+      "prompt": "Use case: lighting-weather. Edit the supplied finished New Year's key visual for the DARK APPEARANCE variant of the same site. Keep exactly the same wide 16:9 full bleed crop, two-dimensional Japanese anime film style, proportions, character, pale hair with two loops, gold hairpins, mint violet iris color, mascot, vermilion crane kimono, scene and framing. Keep her slight smile and the geometry of all facial features. Change only the lighting, sky and reflections to MIDNIGHT. Beautiful deep midnight indigo sky with a few stars, one very distinct luminous burst of delicate champagne-gold firework trails over the snowy mountains at x=26% y=32% on the left of her face and two smaller red and pale turquoise bursts next to it, warm sparkling fireworks reflected in the midnight lake by the vermilion torii. Remove the sun, no dawn or sunset. The shrine window lights glow warmly. Keep her entire face clearly legible and bright, cel-shaded, softly lit by warm yellow candle light and the fireworks from the left, slight cool blue rim highlights in her hair. A beautiful, intimate, calm celebratory night. No light trails in front of the character. No writing or numbers, no graphic overlays, no border."
+    },
+    {
+      "webp": "plum-knot.webp",
+      "transparent_background": true,
+      "prompt": "Use case: stylized-concept. A single transparent illustration for the top RIGHT corner of a Japanese New Year's greeting card. Create a refined traditional Japanese flat graphic of a single slender, knotted plum tree bough arching from the upper RIGHT edge toward the LEFT, adorned with a few little five petal vermilion and ivory ume blossoms with precise gold stamens, buds, small pine sprigs in sage and dark teal and gold leaf flecks. A festive traditional red, ivory and gold mizuhiki cord tied in an intricate Japanese plum knot with a slim dangling red silk tassel hanging below it from one twig on the right half, delicate metallic gold filigree, 2 colour silk screen offset texture, sophisticated, asymmetrical and elegant. Editorial contemporary Japanese paper craft. Strong identifiable graphic silhouettes. The left tip tapers to a few fine twigs and falling petals. Tall branches are concentrated on the right side, lower left is empty. Landscape, 3:2 composition, art occupies canvas with minimal unused space. Isolated on truly transparent background so this is an overlay. No scenery, greeting card itself, paper sheet, border, shadows, text, numbers, people, watermarks or objects other than ornament and branch."
+    }
+  ]
+}

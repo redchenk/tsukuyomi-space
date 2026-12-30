@@ -18,17 +18,20 @@ import { applyGrowthResult } from '../services/userGrowth';
 import { authFetch, authHeaders, parseResponse, apiUrl } from '../api/client';
 import { useHubContent } from '../composables/useHubContent';
 import { siteArt } from '../data/siteArt';
-import { activeSeason } from '../composables/useSeasonTheme';
+import { activeArtwork, isNewYear } from '../composables/useSeasonTheme';
+import { NEW_YEAR } from '../services/seasonTheme.mjs';
+import { newYearArt } from '../data/newYearArt';
 import { storeRoomEntryDraft } from '../services/roomEntryDraft.mjs';
 import { nameInitial } from '../utils/userName.mjs';
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
 import TsIcon from '../components/TsIcon.vue';
 import HubHeroScene from '../components/HubHeroScene.vue';
+import NewYearGreeting from '../components/NewYearGreeting.vue';
 import wikiArt from '../assets/navigation/wiki-study.webp';
 import gameArt from '../assets/navigation/kaguya-run.webp';
 import driftArt from '../assets/drift/lantern/lake-wide.webp';
-const props = defineProps({ lang: { type: String, default: 'zh' }, t: Object, user: Object });
+const props = defineProps({ lang: { type: String, default: 'zh' }, theme: { type: String, default: 'light' }, t: Object, user: Object });
 const emit = defineEmits(['go']);
 const {
   content, featured, latest, messages, storiesLoading, messagesLoading,
@@ -42,11 +45,17 @@ const suggestions = computed(() => [
   tr('鼓励我吧', 'Cheer me up', '励まして')
 ]);
 const season = computed(() => ({
+  [NEW_YEAR]: props.theme === 'dark' ? tr('跨年花火', 'Fireworks', '年越し花火') : tr('湖畔初日', 'Sunrise', '初日の出'),
   spring: tr('春日来信', 'SPRING', '春の便り'),
   summer: tr('夏夜晚风', 'SUMMER', '夏の夜風'),
   autumn: tr('秋月来信', 'AUTUMN', '秋月の便り'),
   winter: tr('冬日灯火', 'WINTER', '冬の灯り')
-}[activeSeason.value]));
+}[activeArtwork.value]));
+const heroAlt = computed(() => isNewYear.value
+  ? (props.theme === 'dark'
+    ? tr('跨年烟花照亮湖畔，身穿朱红振袖的八千代回眸微笑', 'Yachiyo in a vermilion kimono under midnight fireworks by the lake', '湖畔の花火を背に、朱色の振袖でほほえむヤチヨ')
+    : tr('元旦晨光映着雪山，身穿朱红振袖的八千代在湖畔回眸微笑', 'Yachiyo in a vermilion kimono at the first sunrise over the snowy lake', '雪山に昇る初日の出を背に、朱色の振袖でほほえむヤチヨ'))
+  : tr('月光湖畔的八千代', 'Yachiyo by the moonlit lake', '月明かりの湖畔の八千代'));
 const places = computed(() => [
   { path: '/gallery', title: tr('光影收藏', 'Collected light', '光のコレクション'), label: tr('图库', 'GALLERY', 'ギャラリー'), desc: tr('收藏那些让人停留的瞬间。', 'A place for images that stay with you.', '心に残る一瞬を集めて。'), image: content.value?.gallery?.url || siteArt.galleryCover, fallback: siteArt.galleryCover },
   { path: '/pixel', title: tr('像素里的宇宙', 'Little pixel worlds', 'ドット絵の宇宙'), label: tr('像素画工坊', 'PIXEL STUDIO', 'ドット絵工房'), desc: tr('一格一格，把想象画成真。', 'Give your imagination a little room.', 'ひとマスずつ、想像を形に。'),
@@ -132,8 +141,10 @@ function enterRoom(text = draft.value) {
 
 <template>
   <main data-ui-layout="scene" class="hub" :aria-busy="storiesLoading || messagesLoading">
-    <HubHeroScene :art="siteArt.hero" :season="activeSeason" :lang="lang" :season-name="season" :alt="tr('月光湖畔的八千代', 'Yachiyo by the moonlit lake', '月明かりの湖畔の八千代')">
+    <HubHeroScene :art="siteArt.hero" :season="activeArtwork" :lang="lang" :season-name="season" :alt="heroAlt"
+      :special="isNewYear ? newYearArt[theme] : null">
       <div class="home-hero-content">
+        <NewYearGreeting v-if="isNewYear" />
         <h1 id="home-title"><span>{{ t.title }}</span></h1>
         <p class="hero-description">{{ tr('《超时空辉夜姬！》非官方同人社区', 'An unofficial Cosmic Princess Kaguya fan community', '『超かぐや姫！』非公式ファンコミュニティ') }}</p>
         <div class="hero-actions">

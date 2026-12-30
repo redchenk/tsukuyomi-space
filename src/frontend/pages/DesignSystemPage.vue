@@ -17,16 +17,18 @@ import TsButtonLink from '../components/TsButtonLink.vue';
 import TsFilterChip from '../components/TsFilterChip.vue';
 import LikeButton from '../components/LikeButton.vue';
 import TsField from '../components/TsField.vue';
-import { useSeasonTheme } from '../composables/useSeasonTheme';
+import { activeSeason, newYearAvailable, useSeasonTheme } from '../composables/useSeasonTheme';
+import { NEW_YEAR } from '../services/seasonTheme.mjs';
 
 defineProps({ theme: String });
 const emit = defineEmits(['toggle-theme']);
 const { selection, setPreference } = useSeasonTheme();
-const seasons = { spring: '春樱', summer: '夏海', autumn: '秋枫', winter: '冬雪' };
-const seasonKeys = Object.keys(seasons);
-const seasonIndex = computed(() => seasonKeys.indexOf(selection.value.artwork));
+const regular = { spring: '春樱', summer: '夏海', autumn: '秋枫', winter: '冬雪' };
+const seasons = computed(() => newYearAvailable.value ? { ...regular, [NEW_YEAR]: '2027' } : regular);
+const seasonKeys = computed(() => Object.keys(seasons.value));
+const seasonIndex = computed(() => seasonKeys.value.indexOf(selection.value.artwork));
 function nextSeason() {
-  setPreference({ mode: seasonKeys[(seasonIndex.value + 1) % seasonKeys.length] });
+  setPreference({ mode: seasonKeys.value[(seasonIndex.value + 1) % seasonKeys.value.length] });
 }
 const sections = [
   ['controls', '操作与表单'], ['state-title', '状态卡片'], ['palette', '四季配色'],
@@ -123,9 +125,9 @@ function selectLanguage(event) {
         <div class="samples-instrument">
           <div class="samples-plate">
             <div class="samples-plate-caption">
-              <h2>四季配色</h2><span>{{ String(seasonIndex + 1).padStart(2, '0') }} / 04</span>
+              <h2>四季配色</h2><span>{{ String(seasonIndex + 1).padStart(2, '0') }} / {{ String(seasonKeys.length).padStart(2, '0') }}</span>
             </div>
-            <SeasonDotPlate :season="selection.artwork" />
+            <SeasonDotPlate :season="activeSeason" />
             <div class="samples-plate-controls">
               <span aria-live="polite">{{ $ui(seasons[selection.artwork]) }}</span>
               <TsButton size="sm" @click="nextSeason">下一季<TsIcon name="arrowRight" :size="16" /></TsButton>

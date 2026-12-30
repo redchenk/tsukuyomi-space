@@ -4295,6 +4295,27 @@ describe('admin API permissions', () => {
         );
     });
 
+    it('publishes and retires the New Year edition with a single authenticated boolean', async () => {
+        const { newYear2027Enabled } = require('../backend/services/new-year-edition');
+        const official = { isProduction: true, publicSiteUrl: 'https://yachiyo.hk' };
+        assert.equal(newYear2027Enabled(undefined, official), true);
+        assert.equal(newYear2027Enabled(false, official), false);
+        assert.equal(newYear2027Enabled(undefined, { ...official, publicSiteUrl: 'https://other.test' }), false);
+        const path = '/api/admin/settings';
+        const headers = jsonHeaders(adminToken);
+        const title = (await request(path, { headers })).body.data.siteTitle;
+        assert.equal((await postJson(path, { newYear2027Enabled: true })).response.status, 401);
+        assert.equal((await postJson(path, { newYear2027Enabled: 'false' }, adminToken)).response.status, 400);
+        for (const enabled of [true, false]) {
+            const saved = await postJson(path, { newYear2027Enabled: enabled }, adminToken);
+            assert.equal(saved.response.status, 200);
+            const admin = (await request(path, { headers })).body.data;
+            assert.equal(admin.newYear2027Enabled, enabled);
+            assert.equal(admin.siteTitle, title);
+            assert.equal((await request('/api/settings')).body.data.newYear2027Enabled, enabled);
+        }
+    });
+
     it('protects saved OSS credentials from an autofilled password and requires an explicit valid replacement', async () => {
         const keys = ['ossProvider', 'ossAccessKeyId', 'ossAccessKeySecret', 'siteTitle'];
         const old = keys.map(key => db.prepare('SELECT * FROM site_settings WHERE key = ?').get(key));

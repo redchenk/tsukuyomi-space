@@ -1,26 +1,35 @@
 export const SEASON_STORAGE_KEY = 'tsukuyomi_season_theme_v1';
 export const AVAILABLE_SEASONS = Object.freeze(['spring', 'summer', 'autumn', 'winter']);
+// Campaign selections never overwrite a visitor's ordinary season or hemisphere.
+export const NEW_YEAR_STORAGE_KEY = 'tsukuyomi_new_year_2027_v1';
+export const NEW_YEAR = 'new-year';
 
 export function normalizeSeasonPreference(value) {
   return {
     version: 1,
     // Sakura is the site's default identity; calendar changes are opt-in.
-    mode: ['auto', ...AVAILABLE_SEASONS].includes(value?.mode) ? value.mode : 'spring',
+    mode: ['auto', NEW_YEAR, ...AVAILABLE_SEASONS].includes(value?.mode) ? value.mode : 'spring',
     hemisphere: value?.hemisphere === 'south' ? 'south' : 'north'
   };
 }
 
-export function readSeasonPreference(storage) {
+export function readSeasonPreference(storage, campaign = false) {
+  const fallback = campaign
+    ? { ...readSeasonPreference(storage), mode: NEW_YEAR }
+    : normalizeSeasonPreference(null);
   try {
-    return normalizeSeasonPreference(JSON.parse(storage?.getItem(SEASON_STORAGE_KEY) || 'null'));
+    const stored = JSON.parse(storage?.getItem(campaign ? NEW_YEAR_STORAGE_KEY : SEASON_STORAGE_KEY) || 'null');
+    if (!stored || (!campaign && stored.mode === NEW_YEAR)) return fallback;
+    return normalizeSeasonPreference(stored);
   } catch (_) {
-    return normalizeSeasonPreference(null);
+    return fallback;
   }
 }
 
-export function writeSeasonPreference(storage, value) {
+export function writeSeasonPreference(storage, value, campaign = false) {
+  if (!campaign && value?.mode === NEW_YEAR) return false;
   try {
-    storage?.setItem(SEASON_STORAGE_KEY, JSON.stringify(normalizeSeasonPreference(value)));
+    storage?.setItem(campaign ? NEW_YEAR_STORAGE_KEY : SEASON_STORAGE_KEY, JSON.stringify(normalizeSeasonPreference(value)));
     return Boolean(storage);
   } catch (_) {
     return false;
@@ -44,7 +53,7 @@ export function resolveSeason(preference, date = new Date()) {
   const normalized = normalizeSeasonPreference(preference);
   const calendar = calendarSeason(date, normalized.hemisphere);
   const requested = normalized.mode === 'auto' ? calendar : normalized.mode;
-  return { calendar, requested, artwork: AVAILABLE_SEASONS.includes(requested) ? requested : 'spring' };
+  return { calendar, requested, artwork: requested };
 }
 
 export function nextSeasonCheckDelay(date = new Date()) {
