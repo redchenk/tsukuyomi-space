@@ -20,5 +20,6 @@
   }
   .notifications-shell .notification-card.unread { background: var(--paper-tint); border-color: var(--accent-line); }
   .notification-main, .notifications-hero .ui-heading { overflow-wrap: anywhere; }
+  .site-message-body { white-space: pre-wrap; }
   .notifications-shell .notification-head { flex-wrap: wrap; gap: .375rem 1rem; }
 }

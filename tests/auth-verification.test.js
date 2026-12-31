@@ -164,6 +164,14 @@ test('authenticator and one-use recovery codes gate password, email login, reset
 test('admin sign-in requires the site account factor before either cookie is issued', async () => {
     const { codes } = await enroll('admin');
     const input = { username: 'admin', password };
+    const challenge = await request('login', input);
+    assert.equal(challenge.status, 428);
+    assert.equal((await request('terminal-session', {}, challenge.cookie(step))).status, 401);
+    const logged = await request('two-factor/complete', { twoFactorCode: codes[1] }, challenge.cookie(step));
+    const restored = await request('terminal-session', {}, logged.cookie());
+    assert.equal(restored.data.role, 'super_admin');
+    assert.ok(restored.cookie('tsukuyomi_admin_session'));
+    assert.equal((await request('admin/me', null, logged.cookie() + '; ' + restored.cookie('tsukuyomi_admin_session'))).status, 200);
     const pending = await request('admin/login', input);
     assert.equal(pending.status, 428);
     assert.ok(!pending.cookie() && !pending.cookie('tsukuyomi_admin_session'));

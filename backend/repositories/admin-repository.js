@@ -11,6 +11,14 @@ function findAdminById(id) {
     return db.prepare('SELECT * FROM admins WHERE id = ?').get(id);
 }
 
+function findLinkedAdmin(userId) {
+    return db.prepare(`
+        SELECT a.id, a.username, a.role FROM users u
+        JOIN admins a ON a.username = u.username AND a.password_hash = u.password_hash
+        WHERE u.id = ? AND u.role IN ('admin', 'super_admin') AND a.role IN ('admin', 'super_admin')
+    `).get(userId);
+}
+
 function ensureSiteUserForAdmin(admin) {
     if (!admin?.id || !admin?.username || !admin?.password_hash) {
         throw new Error('Cannot link an incomplete admin account');
@@ -344,6 +352,7 @@ function saveSettings(settings, allowedKeys) {
 module.exports = {
     findAdminByUsername,
     findAdminById,
+    findLinkedAdmin,
     ensureSiteUserForAdmin,
     updateAdminPassword,
     countAdminArticles,

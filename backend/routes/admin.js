@@ -11,26 +11,15 @@ const {
     authenticateToken,
     requireAdmin,
     generateToken,
-    readAuthToken,
     setAuthCookie,
-    clearAuthCookie,
-    ADMIN_SESSION_COOKIE,
+    setAdminSession,
+    logout,
     USER_SESSION_COOKIE
 } = require('../middleware/auth');
 const { ok, fail, sanitizeUser } = require('../utils/management-response');
 const content = require('./content-management');
 
 const router = express.Router();
-
-function adminTokenPayload(admin) {
-    return {
-        id: `admin-${admin.id}`,
-        adminId: admin.id,
-        username: admin.username,
-        role: admin.role || 'admin',
-        scope: 'admin'
-    };
-}
 
 router.post('/login', async (req, res) => {
     try {
@@ -52,7 +41,6 @@ router.post('/login', async (req, res) => {
         const existing = adminRepository.findUserByUsername(admin.username);
         if (existing) await factors.verify(req, existing.id);
         const siteUser = adminRepository.ensureSiteUserForAdmin(admin);
-        const adminToken = generateToken(adminTokenPayload(admin), config.adminJwtExpiresIn, req);
         const userToken = generateToken({
             id: siteUser.id,
             username: siteUser.username,
@@ -62,10 +50,7 @@ router.post('/login', async (req, res) => {
             maxAge: 7 * 24 * 60 * 60 * 1000,
             sameSite: 'lax'
         });
-        setAuthCookie(req, res, ADMIN_SESSION_COOKIE, adminToken, {
-            maxAge: 24 * 60 * 60 * 1000,
-            sameSite: 'strict'
-        });
+        setAdminSession(req, res, admin);
         queueLoginLocationCheck(req, siteUser);
         ok(res, {
             admin: {
@@ -82,17 +67,13 @@ router.post('/login', async (req, res) => {
     }
 });
 
-router.post('/logout', async (req, res) => {
-    const token = readAuthToken(req, ADMIN_SESSION_COOKIE);
-    if (token) await authState.blacklistToken(token);
-    clearAuthCookie(req, res, ADMIN_SESSION_COOKIE, 'strict');
-    ok(res, null, 'Logged out');
-});
+router.post('/logout', logout);
 
 router.use(authenticateToken);
 router.use(requireAdmin);
 router.use('/play-testing', require('./play-testing').adminRouter);
 router.use('/mail-campaigns', require('./mail-campaigns'));
+router.use('/site-messages', require('./site-messages'));
 router.use('/official-services', require('./official-services-admin'));
 router.use('/payments', require('./payments').adminRouter);
 router.use('/notification-preferences', require('./moderation-notification-settings'));

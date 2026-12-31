@@ -6,10 +6,12 @@ const {
     authenticateToken,
     optionalAuth,
     generateToken,
-    readAuthTokens,
+    readBearerToken,
+    requireAdmin,
+    setAdminSession,
+    logout,
     setAuthCookie,
     clearAuthCookie,
-    clearAllAuthCookies,
     USER_SESSION_COOKIE,
     ADMIN_SESSION_COOKIE
 } = require('../middleware/auth');
@@ -779,12 +781,20 @@ require('./qq-native')(router, { safeRedirectPath, setUserLoginSession, oauthAcc
 
 require('./two-factor')(router, { setUserLoginSession, safeRedirectPath });
 
-router.post('/logout', async (req, res) => {
-    await factors.cancel(req, res);
-    const tokens = readAuthTokens(req);
-    await Promise.all(tokens.map(token => authState.blacklistToken(token)));
-    clearAllAuthCookies(req, res);
-    res.json({ success: true, message: '已退出登录' });
+router.post('/logout', logout);
+
+router.post('/terminal-session', authenticateToken, requireAdmin, (req, res) => {
+    // Only the current browser login may open Terminal. Site moderators have
+    // no console credentials and continue to use the moderation endpoints.
+    if (readBearerToken(req)) return res.status(403).json({ success: false, message: '请使用站点登录会话' });
+    const admin = adminRepository.findLinkedAdmin(req.user.id);
+    if (admin) {
+        setAdminSession(req, res, admin, req.user.jti);
+        return res.json({ success: true, data: { ...admin, scope: 'admin' } });
+    }
+    clearAuthCookie(req, res, ADMIN_SESSION_COOKIE, 'strict');
+    const { id, username, role } = req.user;
+    res.json({ success: true, data: { id, username, role, scope: 'moderation' } });
 });
 
 router.get('/me', authenticateToken, (req, res) => {

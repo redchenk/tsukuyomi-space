@@ -4,9 +4,9 @@
 
 **基础 URL:** `http://localhost:3000/api`（开发环境）
 
-**认证方式:** JWT Bearer Token
+浏览器登录成功后使用服务端设置的 HttpOnly 会话 Cookie。前端通过 `authFetch` 或 `apiFetch` 发起请求，写操作带上 `X-Requested-With: XMLHttpRequest`。站点和终端接口分别验证对应的会话。
 
-**请求头:**
+下文中的 Bearer 请求头仅适用于已持有对应作用域令牌的客户端。
 ```
 Authorization: Bearer <token>
 Content-Type: application/json
@@ -19,6 +19,7 @@ Content-Type: application/json
 1. [公开接口](#公开接口)
 2. [用户认证](#用户认证)
 3. [管理员认证](#管理员认证)
+   - [发送站内信](#发送站内信)
 4. [文章管理](#文章管理)
 5. [留言管理](#留言管理)
 6. [友链管理](#友链管理)
@@ -178,13 +179,14 @@ Content-Type: application/json
             "username": "newuser",
             "email": "user@example.com",
             "role": "user"
-        },
-        "token": "eyJhbGciOiJIUzI1NiIs..."
+        }
     }
 }
 ```
 
 ### 用户登录
+
+已开启二次验证的账号先收到 HTTP 428。使用同一浏览器向 `POST /api/auth/two-factor/complete` 提交 `twoFactorCode`，通过后才建立登录会话。
 
 **请求:**
 ```http
@@ -209,8 +211,7 @@ Content-Type: application/json
             "email": "user@example.com",
             "role": "user",
             "avatar": ""
-        },
-        "token": "eyJhbGciOiJIUzI1NiIs..."
+        }
     }
 }
 ```
@@ -242,6 +243,14 @@ Authorization: Bearer <token>
 
 ## 管理员认证
 
+### 从主站进入终端
+
+浏览器进入 `/terminal` 时调用 `POST /api/auth/terminal-session`，携带站点 Cookie 和同源写请求头。服务端校验当前登录、账号关联与角色，返回 `data.scope`、`id`、`username` 和 `role`。
+
+- `admin` 表示可以使用终端接口。服务端设置与当前站点登录绑定的 HttpOnly、SameSite=Strict 管理 Cookie。
+- `moderation` 表示仅可使用内容管理接口。站点角色不会直接授予独立管理接口权限。
+- 未登录返回 401，普通用户返回 403。此入口不接受 Bearer 登录。主站和终端分别可调用 `POST /api/auth/logout` 和 `POST /api/admin/logout` 同时退出。
+
 ### 管理员登录
 
 **请求:**
@@ -260,14 +269,15 @@ Content-Type: application/json
 |------|------|------|------|
 | username | string | 是 | 管理员用户名 |
 | password | string | 是 | 管理员密码 |
+| twoFactorCode | string | 否 | 启用二次验证时必填，可用动态码或恢复码，缺少时返回 428 |
 
-**响应:**
+登录成功后服务端设置主站与终端 Cookie。响应示例
 ```json
 {
     "success": true,
     "message": "登录成功",
     "data": {
-        "token": "eyJhbGciOiJIUzI1NiIs...",
+        "user": { "id": "admin-001", "username": "admin", "role": "admin" },
         "admin": {
             "id": 1,
             "username": "admin",
@@ -278,6 +288,27 @@ Content-Type: application/json
 ```
 
 ---
+
+## 发送站内信
+
+终端超级管理员在 `/terminal?panel=site-messages` 使用以下接口。发送站内信无需配置 SMTP。
+
+1. `GET /api/admin/site-messages/recipients?search=&role=all&page=1` 每页返回 8 名可接收的用户。可按昵称、用户名、邮箱或 ID 查找，角色可选 `all`、`user`、`admin`。
+2. `POST /api/admin/site-messages/preview` 返回 `data.campaign.id`、预览内容、总人数及前 20 名收件人。标题限 120 字符，正文限 5000 字符，选填链接只能使用站内路径。可跨页勾选，按账号去重。向全部匹配用户发送时使用 `{"mode":"filtered","search":"","role":"all"}` 作为 `audience`，空检索词和全部角色会匹配所有可接收账号。每批上限 10000 人。
+3. `POST /api/admin/site-messages/:id/send` 由发起预览的管理员在 10 分钟内确认。只投递已预览的内容和名单，返回 `data.total`。同一预览重复确认不会重复投递。收件账号已停用或删除时整批回滚，需重新预览。
+
+指定用户的预览请求示例
+
+```json
+{
+    "subject": "本周更新",
+    "body": "新文章已发布，欢迎阅读。",
+    "actionUrl": "/stage",
+    "audience": { "mode": "selected", "userIds": ["user-id"] }
+}
+```
+
+收件人通过 `GET /api/user/notifications?scope=system` 查看类型为 `site_message` 的通知，可使用现有未读计数和已读接口。
 
 ## 文章管理
 

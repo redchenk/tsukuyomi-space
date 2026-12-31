@@ -8,7 +8,7 @@ import TerminalOverview from '../components/terminal/TerminalOverview.vue';
 import ContentAnalysisOverview from '../components/terminal/ContentAnalysisOverview.vue';
 import GrowthReportPanel from '../components/GrowthReportPanel.vue';
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
-import { apiFetch, noStoreUrl, saveUserSession, getSession, clearSession } from '../api/client';
+import { apiFetch, noStoreUrl, saveUserSession } from '../api/client';
 import TsIcon from '../components/TsIcon.vue';
 import NoticeMarkdown from '../components/NoticeMarkdown.vue';
 import TerminalPagination from '../components/terminal/TerminalPagination.vue';
@@ -21,7 +21,7 @@ import { formatDateTime } from '../utils/time';
 import { uiText } from '../i18n/runtime';
 import { terminalSettingsPayload } from '../services/terminalSettings.mjs';
 
-const emit = defineEmits(['go', 'auth-changed']);
+const emit = defineEmits(['go', 'auth-changed', 'logout']);
 
 const period = ref(7);
 const panels = [
@@ -36,6 +36,7 @@ const panels = [
   { id: 'settings', label: '设置', icon: 'settings', code: '09', group: '系统', desc: '站点、备案和对象存储' },
   { id: 'official-services', label: '官方 AI 服务', icon: 'audioLines', code: '12', group: '系统', desc: '管理站内语言模型、语音合成和调用记录' },
   { id: 'payments', label: '支付与订单', icon: 'shield', code: '10', group: '系统', desc: '收款开关、商品和支付宝订单' },
+  { id: 'site-messages', label: '发送站内信', icon: 'mail', code: '13', group: '系统', desc: '以系统通知的形式发送到用户的站内信箱' },
   { id: 'mail', label: '发送邮件', icon: 'send', code: '11', group: '系统', desc: '自定义邮件、筛选收件人和查看群发进度' }
 ];
 
@@ -43,6 +44,7 @@ const terminal = reactive({
   admin: null,
   siteSession: false,
   sessionChecking: true,
+  sessionError: false,
   activePanel: 'dashboard',
   loading: false,
   loginMessage: '',
@@ -53,6 +55,7 @@ const terminal = reactive({
   paymentsRevision: 0,
   servicesRevision: 0,
   mailRevision: 0,
+  messageRecipient: null,
   analyticsRevision: 0,
   mailConfigured: false,
   ossCredentialsConfigured: false,
@@ -180,7 +183,7 @@ const authed = computed(() => Boolean(terminal.admin));
 const canManageAccounts = computed(() => terminal.admin?.role === 'super_admin' && !terminal.siteSession);
 const visiblePanels = computed(() => terminal.siteSession
   ? panels.filter((panel) => ['articles', 'messages', 'notifications'].includes(panel.id))
-  : panels.filter(panel => !['payments', 'mail', 'official-services'].includes(panel.id) || canManageAccounts.value));
+  : panels.filter(panel => !['payments', 'mail', 'site-messages', 'official-services'].includes(panel.id) || canManageAccounts.value));
 const groupedPanels = computed(() => ['巡检', '内容', '系统']
   .map((group) => ({ group, items: visiblePanels.value.filter((panel) => panel.group === group) }))
   .filter((entry) => entry.items.length));
@@ -328,35 +331,28 @@ async function adminApi(path, options = {}) {
   const url = method === 'GET' ? noStoreUrl(`${base}${path}`) : `${base}${path}`;
   const response = await apiFetch(url, { ...options, method, headers, credentials: 'include', cache: method === 'GET' ? 'no-store' : options.cache });
   const result = await parseJsonResponse(response);
-  if (!response.ok || !result.success) throw new Error(result.message || `HTTP ${response.status}`);
+  if (!response.ok || !result.success) throw new Error(uiText(result.message || `HTTP ${response.status}`));
   return result.data;
 }
 
+const sessionController = new AbortController();
 async function verifySession() {
+  terminal.sessionChecking = true;
+  terminal.sessionError = false;
   try {
-    if (localStorage.getItem('admin_user')) {
-      try {
-        terminal.admin = await adminApi('/me');
-        await loadPanel(initialPanel('dashboard'));
-        return;
-      } catch (error) {
-        localStorage.removeItem('admin_token');
-        localStorage.removeItem('admin_user');
-        terminal.loginMessage = error.message;
-      }
+    const response = await apiFetch('/api/auth/terminal-session', {
+      method: 'POST', credentials: 'include', cache: 'no-store', signal: sessionController.signal
+    });
+    const result = await parseJsonResponse(response);
+    if (response.status === 401 || (response.status === 403 && result.code)) return;
+    if (!response.ok || !result.success || !['admin', 'moderation'].includes(result.data?.scope)) {
+      throw new Error('管理会话验证失败');
     }
-    if (['admin', 'super_admin'].includes(getSession()?.user?.role)) {
-      terminal.siteSession = true;
-      try {
-        terminal.admin = await adminApi('/me');
-        terminal.loginMessage = '';
-        await loadPanel(initialPanel('articles'));
-      } catch (error) {
-        terminal.admin = null;
-        terminal.siteSession = false;
-        terminal.loginMessage = error.message;
-      }
-    }
+    terminal.siteSession = result.data.scope === 'moderation';
+    terminal.admin = result.data;
+    await loadPanel(initialPanel(terminal.siteSession ? 'articles' : 'dashboard'));
+  } catch (error) {
+    if (error.name !== 'AbortError') terminal.sessionError = true;
   } finally {
     terminal.sessionChecking = false;
   }
@@ -383,11 +379,8 @@ async function login() {
     terminal.login.twoFactorCode = '';
     terminal.admin = result.data.admin;
     terminal.login.password = '';
-    localStorage.removeItem('admin_token');
-    localStorage.removeItem('tsukuyomi_token');
-    localStorage.setItem('admin_user', JSON.stringify(terminal.admin));
-    saveUserSession('', result.data.user, { preserveAdmin: true });
-    emit('auth-changed');
+    saveUserSession('', result.data.user);
+    emit('auth-changed', result.data.user);
     await loadPanel(initialPanel('dashboard'));
   } catch (error) {
     terminal.loginMessage = error.message;
@@ -396,30 +389,14 @@ async function login() {
   }
 }
 
-async function logout() {
-  panelLoadSequence += 1;
-  panelController?.abort();
-  window.clearTimeout(userSearchTimer);
-  terminal.users = [];
-  terminal.userTotal = 0;
-  terminal.usersLoaded = false;
-  loadedUserQuery = '';
-  try {
-    await apiFetch(terminal.siteSession ? '/api/auth/logout' : '/api/admin/logout', { method: 'POST', credentials: 'include' });
-  } catch (_) {
-    // Local cleanup still applies.
-  }
-  terminal.admin = null;
-  if (terminal.siteSession) clearSession();
-  terminal.siteSession = false;
-  localStorage.removeItem('admin_token');
-  localStorage.removeItem('admin_user');
-  emit('auth-changed');
+function composeForUser({ id, username, nickname }) {
+  terminal.messageRecipient = { id, username, nickname };
+  loadPanel('site-messages');
 }
 
 function initialPanel(fallback) {
   const panel = new URLSearchParams(window.location.search).get('panel');
-  return ['articles', 'messages', 'notifications', 'analytics', 'settings', ...(canManageAccounts.value ? ['mail','payments','official-services'] : [])].includes(panel) ? panel : fallback;
+  return visiblePanels.value.some(item => item.id === panel) ? panel : fallback;
 }
 
 async function loadPanel(panel = terminal.activePanel) {
@@ -436,9 +413,10 @@ async function loadPanel(panel = terminal.activePanel) {
     return data;
   };
   terminal.activePanel = panel;
+  if (panel !== 'site-messages') terminal.messageRecipient = null;
   if (panel === 'official-services') terminal.servicesRevision += 1;
   if (panel === 'payments') terminal.paymentsRevision += 1;
-  if (panel === 'mail') terminal.mailRevision += 1;
+  if (panel === 'mail' || panel === 'site-messages') terminal.mailRevision += 1;
   if (panel === 'analytics') terminal.analyticsRevision += 1;
   terminal.loading = true;
   terminal.message = '';
@@ -932,13 +910,16 @@ function panTable(event) {
 const panelNav = ref(null);
 function revealActivePanel() {
   const nav = panelNav.value;
-  if (!nav || nav.scrollWidth <= nav.clientWidth) return;
+  if (!nav) return;
   const active = nav.querySelector('[aria-current="page"]');
   if (!active) return;
   const bounds = nav.getBoundingClientRect();
   const item = active.getBoundingClientRect();
-  if (item.left < bounds.left || item.right > bounds.right) {
+  if (nav.scrollWidth > nav.clientWidth && (item.left < bounds.left || item.right > bounds.right)) {
     nav.scrollLeft += (item.left + item.right - bounds.left - bounds.right) / 2;
+  }
+  if (nav.scrollHeight > nav.clientHeight && (item.top < bounds.top || item.bottom > bounds.bottom)) {
+    nav.scrollTop += (item.top + item.bottom - bounds.top - bounds.bottom) / 2;
   }
 }
 watch(() => terminal.activePanel, revealActivePanel, { flush: 'post' });
@@ -987,6 +968,7 @@ watch(linkTotalPages, (total) => {
 });
 
 onUnmounted(() => {
+  sessionController.abort();
   window.clearInterval(clockTimer);
   window.clearTimeout(userSearchTimer);
   panelLoadSequence += 1;
@@ -999,6 +981,14 @@ onUnmounted(() => {
     <section v-if="terminal.sessionChecking" class="terminal-auth" aria-busy="true">
       <div class="ts-loader-region">
         <StatusLoader label="正在验证管理会话" />
+      </div>
+    </section>
+
+    <section v-else-if="terminal.sessionError" class="terminal-auth">
+      <div class="terminal-card ui-stack">
+        <h1 class="ui-page-title">数据终端</h1>
+        <p role="alert">暂时无法验证登录状态，请重试。</p>
+        <TsButton variant="primary" @click="verifySession">重试</TsButton>
       </div>
     </section>
 
@@ -1074,6 +1064,7 @@ onUnmounted(() => {
           <PaymentManager v-if="terminal.activePanel === 'payments' && canManageAccounts" :key="terminal.paymentsRevision" />
           <p v-if="terminal.activePanel === 'mail' && canManageAccounts"><RouterLink to="/admin/play-testing">Google Play 测试申请 · 查看名单与导出</RouterLink> · <RouterLink to="/apply">报名页 /apply（可用于邮件按钮）</RouterLink></p>
           <MailCampaignManager v-if="terminal.activePanel === 'mail' && canManageAccounts" :request="adminApi" :revision="terminal.mailRevision" />
+          <MailCampaignManager v-if="terminal.activePanel === 'site-messages' && canManageAccounts" inbox :request="adminApi" :revision="terminal.mailRevision" :recipient="terminal.messageRecipient" />
           <div v-if="terminal.message" class="form-message terminal-alert" :class="terminal.messageType" role="status">
             <TsIcon :name="terminal.messageType === 'error' ? 'shield' : 'userCheck'" :size="17" />
             <span>{{ terminal.message }}</span>
@@ -1259,7 +1250,11 @@ onUnmounted(() => {
                     <TsButton variant="secondary" class="ghost-btn compact" type="button" :disabled="terminal.userNicknameSaving[item.id] || !String(terminal.nicknameDrafts[item.id] || '').trim() || String(terminal.nicknameDrafts[item.id] || '').trim() === (item.nickname || item.username)" :aria-busy="Boolean(terminal.userNicknameSaving[item.id])" @click="changeUserNickname(item)">{{ terminal.userNicknameSaving[item.id] ? '保存中' : '保存昵称' }}</TsButton>
                   </div>
                 </td>
-                <td>{{ item.email || '未绑定邮箱' }}</td>
+                <td>
+                  <div>{{ item.email || '未绑定邮箱' }}</div>
+                  <TsButton v-if="canManageAccounts && item.role !== 'banned'" variant="secondary" size="sm"
+                    :aria-label="`给 ${item.username} 发站内信`" @click="composeForUser(item)"><TsIcon name="mail" :size="16" />发站内信</TsButton>
+                </td>
                 <td><span class="terminal-badge hot">{{ item.role || 'user' }}</span></td>
                 <td>{{ formatDate(item.created_at) }}</td>
                 <td>
@@ -1603,7 +1598,7 @@ onUnmounted(() => {
               <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/gallery/manage')"><TsIcon name="image" :size="16" />图库</TsButton>
               <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/attachments')"><TsIcon name="paperclip" :size="16" />附件</TsButton>
               <TsButton variant="secondary" class="ghost-btn" type="button" @click="$emit('go', '/hub')"><TsIcon name="home" :size="16" />大厅</TsButton>
-              <TsButton variant="danger" class="danger-btn" type="button" @click="logout"><TsIcon name="logOut" :size="16" />退出</TsButton>
+              <TsButton variant="danger" class="danger-btn" type="button" @click="$emit('logout')"><TsIcon name="logOut" :size="16" />退出</TsButton>
             </div>
           </footer>
         </section>

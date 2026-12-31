@@ -107,34 +107,19 @@ function sanitizeUser(user) {
 
 export function getSession() {
   dropLegacyTokens();
-  let userStr = readPreference('tsukuyomi_user');
-  let admin = false;
-
-  if (!userStr) {
-    userStr = readPreference('admin_user');
-    admin = true;
-  }
-
+  const userStr = readPreference('tsukuyomi_user');
   if (!userStr) return null;
 
   try {
-    return { token: '', user: sanitizeUser(JSON.parse(userStr)), admin };
+    return { token: '', user: sanitizeUser(JSON.parse(userStr)), admin: false };
   } catch (_) {
     return null;
   }
 }
 
-function saveAdminSession(user) {
+export function saveUserSession(token, user) {
   dropLegacyTokens();
-  writePreference('admin_user', JSON.stringify(user));
-  trustedSessionUntil = Date.now() + 8000;
-  sessionRevision += 1;
-  sessionRequest = null;
-}
-
-export function saveUserSession(token, user, { preserveAdmin = false } = {}) {
-  dropLegacyTokens();
-  if (!preserveAdmin) writePreference('admin_user');
+  writePreference('admin_user');
   writePreference('tsukuyomi_user', JSON.stringify(sanitizeUser(user)));
   trustedSessionUntil = Date.now() + 8000;
   sessionRevision += 1;
@@ -330,7 +315,6 @@ async function resolveCurrentSession({ allowClear = true } = {}) {
   dropLegacyTokens();
   const startedRevision = sessionRevision;
   const cachedSession = getSession();
-  const hadAdminHint = Boolean(readPreference('admin_user'));
   const canClearSession = () => typeof allowClear === 'function' ? allowClear() : allowClear;
   let sawAuthFailure = false;
   let sawSoftFailure = false;
@@ -343,33 +327,13 @@ async function resolveCurrentSession({ allowClear = true } = {}) {
     const result = await parseResponse(response);
     if (startedRevision !== sessionRevision) return getSession();
     if (result.success && result.data) {
-      saveUserSession('', result.data, { preserveAdmin: hadAdminHint });
+      saveUserSession('', result.data);
       return { user: result.data, admin: false };
     }
     sawAuthFailure = isAuthFailure(response, result);
     sawSoftFailure = !sawAuthFailure;
   } catch (_) {
     sawSoftFailure = true;
-  }
-
-  if (startedRevision !== sessionRevision) return getSession();
-  if (hadAdminHint) {
-    try {
-      const response = await authFetch(noStoreUrl('/api/admin/me'), {
-        headers: authHeaders({ Accept: 'application/json' }),
-        cache: 'no-store'
-      });
-      const result = await parseResponse(response);
-      if (startedRevision !== sessionRevision) return getSession();
-      if (result.success && result.data) {
-        saveAdminSession(result.data);
-        return { user: result.data, admin: true };
-      }
-      sawAuthFailure = isAuthFailure(response, result);
-      sawSoftFailure = !sawAuthFailure;
-    } catch (_) {
-      sawSoftFailure = true;
-    }
   }
 
   if (startedRevision !== sessionRevision) return getSession();
