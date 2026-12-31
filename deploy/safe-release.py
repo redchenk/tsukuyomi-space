@@ -802,8 +802,8 @@ def publishes_code(state):
 TRANSLATION_HOME = Path('/opt/tsukuyomi-translation')
 TRANSLATION_FILES = {
     'service.py': ('deploy/overseas-translation-service.py',
-                   'd3e785778f8cf343b33ca57161822af98e49e7b698ad8b2edd172f77658e3173',
-                   '5821cb284481a4ed1318e51d1683164bf0f8f13c521f2eb7bf7fbff14d919473'),
+                   '5821cb284481a4ed1318e51d1683164bf0f8f13c521f2eb7bf7fbff14d919473',
+                   '65a116d605dd363fb61bc3e5657f4b1fa1853e5ffea5c8840e71f71c9a745f01'),
     'seo-pages-en.json': ('shared/seo-pages-en.json',
                           'f7822f37815fa25b7162e26b4ca92f8c4abb60141a7d1570cbb34860962eefc5',
                           '11efb2f6456c9573190ae3fd4cdfccd6dc0072b7c670d72155e9cb48464b5850'),
