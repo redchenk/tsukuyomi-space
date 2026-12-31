@@ -173,16 +173,16 @@ for (const slow of ['preview', 'listing']) {
   });
 }
 
-test('all Hub portraits link to the matching Wiki and switching never loses a draft', async ({ page }) => {
+test('Hub keeps one Wiki link on the selected hero and switching never loses a draft', async ({ page }) => {
   await page.goto('/hub');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   const cast = page.locator('.hero-faces button');
   const slugs = ['yachiyo', 'kaguya', 'iroha', 'akira', 'rai', 'noi', 'roka', 'mami', 'fushi', 'doge', 'otako', 'terukoto'];
   await expect(cast).toHaveCount(slugs.length);
-  await expect(page.locator('.portrait-links a')).toHaveCount(slugs.length);
+  await expect(page.locator('.home-discover a[href^="/wiki"]')).toHaveCount(0);
+  await expect(page.locator('.hub a[href^="/wiki/characters/"]')).toHaveCount(1);
   await page.locator('#home-chat').fill('月夜的风');
   for (const [index, slug] of slugs.entries()) {
-    await expect(page.locator('.portrait-links a').nth(index)).toHaveAttribute('href', '/wiki/characters/' + slug);
     await cast.nth(index).click();
     await expect(page.locator('.hero-count')).toHaveText(String(index + 1).padStart(2, '0') + ' / 12');
     await expect(page.locator('.hero-profile')).toHaveAttribute('href', '/wiki/characters/' + slug);
