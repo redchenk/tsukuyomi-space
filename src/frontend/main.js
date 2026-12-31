@@ -13,7 +13,6 @@ import { uiText, prepareInterfaceLanguage } from './i18n/runtime';
 import { loadPublicSettings } from './api/client';
 import { applyNewYearSetting, initializeSeasonTheme, isNewYear } from './composables/useSeasonTheme';
 import { newYearArt } from './data/newYearArt';
-import { readPreference } from './services/preferences.mjs';
 import { firstPortrait } from './data/heroPortraits';
 import { compactPortrait, largePortrait, portraitSize } from './utils/portraitSource';
 import './styles/global.css';
@@ -38,7 +37,7 @@ const portraitReady = directHub && settingsReady.then(() => {
   hero.rel = 'preload';
   hero.as = 'image';
   hero.fetchPriority = 'high';
-  const art = isNewYear.value ? newYearArt[readPreference('tsukuyomi_theme') === 'dark' ? 'dark' : 'light'] : firstPortrait;
+  const art = isNewYear.value ? newYearArt[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'] : firstPortrait;
   hero.href = art[portraitSize(matchMedia(compactPortrait).matches, matchMedia(largePortrait).matches)];
   if (!document.querySelector('.home-hero-art')) document.head.append(hero);
 });

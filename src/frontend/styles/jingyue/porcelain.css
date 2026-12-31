@@ -88,6 +88,8 @@
   --r-panel: var(--modal-round);
   --ui-focus: var(--lagoon);
 }
+/* Include Safari's overscroll area outside the body. */
+html { background-color: var(--canvas); }
 body { background: var(--canvas); font: 400 var(--body-type)/1.65 var(--edition-font); }
 :root body :is(h1,h2,h3,h4,h5,h6,[role="heading"],.ui-page-title,.section-title,.panel-title):not(.access-title) {
   font-family: var(--edition-font); font-weight: 720; font-style: normal;

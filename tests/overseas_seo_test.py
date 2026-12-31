@@ -77,13 +77,16 @@ class OverseasSeoTests(unittest.TestCase):
         self.assertIn(b'<noscript>', result)
 
     def test_cached_initial_theme_follows_shell_without_changing_language(self):
-        stale = self.document.replace(b'<html>', b'<html lang="en" data-theme="dark">')
+        stale = self.document.replace(b'<html>', b'<html lang="en" data-theme="dark">').replace(
+            b'</head>', b'<meta name="color-scheme" content="light"></head>')
         self.write_shell('new-release')
+        shell = self.folder / 'index.html'
+        shell.write_text(shell.read_text().replace('</head>', '<meta name="color-scheme" content="light dark"></head>'))
         result = self.service.cached_seo_payload(('text/html', stale))[2]
         soup = BeautifulSoup(result, 'html.parser')
-        self.assertEqual(soup.html['data-theme'], 'light')
+        self.assertNotIn('data-theme', soup.html.attrs)
+        self.assertEqual([tag['content'] for tag in soup.select('meta[name="color-scheme"]')], ['light dark'])
         self.assertEqual(soup.html['lang'], 'en')
-        shell = self.folder / 'index.html'
         shell.write_text(shell.read_text().replace('<html>', '<html data-theme="dark">'))
         result = self.service.attach_frontend(stale)
         self.assertEqual(BeautifulSoup(result, 'html.parser').html['data-theme'], 'dark')

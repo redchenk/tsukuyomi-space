@@ -5,7 +5,7 @@ import { RouterView, useRoute, useRouter } from 'vue-router';
 import { authFetch, getSession, loadCurrentSession, loadPublicSettings, logoutSession, parseResponse, setPublicStatsCache } from './api/client';
 import { documentLanguage, i18n, normalizeLanguage } from './i18n';
 import { setInterfaceLanguage } from './i18n/runtime';
-import { syncThemeColor } from './utils/browserAppearance';
+import { useSiteTheme } from './composables/useSiteTheme';
 import AppShell from './layouts/AppShell.vue';
 import RouteViewFrame from './components/RouteViewFrame.vue';
 import { createRouteHistory, ROUTE_CACHE_LIMIT, shouldCacheRoute } from './utils/routeHistory';
@@ -42,7 +42,8 @@ const CachedRouteFrame = { ...RouteViewFrame, name: 'CachedRouteFrame' };
 const frameForRoute = viewRoute => shouldCacheRoute(viewRoute) ? CachedRouteFrame : RouteViewFrame;
 const forcedLanguage = forcedSiteLanguage();
 const lang = ref(forcedLanguage || normalizeLanguage(readPreference('lang')));
-const theme = ref(readPreference('tsukuyomi_theme') === 'dark' ? 'dark' : 'light');
+const siteTheme = useSiteTheme();
+const { theme, toggleTheme } = siteTheme;
 let stopSeasonTracking;
 const user = ref(null);
 const routeCacheIdentity = computed(() => `${user.value?.scope || 'user'}:${user.value?.id || 'guest'}:${user.value?.role || ''}`);
@@ -200,32 +201,6 @@ async function setLang(nextLang) {
   document.documentElement.lang = documentLanguage(lang.value);
 }
 
-function setTheme(nextTheme) {
-  theme.value = nextTheme === 'dark' ? 'dark' : 'light';
-  writePreference('tsukuyomi_theme', theme.value);
-  document.documentElement.dataset.theme = theme.value;
-  syncThemeColor();
-}
-
-function toggleTheme(event) {
-  const next = theme.value === 'dark' ? 'light' : 'dark';
-  const root = document.documentElement;
-  const reduceMotion = typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  if (typeof document.startViewTransition !== 'function' || reduceMotion) {
-    setTheme(next);
-    return;
-  }
-
-  const hasPointer = Number.isFinite(event?.clientX) && (event.clientX || event.clientY);
-  root.style.setProperty('--tt-x', hasPointer ? `${event.clientX}px` : '50%');
-  root.style.setProperty('--tt-y', hasPointer ? `${event.clientY}px` : '8%');
-  root.classList.add('ts-theme-transition');
-  const transition = document.startViewTransition(() => setTheme(next));
-  transition.finished.finally(() => root.classList.remove('ts-theme-transition'));
-}
-
 function resolveNavigationPath(path) {
   const value = String(path || '/hub');
   if (!isAuthPath(value)) return value;
@@ -364,7 +339,7 @@ function handlePerformanceProfile(event) {
 }
 
 provide('siteMusic', music);
-provide('siteTheme', { theme, toggleTheme });
+provide('siteTheme', siteTheme);
 // Pages can lend their current interaction to the one global pet. The page
 // retains ownership of requests and clears the session when it leaves.
 provide('sitePetInteraction', shallowRef(null));
@@ -381,7 +356,6 @@ watch(isLive2DRoute, (next) => {
 }, { immediate: true });
 
 watch(lang, setLang, { immediate: true });
-watch(theme, setTheme, { immediate: true });
 // Account tabs share the profile and its in-progress security forms.
 watch(() => ['userCenter', 'mine'].includes(route.name) ? route.path : route.fullPath, () => {
   if (initialRouteReady) refreshUser();

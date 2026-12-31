@@ -2,6 +2,9 @@
    forced colours and browsers without CSS masks. Use the same outline in every theme. */
 :root { --wordmark-ink: #241e38; --wordmark-light: #fffaf4; }
 :root[data-theme='dark'] { --wordmark-ink: var(--wordmark-light); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) { color-scheme: dark; background-color: Canvas; }
+}
 .boot-wordmark { margin: 0 auto 30px; width: min(210px, 70vw); color: var(--wordmark-light); }
 .site-wordmark { display: block; width: 100%; }
 @media (forced-colors: none) {

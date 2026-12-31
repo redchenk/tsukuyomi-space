@@ -107,7 +107,6 @@
   .auth-card { width: min(100%,472px); }
   .auth-switches { position: absolute; top: calc(45px + var(--safe-t) - var(--art-height)); right: max(17px,5vw); }
   .auth-switches a { display: none; }
-  :root .auth-switches [data-ui="icon"] { background: #16152e80; backdrop-filter: blur(12px); border: 1px solid var(--frame-border); color: var(--on-frame); }
   .auth-card-head .section-signature { --stamp-size: 44px; }
   .auth-card .form-group input { font-size: 1rem; }
 }
@@ -135,6 +134,9 @@
   .auth-card .mode-row { margin-bottom: 9px; }
   .auth-page-login .auth-feedback { font-size: var(--hint-type); }
   .auth-card form > [data-ui="primary"] { margin-top: 0; }
+}
+@media (max-width: 350px) {
+  .auth-brand img { display: none; }
 }
 @media (max-height: 500px) and (min-width: 601px) {
   .auth-shell { grid-template-columns: minmax(0,1fr) minmax(366px,1.2fr); display: grid; }

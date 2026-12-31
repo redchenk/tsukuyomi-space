@@ -1,10 +1,10 @@
 <script setup>
-import { computed, inject, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { useMediaQuery } from '@vueuse/core';
 import { interfaceLanguage, uiText } from '../i18n/runtime';
 import { useWarmImage, limitedConnection } from '../composables/useWarmImage';
-import TsIconButton from './TsIconButton.vue';
+import ThemeModePicker from './ThemeModePicker.vue';
 import TsIcon from './TsIcon.vue';
 import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
 import yachiyo from '../assets/portraits/still-yachiyo.webp?auth-cover';
@@ -17,7 +17,6 @@ import irohaSmall from '../assets/portraits/still-iroha.webp?banner';
 import akiraSmall from '../assets/portraits/still-akira.webp?banner';
 import '../styles/jingyue/auth.css';
 
-const { theme, toggleTheme } = inject('siteTheme');
 const narrow = useMediaQuery('(max-width: 880px)');
 const warm = useWarmImage();
 const current = ref('yachiyo');
@@ -29,7 +28,6 @@ const portraits = computed(() => [
 ].map(([slug, name, english, banner, full]) => ({ slug, name, english, url: narrow.value || limitedConnection() ? banner : full })));
 const active = computed(() => portraits.value.find(item => item.slug === current.value) || portraits.value[0]);
 const artwork = computed(() => ({ '--auth-portrait': 'url("' + active.value.url + '")' }));
-const themeLabel = computed(() => theme.value === 'dark' ? uiText('切换到浅色模式') : uiText('切换到深色模式'));
 </script>
 
 <template>
@@ -52,7 +50,7 @@ const themeLabel = computed(() => theme.value === 'dark' ? uiText('切换到浅�
     <section class="auth-form-stage">
       <header class="auth-switches">
         <RouterLink to="/hub"><TsIcon name="arrowLeft" :size="16" />{{ uiText('回到大厅') }}</RouterLink>
-        <TsIconButton :label="themeLabel" :icon="theme === 'dark' ? 'sun' : 'moon'" @click="toggleTheme" />
+        <ThemeModePicker compact />
       </header>
       <slot />
       <footer class="auth-card-footer">

@@ -1,8 +1,9 @@
-// Keep browser chrome in the selected season and appearance, without forcing
-// the OS theme or any vendor-specific night/data-saver setting.
+// Keep Safari's native controls and toolbar in sync with the effective palette.
 export function syncThemeColor() {
+  const root = document.documentElement;
+  if (root.dataset.theme) document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', root.dataset.theme);
   requestAnimationFrame(() => {
-    const color = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim();
+    const color = getComputedStyle(root).getPropertyValue('--canvas').trim();
     if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
   });
 }
