@@ -36,6 +36,17 @@ export function fingerprintedBrandAssets(englishSite = false) {
       for (const [original, replacement] of replacements) {
         html = html.replaceAll(original + '?v=sakura-20261004', replacement).replaceAll(original, replacement);
       }
+      // The English host has no /editorial middleware. Let its renderer pick
+      // the current standalone assets even when serving cached topic HTML.
+      if (englishSite) {
+        const topicAsset = name => {
+          const source = readFileSync(new URL('./backend/seo/' + name, projectRoot));
+          return '/' + this.getFileName(this.emitFile({ type: 'asset', name, source }));
+        };
+        const css = topicAsset('editorial-document.css');
+        const js = topicAsset('editorial-theme.js');
+        html = html.replace('<html lang="en"', `<html lang="en" data-topic-css="${css}" data-topic-js="${js}"`);
+      }
       const chatPage = Object.values(bundle).find(file => file.type === 'chunk' && file.facadeModuleId?.endsWith('/CommunityChatPage.vue'));
       const chatStyle = Object.keys(bundle).find(name => /(?:^|\/)chatroom-[^/]+\.css$/.test(name));
       if (chatPage && chatStyle) {
