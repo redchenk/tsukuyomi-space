@@ -26,6 +26,7 @@ export const en = {
   accountSection: 'Account', preferences: 'Preferences', attachments: 'Attachments', language: 'Language',
   switchToJapanese: 'Switch to Japanese', switchToChinese: 'Switch to Chinese',
   lightTheme: 'Light', darkTheme: 'Dark', switchLightTheme: 'Switch to light theme', switchDarkTheme: 'Switch to dark theme',
+  appearanceMode: 'Appearance', systemTheme: 'System',
   closeNavigation: 'Close navigation', mobileQuickActions: 'Mobile quick actions', mobilePrimaryNavigation: 'Mobile primary navigation',
   account: 'Username or email', accountPh: 'Enter your username or email', emailPh: 'Enter your registered email', email: 'Email', emailInputPh: 'Enter your email',
   username: 'Username', usernamePh: 'Enter your username', password: 'Password', passwordPh: 'Enter your password',

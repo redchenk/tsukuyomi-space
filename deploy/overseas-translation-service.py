@@ -1000,11 +1000,23 @@ def apply_editorial_copy(soup, canonical):
 def attach_frontend(rendered: bytes) -> bytes:
     soup = BeautifulSoup(rendered.decode("utf-8", "replace"), "html.parser")
     canonical = soup.find("link", attrs={"rel": "canonical"})
-    if canonical and urllib.parse.urlsplit(canonical.get("href", "")).path.startswith("/topics/"):
-        return rendered  # Existing standalone topic pages have no Vue route.
     with open(FRONTEND_INDEX, "r", encoding="utf-8") as source:
         shell = source.read(128_000)
     base = BeautifulSoup(shell, "html.parser")
+    if canonical and urllib.parse.urlsplit(canonical.get("href", "")).path.startswith("/topics/"):
+        # Standalone topics only use their own stylesheet and appearance script.
+        css = base.html.get("data-topic-css") if base.html else None
+        js = base.html.get("data-topic-js") if base.html else None
+        if not (soup.head and css and js):
+            return rendered
+        for tag in soup.head.select('link[href="/editorial/document.css"]'):
+            tag["href"] = css
+        for tag in soup.head.select('script[src="/editorial/theme.js"]'):
+            tag["src"] = js
+        for name, value in (("color-scheme", "light dark"), ("theme-color", "#f7f9fc")):
+            if not soup.head.find("meta", attrs={"name": name}):
+                soup.head.insert(0, soup.new_tag("meta", attrs={"name": name, "content": value}))
+        return str(soup).encode("utf-8")
     if soup.body and not soup.find(id="app"):
         app = soup.new_tag("div", id="app")
         fallback = soup.new_tag("noscript")
@@ -1016,7 +1028,10 @@ def attach_frontend(rendered: bytes) -> bytes:
         raise ValueError("Missing frontend document")
     if soup.html:
         shell_theme = base.html.get("data-theme") if base.html else None
-        soup.html["data-theme"] = "dark" if shell_theme == "dark" else "light"
+        if shell_theme in ("light", "dark"):
+            soup.html["data-theme"] = shell_theme
+        else:
+            soup.html.attrs.pop("data-theme", None)
     apply_editorial_copy(soup, canonical)
     # A translated document can be served from the stale cache or for a
     # deep-linked photo. It must not replay expired signed preview requests.
@@ -1028,7 +1043,7 @@ def attach_frontend(rendered: bytes) -> bytes:
             or (node.name == "link" and any(r in (node.get("rel") or []) for r in
                 ("stylesheet", "modulepreload", "icon", "apple-touch-icon", "manifest")))
             or (node.name == "meta" and (str(node.get("http-equiv", "")).lower() == "content-security-policy"
-                or str(node.get("name", "")).lower() == "theme-color")))
+                or str(node.get("name", "")).lower() in ("theme-color", "color-scheme"))))
     for node in list(soup.head.find_all(["script", "link", "meta"])):
         if shell_asset(node):
             node.decompose()

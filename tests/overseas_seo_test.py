@@ -64,6 +64,24 @@ class OverseasSeoTests(unittest.TestCase):
         self.assertEqual(self.service.attach_frontend(topic), topic)
         self.assertEqual(self.service.cached_seo_payload(("text/html;status=404", b"Not found")), (404, "text/html", b"Not found"))
 
+    def test_cached_topics_use_current_standalone_theme_assets_without_loading_vue(self):
+        topic = (b'<html><head><link rel="canonical" href="https://tsukuyomi-space.com/topics/kaguya-yachiyo">'
+                 b'<link rel="stylesheet" href="/editorial/document.css"><script src="/editorial/theme.js"></script>'
+                 b'</head><body>Topic</body></html>')
+        for revision in ("current", "updated"):
+            self.write_shell(revision)
+            shell = self.folder / "index.html"
+            shell.write_text(shell.read_text().replace('<html>', (
+                f'<html data-topic-css="/assets/topic-{revision}.css" data-topic-js="/assets/theme-{revision}.js">')))
+            result = self.service.cached_seo_payload(("text/html", topic))[2]
+            soup = BeautifulSoup(result, "html.parser")
+            self.assertEqual(soup.select_one('link[rel="stylesheet"]')['href'], f'/assets/topic-{revision}.css')
+            self.assertEqual([node['src'] for node in soup.select('script[src]')], [f'/assets/theme-{revision}.js'])
+            self.assertEqual(soup.select_one('meta[name="color-scheme"]')['content'], 'light dark')
+            self.assertEqual(soup.select_one('meta[name="theme-color"]')['content'], '#f7f9fc')
+            self.assertIsNone(soup.select_one('#app'))
+            self.assertEqual(soup.body.get_text(), 'Topic')
+
     def test_cached_brand_urls_and_theme_follow_the_current_shell(self):
         stale = self.document.replace(b'</head>', b'<link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/old-apple.png"><link rel="manifest" href="/old.webmanifest"><meta name="theme-color" content="#old"></head>')
         (self.folder / 'index.html').write_text('<html><head><link rel="icon" href="/assets/favicon-newhash.ico"><link rel="apple-touch-icon" href="/assets/apple-newhash.png"><link rel="manifest" href="/assets/site-newhash.webmanifest"><meta name="theme-color" content="#f7f9fc"></head><body><div id="app"></div></body></html>')
@@ -77,13 +95,16 @@ class OverseasSeoTests(unittest.TestCase):
         self.assertIn(b'<noscript>', result)
 
     def test_cached_initial_theme_follows_shell_without_changing_language(self):
-        stale = self.document.replace(b'<html>', b'<html lang="en" data-theme="dark">')
+        stale = self.document.replace(b'<html>', b'<html lang="en" data-theme="dark">').replace(
+            b'</head>', b'<meta name="color-scheme" content="light"></head>')
         self.write_shell('new-release')
+        shell = self.folder / 'index.html'
+        shell.write_text(shell.read_text().replace('</head>', '<meta name="color-scheme" content="light dark"></head>'))
         result = self.service.cached_seo_payload(('text/html', stale))[2]
         soup = BeautifulSoup(result, 'html.parser')
-        self.assertEqual(soup.html['data-theme'], 'light')
+        self.assertNotIn('data-theme', soup.html.attrs)
+        self.assertEqual([tag['content'] for tag in soup.select('meta[name="color-scheme"]')], ['light dark'])
         self.assertEqual(soup.html['lang'], 'en')
-        shell = self.folder / 'index.html'
         shell.write_text(shell.read_text().replace('<html>', '<html data-theme="dark">'))
         result = self.service.attach_frontend(stale)
         self.assertEqual(BeautifulSoup(result, 'html.parser').html['data-theme'], 'dark')

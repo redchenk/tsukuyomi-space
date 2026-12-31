@@ -282,9 +282,9 @@ onUnmounted(() => unreadRequest?.abort());
         </TsButtonLink>
       </nav>
     </CreationSheet>
-    <SiteNavigationSheet v-if="navOpen" :return-focus="navigationTrigger" :mode="menuMode" :lang="lang" :theme="theme"
-      :theme-label="themeLabel" :title="menuMode === 'account' ? (user?.nickname || copy.account) : copy.exploreTitle"
-      :close-label="t.closeNavigation" @close="overlay = null" @toggle-theme="emit('toggle-theme', $event)" @set-lang="emit('set-lang', $event)">
+    <SiteNavigationSheet v-if="navOpen" :return-focus="navigationTrigger" :mode="menuMode" :lang="lang"
+      :title="menuMode === 'account' ? (user?.nickname || copy.account) : copy.exploreTitle"
+      :close-label="t.closeNavigation" @close="overlay = null" @set-lang="emit('set-lang', $event)">
       <template v-if="menuMode === 'account'" #title><span class="shelf-identity"><img :src="(isAuthed && user?.avatar) || brandLogo" alt="" width="44" height="44"><span>{{ user?.nickname || copy.account }}</span></span></template>
       <template v-if="menuMode === 'explore'">
         <div data-menu-item class="explore-mobile">

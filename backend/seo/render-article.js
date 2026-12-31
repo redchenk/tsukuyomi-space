@@ -358,6 +358,8 @@ function renderTopicLandingHtml(topic, articles = [], galleryAssets = []) {
   <meta name="twitter:description" content="${escapeHtml(topic.description)}">
   <meta name="twitter:image" content="${escapeHtml(primaryImage)}">
   <script type="application/ld+json">${safeJsonForHtml(schema)}</script>
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f7f9fc">
   <link rel="stylesheet" href="/editorial/document.css">
   <script src="/editorial/theme.js"></script>
 </head>

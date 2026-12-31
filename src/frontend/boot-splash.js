@@ -1,6 +1,14 @@
 // Runs before the app, independently of the module graph and layered CSS.
 (() => {
   const root = document.documentElement;
+  // Set the initial palette before Vue, the seasonal artwork and the router load.
+  // Never persist a resolved system colour as a manual choice.
+  let mode;
+  try { mode = localStorage.getItem('tsukuyomi_theme'); } catch { /* Private browsing. */ }
+  const dark = mode === 'dark' || (mode !== 'light' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  root.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', root.dataset.theme);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#11151f' : '#fafafb');
   const nativeViewport = CSS.supports('height', '1dvh');
   let small = innerHeight, large = innerHeight, width = innerWidth, frame;
   function viewport() {

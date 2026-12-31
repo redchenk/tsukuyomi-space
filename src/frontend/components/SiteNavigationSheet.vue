@@ -3,11 +3,11 @@ import { alternateLanguage } from '../i18n';
 import MobileSheet from './MobileSheet.vue';
 import ContentTranslationControl from './ContentTranslationControl.vue';
 import SeasonThemePicker from './SeasonThemePicker.vue';
-import ThemeLens from './ThemeLens.vue';
+import ThemeModePicker from './ThemeModePicker.vue';
 import TsIcon from './TsIcon.vue';
 
-defineProps({ mode: String, lang: String, theme: String, themeLabel: String });
-const emit = defineEmits(['toggle-theme', 'set-lang']);
+defineProps({ mode: String, lang: String });
+const emit = defineEmits(['set-lang']);
 </script>
 
 <template>
@@ -16,9 +16,7 @@ const emit = defineEmits(['toggle-theme', 'set-lang']);
     <slot />
     <footer data-menu-item class="menu-preferences">
       <h3 v-if="mode === 'account'">外观与偏好</h3>
-      <button data-ui-part="disclosure" class="site-preference-button" @click="emit('toggle-theme', $event)">
-        <ThemeLens :dark="theme === 'dark'" />{{ themeLabel }}
-      </button>
+      <ThemeModePicker />
       <button data-ui-part="disclosure" v-if="lang !== 'en'" class="site-preference-button" @click="emit('set-lang', alternateLanguage(lang))">
         <TsIcon name="languages" :size="18" />{{ lang === 'zh' ? '日本語' : '中文' }}
       </button>

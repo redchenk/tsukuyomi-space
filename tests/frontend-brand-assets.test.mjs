@@ -19,7 +19,10 @@ function render(englishSite = false) {
     },
     getFileName(reference) { return assets.get(reference).fileName; }
   };
-  const bundle = { 'index.html': { type: 'asset', source: readFileSync(new URL('../src/frontend/index.html', import.meta.url), 'utf8') } };
+  const template = readFileSync(new URL('../src/frontend/index.html', import.meta.url), 'utf8');
+  // The English HTML transform runs before the post-build asset plugin.
+  const source = englishSite ? template.replace('<html lang="zh-CN"', '<html lang="en"') : template;
+  const bundle = { 'index.html': { type: 'asset', source } };
   fingerprintedBrandAssets(englishSite).generateBundle.call(context, {}, bundle);
   return { html: bundle['index.html'].source, assets: [...assets.values()] };
 }
@@ -57,7 +60,24 @@ test('overseas manifest is English while emitted icon bytes stay identical', () 
   const manifest = JSON.parse(overseas.assets.find(asset => asset.name === 'site-manifest.json').source);
   assert.equal(manifest.lang, 'en');
   assert.equal(manifest.name, 'Tsukuyomi Space');
-  assert.deepEqual(overseas.assets.filter(asset => asset.name !== 'site-manifest.json'), domestic.assets.filter(asset => asset.name !== 'site-manifest.json'));
+  const topicNames = ['editorial-document.css', 'editorial-theme.js'];
+  const shared = overseas.assets.filter(asset => !topicNames.includes(asset.name));
+  assert.deepEqual(shared.map(asset => asset.name), domestic.assets.map(asset => asset.name));
+  for (const [i, asset] of shared.entries()) {
+    if (asset.name !== 'site-manifest.json') assert.deepEqual(asset, domestic.assets[i]);
+  }
+});
+
+test('the English shell identifies both standalone topic assets without loading them', () => {
+  const { html, assets } = render(true);
+  assert.equal(assets.length, 9);
+  for (const [kind, name] of [['css', 'editorial-document.css'], ['js', 'editorial-theme.js']]) {
+    const asset = assets.find(item => item.name === name);
+    assert.deepEqual(asset.source, readFileSync(new URL('../backend/seo/' + name, import.meta.url)));
+    assert.ok(html.includes(`data-topic-${kind}="/${asset.fileName}"`));
+    assert.ok(!html.includes(`src="/${asset.fileName}"`) && !html.includes(`href="/${asset.fileName}"`));
+  }
+  assert.doesNotMatch(render().html, /data-topic-(?:css|js)=/);
 });
 
 test('the optional provider icon stays local, sharp at 3x, and falls back to the PNG without the resizer', async () => {
