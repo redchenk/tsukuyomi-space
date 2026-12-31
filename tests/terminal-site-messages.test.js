@@ -53,9 +53,13 @@ before(async () => {
     const consoleUser = db.prepare('INSERT INTO admins (username,password_hash,role) VALUES (?,?,?)');
     consoleUser.run('staff', hash, 'admin');
     consoleUser.run('mod', bcrypt.hashSync('separate-password', 4), 'super_admin');
+    const seeded = db.prepare('SELECT u.password_hash = a.password_hash AS linked FROM users u JOIN admins a ON a.username = u.username WHERE a.username = ?');
+    assert.equal(seeded.get('admin').linked, 0);
     admin = await openTerminal(await login('admin'));
+    assert.equal(seeded.get('admin').linked, 1);
     staff = await openTerminal(await login('staff'));
     moderator = await login('mod');
+    assert.equal(seeded.get('mod').linked, 0);
     reader = await login('reader');
 });
 after(async () => {

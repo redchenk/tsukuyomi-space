@@ -164,10 +164,16 @@ test('authenticator and one-use recovery codes gate password, email login, reset
 test('admin sign-in requires the site account factor before either cookie is issued', async () => {
     const { codes } = await enroll('admin');
     const input = { username: 'admin', password };
+    const admin = require('../backend/repositories/admin-repository');
+    const user = users.findUserByUsernameOrEmail(input.username);
+    // Simulate legacy seed credentials with different salts, even after enrollment.
+    db.prepare('UPDATE admins SET password_hash = ? WHERE username = ?').run(bcrypt.hashSync(password, 10), input.username);
     const challenge = await request('login', input);
     assert.equal(challenge.status, 428);
+    assert.ok(!admin.findLinkedAdmin(user.id));
     assert.equal((await request('terminal-session', {}, challenge.cookie(step))).status, 401);
     const logged = await request('two-factor/complete', { twoFactorCode: codes[1] }, challenge.cookie(step));
+    assert.equal(admin.findLinkedAdmin(user.id).role, 'super_admin');
     const restored = await request('terminal-session', {}, logged.cookie());
     assert.equal(restored.data.role, 'super_admin');
     assert.ok(restored.cookie('tsukuyomi_admin_session'));

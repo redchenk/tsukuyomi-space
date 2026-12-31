@@ -139,11 +139,11 @@ function binding(user) {
     return digest(JSON.stringify([user.id, user.password_hash, version(user.id)]));
 }
 
-async function challenge(res, user, redirect) {
+async function challenge(res, user, redirect, adminLink) {
     if (!user || user.role === 'banned') throw error(403, '账号已停用');
     if (!read(user.id)?.secret) return false;
     const token = crypto.randomBytes(32).toString('hex');
-    await store.setJson('auth:step:' + digest(token), { id: user.id, binding: binding(user), redirect }, 300);
+    await store.setJson('auth:step:' + digest(token), { id: user.id, binding: binding(user), redirect, adminLink }, 300);
     res.cookie(cookie, token, { ...cookieOptions, maxAge: 300000 });
     return true;
 }
@@ -166,7 +166,7 @@ async function finish(req, res) {
     res.clearCookie(cookie, cookieOptions);
     const fresh = repository.findUserById(user.id);
     if (!fresh || pending.binding !== binding(fresh)) throw expired();
-    return { user: fresh, redirect: pending.redirect };
+    return { user: fresh, redirect: pending.redirect, adminLink: pending.adminLink };
 }
 
 async function cancel(req, res) {

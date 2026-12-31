@@ -77,7 +77,6 @@ function ensureDefaultAdminUser() {
         throw new Error('ADMIN_PASSWORD must be set before creating the first admin user in production.');
     }
 
-    const passwordHash = bcrypt.hashSync(config.defaultAdmin.password || 'admin123', 10);
     db.prepare(`
         INSERT INTO users (id, username, nickname, email, password_hash, role)
         VALUES (?, ?, ?, ?, ?, ?)
@@ -86,21 +85,20 @@ function ensureDefaultAdminUser() {
         config.defaultAdmin.username,
         config.defaultAdmin.username,
         config.defaultAdmin.email,
-        passwordHash,
+        bcrypt.hashSync(config.defaultAdmin.password || 'admin123', 10),
         'admin'
     );
     console.log(`Default admin user created: ${config.defaultAdmin.username}`);
-    return passwordHash;
 }
 
-function ensureDefaultAdminAccount(newUserHash) {
+function ensureDefaultAdminAccount() {
     const adminCount = db.prepare('SELECT COUNT(*) AS count FROM admins').get().count;
     if (adminCount === 0) {
         if (config.isProduction && !config.defaultAdmin.password) {
             throw new Error('ADMIN_PASSWORD must be set before creating the first admin account in production.');
         }
         db.prepare('INSERT INTO admins (username, password_hash, role) VALUES (?, ?, ?)')
-            .run(config.defaultAdmin.username, newUserHash || bcrypt.hashSync(config.defaultAdmin.password || 'admin123', 10), 'super_admin');
+            .run(config.defaultAdmin.username, bcrypt.hashSync(config.defaultAdmin.password || 'admin123', 10), 'super_admin');
         console.log(`Default admin account created: ${config.defaultAdmin.username}`);
     }
 }
@@ -191,9 +189,8 @@ function seedSiteSettings() {
 
 function initDatabase() {
     runMigrations();
-    // Only accounts created together share the initial credential.
-    const newUserHash = ensureDefaultAdminUser();
-    ensureDefaultAdminAccount(newUserHash);
+    ensureDefaultAdminUser();
+    ensureDefaultAdminAccount();
     seedDefaultArticles();
     seedSiteSettings();
     migrateExistingArticleImages();

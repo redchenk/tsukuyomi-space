@@ -54,8 +54,9 @@ function userResponse(user) {
     };
 }
 
-function setUserLoginSession(req, res, user) {
+function setUserLoginSession(req, res, user, adminLink) {
     if (user?.role === 'banned') throw httpError(403, '账号已停用');
+    if (adminLink) adminRepository.linkVerifiedAdmin(user, adminLink);
     const token = generateToken({ id: user.id, username: user.username, role: user.role }, '7d', req);
     oauthBrowser.clear(res);
     clearAuthCookie(req, res, ADMIN_SESSION_COOKIE, 'strict');
@@ -385,10 +386,11 @@ router.post('/login', async (req, res) => {
         const { username, password, emailCode } = req.body;
         const loginMethod = req.body.loginMethod === 'code' ? 'code' : 'password';
         const user = await verifyUserLogin({ username, password, emailCode, loginMethod });
-        if (await factors.challenge(res, user, safeRedirectPath(req.body.redirect))) {
+        const adminLink = loginMethod === 'password' ? adminRepository.verifyMatchingAdmin(user, password) : undefined;
+        if (await factors.challenge(res, user, safeRedirectPath(req.body.redirect), adminLink)) {
             return res.status(428).json({ success: false, twoFactorRequired: true, message: '请完成二次验证' });
         }
-        const sessionUser = setUserLoginSession(req, res, user);
+        const sessionUser = setUserLoginSession(req, res, user, adminLink);
         res.json({
             success: true,
             message: '登录成功',
