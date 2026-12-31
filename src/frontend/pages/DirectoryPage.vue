@@ -60,7 +60,7 @@ const sections = computed(() => [
     ['/game', 'gamepad', uiText('游戏中心')],
     ['/game/gomoku', 'grid', uiText('五子棋')],
     ['/game/kaguya-run', 'play', uiText('辉夜快跑')],
-    ...(overseas ? [] : [['/roam/', 'compass', uiText('灯海漫游'), true]])
+    ...(overseas ? [] : [['/roam/', 'compass', uiText('潮镜漫游'), true]])
   ]],
   ['services', uiText('站点服务'), [
     ['/about', 'info', uiText('关于月读')],

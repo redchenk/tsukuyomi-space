@@ -92,6 +92,27 @@ function clearAllAuthCookies(req, res) {
     clearAuthCookie(req, res, ADMIN_SESSION_COOKIE, 'strict');
 }
 
+async function logout(req, res, next) {
+    try {
+        await factors.cancel(req, res);
+        await Promise.all(readAuthTokens(req).map(token => authState.blacklistToken(token)));
+        clearAllAuthCookies(req, res);
+        res.json({ success: true, message: '已退出登录' });
+    } catch (error) {
+        next(error);
+    }
+}
+
+function setAdminSession(req, res, admin, siteSessionId) {
+    const token = generateToken({
+        id: `admin-${admin.id}`, adminId: admin.id, username: admin.username,
+        role: admin.role, scope: 'admin', siteSessionId
+    }, config.adminJwtExpiresIn, req);
+    setAuthCookie(req, res, ADMIN_SESSION_COOKIE, token, {
+        maxAge: 24 * 60 * 60 * 1000, sameSite: 'strict'
+    });
+}
+
 function credentialVersion(passwordHash) {
     return crypto
         .createHmac('sha256', config.jwtSecret)
@@ -163,6 +184,16 @@ function validateSessionClaims(claims) {
     return claims;
 }
 
+// A Terminal cookie obtained through the site must never outlive the login
+// that authorized it, including after a tab switch, logout or role change.
+async function matchesSiteSession(req, claims) {
+    const token = parseCookies(req)[USER_SESSION_COOKIE];
+    if (!token || await authState.isTokenBlacklisted(token)) return false;
+    const site = verifyToken(token);
+    if (site.scope || site.jti !== claims.siteSessionId || !currentUserForClaims(site)) return false;
+    return adminRepository.findLinkedAdmin(site.id)?.id === claims.adminId;
+}
+
 async function authenticateRequest(req, res, next, {
     preferredCookie = '',
     requiredScope = ''
@@ -197,9 +228,13 @@ async function authenticateRequest(req, res, next, {
                 code: 'TOKEN_SCOPE_INVALID'
             });
         }
+        if (claims.scope === 'admin' && claims.siteSessionId && !await matchesSiteSession(req, claims)) {
+            return res.status(401).json({ success: false, message: '登录状态已变化，请刷新页面', code: 'SESSION_CHANGED' });
+        }
         req.user = currentUserForClaims(claims);
         if (!req.user) {
-            clearAllAuthCookies(req, res);
+            if (claims.scope === 'admin') clearAuthCookie(req, res, ADMIN_SESSION_COOKIE, 'strict');
+            else clearAllAuthCookies(req, res);
             return res.status(403).json({
                 success: false,
                 message: '账号已停用',
@@ -320,6 +355,8 @@ module.exports = {
     readAuthToken,
     readAuthTokens,
     setAuthCookie,
+    setAdminSession,
+    logout,
     clearAuthCookie,
     clearAllAuthCookies,
     isSecureRequest,

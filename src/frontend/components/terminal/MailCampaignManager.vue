@@ -1,18 +1,27 @@
 <script setup>
 import TsButton from '../TsButton.vue';
+import TsField from '../TsField.vue';
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import TerminalPagination from './TerminalPagination.vue';
 import { formatDateTime } from '../../utils/time';
 
-const props = defineProps({ request: { type: Function, required: true }, revision: { type: Number, default: 0 } });
+const props = defineProps({
+  request: { type: Function, required: true },
+  revision: { type: Number, default: 0 },
+  inbox: Boolean,
+  recipient: Object
+});
 const form = reactive({ subject: '', body: '', actionUrl: '', actionLabel: '' });
-const filter = reactive({ search: '', role: 'all' });
-const mode = ref('selected'), selected = ref({}), users = ref({ items: [], total: 0, page: 1, totalPages: 1 });
+const recipient = props.inbox ? props.recipient : null;
+const filter = reactive({ search: recipient?.username || '', role: 'all' });
+const mode = ref('selected'), selected = ref(recipient ? { [recipient.id]: recipient } : {});
+const users = ref({ items: [], total: 0, page: 1, totalPages: 1 });
 const configured = ref(false), loading = ref(true), searching = ref(false), preparing = ref(false), sending = ref(false);
 const error = ref(''), message = ref(''), previewError = ref(''), preview = ref(null), dialog = ref(null);
 const history = ref([]), detail = ref(null), detailPage = ref(1), historyError = ref('');
 let searchTimer, pollTimer, sequence = 0, detailSequence = 0, disposed = false, polling = false, pendingPreview;
-const request = (path = '', options) => props.request(`/mail-campaigns${path}`, options);
+const request = (path = '', options) => props.request((props.inbox ? '/site-messages' : '/mail-campaigns') + path, options);
+const recipientLabel = user => props.inbox ? '@' + user.username : user.email;
 const selectedUsers = computed(() => Object.values(selected.value));
 const count = computed(() => mode.value === 'filtered' ? users.value.total : selectedUsers.value.length);
 const inProgress = campaign => ['queued', 'running'].includes(campaign.status) || campaign.counts.sending > 0;
@@ -27,7 +36,12 @@ async function loadUsers(page = 1) {
   try {
     const result = await request(`/recipients?${new URLSearchParams({ ...filter, page })}`);
     if (!disposed && current === sequence) users.value = result;
-  } catch (cause) { if (!disposed && current === sequence) error.value = cause.message; }
+  } catch (cause) {
+    if (!disposed && current === sequence) {
+      users.value = { items: [], total: 0, page: 1, totalPages: 1 };
+      error.value = cause.message;
+    }
+  }
   finally { if (!disposed && current === sequence) searching.value = false; }
 }
 function toggleUser(user, checked) {
@@ -51,7 +65,7 @@ async function loadDetail(id, page = 1) {
 }
 async function refresh() {
   loading.value = true; error.value = '';
-  try { await Promise.all([loadHistory(), loadUsers(users.value.page)]); }
+  try { await Promise.all([!props.inbox && loadHistory(), loadUsers(users.value.page)]); }
   catch (cause) { if (!disposed) error.value = cause.message; }
   finally { if (!disposed) loading.value = false; }
 }
@@ -59,11 +73,15 @@ async function prepare() {
   if (preparing.value || searching.value || !count.value) return;
   preparing.value = true; error.value = ''; previewError.value = ''; message.value = '';
   const audience = mode.value === 'filtered' ? { mode: mode.value, ...filter } : { mode: mode.value, userIds: Object.keys(selected.value) };
-  const payload = { ...form, actionLabel: form.actionLabel.trim() || '查看详情', audience };
-  const fingerprint = JSON.stringify(payload);
-  if (pendingPreview?.fingerprint !== fingerprint) pendingPreview = { fingerprint, id: crypto.randomUUID() };
+  const payload = { subject: form.subject, body: form.body, actionUrl: form.actionUrl, audience };
+  if (!props.inbox) {
+    payload.actionLabel = form.actionLabel.trim() || '查看详情';
+    const fingerprint = JSON.stringify(payload);
+    if (pendingPreview?.fingerprint !== fingerprint) pendingPreview = { fingerprint, id: crypto.randomUUID() };
+    payload.id = pendingPreview.id;
+  }
   try {
-    const result = await request('/preview', { method: 'POST', body: JSON.stringify({ ...payload, id: pendingPreview.id }) });
+    const result = await request('/preview', { method: 'POST', body: JSON.stringify(payload) });
     if (disposed) return;
     preview.value = result;
     await nextTick();
@@ -81,11 +99,20 @@ async function send() {
   try {
     const campaign = await request(`/${preview.value.campaign.id}/send`, { method: 'POST', body: '{}' });
     if (disposed) return;
-    message.value = `已提交 ${campaign.total} 个邮箱，发送将在后台继续，可在下方查看进度。`;
     dialog.value?.close(); preview.value = null; pendingPreview = null;
+    if (props.inbox) {
+      message.value = `已向 ${campaign.total} 人发送站内信。`;
+      form.subject = form.body = form.actionUrl = '';
+      mode.value = 'selected';
+      selected.value = {};
+      return;
+    }
+    message.value = `已提交 ${campaign.total} 个邮箱，发送将在后台继续，可在下方查看进度。`;
     await loadDetail(campaign.id);
     try { await loadHistory(); } catch (cause) { historyError.value = cause.message; }
-  } catch (cause) { if (!disposed) previewError.value = `${cause.message}。可再次点击确认，重复确认不会重复发送本批邮件。`; }
+  } catch (cause) {
+    if (!disposed) previewError.value = props.inbox ? cause.message : `${cause.message}。可再次点击确认，重复确认不会重复发送本批邮件。`;
+  }
   finally { if (!disposed) sending.value = false; }
 }
 async function cancel(campaign) {
@@ -103,6 +130,7 @@ watch(filter, () => {
 watch(() => props.revision, refresh);
 onMounted(() => {
   refresh();
+  if (props.inbox) return;
   pollTimer = setInterval(async () => {
     if (polling || disposed || !(history.value.some(inProgress) || (detail.value && inProgress(detail.value.campaign)))) return;
     polling = true;
@@ -118,10 +146,12 @@ onUnmounted(() => { disposed = true; sequence++; detailSequence++; clearTimeout(
 
 <template>
   <div class="terminal-mail" :aria-busy="loading">
-    <p v-if="error" class="form-message error" role="alert">{{ error }}</p>
-    <p v-if="message" class="form-message success" role="status">{{ message }}</p>
-    <p v-if="loading" role="status">正在读取邮件通道与用户…</p>
-    <p v-else class="terminal-mail-channel" :class="{ missing: !configured }">{{ configured ? '邮件通道已就绪 · 使用网站统一邮件样式' : '邮件通道未配置，仍可编辑和预览，配置完成后才能发送。' }}</p>
+    <template v-if="!inbox">
+      <p v-if="error" class="form-message error" role="alert">{{ error }}</p>
+      <p v-if="message" class="form-message success" role="status">{{ message }}</p>
+      <p v-if="loading" role="status">正在读取邮件通道与用户…</p>
+      <p v-else class="terminal-mail-channel" :class="{ missing: !configured }">{{ configured ? '邮件通道已就绪 · 使用网站统一邮件样式' : '邮件通道未配置，仍可编辑和预览，配置完成后才能发送。' }}</p>
+    </template>
 
     <form class="terminal-mail-compose" @submit.prevent="prepare">
       <fieldset class="terminal-mail-card" :disabled="preparing || sending">
@@ -134,15 +164,16 @@ onUnmounted(() => { disposed = true; sequence++; detailSequence++; clearTimeout(
           <label>搜索用户<input v-model="filter.search" type="search" maxlength="120" placeholder="昵称、用户名、邮箱或 ID"></label>
           <label>用户角色<select v-model="filter.role"><option value="all">所有角色</option><option value="user">普通用户</option><option value="admin">管理员</option></select></label>
         </div>
-        <p class="terminal-mail-note">仅显示已绑定有效邮箱的用户；相同邮箱只发送一封。</p>
+        <p v-if="inbox" class="terminal-mail-note">无需绑定邮箱，已停用的账号不会收到站内信。</p>
+        <p v-else class="terminal-mail-note">仅显示已绑定有效邮箱的用户；相同邮箱只发送一封。</p>
         <div class="terminal-mail-recipient-summary" role="status">
           <span>{{ searching ? '正在搜索…' : `匹配 ${users.total} 名用户` }} · {{ mode === 'selected' ? `已勾选 ${count} 人` : '将发送给全部匹配用户，包含其他分页' }}</span>
           <TsButton variant="secondary" v-if="mode === 'selected'" type="button" class="ghost-btn" :disabled="searching || !users.items.length" @click="users.items.forEach(user => toggleUser(user, true))">勾选本页</TsButton>
         </div>
         <div class="terminal-mail-recipients" :aria-busy="searching">
           <label v-for="user in users.items" :key="user.id" class="terminal-mail-recipient">
-            <input v-if="mode === 'selected'" type="checkbox" :checked="Boolean(selected[user.id])" :aria-label="`选择 ${user.email}`" :disabled="searching" @change="toggleUser(user, $event.target.checked)">
-            <span><strong>{{ user.nickname || user.username }}</strong><small>{{ user.email }}</small></span><small>{{ user.role === 'admin' ? '管理员' : '用户' }}</small>
+            <input v-if="mode === 'selected'" type="checkbox" :checked="Boolean(selected[user.id])" :aria-label="`选择 ${recipientLabel(user)}`" :disabled="searching" @change="toggleUser(user, $event.target.checked)">
+            <span><strong>{{ user.nickname || user.username }}</strong><small>{{ recipientLabel(user) }}</small></span><small>{{ user.role === 'admin' || user.role === 'super_admin' ? '管理员' : '用户' }}</small>
           </label>
           <p v-if="!searching && !users.items.length" class="terminal-empty">没有匹配的收件用户</p>
         </div>
@@ -150,11 +181,20 @@ onUnmounted(() => { disposed = true; sequence++; detailSequence++; clearTimeout(
         <details v-if="mode === 'selected' && selectedUsers.length" class="terminal-mail-selected">
           <summary>已勾选 {{ selectedUsers.length }} 人（跨页保留）</summary>
           <TsButton variant="secondary" type="button" class="ghost-btn" @click="selected = {}">清空选择</TsButton>
-          <div v-for="user in selectedUsers" :key="user.id"><span>{{ user.email }}</span><TsButton variant="secondary" type="button" class="ghost-btn" :aria-label="`移除 ${user.email}`" @click="toggleUser(user, false)">移除</TsButton></div>
+          <div v-for="user in selectedUsers" :key="user.id"><span>{{ recipientLabel(user) }}</span><TsButton variant="secondary" type="button" class="ghost-btn" :aria-label="`移除 ${recipientLabel(user)}`" @click="toggleUser(user, false)">移除</TsButton></div>
         </details>
       </fieldset>
 
-      <fieldset class="terminal-mail-card terminal-mail-editor" :disabled="preparing || sending">
+      <fieldset v-if="inbox" class="terminal-mail-card terminal-mail-editor" :disabled="preparing || sending">
+        <legend>2 · 撰写站内信</legend>
+        <TsField v-model="form.subject" label="站内信标题" required maxlength="120" />
+        <label>站内信正文<textarea v-model="form.body" required maxlength="5000" rows="10" placeholder="写下想告诉用户的内容，支持分段与换行。"></textarea><small>{{ form.body.length }} / 5000</small></label>
+        <TsField v-model="form.actionUrl" label="站内链接（选填）" maxlength="1000" placeholder="本站路径，例如 /stage" />
+        <p v-if="error" class="form-message error" role="alert">{{ error }}</p>
+        <p v-if="message" class="form-message success" role="status">{{ message }}</p>
+        <TsButton variant="primary" type="submit" :loading="preparing" :disabled="loading || searching || !count || sending || !form.subject.trim() || !form.body.trim()">预览并确认收件人</TsButton>
+      </fieldset>
+      <fieldset v-else class="terminal-mail-card terminal-mail-editor" :disabled="preparing || sending">
         <legend>2 · 撰写邮件</legend>
         <label>邮件主题<input v-model="form.subject" required maxlength="120" placeholder="例如：月读空间本周更新"></label>
         <label>邮件正文<textarea v-model="form.body" required maxlength="10000" rows="12" placeholder="写下想告诉用户的内容，支持分段与换行。"></textarea><small>{{ form.body.length }} / 10000</small></label>
@@ -167,7 +207,7 @@ onUnmounted(() => { disposed = true; sequence++; detailSequence++; clearTimeout(
       </fieldset>
     </form>
 
-    <section class="terminal-mail-card terminal-mail-history" aria-labelledby="mail-history-title">
+    <section v-if="!inbox" class="terminal-mail-card terminal-mail-history" aria-labelledby="mail-history-title">
       <div class="terminal-mail-section-title"><h2 id="mail-history-title">发送记录</h2><TsButton variant="secondary" class="ghost-btn" type="button" @click="refresh">刷新记录</TsButton></div>
       <p class="terminal-mail-note">显示最近 30 批邮件。“已提交”表示邮件服务接收，不代表已进入收件箱；结果待核实的邮件不会自动重发。</p>
       <p v-if="historyError" class="form-message error" role="alert">{{ historyError }}</p>
@@ -183,7 +223,21 @@ onUnmounted(() => { disposed = true; sequence++; detailSequence++; clearTimeout(
       </section>
     </section>
 
-    <dialog v-if="preview" ref="dialog" class="terminal-mail-dialog" aria-labelledby="mail-preview-title" @cancel.prevent="closePreview">
+    <dialog v-if="preview && inbox" ref="dialog" class="terminal-mail-dialog" aria-labelledby="inbox-preview-title" @cancel.prevent="closePreview">
+      <div class="terminal-mail-section-title"><h2 id="inbox-preview-title">确认站内信与收件人</h2><TsButton :disabled="sending" @click="closePreview">返回编辑</TsButton></div>
+      <p><strong>{{ `本次将发送给 ${preview.campaign.total} 人` }}</strong> · {{ audienceText(preview.campaign) }}</p>
+      <details><summary>查看收件人{{ preview.campaign.total > 20 ? '（前 20 个）' : '' }}</summary>
+        <p v-for="user in preview.recipients" :key="user.id">{{ user.nickname || user.username }} · {{ recipientLabel(user) }}</p>
+      </details>
+      <article class="ui-panel site-message-preview">
+        <strong>{{ preview.campaign.subject }}</strong>
+        <p>{{ preview.campaign.body }}</p>
+        <small v-if="preview.campaign.actionUrl">{{ preview.campaign.actionUrl }}</small>
+      </article>
+      <p v-if="previewError" class="form-message error" role="alert">{{ previewError }}</p>
+      <TsButton variant="primary" :loading="sending" @click="send">{{ `确认发送给 ${preview.campaign.total} 人` }}</TsButton>
+    </dialog>
+    <dialog v-else-if="preview" ref="dialog" class="terminal-mail-dialog" aria-labelledby="mail-preview-title" @cancel.prevent="closePreview">
       <div class="terminal-mail-section-title"><h2 id="mail-preview-title">确认邮件与收件人</h2><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="sending" @click="closePreview">返回编辑</TsButton></div>
       <p><strong>本批将发送给 {{ preview.campaign.total }} 个邮箱</strong> · {{ audienceText(preview.campaign) }}</p>
       <details><summary>查看收件邮箱{{ preview.campaign.total > 20 ? '（前 20 个）' : '' }}</summary><p v-for="recipient in preview.recipients" :key="recipient.email">{{ recipient.email }}</p></details>
@@ -198,6 +252,8 @@ onUnmounted(() => { disposed = true; sequence++; detailSequence++; clearTimeout(
 </template>
 
 <style scoped>
+.site-message-preview { margin-block: var(--ui-stack); overflow-wrap: anywhere; }
+.site-message-preview p { white-space: pre-wrap; }
 .terminal-mail { display:grid; gap:20px; min-width:0; }
 .terminal-mail-compose { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; align-items:start; }
 .terminal-mail-card { min-width:0; margin:0; border:1px solid var(--ts-border-soft, #ddd); border-radius:18px; padding:20px; background:var(--ts-editorial-surface, #fff); }

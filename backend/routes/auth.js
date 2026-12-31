@@ -6,10 +6,12 @@ const {
     authenticateToken,
     optionalAuth,
     generateToken,
-    readAuthTokens,
+    readBearerToken,
+    requireAdmin,
+    setAdminSession,
+    logout,
     setAuthCookie,
     clearAuthCookie,
-    clearAllAuthCookies,
     USER_SESSION_COOKIE,
     ADMIN_SESSION_COOKIE
 } = require('../middleware/auth');
@@ -52,8 +54,9 @@ function userResponse(user) {
     };
 }
 
-function setUserLoginSession(req, res, user) {
+function setUserLoginSession(req, res, user, adminLink) {
     if (user?.role === 'banned') throw httpError(403, '账号已停用');
+    if (adminLink) adminRepository.linkVerifiedAdmin(user, adminLink);
     const token = generateToken({ id: user.id, username: user.username, role: user.role }, '7d', req);
     oauthBrowser.clear(res);
     clearAuthCookie(req, res, ADMIN_SESSION_COOKIE, 'strict');
@@ -383,10 +386,11 @@ router.post('/login', async (req, res) => {
         const { username, password, emailCode } = req.body;
         const loginMethod = req.body.loginMethod === 'code' ? 'code' : 'password';
         const user = await verifyUserLogin({ username, password, emailCode, loginMethod });
-        if (await factors.challenge(res, user, safeRedirectPath(req.body.redirect))) {
+        const adminLink = loginMethod === 'password' ? adminRepository.verifyMatchingAdmin(user, password) : undefined;
+        if (await factors.challenge(res, user, safeRedirectPath(req.body.redirect), adminLink)) {
             return res.status(428).json({ success: false, twoFactorRequired: true, message: '请完成二次验证' });
         }
-        const sessionUser = setUserLoginSession(req, res, user);
+        const sessionUser = setUserLoginSession(req, res, user, adminLink);
         res.json({
             success: true,
             message: '登录成功',
@@ -779,12 +783,20 @@ require('./qq-native')(router, { safeRedirectPath, setUserLoginSession, oauthAcc
 
 require('./two-factor')(router, { setUserLoginSession, safeRedirectPath });
 
-router.post('/logout', async (req, res) => {
-    await factors.cancel(req, res);
-    const tokens = readAuthTokens(req);
-    await Promise.all(tokens.map(token => authState.blacklistToken(token)));
-    clearAllAuthCookies(req, res);
-    res.json({ success: true, message: '已退出登录' });
+router.post('/logout', logout);
+
+router.post('/terminal-session', authenticateToken, requireAdmin, (req, res) => {
+    // Only the current browser login may open Terminal. Site moderators have
+    // no console credentials and continue to use the moderation endpoints.
+    if (readBearerToken(req)) return res.status(403).json({ success: false, message: '请使用站点登录会话' });
+    const admin = adminRepository.findLinkedAdmin(req.user.id);
+    if (admin) {
+        setAdminSession(req, res, admin, req.user.jti);
+        return res.json({ success: true, data: { ...admin, scope: 'admin' } });
+    }
+    clearAuthCookie(req, res, ADMIN_SESSION_COOKIE, 'strict');
+    const { id, username, role } = req.user;
+    res.json({ success: true, data: { id, username, role, scope: 'moderation' } });
 });
 
 router.get('/me', authenticateToken, (req, res) => {

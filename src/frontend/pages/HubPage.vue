@@ -12,10 +12,10 @@ import TsSectionLabel from '../components/TsSectionLabel.vue';
 import StoryRow from '../components/StoryRow.vue';
 import StoryPeek from '../components/StoryPeek.vue';
 import StoryTile from '../components/StoryTile.vue';
-import { localizedCast } from '../data/castPortraits';
 import { clearPlazaMessageCache } from '../services/plazaMessages';
 import { applyGrowthResult } from '../services/userGrowth';
 import { authFetch, authHeaders, parseResponse, apiUrl } from '../api/client';
+import { useTideRoam } from '../composables/useTideRoam';
 import { useHubContent } from '../composables/useHubContent';
 import { siteArt } from '../data/siteArt';
 import { activeArtwork, isNewYear } from '../composables/useSeasonTheme';
@@ -56,15 +56,15 @@ const heroAlt = computed(() => isNewYear.value
     ? tr('跨年烟花照亮湖畔，身穿朱红振袖的八千代回眸微笑', 'Yachiyo in a vermilion kimono under midnight fireworks by the lake', '湖畔の花火を背に、朱色の振袖でほほえむヤチヨ')
     : tr('元旦晨光映着雪山，身穿朱红振袖的八千代在湖畔回眸微笑', 'Yachiyo in a vermilion kimono at the first sunrise over the snowy lake', '雪山に昇る初日の出を背に、朱色の振袖でほほえむヤチヨ'))
   : tr('月光湖畔的八千代', 'Yachiyo by the moonlit lake', '月明かりの湖畔の八千代'));
-const places = computed(() => [
-  { path: '/gallery', title: tr('光影收藏', 'Collected light', '光のコレクション'), label: tr('图库', 'GALLERY', 'ギャラリー'), desc: tr('收藏那些让人停留的瞬间。', 'A place for images that stay with you.', '心に残る一瞬を集めて。'), image: content.value?.gallery?.url || siteArt.galleryCover, fallback: siteArt.galleryCover },
-  { path: '/pixel', title: tr('像素里的宇宙', 'Little pixel worlds', 'ドット絵の宇宙'), label: tr('像素画工坊', 'PIXEL STUDIO', 'ドット絵工房'), desc: tr('一格一格，把想象画成真。', 'Give your imagination a little room.', 'ひとマスずつ、想像を形に。'),
+const tideRoam = useTideRoam(tr);
+const featuredPlaces = computed(() => [
+  { ...tideRoam.value, fallback: wikiArt },
+  { path: '/pixel', title: uiText('月光像素工坊'), label: 'Pixel studio', desc: tr('一格一格，把想象画成真。', 'Give your imagination a little room.', 'ひとマスずつ、想像を形に。'),
     image: content.value?.pixel ? apiUrl(`/api/pixel-art/${encodeURIComponent(content.value.pixel.id)}/image.png?v=${encodeURIComponent(content.value.pixel.updated_at || content.value.pixel.created_at || content.value.pixel.id)}`) : siteArt.pixelCover,
     pixel: content.value?.pixel, alt: content.value?.pixel?.title || '', fallback: siteArt.pixelCover },
-  { path: '/wiki', title: tr('走进月读世界', 'The world of Tsukuyomi', '月読の世界へ'), label: tr('百科', 'WIKI', '百科事典'), desc: tr('人物、音乐，还有故事的另一面。', 'Characters, music and untold stories.', '登場人物や音楽、物語の裏側まで。'), image: wikiArt },
+  { path: '/gallery', title: tr('光影收藏', 'Collected light', '光のコレクション'), label: tr('图库', 'GALLERY', 'ギャラリー'), desc: tr('收藏那些让人停留的瞬间。', 'A place for images that stay with you.', '心に残る一瞬を集めて。'), image: content.value?.gallery?.url || siteArt.galleryCover, fallback: siteArt.galleryCover },
   { path: '/game', title: tr('一起玩一会儿', 'A little time to play', '少し遊ぼう'), label: tr('游戏中心', 'PLAY', 'ゲーム'), desc: tr('暂时放下忙碌，来一局吧。', 'Take a break. Share a game.', 'ひと息ついて、一緒に遊ぼう。'), image: gameArt }
 ]);
-const featuredPlaces = computed(() => [places.value[2], places.value[1], places.value[0], places.value[3]]);
 const discoveryRail = ref(null);
 const discoveryVisible = useVisibleOnce(() => messagesLoading.value ? null : discoveryRail.value);
 const driftCover = ref(null);
@@ -124,7 +124,6 @@ async function sendQuick() {
 }
 const articles = computed(() => [featured.value, ...latest.value].filter(Boolean));
 const actions = useStoryActions(() => articles.value, () => props.user?.id);
-const people = computed(() => localizedCast(tr));
 function explore() {
   picks.value?.focus({ preventScroll: true });
   picks.value?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
@@ -264,23 +263,19 @@ function enterRoom(text = draft.value) {
             <TsSectionLabel id="discover-title" icon="compass" tone="gold">{{ uiText('漫游月读') }}</TsSectionLabel>
           </header>
           <div ref="discoveryRail" class="discovery-grid">
-            <RouterLink v-for="(place,i) in featuredPlaces.slice(0,2)" :key="place.path" :to="place.path" class="discovery-item edition-invite">
+            <component v-for="place in featuredPlaces.slice(0,2)" :key="place.path"
+              :is="place.native ? 'a' : RouterLink" class="discovery-item edition-invite"
+              v-bind="place.native ? { href: place.path, 'data-native-navigation': '' } : { to: place.path }">
               <img :key="place.image" :src="discoveryVisible ? imagePreview(place.image) : undefined" :alt="place.alt || ''"
                 :class="{ 'pixel-preview': place.pixel }" :style="place.pixel ? { backgroundColor: place.pixel.background_color } : undefined"
                 width="600" height="260" loading="lazy" decoding="async" @error="recoverImage($event, place.image, place.fallback)">
               <div class="discovery-title">
-                <span>{{ i ? 'Pixel studio' : 'World guide' }}</span>
-                <h3>{{ i ? uiText('月光像素工坊') : uiText('从鸟居到主街') }}</h3>
+                <span>{{ place.label }}</span>
+                <h3>{{ place.title }}</h3>
               </div>
               <TsIcon name="arrowUpRight" :size="19" />
-            </RouterLink>
+            </component>
           </div>
-          <nav class="portrait-links edition-panel" :aria-label="uiText('月读百科')">
-            <RouterLink v-for="person in people" :key="person.slug" :to="'/wiki/characters/' + person.slug" :title="person.name">
-              <img :src="person.thumb" :style="{ objectPosition: person.face + ' center' }" width="96" height="60" loading="lazy" alt="">
-              <span>{{ person.name }}</span>
-            </RouterLink>
-          </nav>
           <section class="home-inbox" aria-labelledby="room-draft-heading">
             <TsSectionLabel id="room-draft-heading" icon="moon">{{ uiText('与八千代聊天') }}</TsSectionLabel>
         <form class="hero-composer" @submit.prevent="enterRoom()">

@@ -99,6 +99,7 @@ function formatDate(value) {
 
 function notificationIcon(type) {
   const icons = {
+    site_message: 'mail',
     like: 'heart',
     comment: 'message',
     reply: 'message',
@@ -258,6 +259,7 @@ onMounted(loadNotifications);
         >
           <div class="notification-avatar">
             <img v-if="item.actor_avatar" :src="item.actor_avatar" alt="" loading="lazy" decoding="async">
+            <TsIcon v-else-if="item.type === 'site_message'" name="bell" :size="20" />
             <span v-else>{{ actorInitial(item) }}</span>
           </div>
           <div class="notification-main">
@@ -265,7 +267,7 @@ onMounted(loadNotifications);
               <strong><span class="notification-type-icon" aria-hidden="true"><TsIcon :name="notificationIcon(item.type)" :size="16" /></span> {{ notificationTitle(item) }}</strong>
               <time>{{ formatDate(item.created_at) }}</time>
             </div>
-            <p>{{ notificationContent(item) }}</p>
+            <p :class="{ 'site-message-body': item.type === 'site_message' }">{{ notificationContent(item) }}</p>
             <div class="notification-tools">
               <TsButton variant="primary" v-if="item.link" class="primary-btn compact" type="button" @click="openNotification(item)">查看</TsButton>
               <TsButton variant="secondary" v-if="item.unread" class="ghost-btn compact" type="button" :disabled="inbox.working" @click="markRead(item)">标为已读</TsButton>

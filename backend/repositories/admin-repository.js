@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const db = require('../db');
 const articleCategories = require('./article-category-repository');
 const { normalizeContentFormat, uniqueArticleSlug } = require('./article-repository');
@@ -9,6 +10,41 @@ function findAdminByUsername(username) {
 
 function findAdminById(id) {
     return db.prepare('SELECT * FROM admins WHERE id = ?').get(id);
+}
+
+function findLinkedAdmin(userId) {
+    return db.prepare(`
+        SELECT a.id, a.username, a.role FROM users u
+        JOIN admins a ON a.username = u.username AND a.password_hash = u.password_hash
+        WHERE u.id = ? AND u.role IN ('admin', 'super_admin') AND a.role IN ('admin', 'super_admin')
+    `).get(userId);
+}
+
+// Older installs seeded users and admins with separate salts. Only link after a
+// successful password sign-in proves both credentials and any required factor.
+function linkFingerprint(user, admin) {
+    return crypto.createHash('sha256').update(JSON.stringify([
+        user.id, user.password_hash, admin.id, admin.password_hash
+    ])).digest('hex');
+}
+
+function verifyMatchingAdmin(user, password) {
+    if (!['admin', 'super_admin'].includes(user.role)) return;
+    const admin = findAdminByUsername(user.username);
+    if (!admin || admin.password_hash === user.password_hash || !['admin', 'super_admin'].includes(admin.role)) return;
+    if (bcrypt.getRounds(admin.password_hash) < bcrypt.getRounds(user.password_hash)) return;
+    if (bcrypt.compareSync(password, admin.password_hash)) return linkFingerprint(user, admin);
+}
+
+function linkVerifiedAdmin(user, fingerprint) {
+    const admin = findAdminByUsername(user.username);
+    if (!admin || fingerprint !== linkFingerprint(user, admin)) return;
+    db.prepare(`
+        UPDATE users SET password_hash = ?
+        WHERE id = ? AND username = ? AND password_hash = ? AND role IN ('admin', 'super_admin')
+            AND EXISTS (SELECT 1 FROM admins WHERE id = ? AND username = ?
+                AND password_hash = ? AND role IN ('admin', 'super_admin'))
+    `).run(admin.password_hash, user.id, user.username, user.password_hash, admin.id, user.username, admin.password_hash);
 }
 
 function ensureSiteUserForAdmin(admin) {
@@ -344,6 +380,9 @@ function saveSettings(settings, allowedKeys) {
 module.exports = {
     findAdminByUsername,
     findAdminById,
+    findLinkedAdmin,
+    verifyMatchingAdmin,
+    linkVerifiedAdmin,
     ensureSiteUserForAdmin,
     updateAdminPassword,
     countAdminArticles,

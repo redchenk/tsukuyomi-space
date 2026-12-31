@@ -26,8 +26,8 @@ module.exports = function registerTwoFactor(router, { setUserLoginSession, safeR
         }));
     }
     router.post('/two-factor/complete', handle(async (req, res) => {
-        const { user, redirect } = await factors.finish(req, res);
-        return { user: setUserLoginSession(req, res, user), redirect: safeRedirectPath(redirect) };
+        const { user, redirect, adminLink } = await factors.finish(req, res);
+        return { user: setUserLoginSession(req, res, user, adminLink), redirect: safeRedirectPath(redirect) };
     }));
     router.post('/two-factor/cancel', handle(async (req, res) => {
         await factors.cancel(req, res);

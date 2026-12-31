@@ -56,7 +56,8 @@ function createNotification({
 
 // Reuse the same fixed predicates for page totals and rows. The header badge
 // always represents the whole inbox, even when a filter is active.
-const aboutWork = "(n.related_article_id IS NOT NULL OR n.type = 'pixel_art_like' OR COALESCE(n.link, '') LIKE '/gallery%')";
+// Announcements remain in System even when linking to the gallery.
+const aboutWork = "(n.related_article_id IS NOT NULL OR n.type = 'pixel_art_like' OR (n.type <> 'site_message' AND COALESCE(n.link, '') LIKE '/gallery%'))";
 const inboxFilters = Object.freeze({
     all: '1 = 1',
     unread: 'n.read_at IS NULL',
@@ -131,7 +132,51 @@ function markAllRead(userId) {
     `).run(userId).changes;
 }
 
+const activeUser = "role IN ('user', 'admin', 'super_admin')";
+function siteMessageRecipients({ search = '', role = 'all', ids, limit, offset = 0 }) {
+    const conditions = [activeUser];
+    const params = [];
+    if (role === 'user') conditions.push("role = 'user'");
+    if (role === 'admin') conditions.push("role IN ('admin', 'super_admin')");
+    if (search) {
+        conditions.push("instr(lower(id || ' ' || username || ' ' || coalesce(nickname, '') || ' ' || coalesce(email, '')), lower(?)) > 0");
+        params.push(search);
+    }
+    if (ids) {
+        conditions.push(`id IN (${ids.map(() => '?').join(',')})`);
+        params.push(...ids);
+    }
+    const where = conditions.join(' AND ');
+    const total = db.prepare(`SELECT COUNT(*) AS count FROM users WHERE ${where}`).get(...params).count;
+    const items = db.prepare(`
+        SELECT id, username, nickname, role FROM users WHERE ${where}
+        ORDER BY created_at DESC, id LIMIT ? OFFSET ?
+    `).all(...params, limit, offset);
+    return { items, total };
+}
+
+function deliverSiteMessage({ subject, body, actionUrl, userIds }) {
+    return db.transaction(() => {
+        // Re-check eligibility in the write, without expanding the reviewed list.
+        let total = 0;
+        for (let start = 0; start < userIds.length; start += 500) {
+            const ids = userIds.slice(start, start + 500);
+            total += db.prepare(`
+                INSERT INTO notifications (user_id, type, title, content, link)
+                SELECT id, 'site_message', ?, ?, ? FROM users
+                WHERE ${activeUser} AND id IN (${ids.map(() => '?').join(',')})
+            `).run(subject, body, actionUrl, ...ids).changes;
+        }
+        if (total !== userIds.length) {
+            throw Object.assign(new Error('收件人状态已变化，请重新预览。'), { status: 409 });
+        }
+        return { total };
+    })();
+}
+
 module.exports = {
+    siteMessageRecipients,
+    deliverSiteMessage,
     createNotification,
     listNotifications,
     notificationCounts,
