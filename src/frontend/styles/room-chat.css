@@ -450,7 +450,7 @@ html[data-theme="dark"] .room-shell .room-chat-panel .chat-message-failed { colo
     width: var(--chat-tools-width); max-height: min(172px, 45dvh); overflow-y: auto;
     /* Align to the composer's outer edge (7px padding + border), then clear the safe area. */
     left: -8px;
-    margin-left: min(0px, 100vw - var(--room-composer-left, 0px) - var(--chat-tools-width) - max(16px, var(--safe-r, 0px)));
+    margin-left: min(0px, 100vw - var(--room-composer-left, 0px) - var(--chat-tools-width) - max(20px, var(--safe-r, 0px)));
     padding: 6px; border: 1px solid var(--chat-line); border-radius: 18px;
     background: var(--chat-surface); box-shadow: var(--chat-shadow);
   }

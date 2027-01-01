@@ -1,5 +1,5 @@
 const { test, expect } = require('../e2e-fixtures.cjs');
-const { waitForLive2D } = require('../e2e-room-helpers.cjs');
+const { waitForLive2D, waitForRenderedRoom } = require('../e2e-room-helpers.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -27,10 +27,24 @@ const sceneRequests = page => {
 };
 
 for (const width of [1440, 390]) {
-  test('Room four seasons and both lighting variants preserve layout at ' + width + 'px', async ({ page }, testInfo) => {
-    // Sixteen decoded scenes and screenshots, including the live GPU canvas.
+  test('Room four seasons and both lighting variants preserve layout at ' + width + 'px', async ({ page, browser, baseURL }, testInfo) => {
     test.setTimeout(240000);
-    await page.setViewportSize({ width, height: 900 });
+    const viewport = { width, height: 900 };
+    await page.setViewportSize(viewport);
+    const wideRetina = width === 1440 && await page.evaluate(() => devicePixelRatio >= 2.5);
+    // Always exercise every scene consecutively at the device's native density.
+    // WebKit reads the full 4320 x 2700 Metal surface even for a CSS-sized PNG.
+    // Keep a native capture and render the 16 CSS exports in a separate context.
+    await checkScenes(page, testInfo, wideRetina);
+    if (wideRetina) {
+      await page.close();
+      const capture = await browser.newPage({ baseURL, viewport, timezoneId: 'Asia/Shanghai', deviceScaleFactor: 1 });
+      try { await checkScenes(capture, testInfo, false); }
+      finally { await capture.close(); }
+    }
+  });
+
+  async function checkScenes(page, testInfo, nativeRetina) {
     await page.clock.setFixedTime(new Date('2026-10-06T10:00:00+08:00'));
     await page.addInitScript(key => {
       localStorage.setItem(key, JSON.stringify({ mode: 'spring', hemisphere: 'north' }));
@@ -42,10 +56,10 @@ for (const width of [1440, 390]) {
     await page.goto('/room');
     const room = page.locator('.room-page');
     await expect(room).toHaveAttribute('data-room-scene', 'spring-day');
-    await waitForLive2D(page);
+    await waitForRenderedRoom(page);
     const canvas = page.locator('#live2d-container canvas').first();
     await expect(canvas).toBeVisible();
-    if (width === 1440 && await page.evaluate(() => window.devicePixelRatio >= 2.5)) {
+    if (nativeRetina) {
       await expect(room.locator('.room-conversation-surface')).toHaveCSS('backdrop-filter', 'none');
       await expect(page.locator('.fushi-pull')).toHaveCSS('backdrop-filter', 'none');
       await expect(page.locator('.music-player__card')).toHaveCSS('backdrop-filter', 'none');
@@ -77,18 +91,22 @@ for (const width of [1440, 390]) {
           await room.evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => {}))));
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
           fs.mkdirSync(evidence, { recursive: true });
-          // Keep the native display density for rendering. Export at CSS size
-          // to avoid allocating sixteen 4320 × 2700 readbacks on the GPU.
-          await page.screenshot({ scale: 'css', path: path.join(evidence, testInfo.project.name + '-' + width + '-' + season + '-' + time + '-' + theme + '.png') });
+          if (!nativeRetina || records.length === 15) {
+            const name = [testInfo.project.name, width, season, time, theme].join('-');
+            await page.screenshot({ scale: nativeRetina ? 'device' : 'css', path: path.join(evidence, name + (nativeRetina ? '-native.png' : '.png')) });
+          }
           await expect(room.locator('.room-companion-identity')).toHaveClass(/is-ready/);
           await expect(canvas).toBeVisible();
+          await waitForLive2D(page);
           records.push({ season, time, theme, width, artwork: image, overflow: false });
         }
       }
     }
     expect(errors).toEqual([]);
-    fs.writeFileSync(path.join(evidence, testInfo.project.name + '-' + width + '-matrix.json'), JSON.stringify({ initialRequests, records, pageErrors: errors }, null, 2));
-  });
+    expect(records).toHaveLength(16);
+    const suffix = nativeRetina ? '-native-matrix.json' : '-matrix.json';
+    fs.writeFileSync(path.join(evidence, testInfo.project.name + '-' + width + suffix), JSON.stringify({ initialRequests, records, pageErrors: errors }, null, 2));
+  }
 }
 
 test('automatic hemisphere, refresh and an actual 18:00 timer update the same Room', async ({ page }) => {
