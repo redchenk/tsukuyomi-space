@@ -66,11 +66,15 @@ before(async () => {
             const code = options.body.get('code');
             return Response.json({ ec: 200, data: { user_id: 'public', user_private_id: code === 'bad' ? undefined : 'private-' + code } });
         }
-        assert.equal(url, 'https://afdian.com/api/open/query-order');
         const { user_id, params, ts, sign } = JSON.parse(options.body);
         assert.equal(user_id, 'test-creator');
         assert.equal(sign, crypto.createHash('md5').update('token-fixtureparams' + params + 'ts' + ts + 'user_idtest-creator').digest('hex'));
         assert.ok(!options.body.includes('token-fixture'));
+        if (url === 'https://afdian.com/api/open/ping') {
+            assert.equal(params, '{}');
+            return Response.json(upstream || { ec: 200 });
+        }
+        assert.equal(url, 'https://afdian.com/api/open/query-order');
         const query = JSON.parse(params);
         queries.push(query);
         if (upstream) return Response.json(upstream);
@@ -220,4 +224,35 @@ test('ledger failure rolls the order back; deletion and rebinding cannot reclaim
     assert.equal(balance('e'), '0');
     assert.equal(row(id).user_id, null);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM billing_payment_orders WHERE order_id=?').get(id).n, 1);
+});
+
+test('dashboard connectivity checks require a signed ping and cannot credit real or sample orders', async () => {
+    const sample = { out_trade_no: '202106232138371083454010626', user_id: 'adf397fe8374811eaacee52540025c377',
+        plan_id: 'a45353328af911eb973052540025c377', status: 2, product_type: 0, total_amount: '5.00' };
+    const probe = order => call(hook, null, { data: { type: 'order', order } });
+    const id = '20270101000000111';
+    const before = balance('a');
+    orders.set(id, paid(id));
+    Object.assign(process.env, { AFDIAN_ENABLED: 'false', AFDIAN_WEBHOOK_ENABLED: 'true', AFDIAN_API_TOKEN: '' });
+    try {
+        assert.equal((await probe(sample)).status, 503);
+        process.env.AFDIAN_API_TOKEN = 'token-fixture';
+        assert.equal(client.configuration(), null);
+        assert.equal((await (await probe(sample)).json()).ec, 200);
+        assert.equal((await probe({ ...sample, status: 1 })).status, 503);
+        assert.equal((await notify(id)).status, 200);
+        assert.equal(queries.at(-1).out_trade_no, id);
+        assert.equal(row(id), undefined);
+        assert.equal(row(sample.out_trade_no), undefined);
+        assert.equal(balance('a'), before);
+        upstream = { ec: 400 };
+        assert.equal((await probe(sample)).status, 503);
+        process.env.AFDIAN_ENABLED = 'true';
+        process.env.AFDIAN_PRODUCTS_JSON = '[]';
+        assert.equal(client.webhookConfiguration(), null);
+    } finally {
+        upstream = undefined;
+        Object.assign(process.env, { AFDIAN_ENABLED: 'true', AFDIAN_API_TOKEN: 'token-fixture',
+            AFDIAN_WEBHOOK_ENABLED: 'false', AFDIAN_PRODUCTS_JSON: products });
+    }
 });

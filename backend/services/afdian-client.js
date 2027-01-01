@@ -49,6 +49,15 @@ function configuration() {
     } catch { return null; }
 }
 
+// Explicit connection test mode. Never fall back to this on a broken live configuration.
+function webhookConfiguration() {
+    if (process.env.AFDIAN_ENABLED !== 'false' || process.env.AFDIAN_WEBHOOK_ENABLED !== 'true') return configuration();
+    try {
+        const creatorId = process.env.AFDIAN_USER_ID, token = keyValue('AFDIAN_API_TOKEN');
+        return identifier(creatorId) && token ? { creatorId, token, products: [] } : null;
+    } catch { return null; }
+}
+
 function authorizationUrl(config, redirectUri, state) {
     const url = new URL('/oauth2/authorize', origin);
     url.search = new URLSearchParams({ response_type: 'code', scope: 'basic', client_id: config.clientId,
@@ -66,7 +75,7 @@ async function post(path, body) {
     const text = await response.text();
     assertNoDuplicateJsonKeys(text);
     const result = JSON.parse(text);
-    if (result?.ec !== 200 || !result.data) throw new Error('Afdian rejected request');
+    if (result?.ec !== 200 || (path !== '/api/open/ping' && !result.data)) throw new Error('Afdian rejected request');
     return result.data;
 }
 
@@ -80,11 +89,20 @@ async function exchange(config, redirectUri, code) {
     return hash;
 }
 
-async function query(config, ids = []) {
-    const params = JSON.stringify(ids.length ? { out_trade_no: ids.join(',') } : { page: 1 });
+function signedBody(config, values) {
+    const params = JSON.stringify(values);
     const ts = Math.floor(Date.now() / 1000);
     const sign = crypto.createHash('md5').update(`${config.token}params${params}ts${ts}user_id${config.creatorId}`).digest('hex');
-    const data = await post('/api/open/query-order', JSON.stringify({ user_id: config.creatorId, params, ts, sign }));
+    return JSON.stringify({ user_id: config.creatorId, params, ts, sign });
+}
+
+async function ping(config) {
+    await post('/api/open/ping', signedBody(config, {}));
+}
+
+async function query(config, ids = []) {
+    const body = signedBody(config, ids.length ? { out_trade_no: ids.join(',') } : { page: 1 });
+    const data = await post('/api/open/query-order', body);
     if (!Array.isArray(data.list) || data.list.length > 50) throw new Error('Invalid Afdian list');
     const seen = new Set();
     for (const order of data.list) {
@@ -95,4 +113,4 @@ async function query(config, ids = []) {
     return data.list;
 }
 
-module.exports = { configuration, authorizationUrl, exchange, query, buyerHash, validOrderId };
+module.exports = { configuration, webhookConfiguration, authorizationUrl, exchange, query, ping, buyerHash, validOrderId };

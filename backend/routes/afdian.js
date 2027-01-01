@@ -75,8 +75,15 @@ payments.post('/sync', createRateLimiter({ keyPrefix: 'afdian-sync', windowMs: 6
         } catch { res.status(503).json({ success: false, message: '暂时无法核对爱发电订单，请稍后重试' }); }
     });
 
-// The callback is unsigned. The only accepted hint is one validated trade
-// number. Never acknowledge an unavailable or ambiguous provider lookup.
+// The dashboard sample is a connection check, never a payment.
+function dashboardSample(order) {
+    return order.out_trade_no === '202106232138371083454010626'
+        && order.user_id === 'adf397fe8374811eaacee52540025c377'
+        && order.plan_id === 'a45353328af911eb973052540025c377'
+        && order.status === 2 && order.product_type === 0 && order.total_amount === '5.00';
+}
+
+// The callback is unsigned. Only the trade number is used for order lookup.
 const webhook = express.Router({ strict: true, caseSensitive: true });
 const reject = (res, status) => res.status(status).json({ ec: status, em: 'failed' });
 webhook.post('/afdian/webhook', (req, res, next) => {
@@ -86,12 +93,17 @@ webhook.post('/afdian/webhook', (req, res, next) => {
 }, createRateLimiter({ keyPrefix: 'afdian-notify', windowMs: 60000, max: 60 }),
 createRateLimiter({ keyPrefix: 'afdian-global', windowMs: 60000, max: 180, keyGenerator: () => 'all' }),
 express.json({ limit: '16kb', verify: rejectDuplicateJsonKeys }), async (req, res) => {
-    const config = client.configuration();
+    const config = client.webhookConfiguration();
     if (!config) return reject(res, 503);
     const data = req.body?.data, id = data?.order?.out_trade_no;
     if (data?.type !== 'order' || !client.validOrderId(id)) return reject(res, 400);
     try {
-        await afdian.notify(config, id);
+        if (dashboardSample(data.order)) {
+            await client.ping(config);
+            console.info('Afdian dashboard test passed (signed ping, no credit)');
+        } else {
+            await afdian.notify(config, id);
+        }
         res.json({ ec: 200, em: '' });
     } catch { reject(res, 503); }
 }, (error, req, res, next) => reject(res, error.type === 'entity.too.large' ? 413 : 400));
