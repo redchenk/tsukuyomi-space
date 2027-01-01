@@ -29,6 +29,16 @@ def health():
         print('MONITOR other timers',[(n,ctl('is-active','yachiyo-status-sample@'+n+'.timer')) for n in ('llm','tts')])
     print('MONITOR timers available',[v.split()[0] for v in ctl('list-units','yachiyo-status*.timer','--plain','--no-legend','--all').splitlines() if v.strip()])
 health()
+if not domestic:
+    recent=subprocess.check_output(['journalctl','-u',service,'-n','130','--no-pager','-o','cat'],universal_newlines=True)
+    observations=[]
+    for line in recent.splitlines():
+        if not line.startswith('{'): continue
+        try: sample=json.loads(line)
+        except ValueError: continue
+        if isinstance(sample,dict) and 'room' in sample:
+            observations.append([k for k in ('site','api','content','cdn','login','db','llm','tts','room','gallery') if sample.get(k)!='up'])
+    print('MONITOR scheduled non-green keys by run (oldest first)',observations[-12:],flush=True)
 
 import tempfile,signal
 old='73fa64ba232c52094d28af622646083f46a4ef684d63f215098ceda87fdce03d'
@@ -138,9 +148,16 @@ if mode=='verify':
     smoke(candidate,'candidate')
 elif mode=='revert-'+side:
     restore()
+elif mode=='publish' and digest(observer.read_bytes())==new:
+    baseline(new)
+    smoke(candidate,'candidate')
+    print('MONITOR already active and checked',flush=True)
 elif mode in ('preflight','publish'):
     baseline(old)
     live=smoke(observer.read_bytes(),'baseline')
     require(live==smoke(candidate,'candidate'),'check mismatch')
     baseline(old)
+    if mode=='preflight' and not domestic:
+        require(smoke(candidate,'candidate')==smoke(observer.read_bytes(),'baseline'),'second pass differs')
+        baseline(old)
     if mode=='publish': activate()
