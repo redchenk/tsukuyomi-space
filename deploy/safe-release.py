@@ -96,7 +96,7 @@ def dependency_install_needed(root, before, after, paths):
 
 
 # The SQL is applied and restore-tested separately by the database owner.
-# A normal release may only adopt the exact reviewed, additive 061 -> 062
+# A normal release may only adopt the exact reviewed, additive migration
 # files. The application process and the deploy tool never run DDL.
 DISCUSSION_RELEASE = {
     'backend/db/migrations/init.js': '5d12bb986cf775de71689e7fbd5da3b36de69c5a2044c98b0372dfe23e5eef7d',
@@ -111,6 +111,17 @@ FACTOR_RELEASE = {
     'backend/db/migrations/063_user_two_factor.js': '2c319b708aabe40ba79d895c09e9dc897243e8d00e8f59781775df75e89ba56e',
     'backend/db/postgres/063_user_two_factor.sql': 'bcdfb6ce9082dae7ff66e6ea3e5a300639bec729e270f53e1a70fcfd9d7d4119',
 }
+
+
+AFDIAN_RELEASE = {
+    'backend/db/migrations/init.js': '8dcd76c959e2a19cd818ae8845b927dafb3470a90d4e031b083a8388ff354b07',
+    'backend/db/migrations/064_afdian_orders.js': '42c7004697380ebd74ddc26a9b76a8d0d901a0ff53ed653549e463bcf7db867a',
+    'backend/db/postgres/064_afdian_orders.sql': 'be853fda7716c9ff33355dd98148aab1368d4edb5fb8a176bb801b7bf51c0049',
+}
+
+
+def adopts_afdian(paths):
+    return 'backend/db/migrations/064_afdian_orders.js' in paths
 
 
 def adopts_factors(paths):
@@ -128,7 +139,7 @@ def check_schema_files(root, target, paths):
     if not any(name.startswith('backend/db/migrations/') or
                re.match(r'backend/db/postgres/[0-9]+_.*\.sql$', name) for name in changed):
         return
-    reviewed = FACTOR_RELEASE if adopts_factors(changed) else DISCUSSION_RELEASE
+    reviewed = AFDIAN_RELEASE if adopts_afdian(changed) else FACTOR_RELEASE if adopts_factors(changed) else DISCUSSION_RELEASE
     require(changed == reviewed.keys(),
             'Database migration changes require a separate migration release: ' + ', '.join(sorted(changed)))
     for path, digest in reviewed.items():
@@ -245,7 +256,27 @@ FACTOR_PREFLIGHT = """
     """
 
 
-def verify_postgres(root, discussion=False, factors=False):
+AFDIAN_PREFLIGHT = """
+        const applied = db.querySync('SELECT version, name FROM schema_migrations ORDER BY version DESC LIMIT 2');
+        if (applied[0]?.version !== '064' || applied[0]?.name !== 'afdian_orders' ||
+            applied[1]?.version !== '063' || applied[1]?.name !== 'user_two_factor') process.exitCode = 48;
+        db.querySync(`SELECT order_id, creator_id, buyer_hash, plan_id, sku_id, title, amount_cents,
+            credit_cents, verified_at, user_id, credited_at FROM public.afdian_orders LIMIT 0`);
+        const access = db.querySync(`
+            SELECT CASE WHEN has_table_privilege('public.afdian_orders','INSERT')
+                AND has_column_privilege('public.afdian_orders','user_id','UPDATE')
+                AND has_column_privilege('public.afdian_orders','credited_at','UPDATE')
+                AND NOT has_column_privilege('public.afdian_orders','credit_cents','UPDATE')
+                AND NOT has_table_privilege('public.afdian_orders','DELETE')
+                AND NOT has_schema_privilege('public','CREATE')
+                AND EXISTS (SELECT 1 FROM pg_index WHERE indexrelid='public.idx_afdian_account'::regclass
+                    AND indrelid='public.user_oauth_accounts'::regclass AND indisunique AND indisvalid)
+                THEN 'ok' ELSE 'missing' END AS status`);
+        if (access[0]?.status !== 'ok') process.exitCode = 49;
+    """
+
+
+def verify_postgres(root, discussion=False, factors=False, afdian=False):
     """Read the schema and permissions as the app account. No SQL migrations."""
     # Keep the database URL inside the host environment and out of command
     # arguments, serialized release state and Actions output.
@@ -262,7 +293,7 @@ def verify_postgres(root, discussion=False, factors=False):
         db.connectSync(process.env.DATABASE_URL);
         db.querySync('BEGIN READ ONLY');
         const result = db.querySync('SELECT version FROM site_pg_baseline');
-    """ + (FACTOR_PREFLIGHT if factors else DISCUSSION_PREFLIGHT if discussion else '') + """
+    """ + (AFDIAN_PREFLIGHT if afdian else FACTOR_PREFLIGHT if factors else DISCUSSION_PREFLIGHT if discussion else '') + """
         db.querySync('ROLLBACK');
         db.end();
         if (result.length !== 1 || result[0].version !== '061-pg-1') process.exitCode = 43;
@@ -275,9 +306,11 @@ def verify_postgres(root, discussion=False, factors=False):
               44: 'Separate 062 gallery_discussion database release not found',
               45: 'PostgreSQL gallery permissions do not match the application role',
               46: 'Separate 063 user_two_factor database release not found',
-              47: 'PostgreSQL two-factor permissions do not match the application role'}
+              47: 'PostgreSQL two-factor permissions do not match the application role',
+              48: 'Separate 064 afdian_orders database release not found',
+              49: 'PostgreSQL Afdian permissions or binding index do not match'}
     require(result.returncode == 0, reason.get(result.returncode, 'Read-only PostgreSQL preflight failed'))
-    print('PostgreSQL 061-pg-1' + (' and 063' if factors else ' and 062' if discussion else '') + ' confirmed in a read-only transaction')
+    print('PostgreSQL 061-pg-1' + (' and 064' if afdian else ' and 063' if factors else ' and 062' if discussion else '') + ' confirmed in a read-only transaction')
 
 
 def published_versions(root, before, paths):
@@ -1126,6 +1159,8 @@ def prepare(args):
         print('Checking domestic Git baseline', before[:12], 'against', target[:12])
         paths = check_git(root, before, target, environment_release, bool(brand_source), retire_room_artwork,
                           bool(archive), reconcile)
+        if adopts_afdian(paths):
+            verify_postgres(root, afdian=True)
         if adopts_factors(paths):
             verify_postgres(root, factors=True)
         if adopts_discussion(paths):
@@ -1240,6 +1275,8 @@ def activate(state):
                              bool(state.get('brand')), bool(state.get('retired_artwork')),
                              bool(state.get('runtime_sha256')),
                              'alignment' in state)
+        if adopts_afdian(incoming):
+            verify_postgres(state['root'], afdian=True)
         if adopts_factors(incoming):
             verify_postgres(state['root'], factors=True)
         if adopts_discussion(incoming):

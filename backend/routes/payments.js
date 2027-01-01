@@ -13,6 +13,7 @@ router.get('/catalog', (req, res) => {
     try { res.json({ success: true, data: payments.catalog() }); } catch (error) { sendError(res, error); }
 });
 router.use(authenticateToken);
+router.use('/afdian', require('./afdian').payments);
 router.get('/wallet', (req, res) => {
     try { res.json({ success: true, data: require('../services/site-wallet').wallet(req.user.id) }); } catch (error) { sendError(res, error); }
 });
@@ -52,8 +53,8 @@ adminRouter.post('/orders/:id/refresh', createRateLimiter({ windowMs: 60000, max
     } catch (error) { sendError(res, error); }
 });
 
-// Only this exact POST endpoint bypasses browser CSRF. It authenticates every
-// notification with RSA2 instead; normal order/admin writes retain the site guard.
+// This Alipay callback uses RSA2 instead of browser CSRF. The separate Afdian
+// callback requires an official order lookup. Browser writes retain the site guard.
 const notifyRouter = express.Router({ strict: true });
 notifyRouter.post('/alipay/notify',
     createRateLimiter({ windowMs: 60000, max: 120, keyPrefix: 'alipay-notify' }),

@@ -1,6 +1,6 @@
-# 支付宝支付与订单接入
+# 网站支付与订单接入
 
-提供商品配置、下单、电脑网站支付收银台、RSA2 异步通知验签、主动查单和订单管理。勾选“支付成功后充值到网站余额”的商品，在验签后按订单实付金额自动入账；普通商品仍按说明交付。主站与 official-api 共用这份余额，不自动开通会员，不自动退款；浏览器跳转参数不能作为入账依据。
+支付宝提供商品配置、下单、电脑网站支付收银台、RSA2 异步通知验签、主动查单和订单管理。勾选“支付成功后充值到网站余额”的商品，在验签后按订单实付金额自动入账；普通商品仍按说明交付。主站与 official-api 共用这份余额，不自动开通会员，不自动退款；浏览器跳转参数不能作为入账依据。
 
 ## 网站统一余额
 
@@ -14,7 +14,44 @@
 
 历史订单不会自动当作充值。经维护者确认“尚未发放”的额度商品，可用 `node scripts/backfill-wallet-topups.js 商品编号...` 先核对，再加 `--apply` 执行一次性补入；按历史订单实付金额和原订单号入账，可安全重跑。先备份主站数据库，不回填普通商品，不覆盖已有余额。
 
-## 开启前的服务器配置
+## 爱发电充值
+
+从网站 `/payments` 绑定付款用的爱发电账号，购买专用商品后，直接增加网站可用余额。支付方式以爱发电收银台实际提供的选项为准。原「自愿支持」链接、普通赞助和支付宝订单保持独立。此功能默认关闭，Terminal 的支付宝开关不控制爱发电。
+
+### 开通与配置
+
+1. 先向平台确认拟售权益可计入网站统一余额，并核实相关授权。若只允许限定用途的权益，不要启用本通道。为每档额度新建专用售卖商品和规格，保留实际购买链接、方案 ID 和 SKU ID。不要复用已有赞助或其他业务的规格，按订单号补单可以找到历史订单。
+2. 按[爱发电 OAuth2 指南](https://guide.afdian.com/creator/oauth2)登记应用名称、可信域名，取得客户端 ID 和密钥。主站回调为 `https://yachiyo.hk/api/auth/oauth/afdian/callback`。如需直接在海外站绑定，也要登记对应域名并配置附加来源。两个站点应转发到同一后端并保留 Cookie、Set-Cookie 和查询参数。
+3. 在[开发者后台](https://afdian.com/dashboard/dev)取得创作者用户 ID、API Token，设置 Webhook 为 `https://yachiyo.hk/api/payments/afdian/webhook`。反向代理需允许外部 JSON POST，保留请求体，避免缓存、浏览器挑战和记录付款资料。屏蔽授权回调中的 code、state 和请求体日志。[查单及 Webhook 协议](https://guide.afdian.com/creator/developer)
+4. 主库先备份并验证恢复。SQLite 启动自动应用 `064_afdian_orders`。PostgreSQL 从 063 升级时，数据库所有者先在独立维护步骤运行 `psql -X -v app_role=实际应用角色 -f deploy/postgres-064-release.sql`，目标库由受控连接配置指定。应用与发布脚本只读检查版本或权限，均不执行 PostgreSQL 建表。旧版 API 启动检查锁定 063，切回旧代码前须准备兼容 064 的版本。
+5. 设置服务端环境变量并重启 API。下面仅是配置格式示例，商品链接和标识必须全部替换。只在平台准入、凭据、回调和商品都确认后将开关改为 `true`。
+
+```dotenv
+PAYMENT_PUBLIC_BASE_URL=https://yachiyo.hk
+PAYMENT_MAX_ORDER_YUAN=50
+AFDIAN_ENABLED=false
+AFDIAN_ADDITIONAL_ORIGINS=
+AFDIAN_CLIENT_ID=
+AFDIAN_CLIENT_SECRET_PATH=/run/secrets/afdian-client-secret
+AFDIAN_USER_ID=
+AFDIAN_API_TOKEN_PATH=/run/secrets/afdian-api-token
+AFDIAN_PRODUCTS_JSON='[{"title":"标准额度包","planId":"REPLACE_PLAN","skuId":"REPLACE_SKU","priceCents":1000,"creditCents":1000,"url":"https://afdian.com/item/REPLACE_WITH_REAL_LINK"}]'
+```
+
+- 两个密钥文件均用绝对路径。也可由密钥管理器注入 `AFDIAN_CLIENT_SECRET` 和 `AFDIAN_API_TOKEN`，文件优先。JSON 在进程内应为数组文本，不含包裹整个值的单引号。未配置、商品重复或任一条无效时整个通道关闭。支付中心仍可查看最近十笔已入账的爱发电订单。
+- `AFDIAN_ADDITIONAL_ORIGINS` 选填，多个 HTTPS 来源以英文逗号分隔，例如 `https://tsukuyomi-space.com`。未登记的站点引导到主站完成绑定。仅支持账号关联，不创建或登录月读账号，也不自动换绑。
+- 最多 20 个规格，SKU ID 不重复。购买地址限定在 `https://afdian.com`。实付和到账均以整数分配置，`0 < creditCents <= priceCents`，实付不超过与支付宝共用的单笔限额。手续费不自动扣减。下架时在爱发电停售并在配置中标注 `"selling":false`，保留原映射以便结算和补单。调价或改额度使用新 SKU。紧急关闭 `AFDIAN_ENABLED` 会同时暂停查单和绑定。
+
+### 入账、补单与核对
+
+- `GET /api/auth/oauth/afdian/start` 和 `/callback` 需要登录。一次性 state 校验浏览器、月读账号和已登记的回调。两端只用 `user_private_id` 的 SHA-256 摘要匹配，不按昵称、留言或公开 ID 认领。每个站内账号和爱发电账号都只能有一项对应绑定。
+- `POST /api/payments/afdian/webhook` 只取单个订单号。服务器签名调用官方查单接口，严格匹配订单号，校验成功状态 2、售卖类型 1、指定方案和唯一一件指定 SKU、实付金额及无兑换码。仅保存合格订单的必要字段，不存地址、电话或留言。其他商品不发放额度。查单失败不确认成功，稍后可补单。
+- 查单通过但未绑定的订单保留首次核验的额度，绑定后重新查单。已绑定用户的订单、钱包和账本同事务提交。账本来源固定为 `site-afdian-production`，订单号作为事件号和订单号。重复通知、主动核对和绑定补单共用同一幂等约束。
+- `GET /api/payments/afdian` 只返回本站当前用户的状态、可售套餐和最近到账记录。打开商品后，支付中心在页面可见时轮询本站记录约两分钟，期间最多自动查两次官方订单。关闭页面不会阻止 Webhook 入账。
+- `POST /api/payments/afdian/sync` 需要登录和站内写入校验，每账号每分钟最多五次。空对象核对创作者最近 50 笔订单以及当前买家的最多 50 笔待领订单。遗漏更早的通知时可传 `{"orderId":"爱发电数字订单号"}`，服务端只处理授权账号本人的订单，不能指定充值账号或金额。
+- 上线验收时用经授权的小额真实订单核对付款账号、SKU、到账金额、重放和补单。查看 `afdian_orders`（`credited_at IS NULL` 表示待领）及相同订单号的 `billing_payment_orders`，金额应为 `credit_cents × 10000000`。仅对订单与用户核对一致的记录确认交付。未绑定、账号已停用、退款或争议订单需核对平台记录。官方文档只说明推送成功事件，退款及部分退款须人工对账，本功能不会自动冲正，也不要删除原始账本或直接覆写余额。
+
+## 支付宝开启前的服务器配置
 
 安装根目录依赖（`npm ci`），重启后自动执行迁移 `045_create_payment_orders`。新安装和升级均默认关闭收款，商品列表为空。现有聊天、成长积分和 AI 设置保持原有行为。
 
@@ -39,7 +76,7 @@
 3. 添加商品：填写稳定的商品编号、名称、价格（元）、交付说明，勾选上架，再勾选“开启在线收款”并保存。未就绪或没有可售商品时无法开启。未保存的商品编辑不会影响在售配置。
 4. 用户从用户中心的“支付与订单”进入 `/payments`。购买时必须登录个人站点账号；订单归属于当前账号，服务端确定金额。关闭收款后，有历史订单的用户仍保留入口。
 
-## 回调与订单状态
+## 支付宝回调与订单状态
 
 反向代理/CDN 应允许支付宝对通知地址发送 `application/x-www-form-urlencoded` POST，不缓存、不加网页登录或 JS 人机挑战，不重写表单内容。仅此精确 POST 路径使用 RSA2 校验替代浏览器 CSRF；其他 API 的认证、Origin 和写入保护仍生效。请同时确保 `/api/payments/*` 和 `/api/admin/payments/*` 不被缓存，页面路由 `/payments` 可回落到前端 SPA。
 
@@ -52,7 +89,7 @@
 - 正式与沙箱订单互相隔离。更换 AppID、PID 或环境前，先处理已有待付订单；配置身份改变后旧订单不会错误地用新身份入账。密钥轮换应与支付宝平台同步完成。
 - 退款或退单需要到支付宝商家平台核对与处理。本版本的 `paid` 表示曾确认支付成功，不自动跟踪后续退款状态，也不会撤销任何站内权益。不能用本版本作为自动交付或自动退款系统。
 
-## 验证与上线
+## 支付宝验证与上线
 
 运行 `npm run test:payments` 和 `npm run build:web`。测试使用临时数据库与运行时生成的 RSA 密钥，包含真实签名验证、伪造/错额/错商户通知、重复通知、越权订单、配置缺失、开关关闭及官方 SDK 查单验签；不会接触生产资金或账号。
 

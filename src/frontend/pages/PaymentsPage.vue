@@ -1,6 +1,7 @@
 <script setup>
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
+import AfdianTopup from '../components/AfdianTopup.vue';
 import AccountFrame from '../components/AccountFrame.vue';
 import balanceCover from '../assets/account/sea.webp?banner';
 import TsIconButton from '../components/TsIconButton.vue';
@@ -19,12 +20,23 @@ const route = useRoute();
 const catalog = ref({ enabled: false, products: [] }), orders = ref({ items: [], page: 1, totalPages: 1 });
 const current = ref(null), authed = ref(false), loading = ref(true), busy = ref(''), error = ref('');
 const wallet = ref(null), siteUserId = ref('');
+const afdian = ref(null);
 const requestKeys = new Map();
 let timer, disposed = false, polls = 0;
 const canPay = computed(() => current.value && current.value.status === 'pending' && !current.value.expired && catalog.value.enabled);
 async function history(page = orders.value.page) {
   const results = await Promise.all([paymentRequest(`/api/payments/orders?page=${page}`), paymentRequest('/api/payments/wallet')]);
   [orders.value, wallet.value] = results;
+}
+async function loadAfdian() {
+  try {
+    const data = await paymentRequest('/api/payments/afdian');
+    if (data.userId === siteUserId.value) afdian.value = data;
+  } catch (cause) { error.value = cause.message; }
+}
+async function refreshHistory() {
+  try { await Promise.all([history(), loadAfdian()]); }
+  catch (cause) { error.value = cause.message; }
 }
 async function refresh(order = current.value) {
   if (!order || busy.value) return;
@@ -74,7 +86,7 @@ onMounted(async () => {
     authed.value = Boolean(session && !session.admin);
     siteUserId.value = session?.user?.id || '';
     if (authed.value) {
-      await history(1);
+      await Promise.all([history(1), loadAfdian()]);
       const id = String(route.query.order || '');
       if (id) {
         current.value = await paymentRequest(`/api/payments/orders/${encodeURIComponent(id)}`);
@@ -120,12 +132,22 @@ onUnmounted(() => { disposed = true; window.clearTimeout(timer); });
           <p v-if="current.status === 'paid'">{{ current.walletCredited ? `已充值 ¥${current.walletCreditAmount} 到网站余额。` : '已收到支付结果，服务交付请以商品说明为准。' }}</p>
           <div class="payment-actions ui-actions"><TsButton variant="primary" v-if="canPay" class="primary-btn" type="button" :disabled="Boolean(busy)" @click="pay(current)">前往支付宝付款</TsButton><TsButton variant="secondary" v-if="current.status !== 'paid'" class="ghost-btn" type="button" :disabled="Boolean(busy)" @click="refresh()">{{ busy === current.id ? '核对中…' : '核对支付结果' }}</TsButton></div>
         </section>
-        <section id="topup" aria-labelledby="payment-topup-title"><div class="payment-section-heading"><div><span class="eyebrow">TOP UP & SERVICES</span><h2 id="payment-topup-title">充值与服务</h2></div><span class="payment-fine">支付宝安全支付</span></div>
-          <p v-if="!catalog.enabled" class="panel payments-notice ui-panel">在线收款暂未开放，已有订单仍可在下方查看。</p>
-          <div v-else class="payment-products"><article v-for="product in catalog.products" :key="product.id" class="panel payment-product ui-panel"><h3>{{ product.title }}</h3><p>{{ product.description }}</p><p v-if="product.walletCredit">支付成功后充值 ¥{{ product.price }} 到网站余额。</p><strong class="payment-price">¥{{ product.price }}</strong><TsButton variant="primary" class="primary-btn" type="button" :disabled="Boolean(busy)" @click="purchase(product)">{{ busy === product.id ? '创建订单中…' : '使用支付宝支付' }}</TsButton></article></div>
+        <section id="topup" aria-labelledby="payment-topup-title"><div class="payment-section-heading"><div><span class="eyebrow">TOP UP & SERVICES</span><h2 id="payment-topup-title">充值与服务</h2></div><span v-if="catalog.enabled && !afdian?.enabled" class="payment-fine">支付宝安全支付</span></div>
+          <AfdianTopup v-if="afdian?.enabled" v-model="afdian" @wallet-updated="wallet = $event" />
+          <h3 v-if="catalog.enabled && afdian?.enabled" class="payment-channel-title">支付宝</h3>
+          <p v-if="!catalog.enabled && !afdian?.enabled" class="panel payments-notice ui-panel">在线收款暂未开放，已有订单仍可在下方查看。</p>
+          <div v-if="catalog.enabled" class="payment-products"><article v-for="product in catalog.products" :key="product.id" class="panel payment-product ui-panel"><h3>{{ product.title }}</h3><p>{{ product.description }}</p><p v-if="product.walletCredit">支付成功后充值 ¥{{ product.price }} 到网站余额。</p><strong class="payment-price">¥{{ product.price }}</strong><TsButton variant="primary" class="primary-btn" type="button" :disabled="Boolean(busy)" @click="purchase(product)">{{ busy === product.id ? '创建订单中…' : '使用支付宝支付' }}</TsButton></article></div>
         </section>
-        <section id="orders" class="panel payment-history ui-panel"><div class="payment-actions ui-actions"><h2>我的订单</h2><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="Boolean(busy)" @click="history().catch(cause => error = cause.message)">刷新列表</TsButton></div>
-          <p v-if="!orders.items.length">暂无订单。</p>
+        <section id="orders" class="panel payment-history ui-panel"><div class="payment-actions ui-actions"><h2>我的订单</h2><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="Boolean(busy)" @click="refreshHistory">刷新列表</TsButton></div>
+          <template v-if="afdian?.orders.length">
+            <h3 class="payment-channel-title">爱发电 · 最近到账</h3>
+            <article v-for="order in afdian.orders" :key="order.id" class="payment-history-row">
+              <div><h3>{{ order.title }}</h3><p>{{ formatDateTime(order.creditedAt) }}</p><code class="payment-order-id">{{ order.id }}</code></div>
+              <div><strong>¥{{ order.amount }}</strong><p>{{ $ui('到账 ¥{0}', [order.credit]) }}</p></div>
+            </article>
+            <h3 v-if="orders.items.length" class="payment-channel-title">支付宝</h3>
+          </template>
+          <p v-if="!orders.items.length && !afdian?.orders.length">暂无订单。</p>
           <article v-for="order in orders.items" :key="order.id" class="payment-history-row"><div><h3>{{ order.title }}</h3><p>{{ formatDateTime(order.createdAt, 'zh-CN') }}</p><code class="payment-order-id">{{ order.id }}</code></div><div><strong>¥{{ order.amount }}</strong><p>{{ paymentStatus(order) }}</p><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="Boolean(busy)" @click="current = order; refresh(order)">查看并核对</TsButton></div></article>
           <div v-if="orders.totalPages > 1" class="payment-actions ui-actions"><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="orders.page <= 1" @click="history(orders.page - 1).catch(cause => error = cause.message)">上一页</TsButton><span>{{ orders.page }} / {{ orders.totalPages }}</span><TsButton variant="secondary" class="ghost-btn" type="button" :disabled="orders.page >= orders.totalPages" @click="history(orders.page + 1).catch(cause => error = cause.message)">下一页</TsButton></div>
         </section>

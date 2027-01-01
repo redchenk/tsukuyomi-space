@@ -22,9 +22,10 @@ function importDatabase(file, url) {
     try {
         source.exec('BEGIN');
         const versions = source.prepare('SELECT version FROM schema_migrations ORDER BY version').pluck().all();
-        const withFactors = versions.length === 63;
+        const withAfdian = versions.length === 64;
+        const withFactors = versions.length === 63 || withAfdian;
         const withDiscussion = versions.length === 62 || withFactors;
-        if ((!withDiscussion && versions.length !== 61) || versions.some((v,i) => v !== String(i+1).padStart(3,'0'))) throw new Error('Source migrations differ from domestic baseline 001–061, 001–062 or 001–063');
+        if ((!withDiscussion && versions.length !== 61) || versions.some((v,i) => v !== String(i+1).padStart(3,'0'))) throw new Error('Source migrations differ from domestic baseline 001–061, 001–062, 001–063 or 001–064');
         if (source.pragma('foreign_key_check').length || source.pragma('integrity_check',{simple:true}) !== 'ok') throw new Error('Source integrity check failed');
         run('BEGIN');
         run("SET LOCAL statement_timeout=0; SET LOCAL lock_timeout='5s'");
@@ -41,6 +42,10 @@ function importDatabase(file, url) {
             .split('-- Apply relations after the snapshot rows are loaded.');
         if (!factorRelations) throw new Error('Incomplete two-factor schema');
         if (withFactors) run(factors);
+        const [afdian, afdianRelations] = fs.readFileSync(path.join(root, '064_afdian_orders.sql'), 'utf8')
+            .split('-- Apply relations after the snapshot rows are loaded.');
+        if (!afdianRelations) throw new Error('Incomplete Afdian schema');
+        if (withAfdian) run(afdian);
         run(fs.readFileSync(path.join(root,'functions.sql'),'utf8'));
         const tableNames = source.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").pluck().all();
         const targetNames = run("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename").map(r=>r.tablename);
@@ -105,6 +110,11 @@ function importDatabase(file, url) {
             run("INSERT INTO schema_migrations(version, name) VALUES ('063','user_two_factor')");
         }
         run(factorRelations);
+        if (!withAfdian) {
+            run(afdian);
+            run("INSERT INTO schema_migrations(version, name) VALUES ('064','afdian_orders')");
+        }
+        run(afdianRelations);
         run("CREATE TABLE site_pg_baseline (version text PRIMARY KEY, installed_at timestamptz NOT NULL DEFAULT now()); INSERT INTO site_pg_baseline(version) VALUES ('061-pg-1')");
         run('COMMIT');
         console.log('Imported and verified '+tableNames.length+' tables, '+total+' rows and all foreign keys.');

@@ -18,6 +18,7 @@ async function authenticate(page, administrator = false) {
     localStorage.setItem('tsukuyomi_user', JSON.stringify(data.user));
     if (data.admin) localStorage.setItem('admin_user', JSON.stringify(data.admin));
   }, result.data);
+  return result.data.user;
 }
 
 test('visitors can find payments in the header and return after sign-in', async ({ page }) => {
@@ -136,3 +137,62 @@ test('normal users retain access to history with purchase disabled and see no pu
   await expect(page.getByRole('heading', { name: label('我的订单'), exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: label('使用支付宝支付'), exact: true })).toHaveCount(0);
 });
+
+for (const width of [1280, 320]) {
+  test(`Afdian binding, verified wallet refresh and order recovery at ${width}px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const user = await authenticate(page);
+    const products = [5, 10, 30].map((n, i) => ({ title: ['小份额度包', '标准额度包', '大份额度包'][i], price: n.toFixed(2), credit: n.toFixed(2), url: `https://afdian.com/item/fixture${n}` }));
+    const order = { id: '20270101000000001111111', title: products[0].title, amount: '5.00', credit: '5.00', creditedAt: 1798768800000 };
+    let linked = false, credited = false;
+    const restored = [];
+    await context.route('https://afdian.com/**', route => route.fulfill({ contentType: 'text/html', body: 'Afdian fixture' }));
+    await page.route('**/api/payments/afdian', route => route.fulfill(json({
+      enabled: true, bindingOrigins: [new URL(page.url()).origin], userId: user.id, linked, products, orders: credited ? [order] : []
+    })));
+    await page.route('**/api/payments/wallet', route => route.fulfill(json({
+      user_id: user.id, balance_atoms: credited ? '5000000000' : '0', available_atoms: credited ? '5000000000' : '0', held_atoms: '0'
+    })));
+    await page.route('**/api/payments/afdian/sync', route => {
+      expect(route.request().method()).toBe('POST');
+      restored.push(route.request().postDataJSON());
+      return route.fulfill(json({ credited: 0 }));
+    });
+    await page.goto('/payments?afdian=linked');
+    const panel = page.locator('.afdian-topup');
+    await expect(panel.getByRole('link')).toHaveAttribute('href', '/api/auth/oauth/afdian/start?site=' + encodeURIComponent(new URL(page.url()).origin));
+    await expect(panel.getByText('已绑定', { exact: true })).toHaveCount(0);
+    await expect(page.locator('.payment-balance')).toHaveText('¥0.00');
+    linked = true;
+    await page.reload();
+    await expect(panel.getByText('已绑定', { exact: true })).toBeVisible();
+    await expect(page.getByText('在线收款暂未开放', { exact: false })).toHaveCount(0);
+    const link = panel.locator('a').first();
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    const popup = page.waitForEvent('popup');
+    await link.click();
+    const tab = await popup;
+    await expect(tab).toHaveURL(products[0].url);
+    await expect(page.locator('.payment-balance')).toHaveText('¥0.00');
+    credited = true;
+    await tab.close();
+    await expect(page.locator('.payment-balance')).toHaveText('¥5.00');
+    await expect(page.locator('#orders')).toContainText(order.id);
+    await expect(panel.getByRole('status')).toContainText('已到账');
+    fs.mkdirSync(output, { recursive: true });
+    await panel.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await panel.screenshot({ path: path.join(output, `afdian-${width}.png`) });
+    await panel.getByRole('button', { name: '我已付款，恢复订单' }).click();
+    await expect(panel.getByRole('status')).toContainText('没有新增');
+    await panel.locator('summary').click();
+    await panel.locator('input').fill(order.id);
+    await panel.getByRole('button', { name: '核对订单', exact: true }).click();
+    await expect.poll(() => restored).toEqual([{}, { orderId: order.id }]);
+    await expect(panel.getByRole('status')).toContainText('没有新增');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)).toBe(false);
+    expect(await panel.evaluate(node => node.scrollWidth > node.clientWidth + 1)).toBe(false);
+    expect(errors).toEqual([]);
+  });
+}
