@@ -226,3 +226,29 @@ test('the mobile About album can enter the full puzzle, reveal the fans and retu
   await expect(page.locator('.home-hero-track')).toHaveCount(0);
   await expect(page.locator('.about-signature')).toBeInViewport();
 });
+
+test('mobile About season controls and the floating record are independently reachable', async ({ page, hasTouch }) => {
+  const activate = control => hasTouch ? control.tap() : control.click();
+  await page.setViewportSize({ width: 540, height: 736 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await ready(page, '/about');
+  await activate(page.locator('.about-actions [href$="#puzzle"]'));
+  await expect(page.locator('.home-hero')).toHaveAttribute('data-cover-state', 'open');
+  await expect(page.locator('[data-hero-mosaic-links]')).toHaveCSS('opacity', '1');
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await activate(page.locator('.about-close'));
+  await expect(page.locator('.home-hero')).toHaveAttribute('data-cover-state', 'closed');
+  const seasons = page.locator('.about-seasons button');
+  const record = page.locator('.music-player__disc');
+  for (const size of [{ width: 540, height: 736 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize(size);
+    await expect(seasons).toHaveCount(4);
+    for (const season of await seasons.all()) {
+      await activate(season);
+      await expect(season).toHaveAttribute('aria-pressed', 'true');
+    }
+    await record.click({ trial: true });
+  }
+  await activate(record);
+  await expect(record).toHaveAttribute('aria-expanded', 'true');
+});

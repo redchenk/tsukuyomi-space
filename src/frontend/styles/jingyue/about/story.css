@@ -97,7 +97,7 @@
 .about-overlay .about-actions a { transition: transform .22s, background .22s; }
 .about-overlay .about-actions a:hover { transform: translateY(-3px); }
 .about-overlay .about-scroll { padding: .6rem; }
-.about-overlay .about-seasons { padding-left: 70px; }
+.about-cover-foot .about-seasons { padding-left: max(0px, 7rem - 4.1vw); }
 .about-story .home-hero__dialogue { --home-dialogue-size: clamp(9rem, 11.5vw, 13rem); }
 .about-story .home-hero__dialogue-anchor { left: 5.8rem; }
 .about-story .home-hero__dialogue-bubble { font-size: .84rem; pointer-events: none; }
@@ -181,15 +181,19 @@
   .about-dots span { transition: width .3s, background .3s; }
 }
 
+@media (min-width: 769px) and (max-width: 1080px) {
+  .about-page .about-cover-foot, .about-story .about-close { bottom: var(--dock-clearance); }
+}
+
 /* The mobile album also offers an explicit entrance to the same animation.
    Keep the exit above the scene and the touch controls clear of the dock. */
 @media (max-width: 768px) {
-  .about-cover .about-actions { gap: clamp(5px, 2vw, 12px); flex-wrap: wrap; }
+  .about-page .about-actions { gap: clamp(5px, 2vw, 12px); flex-wrap: wrap; }
   .about-story {
     --cover-inset: 7vw;
     --cover-type: min(12vw, 13svh);
     --cover-note: min(4.2vw, 3svh);
-    --story-edge: calc(76px + env(safe-area-inset-bottom));
+    --story-edge: var(--dock-clearance);
   }
   .about-exit {
     position: absolute; right: 12px; top: 10px;
@@ -201,10 +205,15 @@
   .about-story .home-hero__cover-print { padding: 12svh 0 0 var(--cover-inset); }
   .about-story .home-hero__cover-print, .about-story .home-hero__cover::before { background-position: 66% 30%; }
   .about-overlay .about-actions { top: 67%; left: var(--cover-inset); margin: 0; }
-  .about-story .about-cover-foot { bottom: var(--story-edge); display: flex; justify-content: flex-end; }
-  .about-story .about-scroll { font-size: .78rem; letter-spacing: .04em; }
-  .about-story .about-seasons { padding: 0; position: absolute; top: calc(-100svh + var(--about-top) + var(--story-edge) + 7.5rem); left: 0; gap: 8px; }
-  .about-story .about-seasons button { width: 36px; height: 36px; }
+  /* Anchor each control to the cover, clear of the floating player and dock. */
+  .about-story .about-cover-foot { display: contents; }
+  .about-story .about-scroll {
+    position: absolute; right: 4.1vw; bottom: var(--story-edge);
+    max-width: 22vw; padding-inline: 3px; font-size: .78rem; letter-spacing: .04em;
+  }
+  .about-story .about-seasons {
+    position: absolute; top: 3.75rem; left: var(--cover-inset); padding: 0; gap: 8px;
+  }
   .about-story .about-caption { display: none; }
   .about-story .about-close { bottom: var(--story-edge); }
   .about-story .home-hero__mosaic-line { font-size: clamp(1rem, 4.5vw, 1.55rem); }
