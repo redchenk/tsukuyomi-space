@@ -1,0 +1,10 @@
+<svg aria-hidden="true" class="home-blinds-scene__mark" data-scene-mark="plane" fill="currentColor" viewBox="0 0 160 100">
+<g class="home-blinds-scene__symbol">
+<g>
+<path class="home-blinds-scene__trail" d="M2 80C43 98 72 50 45 48S34 102 90 67" fill="none" pathLength="1" stroke="currentColor" stroke-width="3">
+</path>
+<path class="home-blinds-scene__plane" d="M65 39 156 4 126 88 103 62 89 79 92 53 139 17 87 48Z">
+</path>
+</g>
+</g>
+</svg>

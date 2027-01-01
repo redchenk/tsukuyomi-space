@@ -1,0 +1,139 @@
+const { test, expect } = require('../e2e-fixtures.cjs');
+
+test.use({ viewport: { width: 1280, height: 720 }, reducedMotion: 'no-preference' });
+
+const scroll = (page, top) => page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), top);
+
+test('About opens both sides of the cover, unfolds the strip, connects the pieces and assembles the album', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/about');
+  const hero = page.locator('.home-hero');
+  const tiles = page.locator('.home-hero__mosaic-tile');
+  await expect(page.locator('.home-hero__cover-card')).toHaveCount(36);
+  await expect(tiles).toHaveCount(24);
+  await page.locator('.about-scroll').click();
+  await expect(hero).toHaveAttribute('data-cover-state', 'open');
+  await expect(page.locator('.home-hero__mosaic-grid .home-hero__line-row')).toBeVisible();
+  await scroll(page, 420);
+  await expect(page.locator('[data-strip]').first()).toHaveCSS('opacity', '1');
+  await expect(tiles.first()).toHaveCSS('opacity', '0');
+  await scroll(page, 1480);
+  await expect(page.locator('[data-hero-mosaic-links]')).toHaveCSS('opacity', '1');
+  await expect.poll(() => tiles.evaluateAll(nodes => nodes.filter(tile => tile.style.opacity === '1').length)).toBe(24);
+  await scroll(page, 2740);
+  await expect(page.locator('.home-hero__mosaic-complete')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.home-hero__mosaic-grid')).toBeHidden();
+  await scroll(page, 3900);
+  await expect(page.locator('.home-hero__dialogue-bubble')).toContainText('欢迎');
+  await page.locator('.home-hero__dialogue-trigger').click();
+  await expect(page.locator('.home-hero__dialogue-bubble')).toContainText('花瓣');
+  await expect(hero).toHaveAttribute('data-plate', '1');
+  await scroll(page, 0);
+  await page.locator('.about-close').click();
+  await expect(hero).toHaveAttribute('data-cover-state', 'closed');
+  await expect(page.locator('.about-scroll')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('About map expands, swipes and opens the season deck without leaving the page', async ({ page }) => {
+  await page.goto('/about');
+  await page.locator('.about-eyes').click();
+  await page.locator('.about-shortcuts a[href$="#map"]').click();
+  await expect(page).toHaveURL(/\/about#map$/);
+  const map = page.locator('#map');
+  await expect(map).toBeInViewport({ ratio: .98 });
+  await page.locator('[data-guide-card="posts"] h3 button').click();
+  await expect(map).toHaveAttribute('data-guide-detail', 'on');
+  const top = page.locator('.post-card[data-on]');
+  const original = await top.locator('img').getAttribute('src');
+  const rect = await top.boundingBox();
+  await page.mouse.move(rect.x + rect.width * .8, rect.y + rect.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width * .2, rect.y + rect.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(top.locator('img')).not.toHaveAttribute('src', original);
+  const viewer = page.locator('.about-viewer');
+  await expect(viewer).toHaveCount(0);
+  await top.click();
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole('button', { name: '放大' }).click();
+  await expect(viewer.locator('.about-viewer-photo')).toHaveClass(/zoom/);
+  const before = await viewer.locator('img').getAttribute('src');
+  await page.keyboard.press('ArrowRight');
+  await expect(viewer.locator('img')).not.toHaveAttribute('src', before);
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+  await page.locator('[data-guide-card="index"] h3 button').click();
+  await expect(page.locator('.acc__card[href="/stage"]')).toBeVisible();
+  await page.locator('[data-guide-card="contact"] h3 button').click();
+  await expect(page.locator('.guide-links a').first()).toBeVisible();
+});
+
+test('the folding fans reveal the letter, horizontal gallery and reversible postcard', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/about');
+  const journal = page.locator('#journey');
+  const start = await journal.evaluate(el => el.getBoundingClientRect().top + window.scrollY - window.innerHeight);
+  const height = await page.locator('[data-scenes-viewport]').evaluate(el => el.clientHeight);
+  const reveal = progress => scroll(page, start + 6 * height * progress);
+  await reveal(.07);
+  await expect(page.locator('.home-fans')).toHaveAttribute('data-moving', '');
+  await expect(page.locator('[data-fan-sweep]')).toHaveCount(2);
+  await reveal(.25);
+  await expect(page.locator('[data-blinds-stage]')).toBeVisible();
+  await expect(page.locator('[data-intro-key]')).toHaveCount(6);
+  await reveal(.82);
+  await expect(page.locator('[data-scenes-portal]')).toBeVisible();
+  await expect(page.locator('[data-scenes-portal-image]')).toHaveJSProperty('complete', true);
+  await reveal(1);
+  await expect(page.locator('[data-scenes-window]')).toHaveCSS('opacity', '1');
+  await expect(page.locator('[data-home-blinds-scene]')).toHaveCount(7);
+  await expect(page.locator('[data-scene-burn]')).toHaveCount(2);
+  await scroll(page, start + 6 * height + 2600);
+  await expect(page.locator('[data-scene-index="3"]')).toBeInViewport();
+  await scroll(page, start + 7.45 * height + 5200);
+  await expect(page.locator('[data-journey-postcard] [data-scene-print]')).toBeVisible();
+  await expect(page.locator('[data-journey-postcard] cite')).toHaveCSS('opacity', '1');
+  await reveal(1);
+  await expect(page.locator('[data-scene-index="6"] [data-scene-print]')).toHaveCount(1);
+  await scroll(page, 1500);
+  await expect(page.locator('[data-hero-mosaic-links]')).toHaveCSS('opacity', '1');
+  expect(errors).toEqual([]);
+});
+
+test('About wheel travel turns one page at a time and releases the scroll on exit', async ({ page }) => {
+  await page.goto('/about');
+  const hero = page.locator('.home-hero');
+  await expect(hero).toHaveAttribute('data-cover-state', 'closed');
+  await page.mouse.move(880, 295);
+  await page.mouse.wheel(0, 120);
+  await expect(hero).toHaveAttribute('data-cover-state', 'open');
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.mouse.wheel(0, 1440);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1380);
+  await expect(page.locator('[data-hero-mosaic-links]')).toHaveCSS('opacity', '1');
+  await page.mouse.wheel(0, -1600);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await page.mouse.wheel(0, -120);
+  await expect(hero).toHaveAttribute('data-cover-state', 'closed');
+  await page.locator('.about-actions a[href$="#guide"]').click();
+  await expect(page.locator('#guide h1')).toBeInViewport();
+  await page.locator('#guide a[href="/pages"]').click();
+  await expect(page).toHaveURL(/\/pages$/);
+  await expect(hero).toHaveCount(0);
+});
+
+test('a direct About puzzle link opens the scattered pieces in dark mode', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('tsukuyomi_theme', 'dark');
+    localStorage.setItem('lang', 'en');
+  });
+  await page.goto('/about#puzzle');
+  await expect(page.locator('.home-hero')).toHaveAttribute('data-cover-state', 'open');
+  await expect(page.locator('[data-hero-mosaic-links]')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.home-hero__title').first()).toHaveText('春信');
+  await expect(page.locator('.home-hero__mosaic-grid .home-hero__line-row')).toContainText('moonlight');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});

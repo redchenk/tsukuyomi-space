@@ -260,7 +260,7 @@ VITE_SITE_LANGUAGE=en npm run build:web
 - 全站网易云播放器参考 [Yachiyo](https://github.com/firefly20041001/Yachiyo) 的账号与播放流程，网页二维码与接口协议参考 [NeteaseCloudMusicApiEnhanced/api-enhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)（MIT）；二维码生成使用 [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)（MIT）。不复制 Electron 登录窗口，也不提供版权解锁。
 - 站内 Live2D、角色视觉与音乐素材版权归原作者及相关权利方所有；项目仅用于非盈利个人展示与交流。
 - 右下角网页宠物来源于 [Petdex / Yachiyo](https://petdex.dev/zh/pets/yachiyo)，界面图标使用 [Lucide](https://lucide.dev/)。
-- 更完整的来源、隐私和责任边界请查看站内 [`/reality`](https://yachiyo.hk/reality) 页面。
+- 更完整的来源、隐私和责任边界请查看站内 [`/about`](https://yachiyo.hk/about) 页面。
 
 ## License
 

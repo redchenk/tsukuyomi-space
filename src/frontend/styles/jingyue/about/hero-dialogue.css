@@ -1,0 +1,153 @@
+/* Adapted from Firefly-Mod, see docs/licenses/firefly-mod.txt */
+.home-hero__dialogue {
+	--home-dialogue-size: clamp(12rem, 13vw, 16rem);
+	--home-dialogue-ink: #1e1d25;
+	--home-dialogue-paper: #fff;
+	--home-dialogue-stroke: 0.2rem;
+
+	--home-dialogue-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+	position: sticky;
+	bottom: 0;
+	z-index: 3;
+	width: 100%;
+	height: 0;
+
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+	.home-hero__dialogue {
+		--home-dialogue-spring: linear(
+			0,
+			0.36 12%,
+			0.86 26%,
+			1.12 36%,
+			0.98 46%,
+			1.02 58%,
+			0.995 74%,
+			1
+		);
+	}
+}
+
+.home-hero__dialogue-anchor {
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	width: var(--home-dialogue-size);
+	aspect-ratio: 1;
+	opacity: 0;
+	visibility: hidden;
+}
+
+.home-hero__sticker {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	line-height: 0;
+	filter: drop-shadow(0 0.5rem 0.8rem rgb(0 0 0 / 26%));
+
+	transform-origin: 50% 100%;
+}
+
+.home-hero__sticker[data-pressed="true"] {
+	scale: 1.07 0.9;
+	transition: scale 220ms var(--home-dialogue-spring);
+}
+
+.home-hero__dialogue-trigger {
+	position: absolute;
+	inset: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50% 50% 0 0;
+	background: transparent;
+	cursor: pointer;
+}
+
+.home-hero__dialogue-trigger:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+
+.home-hero__dialogue-bubble {
+	position: absolute;
+	bottom: 92%;
+	left: 52%;
+	z-index: 1;
+	width: max-content;
+	max-width: min(16rem, 42vw);
+	margin: 0;
+	padding: 0.95rem 1.75rem;
+	border: var(--home-dialogue-stroke) solid var(--home-dialogue-ink);
+	border-radius: 50%;
+	background: var(--home-dialogue-paper);
+	color: var(--home-dialogue-ink);
+	font-size: clamp(0.88rem, 0.95vw, 1rem);
+	font-weight: 800;
+	line-height: 1.45;
+	text-align: center;
+	text-wrap: balance;
+	transform-origin: 0% 100%;
+	cursor: pointer;
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		opacity 180ms ease,
+		visibility 0s linear 180ms;
+}
+
+.home-hero__dialogue-bubble[data-open="true"] {
+	opacity: 1;
+	visibility: visible;
+	transition: none;
+}
+
+.home-hero__dialogue-bubble::before,
+.home-hero__dialogue-bubble::after {
+	content: "";
+	position: absolute;
+	border: var(--home-dialogue-stroke) solid var(--home-dialogue-ink);
+	border-radius: 50%;
+	background: var(--home-dialogue-paper);
+}
+
+.home-hero__dialogue-bubble::before {
+	top: calc(100% + 0.2rem);
+	left: 0.9rem;
+	width: 1rem;
+	height: 0.85rem;
+}
+
+.home-hero__dialogue-bubble::after {
+	top: calc(100% + 1.25rem);
+	left: 0.1rem;
+	width: 0.62rem;
+	height: 0.52rem;
+}
+
+.home-hero__sticker-image {
+	display: block;
+	width: 100%;
+	height: auto;
+	object-fit: contain;
+}
+
+@media (max-width: 768px) {
+	.home-hero__dialogue {
+		display: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.home-hero__dialogue-anchor {
+		opacity: 1;
+		visibility: visible;
+	}
+
+	.home-hero__sticker,
+	.home-hero__sticker[data-pressed="true"],
+	.home-hero__dialogue-bubble {
+		transition: none;
+	}
+}

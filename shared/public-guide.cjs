@@ -13,14 +13,13 @@ const destinations = [
     ['社区与创作', 'Community and creation', [
         ['/hub', '月读空间大厅', 'Community hub'],
         ['/pages', '全部页面', 'Site directory'],
-        ['/about', '关于月读', 'About the fan community'],
+        ['/about', '关于月读、项目致谢与隐私说明', 'About the fan community, credits and privacy'],
         ['/picks', '月下精选', 'Featured writing and artwork'],
         ['/stage', '主舞台公开文章', 'Public articles on the Stage'],
         ['/gallery', '公开图库', 'Public gallery'],
         ['/pixel', '月光像素画工坊', 'Pixel art studio'],
         ['/room', '八千代 Live2D 房间介绍', 'About the Yachiyo Live2D room'],
-        ['/download', '原生应用与安装说明', 'Native apps and installation guides'],
-        ['/reality', '项目来源、致谢与隐私说明', 'Project background, credits and privacy']
+        ['/download', '原生应用与安装说明', 'Native apps and installation guides']
     ]],
     ['更新与索引', 'Feeds and indexes', [
         ['/rss.xml', '最近发布的文章', 'Recent articles'],

@@ -1,0 +1,18 @@
+<svg height="0" width="0">
+<defs>
+<g id="journey-wing">
+<path d="M34 33Q42 29 43 20L42 11 48 17 48 5 54 14 57 1 61 13 68 5 66 20Q65 29 56 34">
+</path>
+<path d="M47 27l1-10m3 10 3-13m1 13 6-14" fill="none" stroke-width=".7">
+</path>
+</g>
+<g id="journey-dove">
+<path d="M37 36 17 30 3 29l6 6-7 4 12 2-4 5 25-3Q52 50 68 42L83 32 97 28 89 26Q84 20 76 25L63 30 59 20 49 26">
+</path>
+<path d="M48 41Q60 44 69 39M9 35l14 2m-9 4 10-2" fill="none" stroke-width=".8">
+</path>
+<circle cx="84" cy="26.5" fill="currentColor" r="1">
+</circle>
+</g>
+</defs>
+</svg>

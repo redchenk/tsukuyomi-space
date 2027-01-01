@@ -151,13 +151,13 @@
   .room-message-options[open] .chat-message-actions { bottom: 44px; }
 
   /* Bring older utility pages into the existing seasonal type and surface system. */
-  :is(.notifications-page, .user-profile-page, .attachments-page, .friend-links-page, .editor-page, .terminal-page, .admin-page, .reality-page) { color: var(--ink); font-family: var(--sans); }
-  :is(.notifications-hero, .profile-hero, .attachments-hero, .friend-link-hero, .reality-hero, .terminal-topbar) { color: var(--ink); background: none; border: 0; box-shadow: none; backdrop-filter: none; padding-inline: 0; }
-  :is(.notifications-kicker, .profile-kicker, .attachments-kicker, .friend-link-eyebrow, .reality-hero-kicker, .terminal-kicker) { color: var(--accent); font-size: 12px; }
-  :is(.notifications-hero, .profile-hero, .attachments-hero, .friend-link-hero, .reality-hero) h1 { font-family: var(--display); font-size: clamp(28px, 8vw, 36px); color: var(--ink); }
-  :is(.notification-card, .profile-articles, .profile-side-card, .attachments-card, .attachments-toolbar, .attachments-upload-options, .friend-links-card, .editor-workbench, .terminal-card, .reality-card, .reality-support-card, .admin-row) { color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; backdrop-filter: none; }
-  :is(.notifications-hero, .profile-hero, .attachments-hero, .notification-card, .profile-side-card, .attachments-card, .reality-card)::before,
-  :is(.notifications-hero, .profile-hero, .attachments-hero, .notification-card, .profile-side-card, .attachments-card, .reality-card)::after { display: none; }
+  :is(.notifications-page, .user-profile-page, .attachments-page, .friend-links-page, .editor-page, .terminal-page, .admin-page) { color: var(--ink); font-family: var(--sans); }
+  :is(.notifications-hero, .profile-hero, .attachments-hero, .friend-link-hero, .terminal-topbar) { color: var(--ink); background: none; border: 0; box-shadow: none; backdrop-filter: none; padding-inline: 0; }
+  :is(.notifications-kicker, .profile-kicker, .attachments-kicker, .friend-link-eyebrow, .terminal-kicker) { color: var(--accent); font-size: 12px; }
+  :is(.notifications-hero, .profile-hero, .attachments-hero, .friend-link-hero) h1 { font-family: var(--display); font-size: clamp(28px, 8vw, 36px); color: var(--ink); }
+  :is(.notification-card, .profile-articles, .profile-side-card, .attachments-card, .attachments-toolbar, .attachments-upload-options, .friend-links-card, .editor-workbench, .terminal-card, .admin-row) { color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; backdrop-filter: none; }
+  :is(.notifications-hero, .profile-hero, .attachments-hero, .notification-card, .profile-side-card, .attachments-card)::before,
+  :is(.notifications-hero, .profile-hero, .attachments-hero, .notification-card, .profile-side-card, .attachments-card)::after { display: none; }
   .notification-card { padding: 20px 0; gap: 12px; }
   .notification-head { flex-wrap: wrap; gap: 8px; }
   .notification-head strong { color: var(--ink); font-size: 15px; }

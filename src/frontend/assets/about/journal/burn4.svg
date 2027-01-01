@@ -1,0 +1,26 @@
+<svg aria-hidden="true" height="0" width="0">
+<defs>
+<filter color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse" height="500" id="journey-ash-4-grain" width="500" x="0" y="0">
+<feTurbulence baseFrequency=".016 .021" numOctaves="4" result="grain" seed="28" type="fractalNoise">
+</feTurbulence>
+<feDisplacementMap in="SourceGraphic" in2="grain" scale="172" xChannelSelector="R" yChannelSelector="G">
+</feDisplacementMap>
+</filter>
+<mask id="journey-ash-4" maskContentUnits="objectBoundingBox">
+<rect fill="white" height="1" width="1">
+</rect>
+<g transform="scale(.002)">
+<g fill="black" filter="url(#journey-ash-4-grain)">
+<g transform="rotate(180 250 250)">
+<circle cx="84" cy="345">
+</circle>
+<circle cx="362" cy="78">
+</circle>
+<circle cx="419" cy="406">
+</circle>
+</g>
+</g>
+</g>
+</mask>
+</defs>
+</svg>

@@ -1,0 +1,38 @@
+<svg aria-hidden="true" class="home-blinds-scenes__draft" data-scenes-draft="" fill="none" preserveAspectRatio="none" stroke="currentColor" viewBox="0 0 2800 800">
+<defs>
+<pattern height="34" id="journey-crosses" patternUnits="userSpaceOnUse" width="34">
+<path d="M13 17h8m-4-4v8" stroke-width="1.4">
+</path>
+</pattern>
+<g id="journey-orbit">
+<ellipse rx="269" ry="267">
+</ellipse>
+<ellipse rx="264" ry="271" stroke-dasharray="2 6">
+</ellipse>
+<ellipse rx="91" ry="346" transform="rotate(42)">
+</ellipse>
+<path d="M-340 0h686M0-329v664M-190-190l380 380M-6-282H6m-6-6v12">
+</path>
+<path d="M-267 29A269 267 0 0 1-205-173" stroke-width="5">
+</path>
+<circle r="22">
+</circle>
+<circle fill="currentColor" r="5">
+</circle>
+<circle cx="269" fill="currentColor" r="5">
+</circle>
+</g>
+</defs>
+<use href="#journey-orbit" x="495" y="300">
+</use>
+<use href="#journey-orbit" transform="translate(1610 592) rotate(24) scale(1.3)">
+</use>
+<use href="#journey-orbit" transform="translate(2440 318) rotate(-87)">
+</use>
+<path d="M0 601H263l91-91H980m79 0h116l105-105h460l125 125h153m99 0h310l133-133h240M1040 0v800M1050 110v579M2084 0v730" stroke-dasharray="11 4 2 4">
+</path>
+<path d="M42 65H370M0 715h95l44-44h113M633 135h69l66-66h344M1788 800l315-800M1781 800l316-800M2334 709h423" stroke-width="2">
+</path>
+<path d="M721 647h363v153H721zM1120 0h307v164h-307zM1910 246h350v184h-350zM2450 660h350v140h-350z" fill="url(#journey-crosses)" stroke="none">
+</path>
+</svg>

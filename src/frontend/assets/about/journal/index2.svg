@@ -1,0 +1,14 @@
+<svg aria-hidden="true" class="home-blinds-scene__index" viewBox="0 0 102 64">
+<defs>
+<g fill-rule="evenodd" id="journey-number-2">
+<path d="M0 0H49V64H0ZM17 15V28L32 20V15ZM17 44V49H32V36Z" transform="translate(0 0)">
+</path>
+<path d="M1 0H48V25L40 31 48 37V64H0V48H29V39H10V25H29V16H1Z" transform="translate(51 0)">
+</path>
+</g>
+</defs>
+<use class="home-blinds-scene__outline" fill="none" href="#journey-number-2" stroke="currentColor" stroke-width="1.35">
+</use>
+<use fill="currentColor" href="#journey-number-2">
+</use>
+</svg>

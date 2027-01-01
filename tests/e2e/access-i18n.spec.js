@@ -93,7 +93,7 @@ for(const lang of ['en','ja'])test(`all public destinations render localized con
  test.setTimeout(90000);
  await language(page,lang);const errors=[];page.on('pageerror',error=>errors.push(error.message));
  const remoteTranslation=[];page.on('request',r=>{if(r.url().includes('/en-translate'))remoteTranslation.push(r.url());});
- const destinations=[['/','access-enter',lang==='en'?'Enter Tsukuyomi Space':'月読空間へ'],['/hub','.hub'],['/stage','.stage-page'],['/wiki','.wiki-page'],['/gallery','.gallery-page'],['/room/settings','.room-settings-page'],['/login','.auth-page'],['/register','.auth-page'],['/plaza','.plaza-page'],['/friend-links','.friend-links-page'],['/reality','.reality-page'],['/pixel','.pixel-workspace'],['/game','.game-center-page']];
+ const destinations=[['/','access-enter',lang==='en'?'Enter Tsukuyomi Space':'月読空間へ'],['/hub','.hub'],['/stage','.stage-page'],['/wiki','.wiki-page'],['/gallery','.gallery-page'],['/room/settings','.room-settings-page'],['/login','.auth-page'],['/register','.auth-page'],['/plaza','.plaza-page'],['/friend-links','.friend-links-page'],['/about','.about-page'],['/pixel','.pixel-workspace'],['/game','.game-center-page']];
  for(const [url,selector,label]of destinations){
   // Inspect each localized destination after a complete document load; route
   // transition/cancellation behavior is covered by the navigation suites.

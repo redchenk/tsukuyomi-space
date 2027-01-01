@@ -1,0 +1,8 @@
+<svg class="home-blinds-scenes__bird" data-journey-bird="" viewBox="0 0 100 64">
+<use href="#journey-wing" transform="translate(7 66) scale(0.95 -0.92)">
+</use>
+<use href="#journey-dove">
+</use>
+<use data-journey-wing="" href="#journey-wing">
+</use>
+</svg>

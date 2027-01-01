@@ -68,7 +68,7 @@ PRIVATE_PATH_RE = re.compile(
 )
 PUBLIC_SEO_PATHS = frozenset({
     "/", "/hub", "/stage", "/plaza", "/wiki", "/gallery", "/pixel", "/game", "/game/gomoku", "/game/kaguya-run",
-    "/reality", "/room", "/download", "/friend-links", "/pages", "/picks", "/about",
+    "/room", "/download", "/friend-links", "/pages", "/picks", "/about",
     "/topics/chou-kaguya-hime", "/topics/yachiyo-live2d",
     "/topics/ai-character-room", "/topics/kaguya-yachiyo",
     "/topics/cosmic-princess-kaguya-wiki", "/topics/pixel-art-community",
@@ -228,10 +228,6 @@ SEO_ROUTE_COPY = {
     "/game/kaguya-run": (
         "Kaguya Run Rhythm Game | Tsukuyomi Space",
         "Play Kaguya Run, a rhythm runner with desktop keyboard, mobile touch and fullscreen controls.",
-    ),
-    "/reality": (
-        "Project, Privacy and Credits | Tsukuyomi Space",
-        "Read the project credits, privacy notes, open-source references and responsibility boundaries for Tsukuyomi Space.",
     ),
     "/pages": (
         "All Pages | Tsukuyomi Space",
@@ -1332,6 +1328,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not rate_allowed(client, "seo", SEO_REQUESTS_PER_MINUTE):
                     return self.send_payload(429, "application/json", b'{"error":"Too many requests"}')
                 original = self.headers.get("X-Original-URI", "/")
+                # Older hosts still send bookmarks for the former page to /seo.
+                path, separator, query_string = original.partition("?")
+                if path in {"/reality", "/reality/"}:
+                    return self.send_payload(301, "text/plain", b"", {"Location": "/about" + separator + query_string})
                 try:
                     normalized = normalize_public_seo_path(original)
                 except ValueError:
@@ -1453,7 +1453,6 @@ def prewarm() -> None:
         "/game",
         "/game/gomoku",
         "/game/kaguya-run",
-        "/reality",
         "/room",
         "/download",
         "/friend-links",

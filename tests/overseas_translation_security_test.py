@@ -66,6 +66,21 @@ class OverseasTranslationSecurityTests(unittest.TestCase):
             with self.assertRaises(ValueError, msg=value):
                 normalize(value)
 
+    def test_reality_redirects_before_seo_translation(self):
+        self.assertEqual(self.service.normalize_public_seo_path("/about/"), "/about")
+        self.assertNotIn("/reality", self.service.SEO_ROUTE_COPY)
+        with self.assertRaises(ValueError):
+            self.service.normalize_public_seo_path("/reality")
+        request = object.__new__(self.service.Handler)
+        request.path = "/seo"
+        request.client_address = ("127.0.0.1", 0)
+        request.headers = {"X-Original-URI": "/reality/?from=wiki&lang=en"}
+        request.send_payload = mock.Mock()
+        request.do_GET()
+        request.send_payload.assert_called_once_with(
+            301, "text/plain", b"", {"Location": "/about?from=wiki&lang=en"}
+        )
+
     def test_game_routes_are_public_without_opening_arbitrary_subpaths(self):
         for path in ("/game", "/game/gomoku", "/game/kaguya-run"):
             self.assertEqual(self.service.normalize_public_seo_path(path + "?utm_source=test"), path)

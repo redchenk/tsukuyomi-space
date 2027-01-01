@@ -22,7 +22,7 @@ function serveKey(req, res, next) {
     return res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(key);
 }
 function urlFor(host, pathname) {
-    if (!HOSTS.includes(host) || !/^\/(?:$|hub$|stage(?:\?page=[1-9]\d*)?$|plaza$|room$|gallery$|wiki(?:\/(?:characters|terms)\/[a-z0-9-]+)?$|friend-links$|reality$|game$|topics\/[a-z0-9-]+$|pixel(?:\?art=[1-9]\d*)?$|articles\/[1-9]\d*(?:\/[^/?#\\]+)?\/?$)/.test(pathname)) throw new Error('Nonpublic IndexNow URL');
+    if (!HOSTS.includes(host) || !/^\/(?:$|hub$|stage(?:\?page=[1-9]\d*)?$|plaza$|room$|gallery$|wiki(?:\/(?:characters|terms)\/[a-z0-9-]+)?$|friend-links$|about$|game$|topics\/[a-z0-9-]+$|pixel(?:\?art=[1-9]\d*)?$|articles\/[1-9]\d*(?:\/[^/?#\\]+)?\/?$)/.test(pathname)) throw new Error('Nonpublic IndexNow URL');
     if (host === 'tsukuyomi-space.com' && pathname.startsWith('/articles/')) pathname = pathname.match(/^\/articles\/[1-9]\d*/)[0];
     return new URL(pathname, `https://${host}`).href;
 }

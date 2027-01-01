@@ -3,7 +3,7 @@ const { test, expect } = require('../e2e-fixtures.cjs');
 test.describe.configure({ mode: 'parallel' });
 
 const actions = '[data-ui], .primary-btn, .ghost-btn, .danger-btn, .chip, .filter-btn, .tab-btn, .stage-page-btn, .stage-new-btn';
-const routes = ['/hub', '/payments', '/wiki', '/stage', '/plaza', '/gallery', '/download', '/growth', '/friend-links', '/login', '/register', '/game', '/notifications', '/room/settings', '/apply', '/privacy', '/friend-links/apply', '/chatroom', '/drift', '/pixel', '/game/gomoku', '/reality'];
+const routes = ['/hub', '/payments', '/wiki', '/stage', '/plaza', '/gallery', '/download', '/growth', '/friend-links', '/login', '/register', '/game', '/notifications', '/room/settings', '/apply', '/privacy', '/friend-links/apply', '/chatroom', '/drift', '/pixel', '/game/gomoku', '/about'];
 
 // Inspect the text rectangles, including labels that a nested ellipsis or a fixed-height button would clip.
 async function layout(page) {

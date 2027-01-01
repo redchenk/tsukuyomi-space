@@ -1,0 +1,12 @@
+<svg aria-hidden="true" class="home-blinds-scene__mark" data-scene-mark="bulb" fill="currentColor" viewBox="0 0 100 100">
+<g class="home-blinds-scene__symbol">
+<g transform="rotate(12 50 50)">
+<path d="M36 72C36 62 22 58 22 41a28 28 0 1 1 56 0c0 17-14 21-14 31ZM36 77h28v7H36Zm4 12h20a10 8 0 0 1-20 0Z">
+</path>
+<path d="M45 72V55L36 40l14 7 14-7-9 15v17" fill="none" stroke="var(--paper)" stroke-linejoin="round" stroke-width="5">
+</path>
+<path d="M50 2v6M18 10l7 8M3 39h11M9 67l9-6M82 10l-7 8M97 39H86M91 67l-9-6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="6">
+</path>
+</g>
+</g>
+</svg>

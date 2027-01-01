@@ -251,7 +251,7 @@ describe('frontend navigation routes', () => {
         const publicPaths = [
             '/', '/hub', '/stage', '/articles/:id/:slug?', '/article', '/wiki',
             '/wiki/characters/:slug', '/wiki/terms/:slug', '/room', '/plaza',
-            '/friend-links', '/reality', '/gallery', '/users/:username', '/pixel', '/game'
+            '/friend-links', '/about', '/gallery', '/users/:username', '/pixel', '/game'
         ];
         for (const routePath of publicPaths) {
             const escapedPath = routePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -456,43 +456,43 @@ describe('frontend navigation routes', () => {
     });
 
     it('credits the Agent OS music app source in the responsibility boundary and README', () => {
-        const reality = source('src/frontend/pages/RealityPage.vue');
+        const about = source('src/frontend/pages/AboutPage.vue');
         const readme = source('README.md');
 
-        for (const content of [reality, readme]) {
+        for (const content of [about, readme]) {
             assert.match(content, /https:\/\/github\.com\/firefly20041001\/yachiyo/);
             assert.match(content, /Apache-2\.0/);
         }
-        assert.match(reality, /Agent OS 音乐 App 技术来源/);
-        assert.match(reality, /Agent OS 音楽 App の技術出典/);
+        assert.match(about, /Agent OS 音乐 App 技术来源/);
+        assert.match(about, /Agent OS 音楽 App の技術出典/);
         assert.match(readme, /\| Pixel \|[^\n]+`\/pixel`/);
         assert.doesNotMatch(readme, /独立 Arena/);
     });
 
-    it('credits the Shirone front-end technology reference in Reality and README', () => {
-        const reality = source('src/frontend/pages/RealityPage.vue');
+    it('credits the Shirone front-end technology reference in About and README', () => {
+        const about = source('src/frontend/pages/AboutPage.vue');
         const readme = source('README.md');
         const shironeUrl = /https:\/\/github\.com\/LyraVoid\/Shirone/;
 
-        for (const content of [reality, readme]) {
+        for (const content of [about, readme]) {
             assert.match(content, shironeUrl);
             assert.match(content, /Markdown/);
         }
-        assert.match(reality, /开源技术参考/);
-        assert.match(reality, /Frontend credits/);
-        assert.match(reality, /オープンソース技術の参考元/);
+        assert.match(about, /开源技术参考/);
+        assert.match(about, /Frontend credits/);
+        assert.match(about, /オープンソース技術の参考元/);
         assert.match(readme, /无刷新平滑切页/);
         assert.match(readme, /图片渐显加载/);
     });
 
     it('links the project support page from the README and responsibility boundary', () => {
-        const reality = source('src/frontend/pages/RealityPage.vue');
+        const about = source('src/frontend/pages/AboutPage.vue');
         const readme = source('README.md');
         const supportUrl = /https:\/\/www\.ifdian\.net\/a\/redchenk\?utm_source=copylink/;
 
-        assert.match(reality, supportUrl);
+        assert.match(about, supportUrl);
         assert.match(readme, supportUrl);
-        assert.match(reality, /\/assets\/images\/support\/afdian-redchenk\.jpg/);
+        assert.match(about, /\/assets\/images\/support\/afdian-redchenk\.jpg/);
         assert.match(readme, /assets\/images\/support\/afdian-redchenk\.jpg/);
         assert.equal(fs.existsSync(path.join(projectRoot, 'assets/images/support/afdian-redchenk.jpg')), true);
     });

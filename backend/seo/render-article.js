@@ -13,7 +13,7 @@ const TOPIC_LINKS = [
     { href: '/topics/chou-kaguya-hime', title: '超时空辉夜姬资源', text: '小说、电影、二创与图库入口' },
     { href: '/topics/yachiyo-live2d', title: '八千代 Live2D 房间', text: 'Live2D、语音与角色互动体验' },
     { href: '/topics/ai-character-room', title: '月读空间 AI 角色互动', text: 'AI 聊天、TTS、记忆与房间设置' },
-    { href: '/topics/kaguya-yachiyo', title: '超时空辉夜姬 八千代', text: '八千代相关内容与现实锚点' },
+    { href: '/topics/kaguya-yachiyo', title: '超时空辉夜姬 八千代', text: '八千代相关内容与项目说明' },
     { href: '/topics/cosmic-princess-kaguya-wiki', title: '角色与世界观 Wiki', text: '全部角色、设定和音乐词条' },
     { href: '/topics/pixel-art-community', title: '192×108 在线像素画', text: '像素创作、分享、点赞与导出' }
 ];

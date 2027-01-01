@@ -1,0 +1,36 @@
+<svg aria-label="To travel is to live." class="home-blinds-postcard__script" fill="none" role="img" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.1" viewBox="0 0 542 88">
+<g transform="translate(8 5) skewX(-12)">
+<path d="M8 27C-1 22 10 14 24 13C46 11 66 20 74 9" pathLength="1">
+</path>
+<path d="M40 16C32 26 27 50 31 62Q33 68 42 55C48 47 55 33 62 38C68 43 62 61 54 61C43 61 49 38 58 38C57 45 67 49 78 39" pathLength="1">
+</path>
+<g transform="translate(12 0)">
+<path d="M87 55Q101 43 107 17C96 49 94 80 119 44Q126 29 117 38C114 44 126 42 133 37C119 67 135 61 146 45C168 19 162 59 145 61C131 61 148 33 161 40L166 35C152 72 173 61 182 37C176 76 203 56 198 36C188 40 209 55 222 42C229 29 207 34 207 54C207 77 249 42 250 13C249-1 231 32 233 55C235 70 249 54 257 45" pathLength="1">
+</path>
+<path d="M85 34Q108 29 122 32" pathLength="1">
+</path>
+</g>
+<g transform="translate(24 0)">
+<path d="M270 41C261 66 273 71 294 35C283 40 308 52 290 61Q283 64 281 57Q297 61 310 46" pathLength="1">
+</path>
+<path d="M273 26l1-3" pathLength="1">
+</path>
+</g>
+<g transform="translate(37 0)">
+<path d="M319 51Q333 36 336 15C323 55 325 79 347 46C362 25 366 55 352 61C340 65 344 41 354 38C351 45 364 49 374 41" pathLength="1">
+</path>
+<path d="M316 33Q334 29 351 31" pathLength="1">
+</path>
+</g>
+<g transform="translate(50 0)">
+<path d="M381 54C401 34 409 8 403 9C393 10 375 87 409 47L414 37C403 69 420 64 430 37C423 75 451 59 445 36C436 44 458 53 468 41C473 28 452 37 454 54C456 70 477 55 481 51" pathLength="1">
+</path>
+<path d="M417 25l1-3" pathLength="1">
+</path>
+<path d="M481 61h.8" pathLength="1" stroke-width="4.6">
+</path>
+<path d="M348 76Q396 65 474 71" pathLength="1" stroke-width="1.5">
+</path>
+</g>
+</g>
+</svg>

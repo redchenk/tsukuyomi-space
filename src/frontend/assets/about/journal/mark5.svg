@@ -1,0 +1,14 @@
+<svg aria-hidden="true" class="home-blinds-scene__mark" data-scene-mark="star" fill="currentColor" viewBox="0 0 100 100">
+<g class="home-blinds-scene__symbol home-blinds-scene__symbol--selected">
+<path d="M44 6Q49 40 86 48Q49 56 44 92Q39 56 2 48Q39 40 44 6ZM78 2Q79 15 92 17Q79 19 78 32Q77 19 64 17Q77 15 78 2Z">
+</path>
+</g>
+<g class="home-blinds-scene__selection" fill="var(--paper)" stroke="currentColor">
+<rect fill="var(--grid)" height="100" vector-effect="non-scaling-stroke" width="100">
+</rect>
+<rect height="8" stroke-width="2" width="8" x="-4" y="-4">
+</rect>
+<path d="M0 0 3 29 10 22 17 34 23 30 16 19 26 18Z" fill="currentColor" stroke="var(--paper)" stroke-linejoin="round" stroke-width="3">
+</path>
+</g>
+</svg>

@@ -72,7 +72,6 @@ const navItems = computed(() => [
   { path: '/pages', key: 'pages', label: tr('全部页面', 'All pages', 'すべてのページ'), icon: 'grid', active: props.routeName === 'pages', spa: true },
   { path: '/picks', key: 'picks', label: tr('月下精选', 'Moonlit picks', '月下のおすすめ'), icon: 'sparkles', active: props.routeName === 'picks', spa: true },
   { path: '/about', key: 'about', label: tr('关于月读', 'About', '月読について'), icon: 'info', active: props.routeName === 'about', spa: true },
-  { path: '/reality', key: 'reality', label: props.t.reality, icon: 'compass', active: props.routeName === 'reality', spa: true },
   { path: '/', key: 'opening', label: tr('重看开场', 'Revisit the entrance', 'オープニングを見る'), icon: 'play', active: false, spa: true },
   ...(import.meta.env.VITE_SITE_LANGUAGE === 'en' ? [] : [
     { path: '/roam/', key: 'roam', label: tr('潮镜漫游', 'Tide Mirror', '潮鏡散策'), icon: 'compass', active: false, spa: false }
@@ -129,7 +128,7 @@ const searchItems = computed(() => [...navItems.value, ...accountItems.value.fil
 const exploreGroups = computed(() => [
   { title: tr('阅读与发现', 'Discover'), keys: ['stage', 'gallery', 'wiki', 'plaza'] },
   { title: tr('创作与陪伴', 'Create & connect'), keys: ['room', 'chatroom', 'drift', 'pixel', 'game'] },
-  { title: tr('更多空间', 'More spaces'), keys: ['pages', 'editor', 'roomSettings', 'download', 'roam', 'opening', 'agentOs', 'friendLinks', 'reality', 'rss'] }
+  { title: tr('更多空间', 'More spaces'), keys: ['pages', 'editor', 'roomSettings', 'download', 'roam', 'opening', 'agentOs', 'friendLinks', 'about', 'rss'] }
 ].map(group => ({ ...group, items: group.keys.map(key => navItems.value.find(item => item.key === key)).filter(Boolean) })));
 function navigate(event, item) {
   if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0)) return;

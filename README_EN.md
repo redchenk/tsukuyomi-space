@@ -250,7 +250,7 @@ If Tsukuyomi Space has been useful to you, you can support its server, object-st
 - The music app implementation on the Agent OS page is based on [firefly20041001/Yachiyo](https://github.com/firefly20041001/yachiyo), an Electron, React, and TypeScript project released under Apache-2.0.
 - Live2D models, character artwork, and music remain the property of their original creators and respective rights holders. This project uses them only for nonprofit personal display and community exchange.
 - The site pet in the lower-right corner comes from [Petdex / Yachiyo](https://petdex.dev/zh/pets/yachiyo), and interface icons use [Lucide](https://lucide.dev/).
-- See the site's [`/reality`](https://tsukuyomi-space.com/reality) page for fuller attribution, privacy information, and responsibility boundaries.
+- See the site's [`/about`](https://tsukuyomi-space.com/about) page for fuller attribution, privacy information, and responsibility boundaries.
 
 ## License
 

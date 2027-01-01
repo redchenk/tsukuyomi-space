@@ -24,7 +24,7 @@ before(async () => {
 });
 after(async () => { await new Promise(resolve => server.close(resolve)); db.close(); fs.rmSync(temp, { recursive: true, force: true }); });
 test('all visitors get the same readable public document, one canonical and the interactive app', async () => {
-    for (const route of ['/', '/hub', '/stage', '/plaza', '/room', '/reality', '/download', '/wiki', '/wiki/characters/yachiyo', '/pixel', '/gallery', '/game', '/game/gomoku', '/game/kaguya-run', '/friend-links', `/articles/${articleId}/seo-test`]) {
+    for (const route of ['/', '/hub', '/stage', '/plaza', '/room', '/about', '/download', '/wiki', '/wiki/characters/yachiyo', '/pixel', '/gallery', '/game', '/game/gomoku', '/game/kaguya-run', '/friend-links', `/articles/${articleId}/seo-test`]) {
         let baseline;
         for (const ua of ['Mozilla/5.0', 'bingbot', 'OAI-SearchBot', 'ChatGPT-User']) {
             const response = await fetch(base + route, { headers: { 'User-Agent': ua } });
@@ -43,6 +43,23 @@ test('all visitors get the same readable public document, one canonical and the 
         }
     }
 });
+test('legacy Reality bookmarks converge on About without indexing a second document', async () => {
+    for (const path of ['/reality', '/reality/']) {
+        const response = await fetch(base + path + '?from=wiki&lang=ja', { redirect: 'manual' });
+        assert.equal(response.status, 301);
+        assert.equal(response.headers.get('location'), '/about?from=wiki&lang=ja');
+    }
+    const about = await (await fetch(base + '/about')).text();
+    assert.match(about, /rel="canonical" href="https:\/\/yachiyo\.hk\/about"/);
+    assert.match(about, /MmzMing\/my-blog/);
+    assert.match(about, /mem0ai\/mem0/);
+    const sitemap = await (await fetch(base + '/sitemap.xml')).text();
+    assert.equal(sitemap.split('<loc>https://yachiyo.hk/about</loc>').length - 1, 1);
+    assert.doesNotMatch(sitemap + about, /\/reality/);
+    assert.equal(indexnow.urlFor('yachiyo.hk', '/about'), 'https://yachiyo.hk/about');
+    assert.throws(() => indexnow.urlFor('yachiyo.hk', '/reality'));
+});
+
 test('short article shares redirect to the existing canonical, including renamed slugs, without indexing duplicates', async () => {
     const slug = '语音合成一键包分享测试';
     db.prepare('UPDATE articles SET slug=? WHERE id=?').run(slug, articleId);
@@ -253,7 +270,8 @@ test('the published reading guide only links stable public documents on each sit
         assert.doesNotMatch(guide, /untrusted|PRIVATE|\/drift|\/api\/|\/login|\/room\/|\/chatroom|\/admin|\/editor|\/payments|\/user-center/);
         const pages = [...guide.matchAll(/^- \[.+?\]\((https:\/\/[^)]+)\)/gm)].map(match => new URL(match[1]));
         const paths = new Set(pages.map(url => url.pathname));
-        assert.equal(pages.length, 20);
+        assert.equal(pages.length, 19);
+        assert.equal(paths.has('/reality'), false);
         assert.equal(paths.size, pages.length);
         for (const path of ['/pages', '/about', '/picks']) assert.ok(paths.has(path), path);
         for (const path of ['/mine', '/online']) assert.equal(paths.has(path), false, path);

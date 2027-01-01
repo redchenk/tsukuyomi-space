@@ -171,7 +171,7 @@ test('chat detents resize without hiding the input or moving the scene', async (
 for (const theme of ['light', 'dark']) test(`legacy utilities fit a narrow viewport and the editor stays usable in ${theme}`, async ({ page, baseURL }) => {
   await page.setViewportSize(sizes[1]); await login(page, baseURL);
   await page.addInitScript(theme => localStorage.setItem('tsukuyomi_theme', theme), theme);
-  for (const path of ['/notifications', '/users/e2e-user', '/attachments', '/friend-links', '/editor', '/terminal', '/reality', '/pixel']) {
+  for (const path of ['/notifications', '/users/e2e-user', '/attachments', '/friend-links', '/editor', '/terminal', '/about', '/pixel']) {
     await ready(page, path);
     await expect(page.locator('main').first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), path).toBe(true);
@@ -185,4 +185,21 @@ for (const theme of ['light', 'dark']) test(`legacy utilities fit a narrow viewp
   await expect(page.locator('.editor-markdown-preview h2')).toHaveText('月光下');
   await page.locator('.editor-view-switch button').first().click();
   await expect(page.locator('#editorContent')).toHaveValue('## 月光下\n\n手机上也能安心写作。');
+});
+
+test('the About album reaches each section on a narrow screen with reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await ready(page, '/about');
+  const slides = page.locator('.about-slides a');
+  await expect(slides).toHaveCount(4);
+  await expect(page.locator('.home-hero-track, .home-blinds')).toHaveCount(0);
+  await slides.nth(2).scrollIntoViewIfNeeded();
+  await expect(page.locator('.about-dots span').nth(2)).toHaveClass('active');
+  await slides.nth(2).click();
+  await expect(page).toHaveURL(/\/about#privacy$/);
+  await expect(page.locator('#privacy dt')).toHaveCount(5);
+  await expect(page.locator('#privacy summary')).toBeInViewport();
+  await expect(page.locator('#privacy')).toContainText('IndexedDB');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

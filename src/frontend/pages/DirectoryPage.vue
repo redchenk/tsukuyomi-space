@@ -6,6 +6,7 @@ import TsIcon from '../components/TsIcon.vue';
 import TsSectionHeading from '../components/TsSectionHeading.vue';
 import TsButton from '../components/TsButton.vue';
 import TsIconButton from '../components/TsIconButton.vue';
+import { filterNavigationItems } from '../services/siteNavigation';
 import { uiText } from '../i18n/runtime';
 import town from '../assets/walk/town.webp?banner';
 
@@ -42,7 +43,6 @@ const sections = computed(() => [
     ['/room/settings', 'sliders', uiText('房间设置')],
     ['/room/settings?section=diary', 'book', uiText('日记与存档')],
     ['/live2d', 'maximize', uiText('Live2D 工作室')],
-    ['/reality', 'compass', uiText('现实锚点')],
     ['/fushi/connect', 'link', uiText('连接社区助手')]
   ]],
   ['account', uiText('我的月读'), [
@@ -84,11 +84,11 @@ const sections = computed(() => [
   ] : [])
 ].map(([id, title, links]) => ({ id, title, links })));
 const filtered = computed(() => {
-  const words = query.value.toLowerCase().trim().split(/\s+/);
   return sections.value.map(group => ({
     ...group,
-    links: group.links.filter(([url,,label]) => words.every(word =>
-      (group.title + ' ' + url + ' ' + label).toLowerCase().includes(word)))
+    links: filterNavigationItems(group.links.map(link => ({
+      link, path: link[0], label: group.title + ' ' + link[2], key: link[0] === '/about' ? 'about' : ''
+    })), query.value).map(item => item.link)
   }));
 });
 const groups = computed(() => [{ id: 'all', title: uiText('全部'), links: filtered.value.flatMap(group => group.links) }, ...filtered.value]);
