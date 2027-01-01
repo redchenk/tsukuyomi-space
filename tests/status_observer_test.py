@@ -40,6 +40,110 @@ class ObserverTest(unittest.TestCase):
                 self.assertEqual(get.call_args.args[1]['Range'],'bytes=0-511')
         self.assertIn('备用路径',observer.cdn_description('up','fallback'))
 
+    def test_direct_preview_requests_range_and_still_checks_type_and_bytes(self):
+        url='https://oss.yachiyo.hk/gallery/photo.jpg'
+        mime=Message()
+        mime['Content-Type']='image/jpeg'
+        for status,body,expected in [(206,bytes.fromhex('ffd8ff'),'ok'),(200,bytes.fromhex('ffd8ff'),'ok'),
+                                     (206,b'<html>','invalid_image'),(500,b'','http_500')]:
+            with patch.object(observer,'fetch',return_value=(status,mime,body)) as get:
+                self.assertEqual(observer.image_read(url),expected)
+                self.assertEqual(get.call_count,1)
+                self.assertEqual(get.call_args.args[1]['Range'],'bytes=0-511')
+                self.assertEqual(get.call_args.kwargs,dict(maxbytes=512,timeout=5,prefix=True))
+        with patch.object(observer,'fetch') as get:
+            self.assertEqual(observer.image_read('https://invalid.example/gallery/x'),'unverified_target')
+            get.assert_not_called()
+
+    def test_preview_range_refusal_retries_original_get_before_fallback(self):
+        url='https://oss.yachiyo.hk/gallery/photo.jpg'
+        mime=Message()
+        mime['Content-Type']='image/jpeg'
+        good=(200,mime,bytes.fromhex('ffd8ff'))
+        for status in (400,403,416,501):
+            with patch.object(observer,'fetch',side_effect=[(status,mime,b''),good]) as get:
+                self.assertEqual(observer.image_read(url),'ok')
+                self.assertNotIn('Range',get.call_args.args[1])
+                self.assertEqual(get.call_args.args[0],url)
+        item={'preview_url':url,'fallback_url':'/api/assets/gallery-fallback/gallery-id'}
+        with patch.object(observer,'fetch',side_effect=[(403,mime,b''),(403,mime,b''),good]) as get:
+            self.assertEqual(observer.cdn_object(item),'http_403>ok')
+            self.assertEqual(get.call_args.args[0],observer.SITE+item['fallback_url'])
+
+    def test_content_still_checks_original_full_feed(self):
+        import gzip
+        ok=b'{"success":true,"data":[]}'
+        for encoded,body,expected in [(True,ok,True),(False,ok,True),
+                                      (True,b'{"success":true,"data":{}}',False),
+                                      (True,b'{"success":false,"data":[]}',False)]:
+            response=(200,{'Content-Encoding':'gzip'},gzip.compress(body)) if encoded else (200,{},body)
+            with patch.object(observer,'fetch',side_effect=[(200,{},ok),response]) as get:
+                self.assertEqual(observer.content(),expected)
+                self.assertEqual([c.args[0] for c in get.call_args_list],
+                                 [observer.SITE+'/api/articles?limit=1',observer.SITE+'/api/messages?limit=1'])
+                self.assertEqual(get.call_args.args[1]['Accept-Encoding'],'gzip')
+                self.assertEqual(get.call_args.args[1]['Cache-Control'],'no-cache')
+
+    def test_json_compression_limits_and_identity_compatibility(self):
+        import gzip
+        headers={'Content-Encoding':'GZip'}
+        valid=b'{"success":true,"data":{"assets":[]}}'
+        with patch.object(observer,'fetch',return_value=(200,headers,gzip.compress(valid))):
+            self.assertEqual(observer.gallery(),[])
+        with patch.object(observer,'fetch',side_effect=[(406,{},b''),(200,{},valid)]) as get:
+            self.assertEqual(observer.gallery(),[])
+            self.assertEqual(get.call_args.args[1]['Accept-Encoding'],'identity')
+        for body in [gzip.compress(valid)[:-2],b'bad',gzip.compress(valid+b' '*observer.MAX_BODY)]:
+            with patch.object(observer,'fetch',return_value=(200,headers,body)):
+                with self.assertRaises(ValueError):
+                    observer.gallery()
+        with patch.object(observer,'fetch',return_value=(401,{},b'{"code":"UNAUTHORIZED"}')) as get:
+            self.assertEqual(observer.json_get('/api/auth/me',401)['code'],'UNAUTHORIZED')
+            self.assertNotIn('Accept-Encoding',get.call_args.args[1])
+
+    def test_cdn_incidents_keep_thresholds_regions_and_manual_override(self):
+        events=[]
+        writes=[]
+        def api(key,path,payload,post=False):
+            if path=='/status-page/info':
+                return {'custom_domain':'status.yachiyo.hk',
+                        'components':[{'name':observer.LABELS['cdn'],'component_id':'cdn'}]}
+            if path.endswith('/active/list'):
+                return {'items':[e for e in events if e['type']==payload['type']]}
+            if path.endswith('/change/info'): return events[0]
+            self.assertTrue(post)
+            writes.append(payload.copy())
+            if path.endswith('/change/create'):
+                self.assertFalse(payload['notify_subscribers'])
+                events.append(dict(payload,change_id=7,affected_components=[{'component_id':'cdn'}]))
+            elif payload['status']=='resolved': events.clear()
+            else: events[0]['updates']=[payload]
+            return {}
+        history={}
+        def poll(i,local,external):
+            now=60*i
+            state=observer.combined_cdn(external,{'state':local,'checkedAt':now*1000},now*1000)
+            observer.reconcile('test',{'cdn':state},history,now,{'domestic':local,'external':external})
+        with patch.object(observer,'flash',api):
+            poll(1,'up','down')
+            self.assertFalse(writes)
+            poll(2,'up','down')
+            self.assertEqual(writes[0]['description'],observer.cdn_description('up','down'))
+            self.assertEqual(writes[0]['updates'][0]['component_changes'][0]['status'],'degraded')
+            poll(3,'up','down')
+            poll(4,'down','down')
+            self.assertEqual(len(writes),1)
+            poll(5,'down','down')
+            self.assertEqual(writes[-1]['component_changes'][0]['status'],'full_outage')
+            poll(6,'up','up')
+            self.assertEqual(len(writes),2)
+            poll(7,'up','up')
+            self.assertEqual([w['status'] for w in writes],['investigating','monitoring','resolved'])
+            events.append({'type':'maintenance','affected_components':[{'component_id':'cdn'}]})
+            poll(8,'down','down')
+            poll(9,'down','down')
+            self.assertEqual(len(writes),3)
+
     def test_fresh_regional_corroboration_and_gateway(self):
         now=200000
         for external,domestic,age,expected in [('down','down',0,'down'),('up','up',0,'up'),('down','up',0,'degraded'),

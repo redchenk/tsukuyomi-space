@@ -1,7 +1,9 @@
 """Observe public visitor paths from outside the origin and reconcile Flashduty incidents."""
 import concurrent.futures
 import datetime as dt
+import gzip
 import http.client
+import io
 import json
 import os
 import re
@@ -12,6 +14,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from pathlib import Path
 
 SITE = 'https://yachiyo.hk'
@@ -31,7 +34,9 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args):
         return None
 
-def fetch(url, headers=None, data=None, maxbytes=2*1024*1024, timeout=12, prefix=False):
+MAX_BODY=2*1024*1024
+
+def fetch(url, headers=None, data=None, maxbytes=MAX_BODY, timeout=12, prefix=False):
     req=urllib.request.Request(url,data=data,headers={'User-Agent':'TsukuyomiStatus/1.0','Accept-Encoding':'identity',**(headers or {})})
     try:
         response=urllib.request.build_opener(NoRedirect).open(req,timeout=timeout)
@@ -43,8 +48,21 @@ def fetch(url, headers=None, data=None, maxbytes=2*1024*1024, timeout=12, prefix
         return response.status,response.headers,body
 
 def json_get(path, expected=200):
-    status,_,body=fetch(SITE+path,{'Accept':'application/json','Cache-Control':'no-cache'})
+    headers={'Accept':'application/json','Cache-Control':'no-cache'}
+    # Keep the same API paths and validate the entire JSON response on every poll.
+    compress=path.startswith(('/api/messages?', '/api/assets/gallery?'))
+    if compress: headers['Accept-Encoding']='gzip'
+    status,meta,body=fetch(SITE+path,headers)
+    if compress and status==406:
+        status,meta,body=fetch(SITE+path,{**headers,'Accept-Encoding':'identity'})
     if status!=expected: raise ValueError('unexpected HTTP response')
+    if compress and meta.get('Content-Encoding','').strip().lower()=='gzip':
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(body)) as stream:
+                body=stream.read(MAX_BODY+1)
+        except (OSError,EOFError,zlib.error) as exc:
+            raise ValueError('invalid gzip response') from exc
+        if len(body)>MAX_BODY: raise ValueError('oversized response')
     return json.loads(body)
 
 def html(path):
@@ -74,7 +92,11 @@ def image_read(location):
     else:
         url=urllib.parse.urlsplit(location)
         if url.scheme!='https' or url.netloc!='oss.yachiyo.hk': return 'unverified_target'
-        status,meta,body=fetch(location,headers,maxbytes=512,timeout=5,prefix=True)
+        # A short client read alone can still transfer the entire object at the edge.
+        status,meta,body=fetch(location,{**headers,'Range':'bytes=0-511'},maxbytes=512,timeout=5,prefix=True)
+        if status in (400,403,416,501):
+            # A signed URL or edge may reject Range but serve a regular GET.
+            status,meta,body=fetch(location,headers,maxbytes=512,timeout=5,prefix=True)
     if status not in (200,206): return 'http_'+str(status)
     image=(body.startswith((b'\x89PNG\r\n\x1a\n',b'\xff\xd8\xff',b'GIF87a',b'GIF89a')) or
            (body[:4]==b'RIFF' and body[8:12]==b'WEBP') or
