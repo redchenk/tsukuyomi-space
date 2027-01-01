@@ -19,10 +19,12 @@ test('the Room record stays in the lower left and clears the composer without lo
     for (const size of [{ width: 1280, height: 800 }, { width: 768, height: 820 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
         await page.setViewportSize(size);
         await disc.click({ trial: true });
+        await expect.poll(async () => {
+            const rect = await disc.boundingBox();
+            return rect && Math.max(rect.x, size.height - rect.y - rect.height);
+        }).toBeLessThanOrEqual(24);
         const box = await disc.boundingBox();
         const composer = await page.locator('.chat-input-row').boundingBox();
-        expect(box.x).toBeLessThanOrEqual(24);
-        expect(size.height - box.y - box.height).toBeLessThanOrEqual(24);
         expect(box.x + box.width).toBeLessThan(composer.x);
         if (size.width >= 768) {
             const signature = await page.locator('.room-stage-signature').boundingBox();

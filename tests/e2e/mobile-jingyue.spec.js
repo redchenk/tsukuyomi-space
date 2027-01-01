@@ -282,7 +282,10 @@ test('a direct About map link leaves the tabs clear of the record and links the 
   const record = await disc.boundingBox();
   expect(record.y + record.height).toBeLessThan(tabBox.y);
   const item = map.locator('.guide-links a[href="/plaza"]');
+  await expect(item).toBeVisible();
   await item.focus();
+  await expect(item).toBeFocused();
+  await item.dispatchEvent('pointerleave');
   await expect(map.locator('.orbit__face[href="/plaza"]')).toHaveClass(/linked/);
   await map.locator('.orbit__face[href="/plaza"]').click();
   await expect(page).toHaveURL(/\/plaza$/);

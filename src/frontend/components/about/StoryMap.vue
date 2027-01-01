@@ -41,7 +41,9 @@ async function copyRss() {
   copyError.value = false;
   try { await copy(rss); } catch { copyError.value = true; }
 }
-const highlighted = ref('');
+const focusedContact = ref('');
+const hoveredContact = ref('');
+const highlighted = computed(() => focusedContact.value || hoveredContact.value);
 function contactLink(url) {
   return url.startsWith('#') || url === '/plaza'
     ? { is: RouterLink, attrs: { to: url } }
@@ -54,7 +56,7 @@ const satellites = [[-107, 0], [-58, -83], [58, -83], [107, 0], [58, 83], [-58, 
 let animations = [];
 async function expand(id) {
   if (!id && !active.value) return;
-  highlighted.value = '';
+  focusedContact.value = hoveredContact.value = '';
   if (props.staticMap) {
     active.value = active.value === id ? '' : id;
     detail.value = !!active.value;
@@ -267,7 +269,8 @@ watch([visible, prompt], ([inView, message], _, cleanup) => {
                   :style="{ '--x': satellites[n][0], '--y': satellites[n][1], '--s': 59, '--orbit-i': n, '--brand': color }">
                   <component v-if="active === id" :is="is" v-bind="attrs" class="orbit__face"
                     :title="label" :aria-label="label" :class="{ linked: highlighted === url }"
-                    @pointerenter="highlighted = url" @pointerleave="highlighted = ''" @focus="highlighted = url" @blur="highlighted = ''">
+                    @pointerenter="hoveredContact = url" @pointerleave="hoveredContact = ''"
+                    @focus="focusedContact = url" @blur="focusedContact = ''">
                     <TsIcon :name="icon" />
                   </component>
                   <div v-else class="orbit__face"><TsIcon :name="icon" /></div>
@@ -288,7 +291,8 @@ watch([visible, prompt], ([inView, message], _, cleanup) => {
               <ul class="guide-links">
                 <li v-for="{ label, url, icon, color, note, is, attrs } in contacts" :key="url">
                   <component :is="is" v-bind="attrs" :style="{ '--brand': color }" :class="{ linked: highlighted === url }"
-                    @pointerenter="highlighted = url" @pointerleave="highlighted = ''" @focus="highlighted = url" @blur="highlighted = ''">
+                    @pointerenter="hoveredContact = url" @pointerleave="hoveredContact = ''"
+                    @focus="focusedContact = url" @blur="focusedContact = ''">
                     <span class="guide-links__icon"><TsIcon :name="icon" :size="18" /></span>
                     <span>{{ label }}<small>{{ note }}</small></span>
                   </component>
