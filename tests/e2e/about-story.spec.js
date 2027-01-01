@@ -91,7 +91,7 @@ test('scrolling opens and refolds the parasol on the way to the letter, gallery 
         if (data[4 * (y * width + x) + 3] > 180) filled += 16;
       }
     }
-    return filled / (width * height);
+    return filled / Math.min(width, height) ** 2;
   });
   await expect(parasol).toHaveAttribute('data-moving', '');
   await expect(frame).toHaveCSS('opacity', '1');
@@ -103,9 +103,14 @@ test('scrolling opens and refolds the parasol on the way to the letter, gallery 
   await page.mouse.wheel(0, height * .5);
   await expect.poll(coverage).toBeGreaterThan(.09);
   expect(await coverage()).toBeLessThan(.23);
-  await reveal(.07);
+  await page.locator('#parasol').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
   await expect.poll(coverage).toBeGreaterThan(.46);
+  expect(await coverage()).toBeLessThan(.58);
   await expect(parasol.locator('[data-parasol-sky]')).toHaveCSS('opacity', '1');
+  // The camera passes under the spinning canopy, then the centre clears.
+  await reveal(.07);
+  await expect.poll(coverage).toBeGreaterThan(1.4);
+  await expect.poll(() => frame.evaluate(el => +el.style.opacity)).toBeLessThan(.9);
   await reveal(.25);
   await expect(parasol).toBeHidden();
   await expect(page.locator('[data-blinds-stage]')).toBeVisible();

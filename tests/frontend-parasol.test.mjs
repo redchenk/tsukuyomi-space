@@ -17,5 +17,16 @@ test('bamboo ribs pivot without stretching as the runner slides toward the crown
     previous = pose;
   }
   assert.ok(previous.runner < closed.runner / 4);
-  assert.ok(previous.tips[0].x > closed.tips[0].x * 10);
+  assert.ok(parasolPose(.52).tips[0].x > closed.tips[0].x * 10);
+});
+
+test('the fully opened paper turns around the handle before the letter appears', () => {
+  const open = parasolPose(.52);
+  const closeup = parasolPose(.8);
+  assert.equal(open.turn, 0);
+  assert.equal(open.runner, closeup.runner);
+  assert.ok(closeup.sin < open.sin);
+  assert.ok(closeup.tips[0].x < open.tips[0].x / 2);
+  assert.ok(closeup.tips[0].y > open.tips[0].y);
+  assert.ok(Math.abs(closeup.roll - open.roll) < .1);
 });

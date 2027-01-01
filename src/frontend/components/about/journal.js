@@ -9,8 +9,8 @@ const STAGE_MAX_DURATION = 0.62;
 // First screen enters from below. Five more carry the intro up to the first photograph.
 const REVEAL_SCREENS = 6;
 const PARASOL_END = 0.175;
-const PARASOL_BLEND_START = 0.39;
-const PARASOL_HANDOFF = 0.54;
+const PARASOL_BLEND_START = 0.29;
+const PARASOL_HANDOFF = 0.40;
 const INTRO_START = 0.19;
 const INTRO_END = 0.52;
 const LINE_START = 0.545;
@@ -77,25 +77,25 @@ function setupParasol({ root, signal }) {
     parasol.toggleAttribute("data-moving", moving);
     if (!moving) return;
 
-    const enter = smoothstep(progressBetween(progress, 0, .23));
-    const lift = smoothstep(progressBetween(progress, .71, .99));
-    // Wash away the cards before the silhouette arrives and keep the
-    // letter veiled until the departing rim has cleared the text.
-    const paper = smoothstep(progressBetween(progress, 0, .16)) *
-      (1 - smoothstep(progressBetween(progress, .85, .98)));
-    const water = smoothstep(progressBetween(progress, .02, .235)) *
-      (1 - smoothstep(progressBetween(progress, .755, 1)));
+    const enter = smoothstep(progressBetween(progress, 0, .167));
+    const reveal = smoothstep(progressBetween(progress, .72, .985));
+    // As the paper fills the viewport, a soft circle of light travels
+    // from the hub to the corners, revealing the letter beneath it.
+    const paper = smoothstep(progressBetween(progress, 0, .116)) *
+      (1 - smoothstep(progressBetween(progress, .825, .985)));
+    const water = smoothstep(progressBetween(progress, .015, .17)) *
+      (1 - smoothstep(progressBetween(progress, .66, .865)));
     parasol.style.setProperty("--paper", String(paper));
     sky.style.opacity = String(water);
     sky.style.transform = `translate3d(0, ${3.5 - progress * 7}%, 0)`;
     petals.style.opacity = String(water);
     petals.style.transform = `translate3d(${6 - 12 * progress}%, ${progress * 21 - 12}%, 0)`;
-    const visibility = smoothstep(progressBetween(progress, .09, .215)) *
-      (1 - smoothstep(progressBetween(progress, .735, .902)));
+    const visibility = smoothstep(progressBetween(progress, .065, .155)) * (1 - reveal);
     frame.style.opacity = String(visibility);
     if (!visibility) return;
-    frame.style.transform = `translate3d(${(1 - enter) * 7 - lift * 8}%, ${(1 - enter) * 16 - lift * 45}%, 0)`;
-    paint(progress, Math.min(sizes.stageWidth, sizes.stageHeight), sizes.stageHeight);
+    frame.style.transform = `translate3d(${(1 - enter) * 7}%, ${(1 - enter) * 16}%, 0)`;
+    frame.style.setProperty("--iris", reveal ? `${reveal * 164}%` : "0%");
+    paint(progress, sizes.stageWidth, sizes.stageHeight);
   };
 }
 function selectRequired(root, selector) {

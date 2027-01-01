@@ -100,14 +100,13 @@ html:has(.about-story :is(#map, #journey, #parasol, #parasol-start):target) { sc
 .about-overlay .about-actions a { transition: transform .22s, background .22s; }
 .about-overlay .about-actions a:hover { transform: translateY(-3px); }
 .about-overlay .about-scroll { padding: .6rem; }
-.about-cover-foot .about-seasons { padding-left: max(0px, 7rem - 4.1vw); }
 .about-story .home-hero__dialogue { --home-dialogue-size: clamp(144px, 11.5vw, 208px); }
-.about-story .home-hero__dialogue-anchor { left: 93px; }
+.about-story .home-hero__dialogue-anchor { left: var(--corner-edge); }
 .about-story .home-hero__dialogue-bubble { font-size: .84rem; pointer-events: none; }
 /* Reserve the corner for the guide title while the map is in view. */
 .about-story:has([data-map-visible="true"]) .home-hero__dialogue-bubble { visibility: hidden; }
 .about-story .home-hero__dialogue-anchor { transform-origin: bottom left; }
-.about-story:has([data-map-visible="true"]) .home-hero__dialogue-anchor { translate: -88px -108px; scale: .62; }
+.about-story:has([data-map-visible="true"]) .home-hero__dialogue-anchor { translate: calc(4px - var(--corner-edge)) -56px; scale: .62; }
 .about-story:has([data-map-visible="true"]) .home-hero__dialogue-anchor:is(:hover, :focus-within) .home-hero__dialogue-bubble[data-open="true"] { visibility: visible; }
 .about-story .home-hero__dialogue-anchor:focus-within { z-index: 7; }
 .about-viewer-photo { max-height: 82vh; overflow: auto; }
@@ -118,10 +117,10 @@ html:has(.about-story :is(#map, #journey, #parasol, #parasol-start):target) { sc
 .about-album-target { scroll-margin-top: var(--about-top); }
 /* Start folded, then offer a second anchor at full extension. */
 .home-blinds > #parasol-start {
-  height: calc(1.2 * var(--cover-height));
+  height: calc(2.05 * var(--cover-height));
   scroll-margin-top: calc(var(--about-top) + .51 * var(--cover-height));
 }
-.home-blinds-scenes > #parasol { position: absolute; top: calc(-.59 * var(--home-blinds-stage-height)); }
+.home-blinds-scenes > #parasol { position: absolute; top: calc(-1.42 * var(--home-blinds-stage-height)); }
 .about-story .home-blinds-intro__item { line-height: 1.1; }
 .about-story .home-blinds-intro { --home-blinds-intro-row-size: clamp(.85rem,min(1.7vw,2.9vh),1.7rem); }
 .about-story .home-blinds-intro__paragraph:lang(en) { font-size: min(2vw, 2.8vh); }
@@ -143,8 +142,7 @@ html:has(.about-story :is(#map, #journey, #parasol, #parasol-start):target) { sc
   .home-hero .home-hero__cover-print, .home-hero .home-hero__cover::before { background-position: 62% center; }
   .home-hero .home-hero__cover-print { padding: 16svh 0 0 var(--cover-inset); }
   .about-overlay .about-actions { top: 71%; }
-  .about-story .home-hero__dialogue-anchor { left: 64px; }
-  .about-story:has([data-map-visible="true"]) .home-hero__dialogue-anchor { translate: -64px -110px; scale: .55; }
+  .about-story:has([data-map-visible="true"]) .home-hero__dialogue-anchor { scale: .55; }
   .about-story .home-hero__dialogue { --home-dialogue-size: 120px; }
 }
 @media (min-width: 769px) and (max-width: 1080px) {
@@ -168,29 +166,29 @@ html:has(.about-story :is(#map, #journey, #parasol, #parasol-start):target) { sc
   }
   .about-story .home-hero__cover-print, .about-story .home-hero__cover::before { background-position: 66% 30%; }
   .about-overlay .about-actions { top: 67%; left: var(--cover-inset); margin: 0; }
-  /* Anchor each control to the cover, clear of the floating player and dock. */
-  .about-story .about-cover-foot { display: contents; }
+  /* Keep the portrait clear between the two corner controls. */
+  .about-story .about-cover-foot {
+    display: flex; justify-content: space-between; bottom: var(--story-edge);
+    inset-inline: max(var(--safe-l), var(--cover-inset)) max(var(--safe-r), 4.1vw);
+  }
   .about-story .about-scroll {
-    position: absolute; right: 4.1vw; bottom: var(--story-edge);
-    max-width: 22vw; padding-inline: 3px; font-size: .78rem; letter-spacing: .04em;
+    max-width: 22vw; padding-inline: 3px; font-size: .78rem; letter-spacing: .04em; text-wrap: balance;
   }
-  .about-story .about-seasons {
-    position: absolute; top: calc(var(--safe-t) + 72px); left: var(--cover-inset); padding: 0; gap: 8px;
-  }
+  .about-story .about-seasons { gap: 8px; }
   .about-story .about-caption { display: none; }
   .about-story .about-close { bottom: var(--story-edge); }
   .about-story .home-hero__mosaic-line { font-size: clamp(1rem, 4.5vw, 1.55rem); }
   .about-story .home-hero__mosaic-frame { --hero-print-height: 1.1; }
   .about-story .home-hero__album { bottom: max(30%, 11.75rem); width: 47%; }
   .about-story .home-hero__dialogue { --home-dialogue-size: 92px; bottom: var(--story-edge); }
-  .about-story .home-hero__dialogue-anchor { left: 66px; bottom: var(--story-edge); }
+  .about-story .home-hero__dialogue-anchor { bottom: var(--story-edge); }
   .about-story .home-hero__dialogue-bubble {
     bottom: 25%; left: 93%; padding: .65rem 1rem;
-    max-width: min(13rem, 100vw - 176px); font-size: .75rem;
+    max-width: min(13rem, 100vw - 130px); font-size: .75rem;
   }
   .about-story .home-hero__dialogue-bubble::before { left: -.25rem; bottom: .12rem; }
   .about-story .home-hero__dialogue-bubble::after { left: -.8rem; bottom: -.4rem; }
-  .about-story:has([data-map-visible="true"]) .home-hero__dialogue-anchor { translate: 8px 6px; scale: .55; }
+  .about-story:has([data-map-visible="true"]) .home-hero__dialogue-anchor { translate: 33px 3px; scale: .55; }
   .about-story .home-blinds-scenes__window { inset-block: max(8%, (var(--cover-height) - 95vw) / 2); }
   .about-story .home-blinds-intro__paragraph { width: 65vw; font-size: clamp(.85rem,3.8vw,1.25rem); }
   .about-story .home-blinds-intro__paragraph:lang(en) { font-size: clamp(.8rem,3.2vw,1.1rem); }
@@ -198,6 +196,8 @@ html:has(.about-story :is(#map, #journey, #parasol, #parasol-start):target) { sc
 @media (max-width: 768px) and (max-height: 490px) {
   .about-story .about-issue { display: none; }
   .about-story .home-hero__cover-print { padding-top: 3svh; }
-  .about-story .about-seasons { top: calc(var(--safe-t) + 56px); }
+  .about-story .about-cover-foot { display: contents; }
+  .about-story .about-seasons { position: absolute; top: calc(var(--safe-t) + 56px); left: var(--cover-inset); }
+  .about-story .about-scroll { position: absolute; right: 4.1vw; bottom: var(--story-edge); }
   .about-overlay .about-actions { top: 64%; }
 }

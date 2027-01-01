@@ -22,19 +22,24 @@ const directions = Array.from({ length: RIB_COUNT }, (_, i) => {
 // In the local frame +y goes down the shaft and +z points at the viewer.
 // The runner and a fixed joint on each rib form an isosceles triangle.
 export function parasolPose(progress) {
-  const open = ramp(progress, .22, .68);
-  const tilt = mix(84, 33, ramp(progress, .28, .70)) * RAD;
+  const open = ramp(progress, .16, .49);
+  // Let the canopy settle before the camera moves along the shaft.
+  // Rotate the material around the shaft without moving the grip with it.
+  const turn = ramp(progress, .52, .975);
+  const spin = 146 * RAD * turn;
+  const tilt = (84 - 51 * ramp(progress, .20, .505) - 29 * turn) * RAD;
   const angle = mix(4.4, 79, open) * RAD;
-  const roll = (13 + 11 * ramp(progress, .16, .72) - 4 * ramp(progress, .75, 1)) * RAD;
+  const roll = (13 + 11 * ramp(progress, .115, .52) - 5 * turn) * RAD;
   const radius = RIB * Math.sin(angle);
   const depth = RIB * Math.cos(angle);
   const sin = Math.sin(tilt), cos = Math.cos(tilt);
-  const tips = directions.map(({ x, y }) => ({
-    x: radius * x,
-    y: depth * sin + radius * y * cos,
-    z: depth * cos - radius * y * sin
-  }));
-  return { open, roll, tips, sin, runner: 2 * JOINT * Math.cos(angle) };
+  const c = Math.cos(spin), s = Math.sin(spin);
+  const tips = directions.map(dir => {
+    const x = radius * (dir.x * c - dir.y * s);
+    const y = radius * (dir.y * c + dir.x * s);
+    return { x, y: depth * sin + y * cos, z: depth * cos - y * sin };
+  });
+  return { open, roll, tips, sin, turn, runner: 2 * JOINT * Math.cos(angle) };
 }
 
 function line(ctx, a, b, width, color) {
@@ -189,8 +194,8 @@ export function createParasol(canvas) {
   return (progress, width, height) => {
     if (!ctx || !width || !height) return;
     const pose = parasolPose(progress);
-    const { open, roll, sin } = pose;
-    const dpr = Math.min(devicePixelRatio, 2.5, 1840 / Math.max(width, height));
+    const { open, roll, sin, turn } = pose;
+    const dpr = Math.min(devicePixelRatio, 2.5, Math.sqrt(2700000 / (width * height)));
     const w = Math.round(width * dpr), h = Math.round(height * dpr);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
@@ -198,14 +203,21 @@ export function createParasol(canvas) {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const scale = mix(Math.min(w * 1.25, h * .71), Math.min(w * .93, h * .89), open) / (2 * RIB);
+    // Zoom in projected space. A diagonal-sized canopy covers the corners
+    // on both tall phones and wide displays without enlarging the canvas.
+    const diameter = mix(Math.min(w * 1.25, h * .71), Math.min(w * .93, h * .89), open);
+    const zoom = (1.19 * Math.hypot(w, h) / diameter) ** ramp(progress, .52, .865);
+    const scale = diameter * zoom / (2 * RIB);
     // Follow the centre of the silhouette, not the crown. The top of the
     // shaft naturally sinks toward the middle as the far edge rises.
     const rim = Math.min(...pose.tips.map(tip => tip.x * Math.sin(roll) + tip.y * Math.cos(roll)));
     const far = Math.min(-24, rim) - Math.max(0, 120 - Math.abs(rim + 24)) ** 2 / 480;
     const grip = HANDLE * sin * Math.cos(roll);
     const axis = mix(HANDLE * sin * .47, 48, open);
-    ctx.translate(w / 2 + axis * Math.sin(roll) * scale, h * .519 - (grip + far) * scale / 2);
+    // Settle on the hub before it becomes the centre of the circular wipe.
+    const focus = 1 - ramp(progress, .52, .77);
+    ctx.translate(w / 2 + axis * Math.sin(roll) * scale * focus,
+      h * (.519 - .019 * turn) - (grip + far) * scale * focus / 2);
     ctx.rotate(roll);
     ctx.scale(scale, scale);
     ctx.lineCap = 'round';

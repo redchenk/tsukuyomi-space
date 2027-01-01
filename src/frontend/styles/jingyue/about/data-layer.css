@@ -1117,11 +1117,10 @@
 
 }
 
-/* The map shares its viewport with the record, the sticky masthead and
-   on small screens the bottom dock. Reserve those edges before sizing art. */
+/* Reserve the top row for the emblem, Fushi and the record. */
 .about-story .home-data-layer {
   --deck-peek: clamp(8px,1.55vh,18px);
-  padding: clamp(56px,7.5vh,88px) max(7vw,106px) clamp(38px,6vh,64px);
+  padding: max(clamp(56px,7.5vh,88px), 56px + var(--safe-t)) max(7vw,106px) clamp(38px,6vh,64px);
   min-height: 540px; display: flex; align-items: center;
 }
 
@@ -1134,7 +1133,7 @@
   .about-story .home-data-layer {
     --guide-col-inset: .5rem; --guide-gap: 9px; --guide-radius: 16px;
     --deck-inset-inline: 3%; --deck-peek: 9px;
-    padding: 56px clamp(14px,4vw,26px) calc(var(--dock-clearance) + 56px);
+    padding: calc(56px + var(--safe-t)) clamp(14px,4vw,26px) calc(var(--dock-clearance) + 56px);
     min-height: 565px;
   }
   .home-guide { max-height: 730px; }

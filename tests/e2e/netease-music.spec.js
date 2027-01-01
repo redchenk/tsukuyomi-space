@@ -377,16 +377,27 @@ test('the floating record controls the same audio across Hub and About and remem
     await expect(player).toHaveAttribute('data-state', 'disc');
     await expect(player.locator('.music-player__caption')).toContainText('星降る海');
     expect(await page.evaluate(() => window.__testAudios.filter(audio => !audio.paused).length)).toBe(1);
-    await expect.poll(async () => (await player.boundingBox()).width).toBe(80);
+    await expect.poll(async () => (await player.boundingBox()).width).toBe(44);
     const rect = await disc.boundingBox();
+    const emblem = await page.locator('.site-emblem').boundingBox();
+    expect(rect.y).toBe(emblem.y);
+    expect(1280 - rect.width - rect.x).toBeCloseTo(emblem.x, 0);
     await page.mouse.move(rect.x + 32, rect.y + 32);
     await page.mouse.down();
-    await page.mouse.move(1200, 570, { steps: 10 });
+    await page.mouse.move(96, 570, { steps: 10 });
     await page.mouse.up();
-    await expect(player).toHaveAttribute('data-anchor', 'right');
+    await expect(player).toHaveAttribute('data-anchor', 'left');
     await expect(player).toHaveAttribute('data-state', 'disc');
     await page.reload();
-    await expect(player).toHaveAttribute('data-anchor', 'right');
+    await expect(player).toHaveAttribute('data-anchor', 'left');
+    await expect.poll(async () => (await player.boundingBox()).width).toBe(80);
+    const free = await disc.boundingBox();
+    await page.mouse.move(free.x + 40, free.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + 22, rect.y + 22, { steps: 10 });
+    await page.mouse.up();
+    await expect(player).toHaveAttribute('data-docked', '');
+    await expect.poll(async () => (await disc.boundingBox()).width).toBe(44);
     await disc.press('Enter');
     await expect(player).toHaveAttribute('data-state', 'bar');
     await player.locator('.music-player__btn--library').click();
@@ -412,6 +423,14 @@ test('the floating record fits narrow screens and opens the library from its que
             return rect.x >= 0 && rect.y >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight - 8 && volume.right <= rect.right;
         })).toBe(true);
     }
+    await page.setViewportSize({ width: 320, height: 568 });
+    const largeText = await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await expect.poll(() => player.evaluate(el => {
+        const list = el.querySelector('.music-player__playlist-list').getBoundingClientRect();
+        const first = el.querySelector('.music-player__track').getBoundingClientRect();
+        return first.top >= list.top && first.bottom <= Math.min(list.bottom, innerHeight);
+    })).toBe(true);
+    await largeText.evaluate(el => el.remove());
     await player.locator('button.music-player__tab').click();
     await expect(page.locator('.site-music-drawer')).toBeVisible();
     await page.locator('.site-music-drawer [data-modal-close]').click();

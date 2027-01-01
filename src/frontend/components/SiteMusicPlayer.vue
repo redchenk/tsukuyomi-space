@@ -105,13 +105,20 @@ function readPosition() {
     const pos = JSON.parse(readPreference('siteMusicPosition'));
     if (Number.isFinite(pos?.edge) && Number.isFinite(pos.bottom) && ['left', 'right'].includes(pos.side)) return pos;
   } catch { /* Ignore obsolete preferences. */ }
-  return { side: 'left', edge: 20, bottom: 20 };
+  return null;
 }
 const position = ref(readPosition());
+// The emblem and record frame Fushi. Workspaces keep the fixed corner,
+// while a desktop drag opts into the original free-floating player.
+const gate = computed(() => ['access', 'accessAlias'].includes(props.routeName));
+const docked = computed(() => !props.inRoom && !gate.value &&
+  (!!props.port || compact.value || !position.value));
+const anchor = computed(() => docked.value ? 'right' :
+  compact.value || props.inRoom ? 'left' : position.value?.side || 'left');
 const limit = (value, max) => Math.max(10, Math.min(value, max - 10));
 const coordinates = computed(() => {
   // The room has a dedicated spot beside the composer. Preserve the user's position elsewhere.
-  if (props.inRoom) return {};
+  if (props.inRoom || docked.value || !position.value) return {};
   const edge = limit(position.value.edge, width.value - playerWidth.value) + 'px';
   const bottom = limit(position.value.bottom, height.value - Math.max(playerHeight.value, diameter.value));
   return { '--mp-x': edge, '--mp-right': edge, '--mp-y': bottom + 'px' };
@@ -120,30 +127,36 @@ const dragging = ref(false);
 let start;
 let moved = false;
 useDraggable(player, {
-  disabled: computed(() => compact.value || props.inRoom || (!!props.port && !open.value)),
+  disabled: computed(() => compact.value || props.inRoom || !!props.port || (docked.value && open.value)),
   onStart(_, event) {
     moved = false;
     if (!event.target.closest('.music-player__disc, .music-player__info-surface, .music-player__bar') ||
         event.target.closest('input, .music-player__btn, .music-player__volume-pop')) return false;
     const rect = player.value.getBoundingClientRect();
-    start = { x: event.clientX, y: event.clientY, left: rect.left, bottom: height.value - rect.bottom };
+    start = { x: event.clientX, y: event.clientY, left: rect.left, bottom: height.value - rect.bottom, fromCorner: docked.value };
   },
   onMove(_, event) {
     const dx = event.clientX - start.x;
     const dy = event.clientY - start.y;
     if (!moved && Math.hypot(dx, dy) < 5) return;
     dragging.value = moved = true;
-    const left = limit(start.left + dx, width.value - playerWidth.value);
+    const x = start.fromCorner ? event.clientX - diameter.value / 2 : start.left + dx;
+    const y = start.fromCorner ? height.value - event.clientY - diameter.value / 2 : start.bottom - dy;
+    const left = limit(x, width.value - playerWidth.value);
     const right = width.value - left - playerWidth.value;
     position.value = {
       side: left > right ? 'right' : 'left',
       edge: Math.min(left, right),
-      bottom: limit(start.bottom - dy, height.value - Math.max(playerHeight.value, diameter.value))
+      bottom: limit(y, height.value - Math.max(playerHeight.value, diameter.value))
     };
   },
-  onEnd() {
+  onEnd(_, event) {
     dragging.value = false;
-    if (moved) writePreference('siteMusicPosition', JSON.stringify(position.value));
+    if (!moved) return;
+    if (!gate.value && !open.value && event.clientX > width.value - 80 && event.clientY < 80) {
+      position.value = null;
+    }
+    writePreference('siteMusicPosition', position.value ? JSON.stringify(position.value) : undefined);
   }
 });
 function stopDragClick(event) {
@@ -157,7 +170,8 @@ function stopDragClick(event) {
 <template>
   <Teleport :to="port || 'body'" :disabled="!port || open">
   <aside v-show="!keyboardOpen" ref="player" class="music-player" :style="coordinates" :class="{ 'is-dragging': dragging }"
-    :data-state="open ? 'bar' : 'disc'" :data-anchor="compact || inRoom ? 'left' : position.side" :data-playing="music.playing.value"
+    :data-state="open ? 'bar' : 'disc'" :data-anchor="anchor" :data-playing="music.playing.value"
+    :data-docked="docked && (!port || open) ? '' : null"
     :data-panel="queue ? 'open' : 'closed'" :aria-label="tr('站内音乐', 'Music', '音楽')"
     @click.capture="stopDragClick" @keydown.esc.stop.prevent="escape">
     <div class="music-player__stage">

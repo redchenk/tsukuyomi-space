@@ -12,10 +12,15 @@
   --island-shadow: 0 8px 24px -8px #01021499;
   --island-rim: #ffffff24;
 }
+.app-shell {
+  --corner-top: calc(var(--safe-t) + 8px);
+  --corner-edge: clamp(12px, 1.5vw, 24px);
+  --corner-size: 44px;
+}
 .site-emblem {
   position: fixed; z-index: 58;
-  top: calc(var(--safe-t) + 8px); left: max(var(--safe-l), clamp(12px, 1.5vw, 24px));
-  display: grid; place-items: center; width: 44px; height: 44px;
+  top: var(--corner-top); left: max(var(--safe-l), var(--corner-edge));
+  display: grid; place-items: center; width: var(--corner-size); height: var(--corner-size);
   border-radius: 50%; box-shadow: var(--island-shadow);
 }
 .site-emblem img {
@@ -83,7 +88,7 @@
   @keyframes fushi-blink { 0%, 41%, 45%, 89%, 93%, 100% { scale: 1; } 43%, 91% { scale: 1.12 .11; } }
 }
 @media (max-width: 767px) {
-  .site-emblem { top: calc(4px + var(--safe-t)); }
+  .app-shell { --corner-top: calc(4px + var(--safe-t)); }
   :root .fushi-pull { width: 118px; }
   :root .fushi-pull:is(:hover,:focus-visible,:active) { width: 132px; }
   .fushi-expression { scale: .85; }

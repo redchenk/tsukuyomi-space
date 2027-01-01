@@ -252,6 +252,12 @@ test('mobile About season controls and the floating record are independently rea
   for (const size of [{ width: 540, height: 736 }, { width: 320, height: 568 }]) {
     await page.setViewportSize(size);
     await expect(seasons).toHaveCount(4);
+    const home = await emblem.boundingBox();
+    const disc = await record.boundingBox();
+    expect(disc.y).toBe(home.y);
+    expect(disc.width).toBe(home.width);
+    expect(size.width - disc.x - disc.width).toBeCloseTo(home.x, 0);
+    expect((await seasons.last().boundingBox()).x + 44).toBeLessThan((await page.locator('.about-scroll').boundingBox()).x);
     for (const season of await seasons.all()) {
       await activate(season);
       await expect(season).toHaveAttribute('aria-pressed', 'true');
@@ -273,7 +279,8 @@ test('a direct About map link leaves the tabs clear of the record and links the 
   const statsTab = map.locator('[data-guide-card="stats"] h3 button');
   const disc = page.locator('.music-player__disc');
   const tabBox = await statsTab.boundingBox();
-  expect(tabBox.y + tabBox.height).toBeLessThan((await disc.boundingBox()).y);
+  const record = await disc.boundingBox();
+  expect(record.y + record.height).toBeLessThan(tabBox.y);
   const item = map.locator('.guide-links a[href="/plaza"]');
   await item.focus();
   await expect(map.locator('.orbit__face[href="/plaza"]')).toHaveClass(/linked/);
