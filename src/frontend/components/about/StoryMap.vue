@@ -45,8 +45,9 @@ const focusedContact = ref('');
 const hoveredContact = ref('');
 const highlighted = computed(() => focusedContact.value || hoveredContact.value);
 function contactLink(url) {
+  // Importing the destination stylesheet on focus can blur the link in WebKit.
   return url.startsWith('#') || url === '/plaza'
-    ? { is: RouterLink, attrs: { to: url } }
+    ? { is: RouterLink, attrs: { to: url, 'data-no-prefetch': '' } }
     : { is: 'a', attrs: { href: url, target: '_blank', rel: 'noreferrer' } };
 }
 const contacts = computed(() => links.value.map(([label, url, icon, color, note]) =>

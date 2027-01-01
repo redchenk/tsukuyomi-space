@@ -33,7 +33,9 @@ export function installRouteLinks({ router, navigate, prefetch, root = document 
     navigate(path);
   }
   function onIntent(event) {
-    const path = pathFor(event);
+    const anchor = anchorFor(event);
+    if (!anchor || anchor.hasAttribute('data-no-prefetch')) return;
+    const path = internalRoutePath(anchor, router, window.location.href);
     if (!path || path.startsWith(window.location.pathname + window.location.search + '#')) return;
     prefetch(path);
   }

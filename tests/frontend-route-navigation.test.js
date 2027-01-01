@@ -40,7 +40,11 @@ test('delegates prose links without duplicating page handlers, preserves modifie
     assert.equal(modifier.stopped, true);
     assert.equal(modifier.defaultPrevented, undefined);
     handlers.get('focusin')(click());
-    assert.deepEqual(navigated, ['/stage']);
+    const deferred = click({ target: { closest: () => anchor('/wiki', { 'data-no-prefetch': '' }) } });
+    handlers.get('focusin')(deferred);
+    handlers.get('pointerover')(deferred);
+    handlers.get('click')(deferred);
+    assert.deepEqual(navigated, ['/stage', '/wiki']);
     assert.deepEqual(prefetched, ['/stage']);
     cleanup(); assert.equal(handlers.size, 0);
 });
