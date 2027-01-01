@@ -14,7 +14,7 @@ import snow from '../../assets/seasons/winter-v1/background-light.webp';
 import midnight from '../../assets/seasons/new-year-2027/midnight.webp';
 import sunrise from '../../assets/seasons/new-year-2027/first-sun.webp';
 
-// Only the static illustrations shipped with this route are inlined. The fan,
+// Only the static illustrations shipped with this route are inlined. The
 // burn masks, birds and handwriting share local SVG definitions and paths.
 const artwork = import.meta.glob('../../assets/about/journal/*.svg', { query: '?raw', import: 'default', eager: true });
 const art = name => artwork['../../assets/about/journal/' + name + '.svg'];
@@ -30,7 +30,7 @@ const tools = [
   ['SQLITE', 'list', '#4b87be'], ['CANVAS', 'palette', '#f1754d'], ['ANIME.JS', 'sparkles', '#639e53']
 ];
 const halves = [tools.slice(0, 3), tools.slice(3)];
-const introduction = computed(() => uiText('你好，我是 Redchenk。月读空间从一片想象中的湖面开始。用 {VUE} 搭起房间，让 {LIVE2D} 里的八千代听见问候，再用 {NODE.JS} 和 {SQLITE} 留下每一次相遇。用 {CANVAS} 画下湖畔小屋，把翻页、折扇和四季的光影交给 {ANIME.JS}。往下走，一起看看月读的四季。')
+const introduction = computed(() => uiText('你好，我是 Redchenk。月读空间从一片想象中的湖面开始。用 {VUE} 搭起房间，让 {LIVE2D} 里的八千代听见问候，再用 {NODE.JS} 和 {SQLITE} 留下每一次相遇。用 {CANVAS} 画下湖畔小屋，把翻页、撑伞和四季的光影交给 {ANIME.JS}。往下走，一起看看月读的四季。')
   .split(/\{([A-Z.0-9]+)\}/).flatMap((part, i) => i % 2 ? [tools.find(tool => tool[0] === part)] : part.match(/[A-Za-z]+[.,]?|./gu) || []));
 const timeline = computed(() => [
   [uiText('月读空间'), 'Vue / Vite / Live2D'], [uiText('湖畔工坊'), 'Canvas / Pixel Art'], [uiText('个人博客'), 'Astro / Svelte / GSAP']
@@ -48,7 +48,7 @@ const scenes = computed(() => [
 </script>
 
 <template>
-  <div ref="journal" class="home-blinds" data-fan-hold>
+  <div ref="journal" class="home-blinds" data-parasol-hold>
     <div class="home-blinds__fixed-stage" data-blinds-stage aria-hidden="true">
       <div class="home-blinds__intro-backdrop" data-blinds-backdrop></div>
       <div class="home-blinds__also-layer">
@@ -97,16 +97,15 @@ const scenes = computed(() => [
         </div>
       </div>
     </div>
-    <div class="home-fans" data-home-fans aria-hidden="true">
-      <span class="about-vector" v-html="art('landscape')"></span>
-      <div v-for="pivot in ['far', 'near']" :key="pivot" class="home-fans__pivot" :class="'home-fans__pivot--' + pivot">
-        <div class="home-fans__sweep" data-fan-sweep>
-          <div class="home-fans__fold" v-html="art('leaf')"></div>
-          <span class="about-vector" v-html="art('guard')"></span>
-        </div>
+    <div class="home-parasol" data-parasol aria-hidden="true">
+      <div class="home-parasol__sky" data-parasol-sky :style="{ '--lake': 'url(' + lake + ')' }"></div>
+      <span class="about-vector" v-html="art('wagasa')"></span>
+      <div class="home-parasol__snow" data-parasol-snow>
+        <i v-for="n in 24" :key="n" :style="{ left: n * 37 % 101 + '%', top: n * 67 % 103 + '%', rotate: n * 41 + 'deg', scale: .5 + n % 5 * .21 }"></i>
       </div>
     </div>
     <section id="journey" class="home-blinds-scenes" data-home-blinds-scenes aria-label="四季行记" style="--home-blinds-scroll-distance: 5200px">
+      <span id="parasol" class="about-album-target" aria-hidden="true"></span>
       <div class="home-blinds-scenes__viewport" data-scenes-viewport>
         <div class="home-blinds-scenes__window" data-scenes-window>
           <div class="home-blinds-scenes__board" data-scenes-board>

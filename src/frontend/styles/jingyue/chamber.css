@@ -125,9 +125,11 @@
   :root .room-page .chat-body:not(.is-empty) .room-growth-strip { max-width: calc(100% - 91px); }
 }
 @media (min-width: 768px) and (max-width: 1100px) {
-  :root .room-shell .room-page { --room-col: min(470px, 54.5vw); --chat-gutter: 18px; --toolbox: 222px; }
+  :root .room-shell { --room-tablet-col: min(470px, 54.5vw); }
+  :root .room-shell .room-page { --room-col: var(--room-tablet-col); --chat-gutter: 18px; --toolbox: 222px; }
   :root .room-shell .room-page .room-stage:not(:fullscreen) { width: calc(var(--room-span) - var(--room-col) - 6px); }
   :root .room-page .room-desktop-tabs :is(a,button,[role=tab]) { width: 30px; }
+  :root .room-page .room-stage-signature { left: calc(50% + 24px); max-width: calc(100% - 54px); }
   :root .room-page .room-stage:not(:fullscreen) .room-live2d-container { width: 146%; height: 96%; top: 3%; }
   :root .room-page .room-companion-identity h1 { font-size: 1rem; }
 }
@@ -253,6 +255,9 @@
   :root .room-shell.is-keyboard-open .room-page :is(.room-chat-suggestions,.room-mobile-header,.room-stage-scene,.room-companion-bar,.room-sheet-handle,.chat-end-row) { display: none; }
   :root .room-shell .room-page .chat-body .chat-end-row { display: none; }
   :root .room-shell .room-page .chat-body .chat-input-row { margin-bottom: 12px; }
+  :root .room-shell:not(.is-keyboard-open):has(.music-player) .room-page .room-chat-panel .chat-input-row {
+    margin-left: calc(max(16px, var(--safe-l)) + var(--room-disc) + 8px);
+  }
   :root .room-shell .room-page .room-chat-panel .chat-input-row #chatInput { min-height: 44px; }
 }
 @media (max-width: 767px) and (max-height: 535px) {

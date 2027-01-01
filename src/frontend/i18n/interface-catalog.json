@@ -131,9 +131,9 @@
     "en": "Cherry blossoms or the first snow today?",
     "ja": "今日はお花見に行く？ それとも初雪を見る？"
   },
-  "再往下走，两把折扇后面还有风景。": {
-    "en": "Keep scrolling to see what lies behind the two fans.",
-    "ja": "もう少し下へ。二つの扇の向こうにも景色が広がっているよ。"
+  "下雪了，到八千代的伞下来吧。": {
+    "en": "It’s snowing. Come under Yachiyo’s parasol.",
+    "ja": "雪だよ。ヤチヨの傘に入っていってね。"
   },
   "想听点音乐的话，试试左下角的小唱片。": {
     "en": "For music, tap the little record in the lower left.",
@@ -191,9 +191,9 @@
     "en": "Seasonal prints",
     "ja": "四季の絵"
   },
-  "折扇": {
-    "en": "Folding fans",
-    "ja": "扇子"
+  "和伞伞骨": {
+    "en": "Parasol ribs",
+    "ja": "和傘の骨"
   },
   "行记画面": {
     "en": "Scenes",
@@ -219,9 +219,9 @@
     "en": "ND",
     "ja": "して"
   },
-  "你好，我是 Redchenk。月读空间从一片想象中的湖面开始。用 {VUE} 搭起房间，让 {LIVE2D} 里的八千代听见问候，再用 {NODE.JS} 和 {SQLITE} 留下每一次相遇。用 {CANVAS} 画下湖畔小屋，把翻页、折扇和四季的光影交给 {ANIME.JS}。往下走，一起看看月读的四季。": {
-    "en": "Hi, I’m Redchenk. Tsukuyomi began with an imaginary lake. I built a room with {VUE} where Yachiyo can greet you in {LIVE2D}. {NODE.JS} and {SQLITE} keep each encounter. I painted a cottage in {CANVAS} and used {ANIME.JS} for the turning pages, folding fans and changing light. Scroll on through the seasons.",
-    "ja": "こんにちは、Redchenk です。月読空間は想像の湖から始まりました。{VUE} で部屋を作り、{LIVE2D} のヤチヨに声を届け、{NODE.JS} と {SQLITE} で出会いを記録します。湖畔の家は {CANVAS} で描き、ページや扇、四季の光の動きは {ANIME.JS} に託しました。一緒に月読の四季を巡りましょう。"
+  "你好，我是 Redchenk。月读空间从一片想象中的湖面开始。用 {VUE} 搭起房间，让 {LIVE2D} 里的八千代听见问候，再用 {NODE.JS} 和 {SQLITE} 留下每一次相遇。用 {CANVAS} 画下湖畔小屋，把翻页、撑伞和四季的光影交给 {ANIME.JS}。往下走，一起看看月读的四季。": {
+    "en": "Hi, I’m Redchenk. Tsukuyomi began with an imaginary lake. I built a room with {VUE} where Yachiyo can greet you in {LIVE2D}. {NODE.JS} and {SQLITE} keep each encounter. I painted a cottage in {CANVAS} and used {ANIME.JS} for the turning pages, opening parasol and changing light. Scroll on through the seasons.",
+    "ja": "こんにちは、Redchenk です。月読空間は想像の湖から始まりました。{VUE} で部屋を作り、{LIVE2D} のヤチヨに声を届け、{NODE.JS} と {SQLITE} で出会いを記録します。湖畔の家は {CANVAS} で描き、ページや和傘、四季の光の動きは {ANIME.JS} に託しました。一緒に月読の四季を巡りましょう。"
   },
   "个人博客": {
     "en": "Personal blog",
@@ -299,9 +299,9 @@
     "en": "Season puzzle",
     "ja": "四季のパズル"
   },
-  "返回手机画册": {
-    "en": "Return to the mobile album",
-    "ja": "スマホ版のアルバムに戻る"
+  "滑动探索": {
+    "en": "Swipe to explore",
+    "ja": "スワイプして探索"
   },
   "春信": {
     "en": "Spring",
@@ -343,9 +343,9 @@
     "en": "Four seasons of Tsukuyomi",
     "ja": "月読の四季"
   },
-  "唱片播放器、四季拼图、地图卡片、折扇、横向行记与手机画册沿用": {
-    "en": "The floating record player, seasonal puzzle, interactive map, folding fans, photo journal and mobile album adapt",
-    "ja": "レコードプレーヤー、四季のパズル、案内図、扇、旅日記とモバイル版のアルバムの出典は"
+  "唱片播放器、四季拼图、地图卡片、横向行记与手机画册沿用": {
+    "en": "The floating record player, seasonal puzzle, interactive map, photo journal and mobile album adapt",
+    "ja": "レコードプレーヤー、四季のパズル、案内図、旅日記とモバイル版のアルバムの出典は"
   },
   "，基于": {
     "en": ", based on",

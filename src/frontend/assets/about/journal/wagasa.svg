@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="home-parasol__frame" data-parasol-frame="" viewBox="-500 -500 1000 1000" fill="none">
+  <defs>
+    <radialGradient id="wagasa-silk" cx=".58" cy=".54" r=".62">
+      <stop stop-color="#461628" /><stop offset=".19" stop-color="#8e1b3c" />
+      <stop offset=".52" stop-color="#c12d4b" /><stop offset=".76" stop-color="#f36472" />
+      <stop offset=".92" stop-color="#a61d3f" /><stop offset="1" stop-color="#771937" />
+    </radialGradient>
+    <linearGradient id="wagasa-gold">
+      <stop stop-color="#88502e" /><stop offset=".22" stop-color="#f1b965" />
+      <stop offset=".4" stop-color="#fff0c4" /><stop offset=".62" stop-color="#d58a43" />
+      <stop offset=".88" stop-color="#f5c074" /><stop offset="1" stop-color="#7a3e28" />
+    </linearGradient>
+    <linearGradient id="wagasa-lacquer">
+      <stop stop-color="#210f22" /><stop offset=".28" stop-color="#83414d" />
+      <stop offset=".48" stop-color="#451b2d" /><stop offset="1" stop-color="#1b1124" />
+    </linearGradient>
+    <linearGradient id="wagasa-thread">
+      <stop stop-color="#91122e" /><stop offset=".38" stop-color="#ff7971" />
+      <stop offset=".6" stop-color="#df2b47" /><stop offset="1" stop-color="#7f1236" />
+    </linearGradient>
+    <path id="wagasa-petal" d="M0 0Q-22-14-7-34L0-29L7-34Q22-13 0 0" />
+    <g id="wagasa-flower">
+      <use href="#wagasa-petal" transform="rotate(0)" />
+      <use href="#wagasa-petal" transform="rotate(72)" />
+      <use href="#wagasa-petal" transform="rotate(144)" />
+      <use href="#wagasa-petal" transform="rotate(216)" />
+      <use href="#wagasa-petal" transform="rotate(288)" />
+      <circle r="8" fill="#ca3755" />
+      <circle r="10" stroke="#ffda8c" stroke-width="5" stroke-dasharray="2 4.28" />
+      <circle r="3" fill="#ffdf91" />
+    </g>
+    <g id="wagasa-spray">
+      <path fill="#711937" d="M-461 53Q-420-42-335-96L-312-153Q-290-202-243-243L-181-272L-143-311L-179-266L-237-237Q-287-189-301-149L-319-89Q-402-30-448 78Z" />
+      <path stroke="#ffd399" stroke-width="3" d="M-457 35Q-393-56-323-92Q-301-190-243-237L-153-324M-400-20L-379-165L-346-236L-286-275M-304-153L-228-163M-337-108L-371-202M-246-238L-177-267L-119-292" />
+      <use href="#wagasa-flower" transform="translate(-402 -56) rotate(0) scale(1.24)" fill="#ffb0bc" />
+      <use href="#wagasa-flower" transform="translate(-365 -118) rotate(43) scale(0.74)" fill="#fff1e6" />
+      <use href="#wagasa-flower" transform="translate(-315 -130) rotate(86) scale(1.1)" fill="#fff1e6" />
+      <use href="#wagasa-flower" transform="translate(-276 -187) rotate(129) scale(0.96)" fill="#ffb0bc" />
+      <use href="#wagasa-flower" transform="translate(-245 -242) rotate(172) scale(0.65)" fill="#fff1e6" />
+      <use href="#wagasa-flower" transform="translate(-176 -279) rotate(215) scale(0.85)" fill="#fff1e6" />
+      <use href="#wagasa-flower" transform="translate(-128 -294) rotate(258) scale(0.42)" fill="#ffb0bc" />
+      <use href="#wagasa-flower" transform="translate(-309 -214) rotate(301) scale(0.54)" fill="#fff1e6" />
+      <use href="#wagasa-flower" transform="translate(-367 -214) rotate(344) scale(0.56)" fill="#fff1e6" />
+      <use href="#wagasa-flower" transform="translate(-342 -241) rotate(27) scale(0.9)" fill="#ffb0bc" />
+      <use href="#wagasa-flower" transform="translate(-278 -301) rotate(70) scale(0.46)" fill="#fff1e6" />
+      <use href="#wagasa-flower" transform="translate(-210 -323) rotate(113) scale(0.38)" fill="#fff1e6" />
+      <use href="#wagasa-flower" transform="translate(-226 -148) rotate(156) scale(0.44)" fill="#ffb0bc" />
+      <use href="#wagasa-flower" transform="translate(-392 16) rotate(199) scale(0.71)" fill="#fff1e6" />
+      <use href="#wagasa-flower" transform="translate(-322 -54) rotate(242) scale(0.38)" fill="#fff1e6" />
+      <use href="#wagasa-flower" transform="translate(-195 -208) rotate(285) scale(0.28)" fill="#ffb0bc" />
+    </g>
+    <g id="wagasa-fold">
+      <path fill="#631536" opacity=".23" d="M0 0V-488L38.2-484Z" />
+      <path fill="#fff4c9" opacity=".12" d="M0 0L38.2-484L76.34-481.99Z" />
+      <path stroke="#ffe3be" opacity=".32" d="M0 0L38.2-484" />
+      <path fill="#681731" d="M0-460L72-454.34L76.34-481.99L0-488Z" />
+      <path stroke="#fbd998" stroke-width="3" d="M0-462L72.27-456.31M0-477L74.62-471.13" />
+      <path stroke="#ffa984" stroke-width="2" d="M0-426L66.64-420.76M0-432L67.58-426.68" />
+      <path fill="#ffe3a0" d="M37-475L46-468L37-462L28-469Z" />
+      <path stroke="#ffe8ae" stroke-width="3" stroke-linecap="round" stroke-dasharray=".2 6" d="M0-442L69.15-436.56" />
+      <path fill="#fff4bc" d="M16-330l3 9 6 3-6 3-3 10-2-10-7-3 7-3Z" />
+      <circle cx="32" cy="-408" r="2.8" fill="#fff9e5" />
+    </g>
+    <g id="wagasa-rib">
+      <path d="M-4 0L-1.7-488H1.7L4 0" fill="#3d1429" />
+      <path d="M2 0L1-488" stroke="#ffb282" stroke-width="1.4" opacity=".68" />
+      <path d="M0-210L-30-82L0-30L30-82Z" stroke="#31152a" stroke-width="4" />
+      <path d="M0-198L-27-80M0-192L28-80" stroke="#e99567" stroke-width="1.4" />
+      <path d="M0-210V-199M0-450V-435" stroke="#ffdd92" stroke-width="6" />
+      <rect x="-4" y="-494" width="8" height="15" rx="3" fill="url(#wagasa-gold)" />
+    </g>
+    <g id="wagasa-fold-quarter">
+      <use href="#wagasa-fold" transform="rotate(0)" />
+      <use href="#wagasa-fold" transform="rotate(9)" />
+      <use href="#wagasa-fold" transform="rotate(18)" />
+      <use href="#wagasa-fold" transform="rotate(27)" />
+      <use href="#wagasa-fold" transform="rotate(36)" />
+      <use href="#wagasa-fold" transform="rotate(45)" />
+      <use href="#wagasa-fold" transform="rotate(54)" />
+      <use href="#wagasa-fold" transform="rotate(63)" />
+      <use href="#wagasa-fold" transform="rotate(72)" />
+      <use href="#wagasa-fold" transform="rotate(81)" />
+    </g>
+    <g id="wagasa-rib-quarter">
+      <use href="#wagasa-rib" transform="rotate(0)" />
+      <use href="#wagasa-rib" transform="rotate(9)" />
+      <use href="#wagasa-rib" transform="rotate(18)" />
+      <use href="#wagasa-rib" transform="rotate(27)" />
+      <use href="#wagasa-rib" transform="rotate(36)" />
+      <use href="#wagasa-rib" transform="rotate(45)" />
+      <use href="#wagasa-rib" transform="rotate(54)" />
+      <use href="#wagasa-rib" transform="rotate(63)" />
+      <use href="#wagasa-rib" transform="rotate(72)" />
+      <use href="#wagasa-rib" transform="rotate(81)" />
+    </g>
+  </defs>
+  <g data-parasol-canopy="">
+    <circle r="485" fill="url(#wagasa-silk)" />
+    <use href="#wagasa-fold-quarter" transform="rotate(0)" />
+    <use href="#wagasa-fold-quarter" transform="rotate(90)" />
+    <use href="#wagasa-fold-quarter" transform="rotate(180)" />
+    <use href="#wagasa-fold-quarter" transform="rotate(270)" />
+    <g opacity=".9">
+      <use href="#wagasa-spray" />
+      <use href="#wagasa-spray" transform="rotate(177)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(137) translate(0 295) rotate(73) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(274) translate(0 352) rotate(146) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(51) translate(0 266) rotate(219) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(188) translate(0 323) rotate(292) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(325) translate(0 380) rotate(5) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(102) translate(0 294) rotate(78) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(239) translate(0 351) rotate(151) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(16) translate(0 265) rotate(224) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(153) translate(0 322) rotate(297) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(290) translate(0 379) rotate(10) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(67) translate(0 293) rotate(83) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(204) translate(0 350) rotate(156) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(341) translate(0 264) rotate(229) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(118) translate(0 321) rotate(302) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(255) translate(0 378) rotate(15) scale(.56)" />
+      <use href="#wagasa-petal" fill="#ffe4cd" transform="rotate(32) translate(0 292) rotate(88) scale(.56)" />
+    </g>
+    <circle r="214" stroke="#f4ac72" stroke-width="2" />
+    <circle r="177" stroke="#fce2a8" stroke-width="4" stroke-dasharray="1 5.95" />
+    <use href="#wagasa-rib-quarter" transform="rotate(0)" />
+    <use href="#wagasa-rib-quarter" transform="rotate(90)" />
+    <use href="#wagasa-rib-quarter" transform="rotate(180)" />
+    <use href="#wagasa-rib-quarter" transform="rotate(270)" />
+    <circle r="68" fill="#46132c" stroke="#dfa470" stroke-width="4" />
+    <circle r="54" stroke="#ffda8a" stroke-width="14" stroke-dasharray="2.5 6" />
+    <use href="#wagasa-flower" fill="url(#wagasa-gold)" transform="scale(1.28)" />
+  </g>
+  <g data-parasol-shaft="">
+    <rect x="-12" width="24" height="625" rx="8" fill="url(#wagasa-lacquer)" />
+    <rect x="-19" y="-8" width="38" height="42" rx="6" fill="url(#wagasa-gold)" />
+    <rect x="-14" y="42" width="28" height="6" fill="url(#wagasa-gold)" />
+    <rect x="-16" y="458" width="32" height="167" rx="10" fill="url(#wagasa-lacquer)" />
+    <path d="M0 473V616" stroke="#da9168" stroke-width="29" stroke-dasharray="1 7" />
+    <rect x="-17" y="443" width="34" height="11" rx="3" fill="url(#wagasa-gold)" />
+    <rect x="-17" y="457" width="34" height="11" rx="3" fill="url(#wagasa-gold)" />
+    <rect x="-17" y="604" width="34" height="11" rx="3" fill="url(#wagasa-gold)" />
+    <g data-parasol-knot="">
+      <path d="M0 453C42 477-18 518 19 552C51 511 13 466 0 453" stroke="#fbbe65" stroke-width="3" />
+      <path d="M19 552Q22 524 48 530Q50 553 19 552Q-5 522-12 546Q-8 556 19 552" stroke="#dc3246" stroke-width="6" />
+      <path d="M12 570Q6 630-9 655Q16 666 40 659L26 570Z" fill="url(#wagasa-thread)" />
+      <circle cx="19" cy="552" r="13" fill="url(#wagasa-gold)" />
+      <rect x="9" y="566" width="20" height="16" rx="5" fill="url(#wagasa-gold)" />
+    </g>
+  </g>
+</svg>

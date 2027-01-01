@@ -12,7 +12,7 @@ const lines = computed(() => [
   uiText('看见水面上的花瓣了吗？下一幅画里藏着烟花。'),
   uiText('点一下顶部的 Fushi，可以找到月读的地图。'),
   uiText('今天想去赏樱，还是看一场初雪？'),
-  uiText('再往下走，两把折扇后面还有风景。'),
+  uiText('下雪了，到八千代的伞下来吧。'),
   uiText('想听点音乐的话，试试左下角的小唱片。')
 ]);
 const index = ref(-1);

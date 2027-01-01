@@ -1,6 +1,5 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { useRoute } from 'vue-router';
 import { useIntersectionObserver, useMediaQuery } from '@vueuse/core';
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { seasonalArt } from '../data/siteArt';
@@ -21,17 +20,12 @@ const story = ref(null);
 useAlbumWheel(story);
 const alpha = ref(0);
 const greeting = ref(false);
-const route = useRoute();
 const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
 function onScene(opacity, greet) {
   alpha.value = opacity;
   greeting.value = greet;
 }
 const mobile = useMediaQuery('(max-width: 768px)');
-// Small screens open the swipe album first. Explicit story links also work
-// on a phone without loading the full scroll sequence on a normal visit.
-const showStory = computed(() => !reduced.value && (!mobile.value ||
-  ['#puzzle', '#album', '#map', '#journey'].includes(route.hash)));
 const pictures = computed(() => [
   { season: 'spring', title: uiText('春信'), note: uiText('樱花落在湖面'), to: '#contact', label: uiText('联系项目') },
   { season: 'summer', title: uiText('花火'), note: uiText('风铃响过夏夜'), to: '#support', label: uiText('支持月读') },
@@ -49,14 +43,11 @@ useIntersectionObserver(slides, entries => {
 
 const selected = ref('winter');
 const current = computed(() => pictures.value.find(picture => picture.season === selected.value));
-const cover = computed(() => mobile.value && !showStory.value ? shrine : seasonalArt('hero', selected.value));
+const cover = computed(() => mobile.value && reduced.value ? shrine : seasonalArt('hero', selected.value));
 </script>
 
 <template>
-  <div v-if="showStory" ref="story" class="about-story">
-    <div v-if="mobile" class="about-island">
-      <RouterLink to="#cover" class="about-exit" aria-label="返回手机画册"><TsIcon name="x" :size="18" /></RouterLink>
-    </div>
+  <div v-if="!reduced" ref="story" class="about-story">
     <AlbumStage :cover="cover" @scene="onScene" v-slot="{ turn }">
       <nav class="about-actions" aria-label="关于月读">
         <TsButtonLink variant="primary" to="#guide">
@@ -74,7 +65,7 @@ const cover = computed(() => mobile.value && !showStory.value ? shrine : seasona
             <img :src="seasonalArt('banner', picture.season)" alt="" decoding="async">
           </ToggleGroupItem>
         </ToggleGroupRoot>
-        <button class="about-scroll" type="button" data-ui-part="navigation" @click="turn(true)">滚动探索<TsIcon name="chevronDown" :size="21" /></button>
+        <button class="about-scroll" type="button" data-ui-part="navigation" @click="turn(true)">{{ mobile ? $ui('滑动探索') : $ui('滚动探索') }}<TsIcon name="chevronDown" :size="21" /></button>
         <span class="about-caption" aria-live="polite">{{ current.title }} · {{ current.note }}</span>
       </div>
     </AlbumStage>
@@ -87,14 +78,10 @@ const cover = computed(() => mobile.value && !showStory.value ? shrine : seasona
     <div class="about-signature">
       <img v-if="mobile" :src="avatar" width="94" height="94" alt="" decoding="async">
       <span class="about-issue" lang="en">About Tsukuyomi Space</span>
-      <strong lang="en"><span v-for="(letter, i) in 'Tsukuyomi'" :key="i" :style="{ '--i': i }">{{ letter }}</span></strong>
+      <strong lang="en">Tsukuyomi</strong>
       <p>灯亮起来的时候，就能找到彼此。</p>
       <nav class="about-actions" aria-label="关于月读">
-        <template v-if="mobile && !reduced">
-          <TsButtonLink variant="primary" to="#puzzle"><TsIcon name="grid" :size="17" />四季拼图</TsButtonLink>
-          <RouterLink class="about-social" to="#guide" aria-label="关于月读" title="关于月读"><TsIcon name="book" :size="19" /></RouterLink>
-        </template>
-        <TsButtonLink v-else variant="primary" :to="mobile ? '#guide' : '/hub'">
+        <TsButtonLink variant="primary" :to="mobile ? '#guide' : '/hub'">
           <TsIcon :name="mobile ? 'book' : 'home'" :size="17" />
           {{ mobile ? $ui('关于月读') : $ui('进入中枢大厅') }}
         </TsButtonLink>
@@ -104,7 +91,7 @@ const cover = computed(() => mobile.value && !showStory.value ? shrine : seasona
     </div>
     <template v-if="mobile">
       <nav ref="album" class="about-slides" aria-label="月读四季">
-        <RouterLink v-for="(picture, i) in pictures" :style="{ '--i': i }" ref="slides" :key="picture.season" :data-season="picture.season" :to="picture.to">
+        <RouterLink v-for="picture in pictures" ref="slides" :key="picture.season" :data-season="picture.season" :to="picture.to">
           <img :src="seasonalArt('banner', picture.season)" alt="" decoding="async">
           <small>{{ picture.title }}</small>
           <span>{{ picture.label }} <TsIcon name="arrowRight" :size="16" /></span>

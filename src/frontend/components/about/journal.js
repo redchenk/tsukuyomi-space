@@ -2,23 +2,14 @@
 import { createTimeline, animate } from "animejs";
 import { useResizeObserver, useEventListener } from "@vueuse/core";
 import { onMounted, onBeforeUnmount } from "vue";
-function interpolate(points) {
-  return (t) => {
-    const value = t * (points.length - 1);
-    const i = Math.min(Math.floor(value), points.length - 2);
-    return points[i] + (points[i + 1] - points[i]) * (value - i);
-  };
-}
 const REVEAL_CATCH_UP_DURATION = 1.02;
 const STAGE_MIN_DURATION = 0.14;
 const STAGE_MAX_DURATION = 0.62;
 // First screen enters from below. Five more carry the intro up to the first photograph.
 const REVEAL_SCREENS = 6;
-const FAN_END = 0.15;
-const FAN_BLEND_START = 0.39;
-const FAN_BEATS = 18.5;
-const FAN_OPEN_BEATS = 10;
-const FAN_HANDOFF = FAN_OPEN_BEATS / FAN_BEATS;
+const PARASOL_END = 0.15;
+const PARASOL_BLEND_START = 0.39;
+const PARASOL_HANDOFF = 0.54;
 const INTRO_START = 0.16;
 const INTRO_END = 0.52;
 const LINE_START = 0.545;
@@ -64,70 +55,52 @@ function easeOutBack(value) {
 function progressBetween(value, start, end) {
   return clamp((value - start) / (end - start), 0, 1);
 }
-function setupFans({ root, signal }) {
-  const fans = selectRequired(root, "[data-home-fans]");
-  const pivots = Array.from(
-    fans.querySelectorAll("[data-fan-sweep]"),
-    (sweep) => ({
-      sweep,
-      leaf: selectRequired(sweep, "[data-fan-leaf]")
-    })
-  );
-  const leading = interpolate([
-    100,
-    82,
-    63.5,
-    42,
-    20,
-    -2.5,
-    -24,
-    -43.5,
-    -60,
-    -70.4,
-    -74
-  ]);
-  const trailing = interpolate([
-    100,
-    96,
-    93,
-    89,
-    86,
-    83,
-    80.5,
-    78,
-    76,
-    74.5,
-    74
-  ]);
-  let lastProgress = Number.NaN;
-  signal.addEventListener(
-    "abort",
-    () => {
-      delete root.dataset.fanHold;
-      delete fans.dataset.moving;
-      for (const { sweep, leaf } of pivots) {
-        sweep.style.removeProperty("transform");
-        leaf.style.removeProperty("transform");
-      }
-    },
-    { once: true }
-  );
+function setupParasol({ root, signal }) {
+  const parasol = selectRequired(root, "[data-parasol]");
+  const frame = selectRequired(parasol, "[data-parasol-frame]");
+  const canopy = selectRequired(parasol, "[data-parasol-canopy]");
+  const shaft = selectRequired(parasol, "[data-parasol-shaft]");
+  const knot = selectRequired(parasol, "[data-parasol-knot]");
+  const sky = selectRequired(parasol, "[data-parasol-sky]");
+  const snow = selectRequired(parasol, "[data-parasol-snow]");
+  let lastProgress;
+  signal.addEventListener("abort", () => {
+    delete root.dataset.parasolHold;
+    delete parasol.dataset.moving;
+    for (const part of [canopy, shaft, knot]) part.removeAttribute("transform");
+    frame.style.transform = snow.style.transform = "";
+    sky.style.opacity = snow.style.opacity = "";
+  }, { once: true });
+
   return (progress) => {
     if (lastProgress === progress) return;
     lastProgress = progress;
-    const isMoving = progress > 0 && progress < 1;
-    root.toggleAttribute("data-fan-hold", progress < FAN_HANDOFF);
-    fans.toggleAttribute("data-moving", isMoving);
-    if (!isMoving) return;
-    const beat = progress * FAN_BEATS;
-    const open = Math.min(1, beat / FAN_OPEN_BEATS);
-    const exit = 2.37 * Math.max(0, beat - FAN_OPEN_BEATS) ** 2;
-    const edge = leading(open);
-    const paper = trailing(open) - 74.5;
-    for (const { sweep, leaf } of pivots) {
-      sweep.style.transform = `rotate(${edge - exit}deg)`;
-      leaf.style.transform = `rotate(${paper - edge}deg)`;
-    }
+    root.toggleAttribute("data-parasol-hold", progress < PARASOL_HANDOFF);
+    const moving = progress > 0 && progress < 1;
+    parasol.toggleAttribute("data-moving", moving);
+    if (!moving) return;
+
+    const rise = 1 - (1 - progressBetween(progress, 0, 0.46)) ** 3;
+    const open = smoothstep(progressBetween(progress, 0.04, 0.48));
+    const exit = progressBetween(progress, 0.56, 1) ** 2;
+    const light = smoothstep(progressBetween(progress, 0, 0.26)) *
+      (1 - smoothstep(progressBetween(progress, 0.64, 0.98)));
+    sky.style.opacity = String(light);
+    snow.style.opacity = String(light);
+    snow.style.transform = `translate3d(${6 - 12 * progress}%, ${progress * 24 - 12}%, 0)`;
+
+    // Project the canopy and shaft along the same tilted axis. The loose
+    // knot trails the turn and settles toward vertical at full extension.
+    const tilt = 54 - 22 * open + 10 * exit;
+    const turn = -18 + 47 * rise - 18 * progress + 16 * exit;
+    const x = 38 * (1 - rise) - 35 * exit + 8 * (0.5 - progress);
+    const y = 74 * (1 - rise) - 100 * exit - 7;
+    const spread = 0.38 + open * 0.62;
+    frame.style.transform = `translate3d(${x}vw, ${y}vh, 0) rotate(${turn}deg)`;
+    const radians = tilt * Math.PI / 180;
+    canopy.setAttribute("transform", `scale(${spread} ${spread * Math.cos(radians)}) rotate(${progress * 104 - 42})`);
+    shaft.setAttribute("transform", `scale(1 ${Math.sin(radians) * 1.78})`);
+    knot.setAttribute("transform", `rotate(${-turn - 15 * Math.sin(progress * 12)} 0 453)`);
   };
 }
 function selectRequired(root, selector) {
@@ -192,7 +165,7 @@ function collectFlock(root) {
     }
   };
 }
-// A single scroll range covers the fans, the letter, the seven prints and the postcard.
+// A single scroll range covers the parasol, the letter, the seven prints and the postcard.
 function setupScenes(context, intro) {
   const { root, signal } = context;
   const section = selectRequired(
@@ -209,7 +182,7 @@ function setupScenes(context, intro) {
     portal,
     "[data-scenes-portal-image]"
   );
-  const renderFans = setupFans(context);
+  const renderParasol = setupParasol(context);
   const backdrop = selectRequired(stage, "[data-blinds-backdrop]");
   const paper = selectRequired(viewport, "[data-scenes-window]");
   const track = selectRequired(paper, "[data-scenes-track]");
@@ -541,11 +514,11 @@ function setupScenes(context, intro) {
     const position = stageMotion.progress;
     if (!force && position === renderedProgress && isInView === wasInView && (position >= PHOTO_HANDOFF || viewportTop === renderedViewportTop))
       return;
-    const fan = progressBetween(position, 0, FAN_END);
+    const parasol = progressBetween(position, 0, PARASOL_END);
     root.toggleAttribute("data-reading", isInView && position > 0 && position < OUTRO_END);
-    renderFans(fan);
-    const opacity = isInView && position < PHOTO_HANDOFF ? smoothstep(progressBetween(fan, FAN_BLEND_START, FAN_HANDOFF)) : 0;
-    if (opacity > 0 && (force || !wasInView || renderedProgress < FAN_END * FAN_BLEND_START || position > INTRO_START || renderedProgress > INTRO_START)) {
+    renderParasol(parasol);
+    const opacity = isInView && position < PHOTO_HANDOFF ? smoothstep(progressBetween(parasol, PARASOL_BLEND_START, PARASOL_HANDOFF)) : 0;
+    if (opacity > 0 && (force || !wasInView || renderedProgress < PARASOL_END * PARASOL_BLEND_START || position > INTRO_START || renderedProgress > INTRO_START)) {
       renderBackdrop(position);
     }
     renderedProgress = position;

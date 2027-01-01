@@ -8,7 +8,7 @@ import TsIcon from './TsIcon.vue';
 import portrait from '../assets/room/spring-avatar.webp';
 import '../styles/jingyue/music-player.css';
 
-const props = defineProps({ music: { type: Object, required: true }, lang: String, routeName: String, compact: Boolean, port: Object, keyboardOpen: Boolean });
+const props = defineProps({ music: { type: Object, required: true }, lang: String, routeName: String, compact: Boolean, inRoom: Boolean, port: Object, keyboardOpen: Boolean });
 const emit = defineEmits(['library']);
 const tr = (zh, en, ja) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
 const player = ref(null);
@@ -110,6 +110,8 @@ function readPosition() {
 const position = ref(readPosition());
 const limit = (value, max) => Math.max(10, Math.min(value, max - 10));
 const coordinates = computed(() => {
+  // The room has a dedicated spot beside the composer. Preserve the user's position elsewhere.
+  if (props.inRoom) return {};
   const edge = limit(position.value.edge, width.value - playerWidth.value) + 'px';
   const bottom = limit(position.value.bottom, height.value - Math.max(playerHeight.value, diameter.value));
   return { '--mp-x': edge, '--mp-right': edge, '--mp-y': bottom + 'px' };
@@ -118,7 +120,7 @@ const dragging = ref(false);
 let start;
 let moved = false;
 useDraggable(player, {
-  disabled: computed(() => compact.value || (!!props.port && !open.value)),
+  disabled: computed(() => compact.value || props.inRoom || (!!props.port && !open.value)),
   onStart(_, event) {
     moved = false;
     if (!event.target.closest('.music-player__disc, .music-player__info-surface, .music-player__bar') ||
@@ -155,7 +157,7 @@ function stopDragClick(event) {
 <template>
   <Teleport :to="port || 'body'" :disabled="!port || open">
   <aside v-show="!keyboardOpen" ref="player" class="music-player" :style="coordinates" :class="{ 'is-dragging': dragging }"
-    :data-state="open ? 'bar' : 'disc'" :data-anchor="compact ? 'left' : position.side" :data-playing="music.playing.value"
+    :data-state="open ? 'bar' : 'disc'" :data-anchor="compact || inRoom ? 'left' : position.side" :data-playing="music.playing.value"
     :data-panel="queue ? 'open' : 'closed'" :aria-label="tr('站内音乐', 'Music', '音楽')"
     @click.capture="stopDragClick" @keydown.esc.stop.prevent="escape">
     <div class="music-player__stage">

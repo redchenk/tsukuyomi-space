@@ -207,27 +207,27 @@ test('the About album reaches each section on a narrow screen with reduced motio
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('the mobile About album can enter the full puzzle, reveal the fans and return', async ({ page }) => {
+test('mobile About starts on the scroll cover and opens the puzzle and parasol in sequence', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await ready(page, '/about');
-  await expect(page.locator('.about-slides a')).toHaveCount(4);
-  await expect(page.locator('.home-hero-track')).toHaveCount(0);
-  await page.locator('.about-actions [href$="#puzzle"]').click();
-  await expect(page).toHaveURL(/\/about#puzzle$/);
+  await expect(page.locator('.about-slides, .about-exit')).toHaveCount(0);
+  await expect(page.locator('.about-scroll')).toBeInViewport();
+  await expect(page.locator('.home-hero')).toHaveAttribute('data-cover-state', 'closed');
+  await expect(page.locator('.home-hero__cover-front').first()).toHaveCSS('z-index', '2');
+  await page.evaluate(() => scrollTo({ top: 1500, behavior: 'instant' }));
+  await expect(page.locator('.home-hero')).toHaveAttribute('data-cover-state', 'open');
   await expect(page.locator('.home-hero__mosaic-tile')).toHaveCount(24);
   await expect(page.locator('[data-hero-mosaic-links]')).toHaveCSS('opacity', '1');
   await page.locator('#journey').evaluate(el => {
     const height = document.querySelector('[data-scenes-viewport]').clientHeight;
     window.scrollBy({ top: el.getBoundingClientRect().top - window.innerHeight + height * .42, behavior: 'instant' });
   });
-  await expect(page.locator('.home-fans')).toHaveAttribute('data-moving', '');
-  await expect(page.locator('[data-fan-sweep]')).toHaveCount(2);
-  await expect(page.locator('.about-exit')).toBeInViewport();
+  await expect(page.locator('[data-parasol]')).toHaveAttribute('data-moving', '');
+  await expect(page.locator('[data-parasol-frame]')).toBeInViewport({ ratio: .8 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.locator('.about-exit').click();
-  await expect(page.locator('.home-hero-track')).toHaveCount(0);
-  await expect(page.locator('.about-signature')).toBeInViewport();
+  await page.locator('.site-emblem').click();
+  await expect(page).toHaveURL(/\/hub$/);
 });
 
 test('mobile About season controls and the floating record are independently reachable', async ({ page, hasTouch }) => {
@@ -236,13 +236,16 @@ test('mobile About season controls and the floating record are independently rea
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await ready(page, '/about');
   const island = await page.locator('.fushi-pull').boundingBox();
-  const avatar = page.locator('.about-signature img');
-  await expect.poll(async () => (await avatar.boundingBox()).y).toBeGreaterThanOrEqual(island.y + island.height + 12);
-  await activate(page.locator('.about-actions [href$="#puzzle"]'));
+  const emblem = page.locator('.site-emblem');
+  await expect(emblem).toHaveAttribute('href', '/hub');
+  const logo = await emblem.boundingBox();
+  expect(logo.x + logo.width).toBeLessThan(island.x);
+  await activate(page.locator('.about-scroll'));
   await expect(page.locator('.home-hero')).toHaveAttribute('data-cover-state', 'open');
-  await expect(page.locator('[data-hero-mosaic-links]')).toHaveCSS('opacity', '1');
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  const face = page.locator('.home-hero__cover-front').first();
+  await expect(face).toHaveCSS('z-index', '-2');
   await activate(page.locator('.about-close'));
+  await expect(face).toHaveCSS('z-index', '2');
   await expect(page.locator('.home-hero')).toHaveAttribute('data-cover-state', 'closed');
   const seasons = page.locator('.about-seasons button');
   const record = page.locator('.music-player__disc');

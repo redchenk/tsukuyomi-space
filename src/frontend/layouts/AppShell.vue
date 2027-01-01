@@ -93,14 +93,13 @@ const primaryItems = computed(() => ['hub', 'stage', 'plaza', 'gallery', 'wiki']
   const icons = { hub: 'home', stage: 'book', plaza: 'message', gallery: 'image', wiki: 'layers' };
   return { ...item, icon: icons[key], label: labels[key][0], dockLabel: labels[key][1] || labels[key][0] };
 }));
-// Keep a single player across routes. A record at the top left leaves
-// the full bottom edge free for editing, chat and reading controls.
+// Reuse the same player across routes, leaving the bottom of editing workspaces clear.
 const playerPort = ref(null);
 const atGate = computed(() => ['access', 'accessAlias'].includes(props.routeName));
 const workspace = computed(() => isRoom.value || ['chatroom', 'pixel', 'editor', 'terminal', 'kaguyaRun', 'live2d'].includes(props.routeName));
 const compactMusic = useMediaQuery('(max-width: 767px)');
 const allowMini = computed(() => props.showChrome && !workspace.value && !readingPage.value);
-const headerRecord = computed(() => workspace.value || (readingPage.value && compactMusic.value));
+const headerRecord = computed(() => (workspace.value && !isRoom.value) || (readingPage.value && compactMusic.value));
 const miniPlayer = computed(() => compactMusic.value && allowMini.value && props.music?.playing.value && !props.music.drawer.open);
 const motion = usePreferredReducedMotion();
 const guideName = computed(() => 'Fushi · ' + copy.value.explore);
@@ -222,6 +221,10 @@ onUnmounted(() => unreadRequest?.abort());
 <template>
   <div class="app-shell" :class="{ 'content-shell': showChrome, 'tools-shell': headerRecord, 'site-background-shell': showChrome || ['login', 'register'].includes(routeName), 'room-shell': isRoom, 'chatroom-shell': routeName === 'chatroom', 'pixel-shell': routeName === 'pixel', 'writing-shell': routeName === 'editor', 'drift-scene-shell': routeName === 'drift', 'hub-shell': routeName === 'hub', 'is-keyboard-open': keyboardOpen, 'has-mini-player': miniPlayer, 'reading-shell': readingPage }" :style="viewportStyle">
     <TsButtonLink v-if="showChrome" class="ts-skip-link" data-native-navigation href="#site-content">{{ tr('跳至主要内容', 'Skip to main content', 'メインコンテンツへ移動') }}</TsButtonLink>
+    <a v-if="routeName && !atGate && !keyboardOpen" class="site-emblem" href="/hub"
+      :aria-label="t.brand" :title="t.brand" @click="navigate($event, { path: '/hub' })">
+      <img :src="brandLogo" width="44" height="44" alt="" data-image-bloom="off">
+    </a>
     <div v-if="headerRecord && !keyboardOpen" ref="playerPort" class="record-port"></div>
     <button v-if="routeName && !atGate && !keyboardOpen" ref="navigationTrigger" type="button" class="fushi-pull"
       data-ui-part="navigation" aria-haspopup="dialog" :aria-label="guideName"
@@ -327,7 +330,7 @@ onUnmounted(() => unreadRequest?.abort());
     </SiteNavigationSheet>
     <SiteSearch v-if="searchOpen" :items="searchItems" :lang="lang" @close="overlay = null" @go="emit('go', $event)" />
     <Teleport :to="accessGate || 'body'" :disabled="!accessGate">
-      <SiteMusicPlayer ref="recordPlayer" v-if="music && routeName" :keyboard-open="keyboardOpen" :port="playerPort"
+      <SiteMusicPlayer ref="recordPlayer" v-if="music && routeName" :keyboard-open="keyboardOpen" :port="playerPort" :in-room="isRoom"
         :music="music" :lang="lang" :compact="compactMusic" :route-name="routeName" @library="openMusic" />
       <SiteMusicDrawer v-if="music?.drawer.open" :music="music" :lang="lang" />
     </Teleport>
@@ -348,7 +351,13 @@ onUnmounted(() => unreadRequest?.abort());
     </footer>
     <BeianLink v-if="showChrome && routeName === 'pixel'" class="site-beian-footer" />
     <div v-if="miniPlayer && !keyboardOpen" class="mini-player">
-      <button data-ui-part="navigation" class="mini-player-open" type="button" :aria-label="tr('打开站内音乐', 'Open music', '音楽を開く')" @click="recordPlayer ? recordPlayer.togglePlayer() : openMusic()"><span class="mini-player-cover" :style="{ backgroundImage: `url(${JSON.stringify(music.coverUrl.value || recordArt)})` }"></span><span class="mini-player-copy"><strong>{{ music.currentTrack.value?.title || 'Music' }}</strong><small>{{ music.currentLabel.value }} · {{ tr('正在播放', 'Now playing') }}</small></span></button>
+      <button data-ui-part="navigation" class="mini-player-open" type="button" :aria-label="tr('打开站内音乐', 'Open music', '音楽を開く')" @click="recordPlayer ? recordPlayer.togglePlayer() : openMusic()">
+        <span class="mini-player-cover"><img :src="music.coverUrl.value || recordArt" alt="" data-image-bloom="off"></span>
+        <span class="mini-player-copy">
+          <strong>{{ music.currentTrack.value?.title || 'Music' }}</strong>
+          <small>{{ music.currentLabel.value }} · {{ tr('正在播放', 'Now playing') }}</small>
+        </span>
+      </button>
       <TsButton variant="icon" class="icon-button" type="button" :aria-label="tr('暂停音乐', 'Pause music')" @click="music.togglePlay"><TsIcon name="pause" :size="20" /></TsButton>
     </div>
   </div>

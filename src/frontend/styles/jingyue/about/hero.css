@@ -547,7 +547,14 @@
 	transform-style: preserve-3d;
 }
 
+@property --cover-angle {
+	syntax: "<angle>";
+	inherits: true;
+	initial-value: 0deg;
+}
+
 .home-hero__cover-card {
+	transform: rotateX(var(--cover-angle, 0deg));
 	position: absolute;
 	inset: 0;
 	transform-style: preserve-3d;
@@ -564,6 +571,10 @@
 }
 
 .home-hero__cover-front {
+	/* WebKit can paint the reverse through a clipped 3D grid. Keep the
+	   facing illustration on top even when the compositor flattens it. */
+	z-index: 1;
+	z-index: calc(2 * cos(var(--cover-angle, 0deg)));
 	background: var(--cover-card);
 }
 

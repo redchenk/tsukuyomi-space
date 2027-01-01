@@ -41,7 +41,7 @@ function hoverCard(event) {
   const card = event.currentTarget.firstElementChild;
   if (event.pointerType === 'touch' || state.value !== 'closed' || hover.has(card)) return;
   const animation = card.animate([0, -180, -400, -350, -360].map((angle, index) => ({
-    offset: [0, .22, .47, .8, 1][index], transform: 'rotateX(' + angle + 'deg)'
+    offset: [0, .22, .47, .8, 1][index], '--cover-angle': angle + 'deg'
   })), 1000);
   hover.set(card, animation);
   animation.onfinish = () => hover.delete(card);
@@ -67,7 +67,7 @@ function turn(open) {
     onComplete: () => { state.value = open ? 'open' : 'closed'; }
   });
   flip.add(cards, {
-    rotateX: open ? [0, -180] : [-180, 0],
+    '--cover-angle': open ? ['0deg', '-180deg'] : ['-180deg', '0deg'],
     delay: (_, i) => i * 6, duration: 806,
     ease: t => t === 1 ? 1 : 1 - Math.pow(2, -6.2 * t) * Math.cos(3.1 * Math.PI * t)
   }, start);

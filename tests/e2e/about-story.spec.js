@@ -70,7 +70,7 @@ test('About map expands, swipes and opens the season deck without leaving the pa
   await expect(page.locator('.guide-links a').first()).toBeVisible();
 });
 
-test('the folding fans reveal the letter, horizontal gallery and reversible postcard', async ({ page }) => {
+test('the parasol reveals the letter, horizontal gallery and reversible postcard', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/about');
@@ -79,9 +79,19 @@ test('the folding fans reveal the letter, horizontal gallery and reversible post
   const height = await page.locator('[data-scenes-viewport]').evaluate(el => el.clientHeight);
   const reveal = progress => scroll(page, start + 6 * height * progress);
   await reveal(.07);
-  await expect(page.locator('.home-fans')).toHaveAttribute('data-moving', '');
-  await expect(page.locator('[data-fan-sweep]')).toHaveCount(2);
+  const parasol = page.locator('[data-parasol]');
+  await expect(parasol).toHaveAttribute('data-moving', '');
+  await expect(parasol.locator('#wagasa-rib-quarter use')).toHaveCount(10);
+  await expect(parasol.locator('use[href="#wagasa-rib-quarter"]')).toHaveCount(4);
+  // The handle must meet the rotating canopy at the hub in screen space.
+  await expect.poll(() => parasol.evaluate(el => {
+    const center = part => new DOMPoint(0, 0).matrixTransform(el.querySelector(part).getScreenCTM());
+    const a = center('[data-parasol-canopy]');
+    const b = center('[data-parasol-shaft]');
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  })).toBeLessThan(1);
   await reveal(.25);
+  await expect(parasol).toBeHidden();
   await expect(page.locator('[data-blinds-stage]')).toBeVisible();
   await expect(page.locator('[data-intro-key]')).toHaveCount(6);
   await reveal(.82);
@@ -98,7 +108,10 @@ test('the folding fans reveal the letter, horizontal gallery and reversible post
   await expect(page.locator('[data-journey-postcard] cite')).toHaveCSS('opacity', '1');
   await reveal(1);
   await expect(page.locator('[data-scene-index="6"] [data-scene-print]')).toHaveCount(1);
+  await reveal(.07);
+  await expect(parasol).toBeVisible();
   await scroll(page, 1500);
+  await expect(parasol).toBeHidden();
   await expect(page.locator('[data-hero-mosaic-links]')).toHaveCSS('opacity', '1');
   expect(errors).toEqual([]);
 });

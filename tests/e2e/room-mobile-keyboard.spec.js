@@ -35,7 +35,8 @@ test('Room input remains above an overlay keyboard and composition never sends a
     });
     await expect(page.locator('.app-shell')).toHaveClass(/is-keyboard-open/);
     await expect(page.locator('.mobile-bottom-nav')).toHaveCount(0);
-    await expect(page.locator('.fushi-pull')).toHaveCount(0);
+    await expect(page.locator('.fushi-pull, .site-emblem')).toHaveCount(0);
+    await expect(page.locator('.music-player__disc')).toBeHidden();
     const box = await input.boundingBox();
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(430);

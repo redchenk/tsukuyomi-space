@@ -213,11 +213,18 @@ test('fixed site songs really continue playing after the browser ended event', a
     await expect.poll(() => page.evaluate(() => window.__testAudios.some(audio => !audio.paused && !audio.ended && audio.currentTime < 5))).toBe(true);
     await expect(page.locator('.site-music-main-control')).toHaveAttribute('aria-label', 'Pause music');
 });
+async function expectFullCover(record) {
+    await expect(record.locator('img')).toBeVisible();
+    expect(await record.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
+}
+
 test('mobile mini player keeps playback reachable and pauses the audio', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await playbackFixture(page, { local: true });
+    await expectFullCover(page.locator('.site-music-cover'));
     await page.locator('.site-music-drawer [data-modal-close]').click();
     const mini = page.locator('.mini-player');
+    await expectFullCover(mini.locator('.mini-player-cover'));
     await expect(mini).toBeVisible();
     const playerBox = await mini.boundingBox();
     expect(playerBox.y + playerBox.height).toBeLessThanOrEqual(page.viewportSize().height - 8);
@@ -342,6 +349,7 @@ test('the floating record controls the same audio across Hub and About and remem
     await page.locator('.site-music-drawer [data-modal-close]').click();
     const player = page.locator('.music-player');
     const disc = player.locator('.music-player__disc');
+    await expectFullCover(disc);
     await expect(player).toHaveAttribute('data-playing', 'true');
     await expect(player.locator('.music-player__caption')).toContainText('Remember');
     await disc.click();

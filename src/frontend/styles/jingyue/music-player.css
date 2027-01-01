@@ -361,45 +361,38 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--deep-text) 10%, var(--float-panel-bg));
-  border: 0.25rem solid color-mix(in srgb, var(--float-panel-bg) 90%, transparent);
-  box-shadow: 0 0.4rem 1rem rgb(0 0 0 / 16%);
   transition: left 450ms var(--mp-spring), bottom 450ms var(--mp-spring);
+}
+/* Keep the full portrait visible on the disc, the compact player and the library. */
+.music-player__disc, .mini-player-cover, .site-music-cover {
+  --groove: calc(var(--mp-disc) * .078);
+  background:
+    repeating-radial-gradient(circle, transparent 0 1.5px, #ffffff29 1.5px 2px),
+    conic-gradient(from -55deg, #352936, #8f7880 12%, #241f30 24%, #332739 48%, #948089 61%, #26212e 72%, #352936);
+  border: 1px solid #ffffffad;
+  box-shadow: 0 4px 14px #100d223d, 0 1px 3px #100d2226;
 }
 .music-player[data-state="bar"] .music-player__disc {
   left: var(--mp-disc-left);
   bottom: calc(var(--mp-bar-h) - var(--mp-disc) / 2);
 }
-.music-player__disc::after {
-  content: "";
+.music-player__disc-img, .mini-player-cover img, .site-music-cover img {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0.875rem;
-  height: 0.875rem;
-  margin: -0.4375rem 0 0 -0.4375rem;
-  border-radius: 9999px;
-  background: var(--float-panel-bg);
-  border: 1px solid var(--mp-border);
-}
-.music-player__disc-placeholder {
-  color: var(--content-meta);
-  opacity: 0.5;
-}
-.music-player__disc-img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: var(--groove);
+  width: calc(100% - 2 * var(--groove));
+  height: calc(100% - 2 * var(--groove));
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px #ffe2becc;
   object-fit: cover;
-  animation: ts-record-spin 12s linear infinite;
-  animation-play-state: paused;
 }
-.music-player__disc-img.is-empty {
-  opacity: 0;
-}
-.music-player[data-playing="true"] .music-player__disc-img {
-  animation-play-state: running;
+@media (prefers-reduced-motion: no-preference) {
+  .music-player__disc-img, .mini-player-cover img, .site-music-cover img {
+    animation: ts-record-spin 12s linear infinite paused;
+  }
+  .music-player[data-playing="true"] .music-player__disc-img,
+  .mini-player-cover img, .site-music-panel[data-playing="true"] .site-music-cover img {
+    animation-play-state: running;
+  }
 }
 .music-player__track {
   display: flex;
@@ -591,8 +584,7 @@
   }
   :is(.app-shell,.access-gate) .music-player[data-state="bar"] { z-index: 60; }
   :is(.app-shell,.access-gate) .music-player__panel-body { height: clamp(4.5rem, 38svh, 100svh - 20rem); }
-  :is(.app-shell,.access-gate) .music-player__disc { cursor: pointer; touch-action: manipulation; border-width: 3px; }
-  :is(.app-shell,.access-gate) .music-player__disc::after { width: 10px; height: 10px; margin: -5px; }
+  :is(.app-shell,.access-gate) .music-player__disc { cursor: pointer; touch-action: manipulation; }
   :is(.app-shell,.access-gate) .music-player__toolbar { justify-content: space-between; gap: 0; }
   :is(.app-shell,.access-gate) .music-player__btn { width: min(11vw, 43px); height: 44px; }
   :is(.app-shell,.access-gate) .music-player__btn--caption { display: none; }
@@ -625,16 +617,48 @@
   .music-player__card { background: var(--music-surface); backdrop-filter: none; }
 }
 
+.room-shell :is(.music-player__info-surface, .music-player__bar) { cursor: auto; touch-action: manipulation; }
+.room-shell .music-player__disc { cursor: pointer; touch-action: manipulation; }
+.room-shell .music-player__caption { left: 0; bottom: calc(var(--mp-disc) + 4px); }
+@media (min-width: 768px) and (max-width: 1100px) {
+  /* Limit the expanded player to the scenery beside the conversation. */
+  .room-shell .music-player {
+    --mp-disc: 56px;
+    --mp-disc-left: 8px;
+    --mp-inset: 10px;
+    --mp-slot-pad: 70px;
+    --mp-width: min(440px, 100vw - var(--room-tablet-col, 54.5vw) - var(--edge) - 30px);
+  }
+  .room-shell .music-player__toolbar { justify-content: space-between; gap: 0; }
+  .room-shell .music-player__toolbar .music-player__btn { width: 44px; height: 44px; }
+}
+@media (min-width: 768px) and (max-width: 979px) {
+  .room-shell :is(.music-player__btn--library, .music-player__btn--caption) { display: none; }
+}
+@media (min-width: 768px) and (max-width: 900px) {
+  .room-shell .music-player__btn--mode { display: none; }
+  .room-shell .music-player .music-player__mode-compact { display: inline-flex; }
+}
+@media (max-width: 767px) {
+  .room-shell { --room-disc: 48px; }
+  :root .room-shell .music-player {
+    --mp-disc: var(--room-disc);
+    --mp-slot-pad: 64px;
+    left: max(16px, var(--safe-l)); bottom: calc(12px + var(--safe-b));
+    --mp-width: min(416px, 100vw - 32px);
+  }
+  :root .room-shell .music-player[data-state="bar"] { bottom: calc(70px + var(--safe-b)); }
+}
+
 /* The same record docks above work surfaces to leave tools and inputs clear. */
-.record-port { position: fixed; z-index: 58; top: calc(4px + var(--safe-t)); left: max(12px, var(--safe-l)); width: 44px; height: 44px; }
+.record-port { position: fixed; z-index: 58; top: calc(4px + var(--safe-t)); right: max(12px, var(--safe-r)); width: 44px; height: 44px; }
 :root .record-port .music-player {
   --mp-disc: 44px;
   position: absolute; inset: 0; width: 44px; height: 44px; transition: none;
 }
 .record-port .music-player__stage { height: 100%; }
 .record-port .music-player__card { display: none; }
-.record-port .music-player__disc { cursor: pointer; border-width: 2px; touch-action: manipulation; box-shadow: 0 2px 8px #18192b30; }
-.record-port .music-player__disc::after { width: 8px; height: 8px; margin: -4px; }
+.record-port .music-player__disc { cursor: pointer; touch-action: manipulation; box-shadow: 0 2px 8px #18192b30; }
 .access-gate:has(.access-page:is(.frame-only,[aria-busy="true"],[data-nightfall])) > .music-player { display: none; }
 .access-gate > .music-player[data-state="disc"]:not(.is-dragging) { bottom: max(72px, var(--mp-y)); }
 @media (max-width: 767px) {
