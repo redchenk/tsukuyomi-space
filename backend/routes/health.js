@@ -1,5 +1,4 @@
 const express = require('express');
-const { newYear2027Enabled } = require('../services/new-year-edition');
 const adminRepository = require('../repositories/admin-repository');
 const config = require('../config');
 
@@ -41,7 +40,8 @@ router.get('/settings', (req, res) => {
     res.json({
         success: true,
         data: {
-            newYear2027Enabled: newYear2027Enabled(settings.newYear2027Enabled, config),
+            // Older open tabs poll this flag to return to their saved season.
+            newYear2027Enabled: false,
             siteTitle: settings.siteTitle || '月读空间',
             siteAnnouncement: settings.siteAnnouncement || '',
             visitPopupEnabled: settings.visitPopupEnabled === true,

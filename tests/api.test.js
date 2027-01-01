@@ -4295,24 +4295,19 @@ describe('admin API permissions', () => {
         );
     });
 
-    it('publishes and retires the New Year edition with a single authenticated boolean', async () => {
-        const { newYear2027Enabled } = require('../backend/services/new-year-edition');
-        const official = { isProduction: true, publicSiteUrl: 'https://yachiyo.hk' };
-        assert.equal(newYear2027Enabled(undefined, official), true);
-        assert.equal(newYear2027Enabled(false, official), false);
-        assert.equal(newYear2027Enabled(undefined, { ...official, publicSiteUrl: 'https://other.test' }), false);
-        const path = '/api/admin/settings';
-        const headers = jsonHeaders(adminToken);
-        const title = (await request(path, { headers })).body.data.siteTitle;
-        assert.equal((await postJson(path, { newYear2027Enabled: true })).response.status, 401);
-        assert.equal((await postJson(path, { newYear2027Enabled: 'false' }, adminToken)).response.status, 400);
-        for (const enabled of [true, false]) {
-            const saved = await postJson(path, { newYear2027Enabled: enabled }, adminToken);
-            assert.equal(saved.response.status, 200);
-            const admin = (await request(path, { headers })).body.data;
-            assert.equal(admin.newYear2027Enabled, enabled);
-            assert.equal(admin.siteTitle, title);
-            assert.equal((await request('/api/settings')).body.data.newYear2027Enabled, enabled);
+    it('keeps the retired edition disabled even with an old saved flag', async () => {
+        const key = 'newYear2027Enabled';
+        const old = db.prepare('SELECT value FROM site_settings WHERE key = ?').get(key);
+        const save = db.prepare('INSERT INTO site_settings (key,value,updated_at) VALUES (?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
+        try {
+            save.run(key, 'true');
+            assert.equal((await request('/api/settings')).body.data[key], false);
+            const admin = await request('/api/admin/settings', { headers: jsonHeaders(adminToken) });
+            assert.equal(admin.response.status, 200);
+            assert.equal(Object.hasOwn(admin.body.data, key), false);
+        } finally {
+            if (old) save.run(key, old.value);
+            else db.prepare('DELETE FROM site_settings WHERE key = ?').run(key);
         }
     });
 

@@ -11,8 +11,8 @@ import lake from '../../assets/sakura/moonwhite-lake.webp';
 import letter from '../../assets/navigation/star-study.webp';
 import pixel from '../../assets/navigation/pixel-workshop.webp';
 import snow from '../../assets/seasons/winter-v1/background-light.webp';
-import midnight from '../../assets/seasons/new-year-2027/midnight.webp';
-import sunrise from '../../assets/seasons/new-year-2027/first-sun.webp';
+import moonlight from '../../assets/sakura/moonlit-shrine.webp';
+import lakeside from '../../assets/sakura/yachiyo-lake.webp';
 
 // Only the static illustrations shipped with this route are inlined. The
 // burn masks, birds and handwriting share local SVG definitions and paths.
@@ -42,8 +42,8 @@ const scenes = computed(() => [
   { title: ['Blue', 'Hour.'], image: seasonalArt('hero', 'summer'), sticker: logo, date: uiText('夏 · 花火'), note: uiText('水灯漂远了，岸边的风铃还在响。') },
   { title: ['Red', 'Leaves.'], image: seasonalArt('hero', 'autumn'), date: uiText('秋 · 红叶'), note: uiText('一枝红枫，一把伞，等一轮圆月。') },
   { title: ['First', 'Snow.'], image: seasonalArt('hero', 'winter'), burn: snow, date: uiText('冬 · 初雪'), note: uiText('初雪落在伞面上，湖对岸亮起万家灯火。') },
-  { title: ['Make a', 'Wish.'], image: midnight, sticker: mascot, date: uiText('岁末 · 除夕'), note: uiText('烟花升起时，把心愿轻轻说一遍。') },
-  { title: ['See you', 'again.'], image: sunrise, date: uiText('新岁 · 晨光'), note: uiText('天亮了。下一次月升，我们再见。') }
+  { title: ['Make a', 'Wish.'], image: moonlight, sticker: mascot, date: uiText('月下 · 许愿'), note: uiText('月亮升出湖面时，悄悄许个愿吧。') },
+  { title: ['See you', 'again.'], image: lakeside, date: uiText('湖畔 · 再会'), note: uiText('下一次月升，我们在湖畔再见。') }
 ]);
 </script>
 

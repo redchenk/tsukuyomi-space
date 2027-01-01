@@ -275,21 +275,21 @@
     "en": "Snow settles on the parasol as lights come on across the lake.",
     "ja": "傘に初雪が降り、対岸の家々に灯りがともる。"
   },
-  "岁末 · 除夕": {
-    "en": "New Year’s Eve",
-    "ja": "年の瀬・大晦日"
+  "月下 · 许愿": {
+    "en": "A Moonlit Wish",
+    "ja": "月夜の願い"
   },
-  "烟花升起时，把心愿轻轻说一遍。": {
-    "en": "Whisper a wish as the fireworks rise.",
-    "ja": "花火が上がったら、願いをそっとつぶやいて。"
+  "月亮升出湖面时，悄悄许个愿吧。": {
+    "en": "Make a quiet wish as the moon rises over the lake.",
+    "ja": "湖に月が昇ったら、そっと願いをかけて。"
   },
-  "新岁 · 晨光": {
-    "en": "New Year · Dawn",
-    "ja": "新年・朝の光"
+  "湖畔 · 再会": {
+    "en": "Until Next Time",
+    "ja": "また会う日まで"
   },
-  "天亮了。下一次月升，我们再见。": {
-    "en": "Dawn is here. See you at the next moonrise.",
-    "ja": "夜が明けた。また月が昇る頃に会いましょう。"
+  "下一次月升，我们在湖畔再见。": {
+    "en": "See you by the lake at the next moonrise.",
+    "ja": "また月が昇る頃、湖畔で会いましょう。"
   },
   "滚动探索": {
     "en": "Scroll to explore",
@@ -358,42 +358,6 @@
   "了解月读空间的同人创作、项目来源、联系方式、开源致谢与隐私说明。": {
     "en": "Explore fan works, contact the project, and read the credits and privacy notice.",
     "ja": "月読空間の創作活動、プロジェクトの出典、お問い合わせ、謝辞、プライバシーについて。"
-  },
-  "2027 元旦特别版": {
-    "en": "New Year 2027",
-    "ja": "2027年 お正月特別版"
-  },
-  "已上线": {
-    "en": "Live",
-    "ja": "公開中"
-  },
-  "已下架": {
-    "en": "Off",
-    "ja": "公開停止中"
-  },
-  "全站皮肤与开场动画同步启停，立即保存。下架后恢复访客原有的季节主题。": {
-    "en": "The site theme and opening animation switch together. Changes save immediately. Turning them off restores each visitor’s seasonal theme.",
-    "ja": "サイト全体のテーマとオープニングを一緒に切り替え、すぐに保存します。公開を停止すると、各ユーザーの元の季節テーマに戻ります。"
-  },
-  "下架元旦特别版": {
-    "en": "Turn off New Year edition",
-    "ja": "お正月特別版を停止"
-  },
-  "上线元旦特别版": {
-    "en": "Enable New Year edition",
-    "ja": "お正月特別版を公開"
-  },
-  "元旦特别版已上线": {
-    "en": "New Year edition is live",
-    "ja": "お正月特別版を公開しました"
-  },
-  "元旦特别版已下架": {
-    "en": "New Year edition is off",
-    "ja": "お正月特別版を停止しました"
-  },
-  "元旦快乐": {
-    "en": "Happy New Year",
-    "ja": "謹賀新年"
   },
   "展开标签": {
     "en": "Show more tags",

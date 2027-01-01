@@ -1,5 +1,4 @@
 const express = require('express');
-const { newYear2027Enabled } = require('../services/new-year-edition');
 const config = require('../config');
 const adminRepository = require('../repositories/admin-repository');
 const objectStorage = require('../services/object-storage');
@@ -16,7 +15,6 @@ const { ok, fail } = require('../utils/management-response');
 const router = express.Router();
 
 const SITE_SETTING_KEYS = [
-    'newYear2027Enabled',
     'siteTitle',
     'siteAnnouncement',
     'sakuraEffect',
@@ -111,12 +109,11 @@ router.get('/settings', (req, res) => {
         const superAdmin = req.user.role === 'super_admin';
         const allowed = superAdmin ? null : new Set(SITE_SETTING_KEYS);
         const rows = adminRepository.listSettings().filter(row => (
-            row.key !== 'ossAccessKeySecret' && !row.key.startsWith(MODERATION_EMAIL_PREFIX) && (!allowed || allowed.has(row.key))
+            row.key !== 'ossAccessKeySecret' && row.key !== 'newYear2027Enabled' &&
+            !row.key.startsWith(MODERATION_EMAIL_PREFIX) && (!allowed || allowed.has(row.key))
         ));
-        const settings = Object.fromEntries(rows.map(row => [row.key, parseSettingValue(row.value)]));
         ok(res, {
-            ...settings,
-            newYear2027Enabled: newYear2027Enabled(settings.newYear2027Enabled, config),
+            ...Object.fromEntries(rows.map(row => [row.key, parseSettingValue(row.value)])),
             ...(superAdmin ? { ...emailNotificationSettings(), mailConfigured: Boolean(config.smtp.user && config.smtp.pass), ossCredentialsConfigured: objectStorage.hasUploadParams() } : {})
         });
     } catch (error) {
@@ -131,9 +128,6 @@ router.post('/settings', async (req, res) => {
         const superAdmin = req.user.role === 'super_admin';
         if (!superAdmin && Object.keys(settings).some(key => OSS_SETTING_KEY_SET.has(key) || key === 'ossUpdateCredentials' || EMAIL_NOTIFICATION_KEY_SET.has(key))) {
             return fail(res, 403, '需要超级管理员权限');
-        }
-        if (Object.hasOwn(settings, 'newYear2027Enabled') && typeof settings.newYear2027Enabled !== 'boolean') {
-            return fail(res, 400, '元旦特别版设置必须为布尔值');
         }
         if (superAdmin && EMAIL_NOTIFICATION_KEYS.some(key =>
             Object.prototype.hasOwnProperty.call(settings, key) && typeof settings[key] !== 'boolean'
