@@ -47,6 +47,8 @@ for (const width of [1440, 390]) {
     await expect(canvas).toBeVisible();
     if (width === 1440 && await page.evaluate(() => window.devicePixelRatio >= 2.5)) {
       await expect(room.locator('.room-conversation-surface')).toHaveCSS('backdrop-filter', 'none');
+      await expect(page.locator('.fushi-pull')).toHaveCSS('backdrop-filter', 'none');
+      await expect(page.locator('.music-player__card')).toHaveCSS('backdrop-filter', 'none');
     }
     const initialGeometry = await page.locator('.room-stage').boundingBox();
     const initialRequests = [...requests];

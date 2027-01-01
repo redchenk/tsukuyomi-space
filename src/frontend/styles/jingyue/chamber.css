@@ -277,6 +277,11 @@
     --room-pane-filter: none;
     --room-caption-filter: none;
   }
+  /* The fixed controls sit above the same full-screen Metal surface as the chat. */
+  :root .room-shell :is(.fushi-pull, .music-player__card) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root .room-shell .room-page .room-conversation-surface { background: rgb(var(--room-panel)); backdrop-filter: none; }
