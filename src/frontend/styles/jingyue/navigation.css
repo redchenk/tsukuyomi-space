@@ -52,8 +52,6 @@
 #site-navigation .island-profile::before {
   content: ''; position: absolute; inset: 0 0 auto; height: 76px;
   background: var(--site-background-image) 72% 45% / cover no-repeat;
-}
-:root[data-theme="dark"] #site-navigation .island-profile::before {
   mask-image: linear-gradient(var(--profile-fade, to bottom), rgb(0 0 0 / .85) 16%, transparent);
 }
 #site-navigation .island-profile .header-account {

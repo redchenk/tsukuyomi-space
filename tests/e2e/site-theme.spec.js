@@ -48,15 +48,18 @@ test('the open navigation profile follows the seasonal day and night artwork', a
   for (const [step, theme] of ['dark', 'light', 'dark'].entries()) {
     if (step) await profile.locator('.header-theme').click();
     await expectPalette(page, theme);
-    const { image, expected } = await profile.evaluate((el, mode) => {
+    const { image, mask, expected } = await profile.evaluate((el, mode) => {
+      const artwork = getComputedStyle(el, '::before');
       const token = getComputedStyle(el).getPropertyValue('--site-background-' + mode);
       const [, path] = token.match(/url\(["']?([^"')]+)/);
       return {
-        image: getComputedStyle(el, '::before').backgroundImage,
+        image: artwork.backgroundImage,
+        mask: artwork.maskImage,
         expected: new URL(path, document.baseURI).href
       };
     }, theme);
     expect(image).toContain(expected);
+    expect(mask).toContain('linear-gradient(');
   }
 });
 
