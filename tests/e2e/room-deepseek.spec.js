@@ -217,6 +217,10 @@ test('mobile Room tools fit a narrow screen and return focus to the composer men
   await expect(panel).toBeHidden();
   await expect(page.locator('.room-deepseek-toolbar')).toHaveCount(0);
   await trigger.click();
+  await expect.poll(() => panel.evaluate(el => {
+    const bounds = el.getBoundingClientRect();
+    return bounds.left >= 16 && bounds.right <= innerWidth - 16;
+  })).toBe(true);
   for (const name of ['深度思考','联网搜索','阅读链接','提取文字','上传图片','上传文件']) {
     const button = panel.getByRole('button', { name, exact: true });
     await expect(button).toBeInViewport({ ratio: 1 });

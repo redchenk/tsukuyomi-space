@@ -256,7 +256,8 @@
   :root .room-shell .room-page .chat-body .chat-end-row { display: none; }
   :root .room-shell .room-page .chat-body .chat-input-row { margin-bottom: 12px; }
   :root .room-shell:not(.is-keyboard-open):has(.music-player) .room-page .room-chat-panel .chat-input-row {
-    margin-left: calc(max(16px, var(--safe-l)) + var(--room-disc) + 8px);
+    --room-composer-left: calc(max(16px, var(--safe-l)) + var(--room-disc) + 8px);
+    margin-left: var(--room-composer-left);
   }
   :root .room-shell .room-page .room-chat-panel .chat-input-row #chatInput { min-height: 44px; }
 }

@@ -351,9 +351,11 @@ test('the floating record controls the same audio across Hub and About and remem
     const disc = player.locator('.music-player__disc');
     await expectFullCover(disc);
     await expect(player).toHaveAttribute('data-playing', 'true');
+    await expect(player.getByRole('status')).toHaveCount(0);
     await expect(player.locator('.music-player__caption')).toContainText('Remember');
     await disc.click();
     await expect(player).toHaveAttribute('data-state', 'bar');
+    await expect(player.getByRole('status')).toBeVisible();
     await player.locator('.music-player__btn--play').click();
     await expect(player).toHaveAttribute('data-playing', 'false');
     const progress = player.locator('.music-player__progress-row input');

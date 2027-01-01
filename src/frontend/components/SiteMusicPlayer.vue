@@ -179,8 +179,8 @@ function stopDragClick(event) {
         :aria-label="open ? tr('收起播放器', 'Collapse player', '閉じる') : tr('打开站内音乐', 'Open music', '音楽を開く')" @click="togglePlayer">
         <img class="music-player__disc-img" :src="art" alt="" draggable="false" data-image-bloom="off">
       </button>
-      <div class="music-player__card" :inert="!open">
-        <div class="music-player__panel" :inert="!queue">
+      <div class="music-player__card" :inert="!open" :aria-hidden="!open">
+        <div class="music-player__panel" :inert="!queue" :aria-hidden="!queue">
           <div class="music-player__panel-clip">
             <div class="music-player__panel-body">
               <div class="music-player__panel-tabs">

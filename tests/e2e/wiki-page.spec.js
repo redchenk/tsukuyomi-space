@@ -243,6 +243,8 @@ test('Wiki mobile layout retains navigation and spoiler protection', async ({ pa
   await page.locator('.fushi-pull').click();
   await expect(page.locator('.island-main > a[aria-current=page]')).toHaveAttribute('href', '/wiki');
   await page.keyboard.press('Escape');
+  await expect(page.locator('#site-navigation')).toBeHidden();
+  await expect(page.locator('.fushi-pull')).toBeFocused();
   await page.getByRole('searchbox', { name: '词条速查' }).fill('八千代');
   await expect(page.locator('.archive-hits').getByText(/找到 \d+ 项/)).toBeVisible();
   await expect(page.locator('.site-pet-route-wiki')).toBeHidden();
