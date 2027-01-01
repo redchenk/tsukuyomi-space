@@ -65,7 +65,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
           <h2><small>{{ number(i) }}</small>{{ section.title }}</h2>
           <p v-for="paragraph in section.paragraphs" :key="paragraph">{{ paragraph }}</p>
         </section>
-        <TsButtonLink to="/reality"><TsIcon name="arrowLeft" :size="16" />现实锚点</TsButtonLink>
+        <TsButtonLink to="/about#privacy"><TsIcon name="arrowLeft" :size="16" />关于月读</TsButtonLink>
       </article>
     </div>
   </main>

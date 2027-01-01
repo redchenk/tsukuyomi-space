@@ -20,7 +20,7 @@ const input = ref(null);
 const listbox = ref(null);
 const dialog = useModalDialog(() => true, {
   initialFocus: () => input.value,
-  origin: () => document.querySelector('.header-search')
+  origin: () => document.querySelector('.fushi-pull')
 });
 const query = ref('');
 const articles = ref([]);

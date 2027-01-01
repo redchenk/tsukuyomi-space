@@ -24,7 +24,6 @@ function renderPublicPage(path, appRelease = appReleaseFallback) {
     let items = destinations;
     if (path === '/hub' || path === '/') items = [...destinations, ...articleItems(articles.listRecentPublishedArticles(8))];
     if (path === '/pages') items = destinations.filter(item => item.href !== path);
-    if (path === '/about') items = destinations.filter(item => ['/hub', '/wiki', '/reality', '/privacy', '/pages'].includes(item.href));
     if (path === '/picks') items = [
         ...destinations.filter(item => ['/stage', '/gallery'].includes(item.href)),
         ...articleItems(articles.listRecentPublishedArticles(8))
@@ -33,9 +32,12 @@ function renderPublicPage(path, appRelease = appReleaseFallback) {
     if (path === '/room') items = [
         { href: '/room/settings', title: '连接聊天模型与语音', description: '选择模型服务商、配置 API 端点与密钥，并测试连接。语音可按需开启，未配置时仍可使用文字聊天。' },
         { href: '/wiki/characters/yachiyo', title: '了解月见八千代', description: '查看原作角色资料与来源。房间中的八千代属于 AI 角色体验，生成回复可能存在错误。' },
-        { href: '/reality', title: '记忆、日记与隐私', description: '长期记忆支持本地语义检索和重要度、置信度管理。日记记录对话；登录后可以同步账号数据，私人内容不会进入公开页面。' }
+        { href: '/about#privacy', title: '记忆、日记与隐私', description: '长期记忆支持本地语义检索和重要度、置信度管理。日记记录对话；登录后可以同步账号数据，私人内容不会进入公开页面。' }
     ];
-    if (path === '/reality') items = [
+    if (path === '/about') items = [
+        ...destinations.filter(item => ['/hub', '/privacy', '/pages'].includes(item.href)),
+        { href: 'https://blog.redchenk.top/', title: 'Redchenk 的博客', description: '月读空间的开发与创作记录。' },
+        { href: 'https://github.com/MmzMing/my-blog', title: 'Firefly-Mod', description: '关于月读页面的四季拼图与图文布局参考。' },
         { href: 'https://github.com/redchenk/tsukuyomi-space', title: '项目源码与说明', description: '月读空间网站的开源仓库，包含使用说明、部署方式与项目致谢。' },
         { href: 'https://github.com/astrbotdevs/astrbot', title: 'AstrBot', description: '感谢 AstrBot 的聊天与 Agent 协议设计参考。' },
         { href: 'https://github.com/mem0ai/mem0', title: 'Mem0', description: '感谢 Mem0 的长期记忆设计参考与开源贡献。' },

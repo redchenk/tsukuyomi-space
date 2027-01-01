@@ -101,8 +101,7 @@ html[data-theme="light"] .ps-theme {
 
 /* ---------- Shell: on this route the app owns the viewport ---------- */
 .pixel-shell { display: flex; flex-direction: column; height: var(--ts-visual-height, 100dvh); min-height: 0; padding-bottom: 0; overflow: hidden; }
-.pixel-shell > .site-header { flex-shrink: 0; }
-.pixel-shell > :is(.mobile-dock, .mini-player) { display: none; }
+.pixel-shell > .mini-player { display: none; }
 .pixel-shell > .route-stage { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .pixel-shell > .route-stage > .route-view-frame { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .pixel-shell { position: relative; }
@@ -421,7 +420,7 @@ body .pixel-studio .pixel-canvas .pixel-canvas-renderer {
 
 /* ---------- Focus mode: the canvas and the tools, nothing else ---------- */
 body .page.arena-page.pixel-studio.is-focus-mode { padding-top: 10px; }
-.pixel-focus-mode .pixel-shell > :is(.site-header, .site-commandbar, .moon) { display: none; }
+.pixel-focus-mode .pixel-shell > :is(.site-commandbar, .moon) { display: none; }
 .pixel-focus-mode #app :is(.site-music-drawer, .site-pet-wrap) { display: none; }
 .pixel-studio.is-focus-mode .ps-brand { display: none; }
 

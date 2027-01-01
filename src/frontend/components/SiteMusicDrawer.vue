@@ -1,4 +1,5 @@
 <script setup>
+import portrait from '../assets/room/spring-avatar.webp';
 import TsButton from './TsButton.vue';
 import { computed } from 'vue';
 import MobileSheet from './MobileSheet.vue';
@@ -11,19 +12,13 @@ const active = computed(() => props.music.playing.value || props.music.playPendi
 </script>
 
 <template>
-  <MobileSheet :open="music.drawer.open" class="site-music-drawer" :title="tr('音乐播放器', 'Music player', '音楽プレーヤー')" @close="music.toggleShell()">
-    <section class="site-music-panel"  aria-label="Music player">
+  <MobileSheet :open="music.drawer.open" class="site-music-drawer"
+    :close-label="tr('收起播放器', 'Collapse music drawer', 'プレーヤーを閉じる')" :title="tr('音乐播放器', 'Music player', '音楽プレーヤー')" @close="music.toggleShell()">
+    <section class="site-music-panel" :data-playing="music.playing.value" :aria-label="tr('音乐播放器', 'Music player', '音楽プレーヤー')">
       <div class="site-music-summary">
-        <div
-          class="music-cover site-music-cover"
-          :class="{ 'has-cover': music.coverUrl.value }"
-          :style="music.coverUrl.value ? { '--music-cover-image': `url(${JSON.stringify(music.coverUrl.value)})` } : null"
-          role="img"
-          aria-label="cover"
-        >
-          <span><TsIcon name="music" :size="19" :stroke-width="2.15" /></span>
+        <div class="site-music-cover">
+          <img :src="music.coverUrl.value || portrait" alt="" draggable="false" data-image-bloom="off">
         </div>
-
         <div class="site-music-summary-main">
           <span class="site-music-kicker">
             <TsIcon name="audioLines" :size="13" :stroke-width="2.1" />
@@ -40,20 +35,6 @@ const active = computed(() => props.music.playing.value || props.music.playPendi
             <span>{{ music.durationLabel.value }}</span>
           </div>
         </div>
-
-        <div class="site-music-quick-actions">
-          <button data-ui-part="media" class="site-music-play" type="button" :aria-label="active ? 'Pause music' : 'Play music'" @click.stop="music.togglePlay">
-            <TsIcon :name="active ? 'pause' : 'play'" :size="17" :stroke-width="2.4" />
-          </button>
-          <button data-ui-part="media" class="site-music-handle" type="button" :aria-expanded="music.drawer.open ? 'true' : 'false'" :aria-label="music.drawer.open ? 'Collapse music drawer' : 'Expand music drawer'" @click="music.toggleShell">
-            <TsIcon name="x" :size="17" :stroke-width="2.4" />
-            <span class="sr-only">{{ music.drawer.open ? 'Collapse music drawer' : 'Expand music drawer' }}</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="site-music-mini-progress" aria-hidden="true">
-        <span :style="{ width: `${Math.min(100, Math.max(0, music.progress.value / 10))}%` }"></span>
       </div>
 
       <div class="site-music-body" :inert="!music.drawer.open" :aria-hidden="!music.drawer.open">

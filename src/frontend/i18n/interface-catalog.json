@@ -1,39 +1,363 @@
 {
-  "2027 元旦特别版": {
-    "en": "New Year 2027",
-    "ja": "2027年 お正月特別版"
+  "看看月读里留下了多少故事与画作。": {
+    "en": "Stories, pictures and people across Tsukuyomi.",
+    "ja": "月読に集まった物語や絵を数えてみよう。"
   },
-  "已上线": {
-    "en": "Live",
-    "ja": "公開中"
+  "从第一张翻牌，到最后一只飞鸟。": {
+    "en": "From the first tile to the last bird.",
+    "ja": "最初の一枚から最後の一羽まで。"
   },
-  "已下架": {
-    "en": "Off",
-    "ja": "公開停止中"
+  "左右轻扫换季，点开画片看大图。": {
+    "en": "Swipe through the seasons. Tap a picture to enlarge it.",
+    "ja": "左右にめくって季節を巡り、タップで拡大。"
   },
-  "全站皮肤与开场动画同步启停，立即保存。下架后恢复访客原有的季节主题。": {
-    "en": "The site theme and opening animation switch together. Changes save immediately. Turning them off restores each visitor’s seasonal theme.",
-    "ja": "サイト全体のテーマとオープニングを一緒に切り替え、すぐに保存します。公開を停止すると、各ユーザーの元の季節テーマに戻ります。"
+  "读手记、逛画廊，或亲手画一间小屋。": {
+    "en": "Read a journal, browse the gallery or draw a cabin.",
+    "ja": "手記を読む、ギャラリーを巡る、小屋を描く。"
   },
-  "下架元旦特别版": {
-    "en": "Turn off New Year edition",
-    "ja": "お正月特別版を停止"
+  "订阅新作，给作者捎句话，或参与开发。": {
+    "en": "Follow new work, leave a note or contribute code.",
+    "ja": "新作を購読したり、感想を届けたり、開発に参加したり。"
   },
-  "上线元旦特别版": {
-    "en": "Enable New Year edition",
-    "ja": "お正月特別版を公開"
+  "画廊作品": {
+    "en": "Gallery works",
+    "ja": "ギャラリー作品"
   },
-  "元旦特别版已上线": {
-    "en": "New Year edition is live",
-    "ja": "お正月特別版を公開しました"
+  "注册成员": {
+    "en": "Members",
+    "ja": "登録メンバー"
   },
-  "元旦特别版已下架": {
-    "en": "New Year edition is off",
-    "ja": "お正月特別版を停止しました"
+  "读一篇观影手记，看看别人记住了哪一幕。": {
+    "en": "Read a film journal and find a scene that stayed with someone.",
+    "ja": "映画の手記で、誰かの心に残った場面に出会おう。"
   },
-  "元旦快乐": {
-    "en": "Happy New Year",
-    "ja": "謹賀新年"
+  "翻看大家笔下的辉夜、彩叶和八千代。": {
+    "en": "See Kaguya, Iroha and Yachiyo through fans’ eyes.",
+    "ja": "みんなが描いたかぐや、彩葉、ヤチヨを見てみよう。"
+  },
+  "从一扇亮着灯的窗，画起自己的像素小屋。": {
+    "en": "Start a pixel cabin with one glowing window.",
+    "ja": "明かりの灯る窓から、ドット絵の小屋を描こう。"
+  },
+  "月读订阅": {
+    "en": "Tsukuyomi RSS",
+    "ja": "月読のRSS"
+  },
+  "用阅读器接收新文章、作品和留言": {
+    "en": "Get new stories, artwork and messages in your reader.",
+    "ja": "新しい記事や作品、投稿をリーダーで受け取る"
+  },
+  "聊聊电影，也可以只道一声晚安": {
+    "en": "Talk about the film or just say goodnight.",
+    "ja": "映画の感想も、おやすみの一言も。"
+  },
+  "附上页面地址和复现步骤": {
+    "en": "Include the page URL and steps to reproduce.",
+    "ja": "ページのURLと再現手順を添えてください"
+  },
+  "查看源码，参与月读的开发": {
+    "en": "Browse the source or contribute.",
+    "ja": "ソースを読んで開発に参加する"
+  },
+  "作者博客": {
+    "en": "Author’s blog",
+    "ja": "作者のブログ"
+  },
+  "读 Redchenk 的开发随笔": {
+    "en": "Read Redchenk’s development notes.",
+    "ja": "Redchenk の開発日記を読む"
+  },
+  "投稿、分享，或支持站点运行": {
+    "en": "Contribute, share or support the site.",
+    "ja": "投稿やシェア、運営の支援など"
+  },
+  "复制订阅地址": {
+    "en": "Copy feed URL",
+    "ja": "RSSのURLをコピー"
+  },
+  "最近更新": {
+    "en": "Latest",
+    "ja": "新着"
+  },
+  "社区动态": {
+    "en": "Community",
+    "ja": "コミュニティ"
+  },
+  "画卷幕后": {
+    "en": "Behind the scenes",
+    "ja": "舞台裏"
+  },
+  "点一下顶部的 Fushi，可以找到月读的地图。": {
+    "en": "Tap Fushi at the top to find the map.",
+    "ja": "上のFushiをタップすると地図が開くよ。"
+  },
+  "放大": {
+    "en": "Zoom in",
+    "ja": "拡大"
+  },
+  "缩小": {
+    "en": "Zoom out",
+    "ja": "縮小"
+  },
+  "拼图": {
+    "en": "Puzzle",
+    "ja": "パズル"
+  },
+  "返回封面": {
+    "en": "Back to the cover",
+    "ja": "表紙に戻る"
+  },
+  "拾起散落的月光，拼成一幅四季": {
+    "en": "Gather the scattered moonlight into four seasons",
+    "ja": "散らばる月の光を集め、四季を描こう"
+  },
+  "下一句": {
+    "en": "Next line",
+    "ja": "次のひと言"
+  },
+  "欢迎来到月读空间。今天的月色刚刚好。": {
+    "en": "Welcome to Tsukuyomi Space. The moon looks just right tonight.",
+    "ja": "月読空間へようこそ。今夜の月はちょうどいいね。"
+  },
+  "看见水面上的花瓣了吗？下一幅画里藏着烟花。": {
+    "en": "See the petals on the lake? There are fireworks in the next picture.",
+    "ja": "水面の花びら、見えた？ 次の絵には花火が隠れているよ。"
+  },
+  "点一下小眼睛，可以找到月读的地图。": {
+    "en": "Tap the little eyes to open the map.",
+    "ja": "小さな目を押すと月読の地図が開くよ。"
+  },
+  "今天想去赏樱，还是看一场初雪？": {
+    "en": "Cherry blossoms or the first snow today?",
+    "ja": "今日はお花見に行く？ それとも初雪を見る？"
+  },
+  "下雪了，到八千代的伞下来吧。": {
+    "en": "It’s snowing. Come under Yachiyo’s parasol.",
+    "ja": "雪だよ。ヤチヨの傘に入っていってね。"
+  },
+  "想听点音乐的话，试试左下角的小唱片。": {
+    "en": "For music, tap the little record in the lower left.",
+    "ja": "音楽を聴きたいときは、左下の小さなレコードを押してね。"
+  },
+  "地图指南": {
+    "en": "Site map",
+    "ja": "案内図"
+  },
+  "四季行记": {
+    "en": "Seasonal journal",
+    "ja": "四季の旅日記"
+  },
+  "站内音乐": {
+    "en": "Music",
+    "ja": "サイト内音楽"
+  },
+  "画卷数字": {
+    "en": "In numbers",
+    "ja": "数字で見る絵巻"
+  },
+  "从封面到明信片": {
+    "en": "From cover to postcard",
+    "ja": "表紙から絵はがきまで"
+  },
+  "翻开春夏秋冬的画片": {
+    "en": "Leaf through the four seasons",
+    "ja": "四季の絵をめくる"
+  },
+  "内容索引": {
+    "en": "Explore",
+    "ja": "コンテンツ一覧"
+  },
+  "探索月读空间": {
+    "en": "Find your way around Tsukuyomi",
+    "ja": "月読空間を巡る"
+  },
+  "订阅与联系": {
+    "en": "Follow & contact",
+    "ja": "購読と連絡"
+  },
+  "展开查看全部联系入口": {
+    "en": "Show all contact links",
+    "ja": "すべての連絡先を見る"
+  },
+  "封面卡片": {
+    "en": "Cover cards",
+    "ja": "表紙のカード"
+  },
+  "拼图片数": {
+    "en": "Puzzle pieces",
+    "ja": "パズルのピース"
+  },
+  "四季画片": {
+    "en": "Seasonal prints",
+    "ja": "四季の絵"
+  },
+  "和伞伞骨": {
+    "en": "Parasol ribs",
+    "ja": "和傘の骨"
+  },
+  "行记画面": {
+    "en": "Scenes",
+    "ja": "旅の場面"
+  },
+  "飞鸟": {
+    "en": "Birds",
+    "ja": "飛ぶ鳥"
+  },
+  "湖畔工坊": {
+    "en": "Lakeside studio",
+    "ja": "湖畔の工房"
+  },
+  "从哪里开始阅读？": {
+    "en": "Where shall we start?",
+    "ja": "どこから読もう？"
+  },
+  "以": {
+    "en": "A",
+    "ja": "そ"
+  },
+  "及": {
+    "en": "ND",
+    "ja": "して"
+  },
+  "你好，我是 Redchenk。月读空间从一片想象中的湖面开始。用 {VUE} 搭起房间，让 {LIVE2D} 里的八千代听见问候，再用 {NODE.JS} 和 {SQLITE} 留下每一次相遇。用 {CANVAS} 画下湖畔小屋，把翻页、撑伞和四季的光影交给 {ANIME.JS}。往下走，一起看看月读的四季。": {
+    "en": "Hi, I’m Redchenk. Tsukuyomi began with an imaginary lake. I built a room with {VUE} where Yachiyo can greet you in {LIVE2D}. {NODE.JS} and {SQLITE} keep each encounter. I painted a cottage in {CANVAS} and used {ANIME.JS} for the turning pages, opening parasol and changing light. Scroll on through the seasons.",
+    "ja": "こんにちは、Redchenk です。月読空間は想像の湖から始まりました。{VUE} で部屋を作り、{LIVE2D} のヤチヨに声を届け、{NODE.JS} と {SQLITE} で出会いを記録します。湖畔の家は {CANVAS} で描き、ページや和傘、四季の光の動きは {ANIME.JS} に託しました。一緒に月読の四季を巡りましょう。"
+  },
+  "个人博客": {
+    "en": "Personal blog",
+    "ja": "個人ブログ"
+  },
+  "窗外是月读的夜空": {
+    "en": "The night sky of Tsukuyomi",
+    "ja": "窓の外に月読の夜空"
+  },
+  "灯光落在翻开的书上": {
+    "en": "Lamplight on an open book",
+    "ja": "開いた本を照らす灯り"
+  },
+  "笔尖停了一下，春天就来了": {
+    "en": "The pen pauses. Spring arrives.",
+    "ja": "ペンが止まり、春が来る"
+  },
+  "把今晚的第一束月光，夹进书里。": {
+    "en": "Tuck tonight’s first moonbeam between the pages.",
+    "ja": "今夜最初の月光を本に挟んで。"
+  },
+  "春 · 花见": {
+    "en": "Spring · Blossoms",
+    "ja": "春・花見"
+  },
+  "樱花漫过湖面，风从站台那边吹来。": {
+    "en": "Petals drift across the lake on a breeze from the station.",
+    "ja": "桜が湖面を覆い、ホームから風が吹く。"
+  },
+  "夏 · 花火": {
+    "en": "Summer · Fireworks",
+    "ja": "夏・花火"
+  },
+  "水灯漂远了，岸边的风铃还在响。": {
+    "en": "Lanterns drift away. Wind chimes still ring on shore.",
+    "ja": "灯籠は遠ざかり、岸辺の風鈴はまだ鳴っている。"
+  },
+  "秋 · 红叶": {
+    "en": "Autumn · Maple",
+    "ja": "秋・紅葉"
+  },
+  "一枝红枫，一把伞，等一轮圆月。": {
+    "en": "A red maple branch and a parasol await the full moon.",
+    "ja": "ひと枝の紅葉と傘。満月を待つ。"
+  },
+  "冬 · 初雪": {
+    "en": "Winter · First snow",
+    "ja": "冬・初雪"
+  },
+  "初雪落在伞面上，湖对岸亮起万家灯火。": {
+    "en": "Snow settles on the parasol as lights come on across the lake.",
+    "ja": "傘に初雪が降り、対岸の家々に灯りがともる。"
+  },
+  "月下 · 许愿": {
+    "en": "A Moonlit Wish",
+    "ja": "月夜の願い"
+  },
+  "月亮升出湖面时，悄悄许个愿吧。": {
+    "en": "Make a quiet wish as the moon rises over the lake.",
+    "ja": "湖に月が昇ったら、そっと願いをかけて。"
+  },
+  "湖畔 · 再会": {
+    "en": "Until Next Time",
+    "ja": "また会う日まで"
+  },
+  "下一次月升，我们在湖畔再见。": {
+    "en": "See you by the lake at the next moonrise.",
+    "ja": "また月が昇る頃、湖畔で会いましょう。"
+  },
+  "滚动探索": {
+    "en": "Scroll to explore",
+    "ja": "スクロールして探索"
+  },
+  "四季拼图": {
+    "en": "Season puzzle",
+    "ja": "四季のパズル"
+  },
+  "滑动探索": {
+    "en": "Swipe to explore",
+    "ja": "スワイプして探索"
+  },
+  "春信": {
+    "en": "Spring",
+    "ja": "春便り"
+  },
+  "樱花落在湖面": {
+    "en": "Cherry petals on the lake",
+    "ja": "湖に舞う桜"
+  },
+  "花火": {
+    "en": "Summer",
+    "ja": "夏花火"
+  },
+  "风铃响过夏夜": {
+    "en": "Wind chimes at dusk",
+    "ja": "夏の夜に響く風鈴"
+  },
+  "枫月": {
+    "en": "Autumn",
+    "ja": "紅葉月"
+  },
+  "晚风吹红了山": {
+    "en": "Hills of red maple",
+    "ja": "夕風に染まる山"
+  },
+  "初雪": {
+    "en": "Winter",
+    "ja": "初雪"
+  },
+  "雪夜灯语": {
+    "en": "Lanterns in the snow",
+    "ja": "雪夜の灯り"
+  },
+  "Redchenk 的博客": {
+    "en": "Redchenk’s blog",
+    "ja": "Redchenk のブログ"
+  },
+  "月读四季": {
+    "en": "Four seasons of Tsukuyomi",
+    "ja": "月読の四季"
+  },
+  "唱片播放器、四季拼图、地图卡片、横向行记与手机画册沿用": {
+    "en": "The floating record player, seasonal puzzle, interactive map, photo journal and mobile album adapt",
+    "ja": "レコードプレーヤー、四季のパズル、案内図、旅日記とモバイル版のアルバムの出典は"
+  },
+  "，基于": {
+    "en": ", based on",
+    "ja": "、テーマは"
+  },
+  "（MIT）改编。": {
+    "en": "(MIT).",
+    "ja": "（MIT）です。"
+  },
+  "了解月读空间的同人创作、项目来源、联系方式、开源致谢与隐私说明。": {
+    "en": "Explore fan works, contact the project, and read the credits and privacy notice.",
+    "ja": "月読空間の創作活動、プロジェクトの出典、お問い合わせ、謝辞、プライバシーについて。"
   },
   "展开标签": {
     "en": "Show more tags",

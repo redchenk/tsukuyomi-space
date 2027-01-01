@@ -1,0 +1,13 @@
+<svg class="home-blinds-scenes__bird" data-journey-bird="" viewBox="0 0 100 64">
+<g class="home-blinds-scenes__target">
+<path d="M22 13V6h57v52H22V13m-4-7h9m-5-4v8m52 48h10m-5-5v10">
+</path>
+<text fill="currentColor" stroke="none" x="82" y="12">01</text>
+</g>
+<use href="#journey-wing" transform="translate(7 66) scale(0.95 -0.92)">
+</use>
+<use href="#journey-dove">
+</use>
+<use data-journey-wing="" href="#journey-wing">
+</use>
+</svg>

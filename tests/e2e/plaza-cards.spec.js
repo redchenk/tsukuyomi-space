@@ -1,3 +1,4 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const fs = require('node:fs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 
@@ -62,7 +63,7 @@ test('creation destinations open an empty article or a local plaza attachment', 
   expect(login.ok()).toBe(true);
   await page.goto('/hub');
   await expect(page.locator('.quick-note textarea')).toBeVisible();
-  await page.locator('.header-compose').click();
+  await chooseNavigation(page, '.header-compose');
   const destinations = page.locator('.creation-choices a');
   await expect(destinations).toHaveCount(5);
   for (const href of ['/editor','/plaza?compose=1','/gallery?upload=1','/pixel','/drift']) {
@@ -71,7 +72,7 @@ test('creation destinations open an empty article or a local plaza attachment', 
   await page.locator('.creation-choices a[href="/editor"]').click();
   await expect(page.locator('#editorTitle')).toBeVisible();
   await expect(page.locator('.editor-preview-intro, .editor-markdown-preview')).toHaveCount(0);
-  await page.locator('.header-compose').click();
+  await chooseNavigation(page, '.header-compose');
   await page.locator('.creation-choices a[href="/plaza?compose=1"]').click();
   const panel = page.locator('dialog:has(.plaza-writing)');
   await panel.getByRole('button', {name:'添加配图', exact:true}).click();

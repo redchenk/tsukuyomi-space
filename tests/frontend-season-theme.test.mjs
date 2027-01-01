@@ -65,27 +65,6 @@ test('malformed, missing, hostile and disabled storage never break theme selecti
   assert.equal(calendarSeason(new Date('invalid')), 'spring');
 });
 
-test('New Year defaults to the campaign without overwriting a saved season', () => {
-  assert.equal(readSeasonPreference(null, true).mode, 'new-year');
-  assert.equal(readSeasonPreference(null).mode, 'spring');
-  const stored = new Map();
-  const storage = { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value) };
-  writeSeasonPreference(storage, { mode: 'autumn', hemisphere: 'south' });
-  const before = stored.get(SEASON_STORAGE_KEY);
-  assert.deepEqual(readSeasonPreference(storage, true), { version: 1, mode: 'new-year', hemisphere: 'south' });
-  for (const mode of ['auto', ...AVAILABLE_SEASONS, 'new-year']) {
-    assert.equal(writeSeasonPreference(storage, { mode, hemisphere: 'south' }, true), true);
-    const saved = readSeasonPreference(storage, true);
-    assert.equal(saved.mode, mode);
-    const { artwork, calendar } = resolveSeason(saved, new Date(2027, 0, 1));
-    assert.equal(calendar, 'summer');
-    assert.equal(artwork, mode === 'auto' ? calendar : mode);
-  }
-  assert.equal(writeSeasonPreference(storage, { mode: 'new-year' }), false);
-  assert.equal(stored.get(SEASON_STORAGE_KEY), before);
-  assert.equal(readSeasonPreference(storage).mode, 'autumn');
-});
-
 test('season packs contain intact deployable artwork for every declared role', () => {
   for (const season of AVAILABLE_SEASONS.filter(season => season !== 'spring')) {
     const pack = season === 'autumn' ? 'autumn-v2' : `${season}-v1`;

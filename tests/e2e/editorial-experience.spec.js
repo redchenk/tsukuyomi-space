@@ -189,7 +189,7 @@ test('stage requests only the current server page', async ({ page }) => {
 test('public content is visible when opening an inactive window', async ({ page }) => {
     await page.goto('/hub');
     await page.evaluate(() => { document.documentElement.dataset.windowActive = 'false'; });
-    for (const selector of ['.site-header', '.home-hero', '.home-content', '.home-hero-content', '.discovery-item']) {
+    for (const selector of ['.fushi-pull', '.home-hero', '.home-content', '.home-hero-content', '.discovery-item']) {
         await expect(page.locator(selector).first()).toHaveCSS('opacity', '1');
         await expect(page.locator(selector).first()).toHaveCSS('animation-name', 'none');
     }

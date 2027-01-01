@@ -1,3 +1,4 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const { settingsCategory, saveSettingsAndReturn } = require('../e2e-settings-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 
@@ -110,7 +111,7 @@ test.beforeEach(async ({ page }) => {
 
 test('user can log in and reach the hub', async ({ page }) => {
     await loginAsUser(page);
-    await page.getByRole('button', { name: '账号菜单', exact: true }).click();
+    await chooseNavigation(page, '.header-account');
     await expect(page.locator('#site-navigation').getByRole('link', { name: '用户中心', exact: true })).toBeVisible();
     const sessionResponse = await page.request.get('/api/auth/me');
     expect(sessionResponse.status()).toBe(200);
@@ -467,7 +468,7 @@ test('mobile account security and music playlist remain readable', async ({ page
     expect(Math.abs(layout.formWidth - layout.cardWidth)).toBeLessThan(1);
     expect(layout.pageWidth).toBe(layout.viewportWidth);
 
-    await page.locator('.header-more').click();
+    await page.locator('.fushi-pull').click();
     await page.locator('#site-navigation .menu-music').click();
     await page.getByRole('button', { name: 'Playlist', exact: true }).click();
     const playlistStyle = await page.getByRole('combobox', { name: 'Track', exact: true }).evaluate((select) => {

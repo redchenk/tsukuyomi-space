@@ -30,15 +30,15 @@ for (const theme of ['light', 'dark']) for (const season of ['spring', 'summer',
     for (const size of sizes) {
       await page.setViewportSize(size);
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-      const dock = page.locator('.mobile-dock');
+      await expect(page.locator('.mobile-dock,.site-header')).toHaveCount(0);
       await expect.poll(async () => {
         const actions = await page.locator('.hero-actions').boundingBox();
-        return actions.y > 0 && actions.y + actions.height <= (await dock.boundingBox()).y - 8;
+        return actions.y > 0 && actions.y + actions.height <= size.height - 8;
       }).toBe(true);
       const description = await page.locator('.hero-description').boundingBox();
       expect(description.y + description.height).toBeLessThan((await page.locator('.hero-actions').boundingBox()).y);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      for (const target of ['.header-more', '.header-search', '.header-account', '.hero-actions button', '.hero-actions a']) {
+      for (const target of ['.fushi-pull', '.hero-actions button', '.hero-actions a']) {
         const box = await page.locator(target).boundingBox();
         expect(box.width, target).toBeGreaterThanOrEqual(44); expect(box.height, target).toBeGreaterThanOrEqual(44);
       }
@@ -49,7 +49,7 @@ for (const theme of ['light', 'dark']) for (const season of ['spring', 'summer',
       expect(send.width).toBeGreaterThanOrEqual(44);
       expect(send.height).toBeGreaterThanOrEqual(44);
       const suggestions = await page.locator('.hero-suggestions').boundingBox();
-      expect(suggestions.y + suggestions.height).toBeLessThan((await dock.boundingBox()).y);
+      expect(suggestions.y + suggestions.height).toBeLessThan(size.height);
     }
   });
 }
@@ -57,14 +57,19 @@ for (const theme of ['light', 'dark']) for (const season of ['spring', 'summer',
 test('exploration, account, sort and music share a dismissible sheet with focus restoration', async ({ page }) => {
   await page.setViewportSize(sizes[2]);
   await ready(page);
-  const trigger = page.locator('.header-more'), sheet = page.locator('#site-navigation');
+  const trigger = page.locator('.fushi-pull'), sheet = page.locator('#site-navigation');
   await trigger.click(); await sheetSettled(sheet);
-  const tiles = sheet.locator('.explore-tiles a');
-  await expect(tiles).toHaveCount(9);
+  const tiles = sheet.locator('.island-grid a');
+  await expect(tiles).toHaveCount(8);
   expect(await tiles.evaluateAll(links => links.map(link => link.pathname))).toEqual([
-    '/stage', '/gallery', '/wiki', '/plaza', '/chatroom', '/drift', '/pixel', '/game', '/room'
+    '/room','/chatroom','/drift','/pixel','/game','/picks','/download','/about'
   ]);
-  expect((await sheet.boundingBox()).y).toBeGreaterThanOrEqual(16);
+  expect((await sheet.boundingBox()).y).toBe(0);
+  for (const action of ['.header-search','.header-compose','.header-account','.header-theme']) {
+    const box = await sheet.locator(action).boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
   await sheet.locator('.menu-music').click();
   const music = page.locator('.site-music-drawer'); await sheetSettled(music);
   await expect(music.getByRole('button', { name: 'Play music', exact: true }).first()).toBeVisible();
@@ -72,13 +77,13 @@ test('exploration, account, sort and music share a dismissible sheet with focus 
   await trigger.click(); await sheetSettled(sheet);
   const grip = await sheet.locator('.sheet-handle').boundingBox();
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
-  await page.mouse.down(); await page.mouse.move(grip.x + grip.width / 2, grip.y + 145, { steps: 12 }); await page.mouse.up();
+  await page.mouse.down(); await page.mouse.move(grip.x + grip.width / 2, grip.y - 125, { steps: 12 }); await page.mouse.up();
   await expect(sheet).not.toBeVisible(); await expect(trigger).toBeFocused();
   await trigger.click(); await sheetSettled(sheet);
   await page.keyboard.press('Escape'); await expect(sheet).not.toBeVisible(); await expect(trigger).toBeFocused();
-  await page.locator('.header-account').click(); await sheetSettled(sheet);
+  await page.locator('.fushi-pull').click(); await page.locator('.header-account').click(); await sheetSettled(sheet);
   await expect(sheet.locator('.account-menu')).toBeVisible();
-  await sheet.locator('[data-modal-close]').click(); await expect(page.locator('.header-account')).toBeFocused();
+  await sheet.locator('[data-modal-close]').click(); await expect(trigger).toBeFocused();
   await ready(page, '/stage');
   await page.locator('.journal-sort-button').click();
   const sort = page.getByRole('dialog', { name: '文章排序' }); await sheetSettled(sort);
@@ -129,19 +134,17 @@ test('safe area, reduced motion and an overlay keyboard preserve the mobile cont
   await ready(page);
   expect(await page.locator('meta[name="viewport"]').getAttribute('content')).toContain('viewport-fit=cover');
   await page.evaluate(() => { document.documentElement.style.setProperty('--safe-t', '44px'); document.documentElement.style.setProperty('--safe-b', '34px'); });
-  const dock = page.locator('.mobile-dock');
-  await expect(dock).toHaveCSS('padding-bottom', '34px');
-  for (const link of await dock.locator('a').all()) {
-    const button = await link.boundingBox();
-    expect(button.y + button.height).toBeLessThanOrEqual(844 - 34);
-  }
+  const island = page.locator('.fushi-pull');
+  await expect(island).toHaveCSS('padding-top', '44px');
+  const disc = await page.locator('.music-player__disc').boundingBox();
+  expect(disc.y + disc.height).toBeLessThanOrEqual(844 - 34);
   await page.locator('.hero-composer input').fill('键盘测试');
   await page.evaluate(() => { visualViewport.height = 430; visualViewport.dispatchEvent(new Event('resize')); });
-  await expect(page.locator('.mobile-dock')).toHaveCount(0);
+  await expect(island).toHaveCount(0);
   await page.locator('.hero-composer input').blur();
   await page.evaluate(() => { visualViewport.height = 844; visualViewport.dispatchEvent(new Event('resize')); });
-  await expect(page.locator('.mobile-dock')).toBeVisible();
-  await page.locator('.header-more').click();
+  await expect(island).toBeVisible();
+  await page.locator('.fushi-pull').click();
   expect(await page.locator('#site-navigation').evaluate(node => node.getAnimations().length)).toBe(0);
 });
 
@@ -171,7 +174,7 @@ test('chat detents resize without hiding the input or moving the scene', async (
 for (const theme of ['light', 'dark']) test(`legacy utilities fit a narrow viewport and the editor stays usable in ${theme}`, async ({ page, baseURL }) => {
   await page.setViewportSize(sizes[1]); await login(page, baseURL);
   await page.addInitScript(theme => localStorage.setItem('tsukuyomi_theme', theme), theme);
-  for (const path of ['/notifications', '/users/e2e-user', '/attachments', '/friend-links', '/editor', '/terminal', '/reality', '/pixel']) {
+  for (const path of ['/notifications', '/users/e2e-user', '/attachments', '/friend-links', '/editor', '/terminal', '/about', '/pixel']) {
     await ready(page, path);
     await expect(page.locator('main').first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), path).toBe(true);
@@ -185,4 +188,102 @@ for (const theme of ['light', 'dark']) test(`legacy utilities fit a narrow viewp
   await expect(page.locator('.editor-markdown-preview h2')).toHaveText('月光下');
   await page.locator('.editor-view-switch button').first().click();
   await expect(page.locator('#editorContent')).toHaveValue('## 月光下\n\n手机上也能安心写作。');
+});
+
+test('the About album reaches each section on a narrow screen with reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await ready(page, '/about');
+  const slides = page.locator('.about-slides a');
+  await expect(slides).toHaveCount(4);
+  await expect(page.locator('.home-hero-track, .home-blinds')).toHaveCount(0);
+  await slides.nth(2).scrollIntoViewIfNeeded();
+  await expect(page.locator('.about-dots span').nth(2)).toHaveClass('active');
+  await slides.nth(2).click();
+  await expect(page).toHaveURL(/\/about#privacy$/);
+  await expect(page.locator('#privacy dt')).toHaveCount(5);
+  await expect(page.locator('#privacy summary')).toBeInViewport();
+  await expect(page.locator('#privacy')).toContainText('IndexedDB');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('mobile About starts on the scroll cover and opens the puzzle and parasol in sequence', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await ready(page, '/about');
+  await expect(page.locator('.about-slides, .about-exit')).toHaveCount(0);
+  await expect(page.locator('.about-scroll')).toBeInViewport();
+  await expect(page.locator('.home-hero')).toHaveAttribute('data-cover-state', 'closed');
+  await expect(page.locator('.home-hero__cover-front').first()).toHaveCSS('z-index', '2');
+  await page.evaluate(() => scrollTo({ top: 1500, behavior: 'instant' }));
+  await expect(page.locator('.home-hero')).toHaveAttribute('data-cover-state', 'open');
+  await expect(page.locator('.home-hero__mosaic-tile')).toHaveCount(24);
+  await expect(page.locator('[data-hero-mosaic-links]')).toHaveCSS('opacity', '1');
+  await page.locator('#journey').evaluate(el => {
+    const height = document.querySelector('[data-scenes-viewport]').clientHeight;
+    window.scrollBy({ top: el.getBoundingClientRect().top - window.innerHeight + height * .42, behavior: 'instant' });
+  });
+  await expect(page.locator('[data-parasol]')).toHaveAttribute('data-moving', '');
+  await expect(page.locator('[data-parasol-frame]')).toBeInViewport({ ratio: .8 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.locator('.site-emblem').click();
+  await expect(page).toHaveURL(/\/hub$/);
+});
+
+test('mobile About season controls and the floating record are independently reachable', async ({ page, hasTouch }) => {
+  const activate = control => hasTouch ? control.tap() : control.click();
+  await page.setViewportSize({ width: 540, height: 736 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await ready(page, '/about');
+  const island = await page.locator('.fushi-pull').boundingBox();
+  const emblem = page.locator('.site-emblem');
+  await expect(emblem).toHaveAttribute('href', '/hub');
+  const logo = await emblem.boundingBox();
+  expect(logo.x + logo.width).toBeLessThan(island.x);
+  await activate(page.locator('.about-scroll'));
+  await expect(page.locator('.home-hero')).toHaveAttribute('data-cover-state', 'open');
+  const face = page.locator('.home-hero__cover-front').first();
+  await expect(face).toHaveCSS('z-index', '-2');
+  await activate(page.locator('.about-close'));
+  await expect(face).toHaveCSS('z-index', '2');
+  await expect(page.locator('.home-hero')).toHaveAttribute('data-cover-state', 'closed');
+  const seasons = page.locator('.about-seasons button');
+  const record = page.locator('.music-player__disc');
+  for (const size of [{ width: 540, height: 736 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize(size);
+    await expect(seasons).toHaveCount(4);
+    const home = await emblem.boundingBox();
+    const disc = await record.boundingBox();
+    expect(disc.y).toBe(home.y);
+    expect(disc.width).toBe(home.width);
+    expect(size.width - disc.x - disc.width).toBeCloseTo(home.x, 0);
+    expect((await seasons.last().boundingBox()).x + 44).toBeLessThan((await page.locator('.about-scroll').boundingBox()).x);
+    for (const season of await seasons.all()) {
+      await activate(season);
+      await expect(season).toHaveAttribute('aria-pressed', 'true');
+    }
+    await record.click({ trial: true });
+  }
+  await activate(record);
+  await expect(record).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('a direct About map link leaves the tabs clear of the record and links the orbit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await ready(page, '/about#map');
+  const map = page.locator('#map');
+  await expect(map).toBeInViewport({ ratio: .98 });
+  await map.locator('[data-guide-card="contact"] h3 button').click();
+  await expect(map).toHaveAttribute('data-guide-detail', 'on');
+  const statsTab = map.locator('[data-guide-card="stats"] h3 button');
+  const disc = page.locator('.music-player__disc');
+  const tabBox = await statsTab.boundingBox();
+  const record = await disc.boundingBox();
+  expect(record.y + record.height).toBeLessThan(tabBox.y);
+  const item = map.locator('.guide-links a[href="/plaza"]');
+  await item.focus();
+  await expect(map.locator('.orbit__face[href="/plaza"]')).toHaveClass(/linked/);
+  await map.locator('.orbit__face[href="/plaza"]').click();
+  await expect(page).toHaveURL(/\/plaza$/);
 });

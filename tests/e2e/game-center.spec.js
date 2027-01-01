@@ -1,3 +1,4 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 
 async function ready(page, url = '/game/gomoku') {
@@ -32,15 +33,15 @@ test('game center opens both games; discovery and search use the new name', asyn
   await expect(page).toHaveURL(/\/game\/gomoku$/);
   await expect(page.getByRole('grid', { name: '五子棋棋盘' })).toBeVisible();
   await page.getByRole('link', { name: '返回游戏中心' }).click();
-  await page.locator('.header-search').click();
+  await chooseNavigation(page, '.header-search');
   const search = page.locator('.site-search-dialog');
   await search.getByRole('combobox').fill('五子棋');
   await expect(search.getByRole('option', { name: /^游戏(?: \/game)?$/ })).toBeVisible();
   await search.getByRole('button', { name: '关闭搜索', exact: true }).click();
   await expect(search).not.toBeVisible();
   if (testInfo.project.name === 'chromium') {
-    await page.locator('.desktop-nav button').click();
-    await expect(page.locator('#site-navigation .explore-groups a[href="/game"]')).toBeVisible();
+    await page.locator('.fushi-pull').click();
+    await expect(page.locator('#site-navigation .island-grid a[href="/game"]')).toBeVisible();
   }
 });
 
@@ -147,10 +148,11 @@ test('corrupt or blocked storage does not prevent playing; runner still loads se
 
 test('English and Japanese copies and dark mode keep the board usable', async ({ page }, testInfo) => {
   await ready(page);
-  await page.getByRole('button', { name: '账号菜单', exact: true }).click();
+  await page.locator('.fushi-pull').click();
   await page.locator('#site-navigation').getByRole('button', { name: '切换深色主题', exact: true }).click();
+  await page.locator('.island-settings').click();
   await page.locator('#site-navigation').getByRole('button', { name: '日本語', exact: true }).click();
-  await page.locator('#site-navigation .ts-sheet-head button').click();
+  await page.locator('#site-navigation [data-modal-close]').click();
   await expect(page.getByRole('heading', { name: '月下の五目並べ' })).toBeVisible();
   await cell(page, 112).click();
   await expect(stones(page)).toHaveCount(2);

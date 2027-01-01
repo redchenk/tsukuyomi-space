@@ -14,7 +14,7 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
     await page.mouse.move(viewport.width / 2, viewport.height / 2); await page.mouse.wheel(0, 600);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
     expect(await background(page)).toEqual(before);
-    expect(await page.locator('.site-header').evaluate(el => el.getBoundingClientRect().top)).toBe(0);
+    expect(await page.locator('.fushi-pull').evaluate(el => el.getBoundingClientRect().top)).toBe(0);
   });
 }
 test('authentication keeps its own art and Access and Room stay immersive', async ({ page }) => {

@@ -345,7 +345,7 @@ test('translated room prompts remain usable after renderer failure on a short ph
   const suggestion = page.locator('.room-chat-suggestions button').first();
   await expect(suggestion).toHaveText('Walk by the water');
   await page.evaluate(() => document.fonts.ready);
-  const links = await page.locator('.site-header').boundingBox();
+  const links = await page.locator('.fushi-pull').boundingBox();
   const alert = await failure.boundingBox();
   const chat = await page.locator('.room-conversation-surface').boundingBox();
   expect(alert.y).toBeGreaterThanOrEqual(links.y + links.height);
@@ -564,6 +564,9 @@ test('direct shared room reader releases boot, survives a retry and wraps long t
   const reader = page.locator('.share-reader');
   await reader.getByRole('alert').getByRole('button', { name: '重试' }).press('Enter');
   await expect(reader).toContainText(longReply);
+  const back = reader.locator('.transcript-nav a[href="/room"]');
+  const emblem = await page.locator('.site-emblem').boundingBox();
+  expect((await back.boundingBox()).y).toBeGreaterThanOrEqual(emblem.y + emblem.height);
   await expect(reader.locator('h1')).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

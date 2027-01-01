@@ -59,7 +59,6 @@ const SEO_ROUTES = [
     { path: '/friend-links', priority: '0.6', changefreq: 'weekly' },
     { path: '/privacy', priority: '0.5', changefreq: 'monthly' },
     { path: '/delete-account', priority: '0.5', changefreq: 'monthly' },
-    { path: '/reality', priority: '0.7', changefreq: 'weekly' },
     { path: '/download', priority: '0.7', changefreq: 'weekly' },
     { path: '/pixel', priority: '0.7', changefreq: 'weekly' },
     { path: '/game', priority: '0.7', changefreq: 'monthly' },
@@ -92,7 +91,7 @@ const TOPIC_ROUTES = [
         actions: [
             { label: '进入八千代房间', href: '/room' },
             { label: '阅读相关文章', href: '/stage' },
-            { label: '查看现实锚点', href: '/reality' }
+            { label: '查看项目与致谢', href: '/about#project-info' }
         ],
         priority: '0.8'
     },
@@ -113,15 +112,15 @@ const TOPIC_ROUTES = [
     {
         path: '/topics/kaguya-yachiyo',
         title: '月见八千代专题｜角色资料、同人创作与 Live2D 房间',
-        description: '围绕《超时空辉夜姬！》中的月见八千代，浏览角色资料、创作者发布的同人文章与插画。通过现实锚点了解项目及 Live2D 资源来源，或前往八千代房间体验互动。',
+        description: '围绕《超时空辉夜姬！》中的月见八千代，浏览角色资料、创作者发布的同人文章与插画。在「关于月读」了解项目及 Live2D 资源来源，或前往八千代房间体验互动。',
         keywords: ['超时空辉夜姬 八千代', '八千代', '超かぐや姫 八千代', '月读空间八千代', '八千代二创'],
         match: ['八千代', 'ヤチヨ', 'yachiyo'],
-        points: ['八千代相关内容的稳定聚合页', '连接二创文章、图库和现实锚点', '原作资料与粉丝创作分别注明来源'],
+        points: ['八千代相关内容的稳定聚合页', '连接二创文章、图库和项目说明', '原作资料与粉丝创作分别注明来源'],
         actions: [
             { label: '阅读八千代角色词条', href: '/wiki/characters/yachiyo' },
             { label: '查看八千代房间', href: '/room' },
             { label: '浏览图库', href: '/gallery' },
-            { label: '阅读现实锚点', href: '/reality' }
+            { label: '查看项目与致谢', href: '/about#project-info' }
         ],
         priority: '0.75'
     },
@@ -411,8 +410,12 @@ function serveStaticFiles(app) {
         const page = addDiscovery(composePage(frontendIndexHtml, html));
         return res.type('html').send(hints?.length ? page.replace('</head>', () => hints.join('\n') + '</head>') : page);
     };
+    app.get('/reality', (req, res) => {
+        const query = req.originalUrl.indexOf('?');
+        return res.redirect(301, '/about' + (query < 0 ? '' : req.originalUrl.slice(query)));
+    });
     app.get('/indexnow-:key.txt', (req, res, next) => indexNow.serveKey(req, res, next));
-    for (const pathname of ['/', '/hub', '/pages', '/about', '/picks', '/plaza', '/room', '/reality', '/privacy', '/delete-account']) {
+    for (const pathname of ['/', '/hub', '/pages', '/about', '/picks', '/plaza', '/room', '/privacy', '/delete-account']) {
         app.get(pathname, (req, res) => sendPublic(req, res, renderPublicPage(pathname)));
     }
     for (const [path, title, description] of [
@@ -539,7 +542,7 @@ function serveStaticFiles(app) {
         if (req.method !== 'GET' && req.method !== 'HEAD') return next();
         if (req.path.startsWith('/api') || path.extname(req.path)) return next();
 
-        const vueRoutes = new Set(['/pages', '/about', '/picks', '/online', '/design-system', '/chatroom', '/drift', '/admin/drift', '/apply', '/admin/play-testing', '/privacy', '/delete-account', '/admin/account-deletions', '/', '/access', '/hub', '/login', '/register', '/stage', '/article', '/wiki', '/room', '/live2d', '/room/settings', '/room-settings', '/plaza', '/friend-links', '/friend-links/apply', '/reality', '/download', '/editor', '/attachments', '/gallery', '/gallery/manage', '/mine', '/user-center', '/payments', '/payments/', '/growth', '/notifications', '/admin', '/terminal', '/pixel', '/pixel/', '/game', '/game/gomoku', '/game/kaguya-run']);
+        const vueRoutes = new Set(['/pages', '/about', '/picks', '/online', '/design-system', '/chatroom', '/drift', '/admin/drift', '/apply', '/admin/play-testing', '/privacy', '/delete-account', '/admin/account-deletions', '/', '/access', '/hub', '/login', '/register', '/stage', '/article', '/wiki', '/room', '/live2d', '/room/settings', '/room-settings', '/plaza', '/friend-links', '/friend-links/apply', '/download', '/editor', '/attachments', '/gallery', '/gallery/manage', '/mine', '/user-center', '/payments', '/payments/', '/growth', '/notifications', '/admin', '/terminal', '/pixel', '/pixel/', '/game', '/game/gomoku', '/game/kaguya-run']);
         const wikiEntryRoute = req.path.startsWith('/wiki/characters/') || req.path.startsWith('/wiki/terms/');
         if (vueRoutes.has(req.path) || ['/fushi/connect', '/fushi/astrbot/callback'].includes(req.path) || req.path.startsWith('/users/') || wikiEntryRoute) {
             if (!useFrontendDist) {

@@ -43,10 +43,9 @@ textarea[rows="1"]::placeholder {
 .visit-popup-card h2 { margin: 12px 0 20px; font-family: var(--serif); }
 .visit-popup-card .primary-btn { margin-top: 24px; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 200ms; }
-::view-transition-group(site-header), ::view-transition-group(mobile-dock) { animation-duration: 0s; }
 @media (max-width: 1080px) { .content-shell { padding-bottom: calc(92px + env(safe-area-inset-bottom)); } }
 @media (max-width: 860px) { .page { padding: 32px 0 56px; } }
 @media (max-width: 600px) { input, textarea, select { font-size: 16px; } .section-title { font-size: 34px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { scroll-behavior: auto; } ::view-transition-group(*) { animation-duration: .01ms; } }
 
-@media (prefers-reduced-transparency: reduce) { dialog::backdrop, .site-header { backdrop-filter: none; } }
+@media (prefers-reduced-transparency: reduce) { dialog::backdrop { backdrop-filter: none; } }

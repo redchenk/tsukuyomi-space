@@ -1,0 +1,22 @@
+<svg aria-hidden="true" class="index-scene__lines" viewBox="0 0 600 400">
+<defs>
+<mask height="400" id="index-scene-reveal-0" maskUnits="userSpaceOnUse" width="600" x="0" y="0">
+<path class="index-scene__reveal" d="M300 110C300 162 102 152 102 196" pathLength="1">
+</path>
+</mask>
+<mask height="400" id="index-scene-reveal-1" maskUnits="userSpaceOnUse" width="600" x="0" y="0">
+<path class="index-scene__reveal" d="M300 110V196" pathLength="1">
+</path>
+</mask>
+<mask height="400" id="index-scene-reveal-2" maskUnits="userSpaceOnUse" width="600" x="0" y="0">
+<path class="index-scene__reveal" d="M300 110C300 162 498 152 498 196" pathLength="1">
+</path>
+</mask>
+</defs>
+<path class="index-scene__line" d="M300 110C300 162 102 152 102 196" mask="url(#index-scene-reveal-0)">
+</path>
+<path class="index-scene__line" d="M300 110V196" mask="url(#index-scene-reveal-1)">
+</path>
+<path class="index-scene__line" d="M300 110C300 162 498 152 498 196" mask="url(#index-scene-reveal-2)">
+</path>
+</svg>

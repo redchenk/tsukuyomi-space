@@ -11,28 +11,6 @@
   --shelf-input: var(--paper);
   --shelf-shadow: 0 24px 65px -14px #000a;
 }
-:root .site-header .header-account { anchor-name: --account-trigger; }
-:root .site-header .header-search {
-  border-radius: var(--r-button);
-  border: 1px solid transparent;
-  min-height: 44px;
-  transition: background-color var(--ui-transition-time);
-}
-:root .site-header:not(.on-hero) .header-search:is(:focus-visible, [aria-expanded="true"]) {
-  background: var(--soft);
-}
-@media (hover: hover) and (pointer: fine) {
-  :root .site-header:not(.on-hero) .header-search:hover { background: var(--soft); }
-  :root .site-header.on-hero .header-search:hover { background: var(--soft); }
-}
-:root .site-header .header-search kbd {
-  padding: 2px 4px;
-  border: 1px solid currentColor;
-  font: .69rem/1.2 var(--sans);
-}
-:root .site-header .header-account[aria-expanded="true"] {
-  box-shadow: inset 0 -2px currentColor;
-}
 :root .site-search-dialog, :root .account-shelf {
   box-sizing: border-box;
   color: var(--ink);
@@ -265,20 +243,6 @@
 .account-shelf .site-preference-button:has(+ .site-season-picker):first-of-type { grid-column: 1/-1; }
 .account-shelf .site-season-picker summary small { margin-inline-start: auto; color: var(--shelf-mark); }
 .account-shelf .content-translation-preference { border-top: 1px solid var(--line); }
-@media (min-width: 1281px) {
-  .site-header .header-search span { display: inline; }
-}
-@media (min-width: 1081px) {
-  :root .account-shelf {
-    position: fixed;
-    inset: calc(var(--header-height) + 5px) var(--gutter) auto auto;
-    margin: 0;
-    max-height: calc(100dvh - var(--header-height) - 1.5rem);
-  }
-  @supports (right: anchor(right)) {
-    :root .account-shelf { position-anchor: --account-trigger; right: max(12px, anchor(right)); }
-  }
-}
 @media (max-width: 1080px) {
   :root .account-shelf {
     position: fixed;

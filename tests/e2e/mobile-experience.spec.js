@@ -20,7 +20,7 @@ for (const width of [360, 390, 430, 768]) {
             for (const path of ['/hub', '/stage', '/plaza', '/gallery', '/pixel', '/room/settings']) {
                 await openPage(page, path, theme);
                 await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-                const toolbar = page.locator('.site-header');
+                const toolbar = page.locator('.fushi-pull');
                 await expect(toolbar).toBeVisible();
                 const box = await toolbar.boundingBox();
                 expect(box.x).toBeGreaterThanOrEqual(0);
@@ -30,26 +30,27 @@ for (const width of [360, 390, 430, 768]) {
     });
 }
 
-test('a downward focus jump restores the dock even without an upward swipe', async ({ page }) => {
+test('the shared navigation stays reachable after scrolling', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 740 });
     await openPage(page, '/stage');
     await page.evaluate(() => window.scrollTo({ top: 260, behavior: 'instant' }));
-    const dock = page.locator('.mobile-dock');
-    await expect(dock).toHaveClass(/is-hidden/);
-    await expect(dock).not.toHaveClass(/is-hidden/);
-    await expect(dock.locator('a')).toHaveCount(5);
-    for (const item of await dock.locator('a').all()) await expect(item).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.mobile-dock')).toHaveCount(0);
+    await expect(page.locator('.fushi-pull')).toBeInViewport({ ratio: 1 });
+    await page.locator('.fushi-pull').click();
+    const links = page.locator('.island-main a');
+    await expect(links).toHaveCount(5);
+    for (const item of await links.all()) await expect(item).toBeInViewport({ ratio: 1 });
 });
 
 test('mobile navigation traps focus, locks scroll, restores focus and follows routes', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openPage(page, '/stage');
     await page.evaluate(() => window.scrollTo({ top: 200, behavior: 'instant' }));
-    await expect(page.locator('.mobile-dock')).toHaveClass(/is-hidden/);
+    await expect(page.locator('.fushi-pull')).toBeInViewport();
     await page.evaluate(() => window.scrollTo({ top: 100, behavior: 'instant' }));
-    await expect(page.locator('.mobile-dock')).not.toHaveClass(/is-hidden/);
+    await expect(page.locator('.fushi-pull')).toBeInViewport();
     const scrollY = await page.evaluate(() => window.scrollY);
-    const trigger = page.locator('.header-more');
+    const trigger = page.locator('.fushi-pull');
     // A locator click can scroll a sticky button's normal-flow position to the top.
     // Use its actual viewport coordinates so scroll locking is tested at 100px.
     await expect(trigger).toBeInViewport({ ratio: 1 });
@@ -60,7 +61,7 @@ test('mobile navigation traps focus, locks scroll, restores focus and follows ro
     expect(await dialog.evaluate((node) => node.matches(':modal'))).toBe(true);
     await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
     await page.keyboard.press('Shift+Tab');
-    await expect(dialog.locator('button, a[href], select, input, summary').filter({ visible: true }).last()).toBeFocused();
+    await expect(dialog.locator('.island-settings')).toBeFocused();
     for (let i = 0; i < 18; i++) {
         await page.keyboard.press('Tab');
         expect(await dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
@@ -70,7 +71,7 @@ test('mobile navigation traps focus, locks scroll, restores focus and follows ro
     await expect(trigger).toBeFocused();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scrollY);
     await trigger.click();
-    await dialog.getByRole('link', { name: /^图库/ }).click();
+    await dialog.getByRole('link', { name: /^画廊/ }).click();
     await expect(page).toHaveURL(/\/gallery$/);
     await expect(dialog).not.toBeVisible();
     await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
@@ -85,13 +86,14 @@ test('mobile navigation traps focus, locks scroll, restores focus and follows ro
 test('navigation remains usable across landscape and desktop resizing', async ({ page }) => {
     await page.setViewportSize({ width: 740, height: 390 });
     await openPage(page, '/plaza');
-    await page.locator('.header-more').click();
+    await page.locator('.fushi-pull').click();
     const dialog = page.locator('#site-navigation');
     await expect(dialog).toBeVisible();
     await dialog.evaluate(node => Promise.allSettled(node.getAnimations().map(animation => animation.finished)));
     const box = await dialog.boundingBox();
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(390);
+    await dialog.locator('.island-settings').click();
     await dialog.getByRole('button', { name: '日本語', exact: true }).scrollIntoViewIfNeeded();
     await expect(dialog.getByRole('button', { name: '日本語', exact: true })).toBeInViewport();
     await page.setViewportSize({ width: 1280, height: 600 });
@@ -99,7 +101,8 @@ test('navigation remains usable across landscape and desktop resizing', async ({
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
     await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
-    await page.locator('.desktop-nav button').click();
+    await page.locator('.fushi-pull').click();
+    await page.locator('.island-more-trigger').click();
     const agentLink = page.locator('#site-navigation').getByRole('link', { name: /^Agent OS/ });
     await agentLink.focus();
     await expect(agentLink).toBeInViewport();

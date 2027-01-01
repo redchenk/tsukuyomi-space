@@ -15,7 +15,6 @@ function setup({ mobile=false, reduced=false, saveData=false, bootCovered=false 
  const emitted=[];const props={entering:false};
  const video={muted:false,playsInline:false,play(){plays++;return Promise.resolve();},pause(){pauses++;},removeAttribute(){},load(){loads++;}};
  const context=vm.createContext({
-  watch:require("vue").watch,isNewYear:require("vue").ref(false),
   computed:fn=>({get value(){return fn();}}),nextTick:()=>Promise.resolve(),onMounted:fn=>mounted.push(fn),onBeforeUnmount:fn=>unmounted.push(fn),
   useEventListener:(key,fn)=>{windowEvents.set(key,fn);unmounted.push(()=>windowEvents.delete(key));},
   reactive:x=>x,ref:value=>({value}),defineProps:()=>props,defineEmits:()=> (...args)=>emitted.push(args),

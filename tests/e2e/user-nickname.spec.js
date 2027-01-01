@@ -1,3 +1,4 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 
 for (const [width, account] of [[1280, 'nickname-own-desktop'], [390, 'nickname-own-mobile']]) {
@@ -35,7 +36,7 @@ for (const [width, account] of [[1280, 'nickname-own-desktop'], [390, 'nickname-
         await page.locator('.uc-account-information summary').click();
         await expect(accountInfo.locator('dd').nth(0)).toContainText(account);
 
-        await page.getByRole('button', { name: '账号菜单', exact: true }).click();
+        await chooseNavigation(page, '.header-account');
         await expect(page.locator('#site-navigation .ts-sheet-head h2')).toHaveText(nickname);
         await page.goto(`/users/${account}`);
         await expect(page.locator('h1')).toHaveText(nickname);

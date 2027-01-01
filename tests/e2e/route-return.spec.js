@@ -1,3 +1,4 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 const { renderPixelArtworkPng } = require('../../backend/services/pixel-art-image');
 
@@ -72,7 +73,7 @@ test('list return and Hub return reuse pages, restore scroll and retain forward 
     await expect.poll(() => page.evaluate(() => history.state.position)).toBe(stageState.position);
     await expect.poll(() => page.evaluate(y => Math.abs(scrollY - y), stageState.y)).toBeLessThan(3);
     expect(calls.lists.length).toBe(listCount);
-    await page.locator('.site-brand').evaluate(anchor => anchor.click());
+    await chooseNavigation(page, '.island-main a[href="/hub"]');
     await expect(page).toHaveURL(/\/hub$/);
     await expect.poll(() => page.evaluate(() => document.querySelector('.hub') === window.__hubNode)).toBe(true);
     await expect.poll(() => page.evaluate(() => history.state.position)).toBe(hubState.position);
@@ -105,7 +106,7 @@ test('stale cached Hub remains readable while refreshing and on refresh failure'
         await route.fulfill({ status: 503, json: { success: false } }).catch(() => {});
     });
     try {
-        await page.locator('.site-brand').evaluate(anchor => anchor.click());
+        await chooseNavigation(page, '.island-main a[href="/hub"]');
         await expect.poll(() => refreshed).toBe(true);
         await expect(page.locator('.hub')).toHaveAttribute('aria-busy', 'false');
         await expect(page.locator('.discovery-item').first()).toBeVisible();
@@ -146,14 +147,14 @@ test('Hub previews the latest pixel artwork and refreshes new and edited works o
     await expect.poll(firstPixel).toEqual([255, 0, 0, 255]);
     await navigate(page, '/pixel');
     pixel = { ...pixel, id: 502, title: '刚发布的像素画', pixels: Array(8).fill(1), updated_at: '2026-11-13 01:00:01' };
-    await page.locator('.site-brand').evaluate(anchor => anchor.click());
+    await chooseNavigation(page, '.island-main a[href="/hub"]');
     await expect(image).toHaveAttribute('src', '/api/pixel-art/502/image.png?v=2026-11-13%2001%3A00%3A01');
     await expect(image).toHaveAttribute('alt', '刚发布的像素画');
     await card.scrollIntoViewIfNeeded();
     await expect.poll(firstPixel).toEqual([0, 255, 0, 255]);
     await navigate(page, '/pixel');
     pixel = { ...pixel, pixels: Array(8).fill(0), updated_at: '2026-11-13 01:00:02' };
-    await page.locator('.site-brand').evaluate(anchor => anchor.click());
+    await chooseNavigation(page, '.island-main a[href="/hub"]');
     await expect(image).toHaveAttribute('src', '/api/pixel-art/502/image.png?v=2026-11-13%2001%3A00%3A02');
     await card.scrollIntoViewIfNeeded();
     await expect.poll(firstPixel).toEqual([255, 0, 0, 255]);
@@ -200,7 +201,7 @@ test('Plaza drafts survive a public page return and are discarded after logout',
     await expect(draft).toHaveValue('未发布的草稿');
     const sheet = page.getByRole('dialog', { name: '今天有什么想分享的？' });
     if (await sheet.isVisible()) await sheet.locator('[data-modal-close]').click();
-    await page.getByRole('button', { name: '账号菜单', exact: true }).click();
+    await chooseNavigation(page, '.header-account');
     await page.locator('#site-navigation').getByRole('button', { name: '退出', exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
     await page.goBack();
@@ -227,7 +228,7 @@ test('direct article return stays inside the site and immersive pages are releas
     await navigate(page, '/room');
     await expect(page.locator('#chatInput')).toBeVisible();
     await page.locator('#chatInput').fill('不会留在公共页面缓存里的房间草稿');
-    await page.locator('.site-brand[href="/hub"]').click();
+    await chooseNavigation(page, '.island-main a[href="/hub"]');
     await expect(page).toHaveURL(/\/hub$/);
     await expect(page.locator('#chatInput')).toHaveCount(0);
     await expect(page.locator('.room-page canvas')).toHaveCount(0);

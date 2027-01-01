@@ -2,6 +2,7 @@
 // with clipping so text, thumbnails and focus targets are never stretched.
 const sessions = new WeakMap();
 const duration = 700;
+const islandEase = 'cubic-bezier(.39,0,.25,1)';
 const quiet = () => matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches;
 let lastActivation;
 export function trackMenuTriggers() {
@@ -34,9 +35,40 @@ export function forgetMenu(el) {
 }
 function contentGroups(el) {
   const entries = [...el.querySelectorAll('[data-menu-item]')].filter(n => n.closest('[data-menu-surface]') === el);
+  if (el.matches('#site-navigation,.access-sheet')) entries.unshift(el.querySelector('.ts-sheet-head'));
   if (entries.length) return entries;
   const body = el.querySelector(':scope > .ts-sheet-body');
   return [...(body || el).children].filter(n => !n.matches('summary, .sheet-handle'));
+}
+// The native modal keeps the real Fushi inert underneath. Reveal that same
+// face as the panel settles, including its gaze, blink and notification dot.
+function islandTracks(el, trigger, box, width, height, options) {
+  const side = (box.width - width) / 2;
+  const rim = getComputedStyle(trigger).borderBottomLeftRadius;
+  const closed = `inset(0px ${side}px ${box.height - height}px ${side}px round 0px 0px ${rim} ${rim})`;
+  // Leave room for the glass shoulders and shadow when removing the clip.
+  const radius = getComputedStyle(el).borderBottomLeftRadius;
+  const open = `inset(-2px -32px -36px -32px round 0px 0px ${radius} ${radius})`;
+  const shell = el.animate([
+    { clipPath: closed, offset: 0, easing: islandEase },
+    { clipPath: open, offset: .78 },
+    { clipPath: open, offset: 1 }
+  ], options);
+  shell.id = 'menu-surface';
+  const glass = el.animate([
+    { opacity: 0, offset: 0, easing: 'ease-in-out' },
+    { opacity: 1, offset: .24 },
+    { opacity: 1, offset: 1 }
+  ], options);
+  glass.id = 'menu-glass';
+  const face = trigger.animate([
+    { opacity: 1, offset: 0 },
+    { opacity: 1, offset: .14 },
+    { opacity: 0, offset: .27 },
+    { opacity: 0, offset: 1 }
+  ], options);
+  face.id = 'menu-face';
+  return [shell, glass, face];
 }
 function tracks(el, session) {
   const box = el.getBoundingClientRect();
@@ -44,6 +76,19 @@ function tracks(el, session) {
   const src = rendered(session.source?.el) ? session.source.el.getBoundingClientRect() : session.source?.rect;
   const anchor = src || { left: box.left + box.width / 2 - 24, top: box.top, width: 48, height: 40 };
   const width = Math.min(box.width, anchor.width), height = Math.min(box.height, anchor.height);
+  const options = { duration, fill: 'both' };
+  const children = contentGroups(el).map((child,i) => {
+    const delay = .35 + Math.min(i,4)*.045;
+    const hidden = {opacity:0, translate:'0px 5px'};
+    const shown = {opacity:1, translate:'0px 0px'};
+    const effect = child.animate([{...hidden, offset:0}, {...hidden, offset:delay, easing:'ease-out'}, {...shown, offset:delay+.34}, {...shown, offset:1}], options);
+    effect.id = 'menu-content';
+    return effect;
+  });
+  const trigger = session.source?.el;
+  if (el.dataset.menuOrigin === 'header' && el.matches('#site-navigation,.access-sheet')) {
+    return [...islandTracks(el, trigger, box, width, height, options), ...children];
+  }
   const clamp = n => Math.max(0, Math.min(1, n));
   // Keep the sheet itself inside the viewport. If the trigger is already
   // over the panel, its clipping origin alone can describe the movement.
@@ -56,26 +101,17 @@ function tracks(el, session) {
   const startRadius = Math.min(width / 2, height / 2, triggerRadius);
   const start = { clipPath: 'inset('+inset+' round '+startRadius+'px)', translate: (anchor.left-box.left-left)+'px '+(anchor.top-box.top-top)+'px' };
   const end = { clipPath: 'inset(0px 0px 0px 0px round '+radius+')', translate: '0px 0px' };
-  const options = { duration, fill: 'both' };
   const shell = el.animate([{...start, offset:0, easing:'cubic-bezier(.24,.78,.2,1)'}, {...end, offset:.71}, {...end, offset:1}], options);
   shell.id = 'menu-surface';
-  const children = contentGroups(el).map((child,i) => {
-    const delay = .35 + Math.min(i,4)*.045;
-    const hidden = {opacity:0, translate:'0px 5px'};
-    const shown = {opacity:1, translate:'0px 0px'};
-    const effect = child.animate([{...hidden, offset:0}, {...hidden, offset:delay, easing:'ease-out'}, {...shown, offset:delay+.34}, {...shown, offset:1}], options);
-    effect.id = 'menu-content';
-    return effect;
-  });
   // Carry the original header glyph through the small, still-empty glass surface.
   // The real heading takes its place when the content starts appearing.
-  const trigger = session.source?.el;
   if (el.dataset.menuOrigin !== 'header' || !trigger) return [shell, ...children];
   const marker = document.createElement('span');
   marker.className = 'menu-origin-mark';
   marker.setAttribute('aria-hidden', 'true');
   marker.inert = true;
-  const glyph = trigger.querySelector('svg, img');
+  const face = trigger.querySelector('.fushi-expression');
+  const glyph = face || trigger.querySelector('svg, img');
   if (glyph) marker.append(glyph.cloneNode(true));
   const caption = [...trigger.childNodes].find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
   const label = trigger.querySelector('span');
@@ -84,11 +120,12 @@ function tracks(el, session) {
   if (!marker.hasChildNodes()) return [shell, ...children];
   el.append(marker);
   session.marker = marker;
-  const insetX = Math.min(12, width / 4), insetY = Math.max(0, (height - 22) / 2);
+  const insetX = face ? (width - 46) / 2 : Math.min(12, width / 4), insetY = Math.max(0, (height - 22) / 2);
+  const destination = face ? (left + insetX)+'px '+(top + insetY + 8)+'px' : '18px 16px';
   const movingLabel = marker.animate([
     { translate: (left+insetX)+'px '+(top+insetY)+'px', opacity:1, offset:0, easing:'cubic-bezier(.24,.78,.2,1)' },
-    { translate:'18px 16px', opacity:0, offset:.42 },
-    { translate:'18px 16px', opacity:0, offset:1 }
+    { translate:destination, opacity:0, offset:.42 },
+    { translate:destination, opacity:0, offset:1 }
   ], options);
   movingLabel.id = 'menu-trigger-mark';
   return [shell, ...children, movingLabel];
@@ -107,6 +144,18 @@ function play(el, session, closing, complete) {
   if (!running.length) {
     session.effects = tracks(el, session);
     for (const effect of session.effects) effect.currentTime = closing ? duration : 0;
+  }
+  // A swipe leaves a translation on the sheet. Retrace it with the clip,
+  // even when the gesture interrupts the opening partway through.
+  if (closing && el.style.transform && el.matches('#site-navigation,.access-sheet')) {
+    const elapsed = session.effects[0]?.currentTime ?? duration;
+    const drag = el.animate([
+      { transform: 'none', offset: 0, easing: islandEase },
+      { transform: el.style.transform, offset: .78 },
+      { transform: el.style.transform, offset: 1 }
+    ], { duration: elapsed, fill: 'both' });
+    drag.currentTime = elapsed;
+    session.effects.push(drag);
   }
   for (const effect of session.effects) {
     effect.playbackRate = closing ? -1.55 : 1;
@@ -127,7 +176,7 @@ export function revealMenu(el, preferred, complete) {
   const session = { source, effects: [], revision: 0 };
   sessions.set(el, session);
   el.setAttribute('data-menu-surface','');
-  if (source && el.matches('#site-navigation,#site-search,.site-music-drawer') && source.el.closest('.site-header')) {
+  if (source && el.matches('#site-navigation,#site-search,.site-music-drawer,.access-sheet') && source.el.closest('.fushi-pull')) {
     const r = source.rect;
     el.dataset.menuOrigin = 'header';
     el.style.setProperty('--menu-source-x', (r.left+r.width/2)+'px');

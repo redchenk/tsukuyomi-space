@@ -16,8 +16,7 @@ const views = [
 const surfaces = {
     '/': ['.access-brand', '.access-nav a', '.access-kicker', '.access-title', '.access-subtitle',
         '.access-enter', '.access-room', '.access-skip', '.access-beian'],
-    '/hub': ['.site-header .site-brand', '.desktop-nav a', '.desktop-nav button', '.header-search',
-        '.header-room', '.payment-center-link', '.hero-eyebrow', '.home-hero h1', '.hero-description',
+    '/hub': ['.hero-eyebrow', '.home-hero h1', '.hero-description',
         '.hero-suggestions button', '.hero-footnote']
 };
 
@@ -111,13 +110,20 @@ async function run(browser, route, width, height, theme, season) {
             return [root.lang.split('-')[0], root.dataset.theme, root.dataset.season].join('/');
         });
         if (actual !== [language, theme, season].join('/')) throw new Error('Unexpected page preferences ' + actual);
-        const selectors = surfaces[route];
-        const png = await page.screenshot({
-            scale: 'css', animations: 'disabled', type: 'png',
-            style: ':is(' + selectors.join(',') + '), :is(' + selectors.join(',') +
-                ') * { -webkit-text-fill-color: transparent !important; text-shadow:none !important }'
-        });
-        const labels = await page.evaluate(inspect, { png: png.toString('base64'), selectors });
+        async function sample(selectors) {
+            const png = await page.screenshot({
+                scale: 'css', animations: 'disabled', type: 'png',
+                style: ':is(' + selectors.join(',') + '), :is(' + selectors.join(',') +
+                    ') * { -webkit-text-fill-color: transparent !important; text-shadow:none !important }'
+            });
+            return page.evaluate(inspect, { png: png.toString('base64'), selectors });
+        }
+        const labels = await sample(surfaces[route]);
+        if (route === '/hub') {
+            await page.locator('.fushi-pull').click();
+            await page.locator('.island-grid').waitFor({ state: 'visible' });
+            labels.push(...await sample(['.island-main a', '.header-account', '.island-grid a', '.island-more-trigger']));
+        }
         if (!labels.length) throw new Error('No text to inspect');
         return { route, width, height, theme, season, language, labels };
     } finally {

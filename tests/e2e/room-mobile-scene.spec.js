@@ -6,6 +6,49 @@ test.beforeEach(async ({ page }) => configureRoomFixture(page));
 const fs = require('node:fs');
 const path = require('node:path');
 
+test('the Room record stays in the lower left and clears the composer without losing a saved position', async ({ page }) => {
+    await page.addInitScript(() => {
+        localStorage.setItem('siteMusicPosition', JSON.stringify({ side: 'right', edge: 23, bottom: 90 }));
+        localStorage.setItem('tsukuyomi_room_display_v1', JSON.stringify({ character: 'off' }));
+    });
+    await page.goto('/room');
+    await waitForRoom(page);
+    const disc = page.locator('.music-player__disc');
+    await expect(page.locator('.record-port')).toHaveCount(0);
+    await expect(page.locator('.music-player')).toHaveAttribute('data-anchor', 'left');
+    for (const size of [{ width: 1280, height: 800 }, { width: 768, height: 820 }, { width: 390, height: 844 }, { width: 320, height: 568 }]) {
+        await page.setViewportSize(size);
+        await disc.click({ trial: true });
+        const box = await disc.boundingBox();
+        const composer = await page.locator('.chat-input-row').boundingBox();
+        expect(box.x).toBeLessThanOrEqual(24);
+        expect(size.height - box.y - box.height).toBeLessThanOrEqual(24);
+        expect(box.x + box.width).toBeLessThan(composer.x);
+        if (size.width >= 768) {
+            const signature = await page.locator('.room-stage-signature').boundingBox();
+            expect(box.x + box.width).toBeLessThan(signature.x);
+        }
+        if (size.width === 768) {
+            await disc.click();
+            await page.locator('.music-player__btn--volume').click({ trial: true });
+            const controls = await page.locator('.music-player__bar').boundingBox();
+            const chat = await page.locator('.room-conversation-surface').boundingBox();
+            const volume = await page.locator('.music-player__btn--volume').boundingBox();
+            expect(volume.x + volume.width).toBeLessThanOrEqual(controls.x + controls.width);
+            expect(controls.x + controls.width).toBeLessThan(chat.x);
+            await disc.click();
+        }
+    }
+    await disc.click();
+    await expect(page.locator('.music-player')).toHaveAttribute('data-state', 'bar');
+    await page.locator('#chatInput').click({ trial: true });
+    await disc.click();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator('.site-emblem').click();
+    await expect(page).toHaveURL(/\/hub$/);
+    await expect(page.locator('.music-player')).toHaveAttribute('data-anchor', 'right');
+});
+
 test('the narrow room keeps scene selection and payment navigation reachable', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto('/room');
@@ -26,7 +69,8 @@ test('the narrow room keeps scene selection and payment navigation reachable', a
     await expect(scene).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('.room-scene-info strong')).toHaveText(/\S/);
     await scene.click();
-    await page.locator('.header-more').click();
+    await page.locator('.fushi-pull').click();
+    await page.locator('.island-more-trigger').click();
     await page.locator('#site-navigation a[href="/payments"]:visible').click();
     await expect(page).toHaveURL(/\/payments$/);
 });

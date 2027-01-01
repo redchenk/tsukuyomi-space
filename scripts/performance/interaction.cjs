@@ -12,7 +12,7 @@ const dwellMs = Number(process.env.PERF_DWELL_MS || 0);
 if (!Number.isInteger(dwellMs) || dwellMs < 0 || dwellMs > 10000) throw new Error('Use 0–10000ms of dwell');
 const tasks = {
     search: ['/hub', '.header-search', '#site-search input[type="search"]'],
-    read: ['/hub', 'nav:is(.mobile-dock, .desktop-nav) a[href="/stage"]:visible', '.stage-page .journal-title'],
+    read: ['/hub', '.island-main a[href="/stage"]', '.stage-page .journal-title'],
     settings: ['/room/settings', '.settings-category-card[aria-label="聊天模型"]', '#room-llm-settings']
 };
 if (!dwellMs) {
@@ -63,6 +63,11 @@ async function measure(browser, device, task) {
             await page.locator('#chatInput').fill('本地输入验证');
             await page.locator('#sendChatBtn:enabled').waitFor({ timeout: 3000 });
         } else {
+            if (task === 'search' || task === 'read') {
+                const menu = page.locator('.fushi-pull');
+                if (device === 'mobile') await menu.tap();
+                else await menu.click();
+            }
             const button = page.locator(control).first();
             await button.waitFor({ state: 'visible', timeout: 10000 });
             if (dwellMs) await delay(dwellMs);

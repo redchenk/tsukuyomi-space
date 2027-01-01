@@ -155,7 +155,7 @@
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .edition-hero { --frame-height: max(280px,100svh - var(--mast)); --foot: 8px; }
-  .hero-copy { padding-block: 10px 12px; }
+  .hero-copy { padding-block: calc(var(--mast) + var(--safe-t) + 4px) 12px; }
   .home-hero-content { width: 44%; padding-bottom: 58px; }
   .hero-pager { gap: 1px; --space: 6px; --faces: 3; }
   .hero-count { display: none; }

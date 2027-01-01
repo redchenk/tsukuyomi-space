@@ -1,9 +1,10 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 
 test.describe.configure({ mode: 'parallel' });
 
 const actions = '[data-ui], .primary-btn, .ghost-btn, .danger-btn, .chip, .filter-btn, .tab-btn, .stage-page-btn, .stage-new-btn';
-const routes = ['/hub', '/payments', '/wiki', '/stage', '/plaza', '/gallery', '/download', '/growth', '/friend-links', '/login', '/register', '/game', '/notifications', '/room/settings', '/apply', '/privacy', '/friend-links/apply', '/chatroom', '/drift', '/pixel', '/game/gomoku', '/reality'];
+const routes = ['/hub', '/payments', '/wiki', '/stage', '/plaza', '/gallery', '/download', '/growth', '/friend-links', '/login', '/register', '/game', '/notifications', '/room/settings', '/apply', '/privacy', '/friend-links/apply', '/chatroom', '/drift', '/pixel', '/game/gomoku', '/about'];
 
 // Inspect the text rectangles, including labels that a nested ellipsis or a fixed-height button would clip.
 async function layout(page) {
@@ -71,12 +72,15 @@ for (const language of (process.env.UI_ENGLISH_EDITION === '1' ? ['en'] : ['zh',
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const problems = await layout(page);
         if (route === '/hub' || route === '/stage') {
-          await expect(page.locator('.desktop-nav button:visible, .header-more:visible')).toHaveCount(1);
+          await expect(page.locator('.fushi-pull')).toHaveCount(1);
           if (width >= 1081) {
-            const header = await page.locator('.site-header').boundingBox();
+            await page.locator('.fushi-pull').click();
+            const header = await page.locator('#site-navigation .ts-sheet-head').boundingBox();
             const entry = await page.locator('.header-compose').boundingBox();
             if (!entry || entry.y < header.y || entry.y + entry.height > header.y + header.height ||
-                entry.x + entry.width > width) problems.push('Create link outside header');
+                entry.x + entry.width > width) problems.push('Create link outside drawer');
+            await page.keyboard.press('Escape');
+            await expect(page.locator('#site-navigation')).toBeHidden();
           }
         }
         if (problems.length) errors.push(route + ' @' + width + ' ' + problems.join('; '));
@@ -150,7 +154,7 @@ test('signed-in wallet and profile actions fit in the dark theme', async ({ page
     localStorage.setItem('tsukuyomi_theme','dark');
   }, (await res.json()).data.user);
   await page.goto('/gallery');
-  await page.locator('.header-account').click();
+  await chooseNavigation(page, '.header-account');
   const shelf = page.locator('#site-navigation');
   for (const path of ['/user-center','/notifications','/attachments','/growth']) {
     await expect(shelf.locator(`.account-menu a[href="${path}"]`)).toBeVisible();
@@ -313,7 +317,7 @@ test('season display follows the real preference and the payment control opens t
   await expect.poll(() => palette.locator('.plate-imprint').count()).toBe(1);
   await expect.poll(mark).not.toBe(initialMark);
   await expect(palette.locator('[data-ui="choice"][aria-pressed="true"]')).toHaveCount(1);
-  await page.locator('.desktop-nav button:visible, .header-more:visible').click();
+  await chooseNavigation(page, '.island-more-trigger');
   const link = page.locator('#site-navigation a[href="/payments"]:visible');
   await expect(link).toHaveAttribute('href','/payments');
   await link.click();
@@ -389,13 +393,14 @@ test('search artwork and page index follow the keyboard order at narrow and wide
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/gallery');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
-  const trigger = page.locator('.header-search');
+  const trigger = page.locator('.fushi-pull');
   const search = page.locator('#site-search');
   const input = search.getByRole('combobox');
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await trigger.focus();
     await trigger.press('Enter');
+    await page.locator('.header-search').press('Enter');
     await expect(input).toBeFocused();
     const covers = search.locator('.shelf-cover');
     await expect(covers).toHaveCount(4);
@@ -419,12 +424,13 @@ test('account shelf follows its trigger on desktop and keeps mobile preferences 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/gallery');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
-  const trigger = page.locator('.header-account');
+  const trigger = page.locator('.fushi-pull');
   const dialog = page.locator('#site-navigation');
   for (const width of [1440, 320]) {
     await page.setViewportSize({ width, height: 820 });
     await trigger.focus();
     await trigger.press('Enter');
+    await page.locator('.header-account').press('Enter');
     await expect(dialog.locator('a[href="/login"]')).toBeVisible();
     await expect(dialog.locator('a[href="/register"]')).toBeVisible();
     const bounds = await dialog.boundingBox();
@@ -433,15 +439,15 @@ test('account shelf follows its trigger on desktop and keeps mobile preferences 
       expect(bounds.x + bounds.width).toBeGreaterThan((await trigger.boundingBox()).x);
       expect(bounds.y).toBeLessThan(140);
     } else {
-      expect(bounds.y).toBeGreaterThanOrEqual(16);
-      expect(Math.abs(bounds.y + bounds.height - 820)).toBeLessThan(2);
+      expect(bounds.y).toBe(0);
+      expect(bounds.height).toBeLessThanOrEqual(820);
       expect(bounds.width).toBeLessThanOrEqual(width);
       await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
     }
     const picker = dialog.locator('.site-season-picker');
     await picker.locator('summary').click();
     await expect(picker.getByRole('combobox').first()).toBeVisible();
-    expect(await dialog.evaluate(el => [el,...el.querySelectorAll('.menu-link,.site-preference-button')].every(n => n.scrollWidth <= n.clientWidth + 2))).toBe(true);
+    expect(await dialog.evaluate(el => [...el.querySelectorAll('.ts-sheet-head,.ts-sheet-body,.menu-link,.site-preference-button')].every(n => n.scrollWidth <= n.clientWidth + 2))).toBe(true);
     await picker.locator('summary').click();
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
@@ -473,9 +479,10 @@ test('header menus unfold from their trigger, stagger content, reverse and honor
       }
     }).observe(document.body, {subtree:true,attributes:true,attributeFilter:['data-menu-phase']});
   });
-  const trigger = page.locator('.header-search');
+  const trigger = page.locator('.fushi-pull');
   await trigger.focus();
   await trigger.press('Enter');
+  await page.locator('.header-search').press('Enter');
   const search = page.locator('#site-search');
   await expect(search.getByRole('combobox')).toBeFocused();
   await expect.poll(() => page.evaluate(() => window.menuFrames.length)).toBeGreaterThan(0);
@@ -488,6 +495,7 @@ test('header menus unfold from their trigger, stagger content, reverse and honor
   expect(await page.evaluate(() => window.menuFrames.some(f=>f.phase==='closing' && f.rate<0))).toBe(true);
   await page.emulateMedia({reducedMotion:'reduce'});
   await trigger.press('Enter');
+  await page.locator('.header-search').press('Enter');
   await expect(search.getByRole('combobox')).toBeFocused();
   expect(await search.evaluate(el=>el.getAnimations({subtree:true}).filter(a=>a.id.startsWith('menu-')).length)).toBe(0);
   await page.keyboard.press('Escape');

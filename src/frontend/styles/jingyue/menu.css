@@ -1,5 +1,5 @@
 /* A modal launched from the header unfolds at that edge on phones as well as desktops.
-   Bottom navigation and contextual sheets retain their own resting placement. */
+   Contextual sheets retain their own resting placement. */
 :root :is(dialog.site-search-dialog, dialog.site-navigation-dialog, dialog.site-music-drawer)[data-menu-origin="header"] {
   --menu-width: min(45rem, calc(100vw - 20px));
   position: fixed;
@@ -46,14 +46,6 @@
   border-radius: var(--r-button);
 }
 
-:root .site-navigation-dialog .explore-groups > section {
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--shelf-rule);
-  border-radius: var(--r-control);
-  background: color-mix(in srgb, var(--surface) 68%, transparent);
-}
-:root .site-navigation-dialog .explore-groups .menu-link { padding: 9px 4px; gap: 9px; }
 :root :is(.ps-options button, .ps-sheet-tabs button, .ps-panels-scroll button, .ps-zoom-value, .ps-chip-fg, .ps-chip-bg) {
   border-radius: var(--r-button);
 }

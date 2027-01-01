@@ -42,7 +42,7 @@ function loadRoute(componentLoader, styleLoader) {
 const AccessPage = loadRoute(() => import('../pages/AccessPage.vue'), () => import('../styles/routes/access.css'));
 const PicksPage = loadRoute(() => import('../pages/PicksPage.vue'), () => import('../styles/routes/gallery.css'));
 const DirectoryPage = loadRoute(() => import('../pages/DirectoryPage.vue'), () => import('../styles/routes/directory.css'));
-const AboutPage = loadRoute(() => import('../pages/AboutPage.vue'), () => import('../styles/routes/directory.css'));
+const AboutPage = loadRoute(() => import('../pages/AboutPage.vue'), () => import('../styles/routes/about.css'));
 const HubPage = loadRoute(() => import('../pages/HubPage.vue'), () => import('../styles/routes/hub.css'));
 const DownloadPage = loadRoute(() => import('../pages/DownloadPage.vue'), () => import('../styles/routes/download.css'));
 const LoginPage = loadRoute(() => import('../pages/LoginPage.vue'), () => import('../styles/routes/access.css'));
@@ -51,7 +51,6 @@ const StagePage = loadRoute(() => import('../pages/StagePage.vue'), () => import
 const PlazaPage = loadRoute(() => import('../pages/PlazaPage.vue'), () => import('../styles/routes/plaza.css'));
 const FriendLinksPage = loadRoute(() => import('../pages/FriendLinksPage.vue'), () => import('../styles/routes/friend-links.css'));
 const FriendLinkApplyPage = loadRoute(() => import('../pages/FriendLinkApplyPage.vue'), () => import('../styles/routes/friend-links.css'));
-const RealityPage = loadRoute(() => import('../pages/RealityPage.vue'), () => import('../styles/routes/reality.css'));
 const EditorPage = loadRoute(() => import('../pages/EditorPage.vue'), () => import('../styles/routes/editor.css'));
 const AttachmentsPage = loadRoute(() => import('../pages/AttachmentsPage.vue'), () => import('../styles/routes/attachments.css'));
 const GalleryPage = loadRoute(() => import('../pages/GalleryPage.vue'), () => import('../styles/routes/gallery.css'));
@@ -102,7 +101,17 @@ export const routes = [
   { path: '/picks', name: 'picks', component: PicksPage, meta: { title: '月下精选' } },
   { path: '/pages', name: 'pages', component: DirectoryPage, meta: { title: '全部页面' } },
   { path: '/online', name: 'online', component: DirectoryPage, meta: { title: '正式站服务', noindex: true } },
-  { path: '/about', name: 'about', component: AboutPage, meta: { title: '关于月读' } },
+  {
+    path: '/about',
+    name: 'about',
+    component: AboutPage,
+    meta: {
+      title: '关于月读',
+      description: '了解月读空间的同人创作、项目来源、联系方式、开源致谢与隐私说明。',
+      keywords: ['月读空间项目说明', '八千代 Live2D 来源', 'Agent OS 音乐应用', '开源致谢']
+    }
+  },
+  { path: '/reality', redirect: '/about' },
   { path: '/atelier', redirect: '/pixel' },
   {
     path: '/hub',
@@ -280,16 +289,6 @@ export const routes = [
       title: '友链申请',
       description: '向月读空间提交友链申请并查看审核状态。',
       noindex: true
-    }
-  },
-  {
-    path: '/reality',
-    name: 'reality',
-    component: RealityPage,
-    meta: {
-      title: '现实锚点与项目说明',
-      description: '了解月读空间、八千代 Live2D、Agent OS 音乐应用与相关开源项目的技术来源、责任边界和现实记录。',
-      keywords: ['月读空间项目说明', '八千代 Live2D 来源', 'Agent OS 音乐应用', '开源责任边界', '现实锚点']
     }
   },
   {

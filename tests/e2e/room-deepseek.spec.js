@@ -1,3 +1,4 @@
+const { toggleSiteTheme } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 const { waitForRenderedRoom } = require('../e2e-room-helpers.cjs');
 const fs = require('node:fs');
@@ -56,7 +57,7 @@ test('DeepSeek streams citations and keeps signed sources and file context acros
     await expect(panel).toHaveAttribute('data-detent', /half|full/);
     // Both palettes retain the mobile opacity, including after a streamed reply and reload.
     await expect(panel).toHaveCSS('background-color', 'rgba(250, 252, 255, 0.82)');
-    await page.locator('.site-header .header-theme').click();
+    await toggleSiteTheme(page);
     await expect(panel).toHaveCSS('background-color', 'rgba(14, 21, 38, 0.82)');
     await expect(panel.locator('.chat-message.assistant:not([aria-busy="true"])')).toHaveCount(2);
   }

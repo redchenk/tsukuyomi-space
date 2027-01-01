@@ -1,18 +1,18 @@
 @layer components {
 .site-music-drawer { position: fixed; inset: 0; margin: auto; width: min(460px, calc(100vw - 32px)); max-height: 85dvh; overflow: auto; padding: 28px; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
-.site-music-summary { display: flex; gap: 12px; align-items: center; }
-.site-music-cover { width: 52px; height: 52px; flex: 0 0 auto; display: grid; place-items: center; background: var(--music-cover-image, none) center / cover, var(--soft); color: var(--accent); border-radius: 12px; }
-.site-music-cover.has-cover span { display: none; }
+.site-music-summary { padding: 6px 0; display: flex; gap: 12px; align-items: center; }
+.site-music-cover {
+  --mp-disc: clamp(56px, 16vw, 76px);
+  position: relative; flex: none; width: var(--mp-disc); aspect-ratio: 1; border-radius: 50%;
+}
 .site-music-summary-main { flex: 1; min-width: 0; }
 .site-music-kicker, .site-music-meta-row { display: flex; gap: 5px; align-items: center; color: var(--muted); font-size: 11px; }
 .site-music-title-row { margin: 5px 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.site-music-quick-actions { display: flex; gap: 4px; }
-.site-music-quick-actions button { display: grid; place-items: center; width: 36px; height: 40px; }
-.site-music-quick-actions .site-music-play, .site-music-mini-progress { display: none; }
+
 .site-music-body { padding-top: 24px; }
 .site-music-progress-row, .site-music-volume-inline { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); }
 .site-music-progress-row input, .site-music-volume-inline input { min-width: 0; flex: 1; accent-color: var(--accent); }
-.site-music-controls { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 24px 0; }
+.site-music-controls { display: flex; align-items: center; justify-content: center; gap: clamp(2px, 2.5vw, 12px); margin: 18px 0; }
 .site-music-controls button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; padding: 0; }
 .site-music-controls button:hover { background: var(--soft); }
 .site-music-controls .site-music-main-control { background: var(--accent); color: var(--on-accent); width: 56px; height: 56px; }

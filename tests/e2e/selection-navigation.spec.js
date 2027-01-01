@@ -69,3 +69,60 @@ test('footer and page directory connect search, groups and working deep links', 
   await page.locator('.atlas-compact a[href="/gallery"]').click();
   await expect(page.locator('.gallery-page')).toBeVisible();
 });
+
+test('About is the sole directory and search destination for both names', async ({ page }) => {
+  await page.goto('/pages');
+  const query = page.locator('.atlas-find input');
+  for (const name of ['/about', '现实锚点', '/reality']) {
+    await query.fill(name);
+    await expect(page.locator('.atlas-group a')).toHaveCount(1);
+    await expect(page.locator('.atlas-group a')).toHaveAttribute('href', '/about');
+  }
+  await page.keyboard.press('Control+k');
+  await page.locator('#site-search').getByRole('combobox').fill('现实锚点');
+  await page.locator('#site-search a[href="/about"]').click();
+  await expect(page).toHaveURL(/\/about$/);
+  await expect(page.locator('main h1')).toHaveCount(1);
+  await expect(page.locator('a[href^="/reality"]')).toHaveCount(0);
+});
+
+test('the seasonal cover works by pointer and keyboard without changing the site season', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/about');
+  const choices = page.locator('.about-seasons button');
+  await expect(choices).toHaveCount(4);
+  const season = await page.locator('html').getAttribute('data-season');
+  await choices.first().click();
+  await expect(page.locator('.about-caption')).toContainText('春信');
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await choices.first().press('ArrowRight');
+  await expect(choices.nth(1)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.about-caption')).toContainText('花火');
+  await expect(page.locator('html')).toHaveAttribute('data-season', season);
+  await page.locator('.about-actions a[href$="#guide"]').click();
+  await expect(page.locator('#guide h1')).toBeInViewport();
+});
+
+test('old bookmarks open the matching About section and disclosures can be reopened', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const id of ['support', 'contact', 'privacy', 'notice', 'project-info']) {
+    await page.goto('/reality?via=old#' + id);
+    await expect(page).toHaveURL('/about?via=old#' + id);
+    await expect(page.locator('#' + id)).toBeInViewport();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/about$/);
+    if (id === 'support') {
+      await expect(page.locator('#support-info img')).toBeVisible();
+      await page.locator('[aria-controls="support-info"]').click();
+      await expect(page.locator('#support-info')).toHaveCount(0);
+      await expect(page).toHaveURL('/about?via=old');
+    }
+    if (id === 'privacy') await expect(page.locator('#privacy table')).toContainText('IndexedDB');
+  }
+  const credits = page.locator('#project-info');
+  await expect(credits.locator('a[href="https://github.com/MmzMing/my-blog"]')).toBeVisible();
+  await credits.locator('summary').click();
+  await expect(page).toHaveURL('/about?via=old');
+  await page.locator('#notice a[href$="#project-info"]').click();
+  await expect(credits.locator('a[href="https://github.com/mem0ai/mem0"]')).toBeVisible();
+});

@@ -1,3 +1,4 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 
 const preference = page => page.evaluate(() => localStorage.getItem('tsukuyomi_theme'));
@@ -38,6 +39,30 @@ test('a slow app bundle uses the OS appearance or the existing manual preference
   }
 });
 
+test('the open navigation profile follows the seasonal day and night artwork', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.goto('/register?redirect=%2Fhub');
+  await expect(page.locator('#boot-splash')).toHaveCount(0);
+  await page.locator('.fushi-pull').click();
+  const profile = page.locator('#site-navigation .island-profile');
+  for (const [step, theme] of ['dark', 'light', 'dark'].entries()) {
+    if (step) await profile.locator('.header-theme').click();
+    await expectPalette(page, theme);
+    const { image, mask, expected } = await profile.evaluate((el, mode) => {
+      const artwork = getComputedStyle(el, '::before');
+      const token = getComputedStyle(el).getPropertyValue('--site-background-' + mode);
+      const [, path] = token.match(/url\(["']?([^"')]+)/);
+      return {
+        image: artwork.backgroundImage,
+        mask: artwork.maskImage,
+        expected: new URL(path, document.baseURI).href
+      };
+    }, theme);
+    expect(image).toContain(expected);
+    expect(mask).toContain('linear-gradient(');
+  }
+});
+
 test('system changes preserve drafts and manual choices survive reload and OS changes', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.goto('/hub');
@@ -50,7 +75,7 @@ test('system changes preserve drafts and manual choices survive reload and OS ch
   await expectPalette(page, 'light');
   await expect(draft).toHaveValue('月夜');
 
-  await page.locator('.header-account').click();
+  await chooseNavigation(page, '.header-account');
   await expect(choice(page, 'system')).toHaveAttribute('aria-pressed', 'true');
   await choice(page, 'dark').click();
   await expectPalette(page, 'dark');
@@ -58,7 +83,7 @@ test('system changes preserve drafts and manual choices survive reload and OS ch
   await page.reload();
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   await expectPalette(page, 'dark');
-  await page.locator('.header-account').click();
+  await chooseNavigation(page, '.header-account');
   await choice(page, 'light').click();
   await page.emulateMedia({ colorScheme: 'dark' });
   await expectPalette(page, 'light');
@@ -108,7 +133,8 @@ test('login theme controls fit at 320px and work with storage blocked', async ({
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
   const fits = await page.locator('.theme-mode-picker').evaluate(el => {
     const group = el.getBoundingClientRect();
-    return group.left >= document.querySelector('.auth-brand').getBoundingClientRect().right &&
+    const links = el.closest('footer').querySelector('.auth-links').getBoundingClientRect();
+    return (group.top >= links.bottom || group.left >= links.right) && group.left >= 0 &&
       group.right <= innerWidth && [...el.querySelectorAll('button')].every(button => {
         const box = button.getBoundingClientRect();
         return box.left >= group.left && box.right <= group.right && box.width >= 44;

@@ -46,10 +46,11 @@ test('reduced motion leaves reading and native scrolling usable', async ({ page 
 test('search locks the document and releases scrolling and focus on Escape', async ({ page }) => {
   await ready(page);
   await page.evaluate(() => scrollTo(0, 400));
-  const trigger = page.locator('.header-search');
+  const trigger = page.locator('.fushi-pull');
   await trigger.evaluate(el => el.focus({ preventScroll: true }));
   const before = await page.evaluate(() => scrollY);
   await trigger.press('Enter');
+  await page.locator('.header-search').press('Enter');
   const search = page.getByRole('dialog', { name: '想找些什么？' });
   await expect(search).toBeVisible();
   await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
@@ -74,7 +75,7 @@ test('public routes use native scrolling without animation errors', async ({ pag
 test('Hub artwork scrolls with the page below a legible, stationary masthead', async ({ page }) => {
   await page.goto('/hub');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
-  const header = page.locator('.site-header');
+  const header = page.locator('.fushi-pull');
   const hero = page.locator('.home-hero');
   const art = hero.locator('img');
   const top = locator => locator.evaluate(el => el.getBoundingClientRect().top);
@@ -86,7 +87,7 @@ test('Hub artwork scrolls with the page below a legible, stationary masthead', a
     await page.emulateMedia({ reducedMotion });
     await scroll(0);
     await expect(header).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await expect(header.locator('.site-brand')).toBeInViewport();
+    await expect(header.locator('.fushi-guide')).toBeInViewport();
     const start = await top(hero);
     const imageStart = await top(art);
     await scroll(200);

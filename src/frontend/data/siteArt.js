@@ -15,25 +15,17 @@ import winterBanner from '../assets/seasons/winter-v1/hero-scene.webp?banner';
 import winterArticle from '../assets/seasons/winter-v1/article-cover.webp';
 import winterGallery from '../assets/seasons/winter-v1/background-light.webp';
 import winterPixel from '../assets/seasons/winter-v1/pixel-workshop.webp';
-import { activeArtwork } from '../composables/useSeasonTheme';
-import { NEW_YEAR } from '../services/seasonTheme.mjs';
-import { newYearArt } from './newYearArt';
+import { activeSeason } from '../composables/useSeasonTheme';
 
 // Bundled, fingerprinted artwork. User-provided covers always take precedence.
 const spring = { banner: springBanner, hero: seasonBackgrounds.spring.hero, articleCover, galleryCover, pixelCover };
 const summer = { banner: summerBanner, hero: seasonBackgrounds.summer.hero, articleCover: summerArticle, galleryCover: summerGallery, pixelCover: summerPixel };
 const autumn = { banner: autumnBanner, hero: seasonBackgrounds.autumn.hero, articleCover: autumnArticle, galleryCover: autumnGallery, pixelCover: autumnPixel };
 const winter = { banner: winterBanner, hero: seasonBackgrounds.winter.hero, articleCover: winterArticle, galleryCover: winterGallery, pixelCover: winterPixel };
-const seasonalArtwork = {
-  spring, summer, autumn, winter,
-  [NEW_YEAR]: {
-    banner: newYearArt.light.small, hero: newYearArt.light.original,
-    articleCover: winterArticle, galleryCover: winterGallery, pixelCover: winterPixel
-  }
-};
+const seasonalArtwork = { spring, summer, autumn, winter };
 // Getters track the reactive season inside Vue render/computed effects. URLs
 // alone do not fetch images; only artwork actually displayed is downloaded.
-export function seasonalArt(key, season = activeArtwork.value) { return (seasonalArtwork[season] || spring)[key]; }
+export function seasonalArt(key, season = activeSeason.value) { return (seasonalArtwork[season] || spring)[key]; }
 export const siteArt = Object.freeze(Object.defineProperties({}, Object.fromEntries(
   Object.keys(spring).map(key => [key, { enumerable: true, get: () => seasonalArt(key) }])
 )));

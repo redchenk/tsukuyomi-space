@@ -73,8 +73,8 @@ test('gallery search shows group focus and leaves room for the first row on mobi
   await field.locator('input').focus();
   await expect(field).toHaveCSS('outline-style', 'solid');
   const toolbar = await page.locator('.gallery-discovery').boundingBox();
-  const dock = await page.locator('.mobile-dock').boundingBox();
-  expect(dock.y - toolbar.y - toolbar.height).toBeGreaterThan(190);
+  await expect(page.locator('.mobile-dock')).toHaveCount(0);
+  expect(page.viewportSize().height - toolbar.y - toolbar.height).toBeGreaterThan(190);
   await page.keyboard.press('Tab');
   await expect(field.locator('[type=submit]')).toBeFocused();
 });
@@ -86,14 +86,15 @@ test('narrow header keeps all actions reachable with English labels and double t
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   await expect(page.locator('html')).toHaveAttribute('lang', /^en/);
-  for (const selector of ['.header-theme', '.header-more', '.header-search', '.header-account']) {
-    const control = page.locator('.site-header ' + selector);
+  await page.locator('.fushi-pull').click();
+  for (const selector of ['.header-theme', '.header-compose', '.header-search', '.header-account']) {
+    const control = page.locator('#site-navigation ' + selector);
     await expect(control).toBeInViewport({ ratio: .99 });
     const rect = await control.boundingBox();
     expect(rect.width).toBeGreaterThanOrEqual(44);
     expect(rect.height).toBeGreaterThanOrEqual(44);
   }
-  await page.locator('.header-more').click();
+  await page.locator('.island-more-trigger').click();
   for (const selector of ['.payment-center-link','a[href="/download"]']) {
     const link = page.locator('#site-navigation ' + selector + ':visible');
     await link.scrollIntoViewIfNeeded();
