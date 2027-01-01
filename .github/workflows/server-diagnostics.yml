@@ -1,11 +1,11 @@
-name: Inspect the two scheduled status probes
+name: Validate and deploy only the two status probes
 run-name: "Yachiyo probes ${{ inputs.mode }}"
 on:
   workflow_dispatch:
     inputs:
       mode:
         type: choice
-        options: [inspect]
+        options: [inspect, preflight, publish, verify, revert-domestic, revert-overseas]
         required: true
 permissions:
   contents: read
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   domestic:
-    if: github.ref == 'refs/heads/codex/probe-run-20270101'
+    if: github.ref == 'refs/heads/codex/probe-run-20270101' && inputs.mode != 'revert-overseas'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -26,6 +26,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Test alert logic, API responses and samples
+        run: |
+          set -eu
+          python3 -B tests/status_observer_test.py
+          node --test tests/public-service-health.test.mjs
       - name: Check pinned host identity
         env:
           EXPECTED: SHA256:Mme6XXziFg95nj2hzR20PRDvZNT/wX/s1rXN+0a+dts
@@ -41,7 +46,7 @@ jobs:
           test -s "$known"
           test "$(ssh-keygen -lf "$known" | awk '{print $2}' | sort -u)" = "$EXPECTED"
           echo "Observer host key verified"
-      - name: Inspect status probes
+      - name: Verify and run guarded probe operation
         env:
           LOGIN: ${{ secrets.SERVER_USER || 'root' }}
           DEPLOY_KEY: ${{ secrets.SERVER_SSH_KEY }}
@@ -64,12 +69,21 @@ jobs:
             opts+=(-o PreferredAuthentications=password)
           fi
           case "$MODE" in
-            inspect) ;;
+            inspect|preflight|publish|verify|revert-domestic|revert-overseas) ;;
             *) exit 2;;
           esac
-          "${client[@]}" "${opts[@]}" "$LOGIN@$SERVER" "python3 -B - $SIDE $MODE" < deploy/status-monitor/check-live.py
+          unset DEPLOY_KEY
+          python3 - <<'ASSEMBLE' > "$RUNNER_TEMP/monitor-release"
+          from pathlib import Path
+          src=Path('deploy/status-monitor')
+          print('candidate='+repr((src/'observer.py').read_bytes()))
+          print('read_only='+repr((src/'smoke-live.py').read_text()))
+          print((src/'check-live.py').read_text())
+          ASSEMBLE
+          "${client[@]}" "${opts[@]}" "$LOGIN@$SERVER" "python3 -B - $SIDE $MODE" < "$RUNNER_TEMP/monitor-release"
   overseas:
-    if: github.ref == 'refs/heads/codex/probe-run-20270101'
+    needs: domestic
+    if: always() && !cancelled() && (needs.domestic.result == 'success' || inputs.mode == 'revert-overseas') && github.ref == 'refs/heads/codex/probe-run-20270101' && inputs.mode != 'revert-domestic'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -81,6 +95,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Test alert logic, API responses and samples
+        run: |
+          set -eu
+          python3 -B tests/status_observer_test.py
+          node --test tests/public-service-health.test.mjs
       - name: Check pinned host identity
         env:
           EXPECTED: SHA256:iWgrq0f82PS81s/NNfMp622ag23vLk83CyHruht53xA
@@ -98,7 +117,7 @@ jobs:
           echo "Observer host key verified"
       - name: Prepare SSH client
         run: command -v sshpass >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq sshpass; }
-      - name: Inspect status probes
+      - name: Verify and run guarded probe operation
         env:
           LOGIN: ${{ secrets.OVERSEAS_SERVER_USER || 'root' }}
           DEPLOY_KEY: ${{ secrets.OVERSEAS_SERVER_SSH_KEY }}
@@ -121,7 +140,15 @@ jobs:
             opts+=(-o PreferredAuthentications=password)
           fi
           case "$MODE" in
-            inspect) ;;
+            inspect|preflight|publish|verify|revert-domestic|revert-overseas) ;;
             *) exit 2;;
           esac
-          "${client[@]}" "${opts[@]}" "$LOGIN@$SERVER" "python3 -B - $SIDE $MODE" < deploy/status-monitor/check-live.py
+          unset DEPLOY_KEY
+          python3 - <<'ASSEMBLE' > "$RUNNER_TEMP/monitor-release"
+          from pathlib import Path
+          src=Path('deploy/status-monitor')
+          print('candidate='+repr((src/'observer.py').read_bytes()))
+          print('read_only='+repr((src/'smoke-live.py').read_text()))
+          print((src/'check-live.py').read_text())
+          ASSEMBLE
+          "${client[@]}" "${opts[@]}" "$LOGIN@$SERVER" "python3 -B - $SIDE $MODE" < "$RUNNER_TEMP/monitor-release"
