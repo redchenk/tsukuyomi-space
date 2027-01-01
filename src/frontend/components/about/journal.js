@@ -1,5 +1,6 @@
 // Adapted from MmzMing/my-blog under MIT. See docs/licenses/firefly-mod.txt.
 import { createTimeline, animate } from "animejs";
+import { createParasol } from "./parasol";
 import { useResizeObserver, useEventListener } from "@vueuse/core";
 import { onMounted, onBeforeUnmount } from "vue";
 const REVEAL_CATCH_UP_DURATION = 1.02;
@@ -7,10 +8,10 @@ const STAGE_MIN_DURATION = 0.14;
 const STAGE_MAX_DURATION = 0.62;
 // First screen enters from below. Five more carry the intro up to the first photograph.
 const REVEAL_SCREENS = 6;
-const PARASOL_END = 0.15;
+const PARASOL_END = 0.175;
 const PARASOL_BLEND_START = 0.39;
 const PARASOL_HANDOFF = 0.54;
-const INTRO_START = 0.16;
+const INTRO_START = 0.19;
 const INTRO_END = 0.52;
 const LINE_START = 0.545;
 const LINE_END = 0.61;
@@ -58,49 +59,43 @@ function progressBetween(value, start, end) {
 function setupParasol({ root, signal }) {
   const parasol = selectRequired(root, "[data-parasol]");
   const frame = selectRequired(parasol, "[data-parasol-frame]");
-  const canopy = selectRequired(parasol, "[data-parasol-canopy]");
-  const shaft = selectRequired(parasol, "[data-parasol-shaft]");
-  const knot = selectRequired(parasol, "[data-parasol-knot]");
+  const paint = createParasol(frame);
   const sky = selectRequired(parasol, "[data-parasol-sky]");
-  const snow = selectRequired(parasol, "[data-parasol-snow]");
+  const petals = selectRequired(parasol, "[data-parasol-petals]");
   let lastProgress;
   signal.addEventListener("abort", () => {
     delete root.dataset.parasolHold;
     delete parasol.dataset.moving;
-    for (const part of [canopy, shaft, knot]) part.removeAttribute("transform");
-    frame.style.transform = snow.style.transform = "";
-    sky.style.opacity = snow.style.opacity = "";
+    frame.width = frame.height = 0;
   }, { once: true });
 
-  return (progress) => {
-    if (lastProgress === progress) return;
+  return (progress, sizes, force) => {
+    if (lastProgress === progress && !force) return;
     lastProgress = progress;
     root.toggleAttribute("data-parasol-hold", progress < PARASOL_HANDOFF);
     const moving = progress > 0 && progress < 1;
     parasol.toggleAttribute("data-moving", moving);
     if (!moving) return;
 
-    const rise = 1 - (1 - progressBetween(progress, 0, 0.46)) ** 3;
-    const open = smoothstep(progressBetween(progress, 0.04, 0.48));
-    const exit = progressBetween(progress, 0.56, 1) ** 2;
-    const light = smoothstep(progressBetween(progress, 0, 0.26)) *
-      (1 - smoothstep(progressBetween(progress, 0.64, 0.98)));
-    sky.style.opacity = String(light);
-    snow.style.opacity = String(light);
-    snow.style.transform = `translate3d(${6 - 12 * progress}%, ${progress * 24 - 12}%, 0)`;
-
-    // Project the canopy and shaft along the same tilted axis. The loose
-    // knot trails the turn and settles toward vertical at full extension.
-    const tilt = 54 - 22 * open + 10 * exit;
-    const turn = -18 + 47 * rise - 18 * progress + 16 * exit;
-    const x = 38 * (1 - rise) - 35 * exit + 8 * (0.5 - progress);
-    const y = 74 * (1 - rise) - 100 * exit - 7;
-    const spread = 0.38 + open * 0.62;
-    frame.style.transform = `translate3d(${x}vw, ${y}vh, 0) rotate(${turn}deg)`;
-    const radians = tilt * Math.PI / 180;
-    canopy.setAttribute("transform", `scale(${spread} ${spread * Math.cos(radians)}) rotate(${progress * 104 - 42})`);
-    shaft.setAttribute("transform", `scale(1 ${Math.sin(radians) * 1.78})`);
-    knot.setAttribute("transform", `rotate(${-turn - 15 * Math.sin(progress * 12)} 0 453)`);
+    const enter = smoothstep(progressBetween(progress, 0, .23));
+    const lift = smoothstep(progressBetween(progress, .71, .99));
+    // Wash away the cards before the silhouette arrives and keep the
+    // letter veiled until the departing rim has cleared the text.
+    const paper = smoothstep(progressBetween(progress, 0, .16)) *
+      (1 - smoothstep(progressBetween(progress, .85, .98)));
+    const water = smoothstep(progressBetween(progress, .02, .235)) *
+      (1 - smoothstep(progressBetween(progress, .755, 1)));
+    parasol.style.setProperty("--paper", String(paper));
+    sky.style.opacity = String(water);
+    sky.style.transform = `translate3d(0, ${3.5 - progress * 7}%, 0)`;
+    petals.style.opacity = String(water);
+    petals.style.transform = `translate3d(${6 - 12 * progress}%, ${progress * 21 - 12}%, 0)`;
+    const visibility = smoothstep(progressBetween(progress, .09, .215)) *
+      (1 - smoothstep(progressBetween(progress, .735, .902)));
+    frame.style.opacity = String(visibility);
+    if (!visibility) return;
+    frame.style.transform = `translate3d(${(1 - enter) * 7 - lift * 8}%, ${(1 - enter) * 16 - lift * 45}%, 0)`;
+    paint(progress, Math.min(sizes.stageWidth, sizes.stageHeight), sizes.stageHeight);
   };
 }
 function selectRequired(root, selector) {
@@ -182,6 +177,7 @@ function setupScenes(context, intro) {
     portal,
     "[data-scenes-portal-image]"
   );
+  const lead = selectRequired(root, "#parasol-start");
   const renderParasol = setupParasol(context);
   const backdrop = selectRequired(stage, "[data-blinds-backdrop]");
   const paper = selectRequired(viewport, "[data-scenes-window]");
@@ -260,6 +256,7 @@ function setupScenes(context, intro) {
     restorePrint();
     const stageBounds = stage.getBoundingClientRect();
     const viewportBounds = viewport.getBoundingClientRect();
+    sizes.lead = lead.offsetHeight;
     sizes.stageWidth = stageBounds.width;
     sizes.stageHeight = stageBounds.height;
     sizes.viewportHeight = viewportBounds.height;
@@ -516,7 +513,7 @@ function setupScenes(context, intro) {
       return;
     const parasol = progressBetween(position, 0, PARASOL_END);
     root.toggleAttribute("data-reading", isInView && position > 0 && position < OUTRO_END);
-    renderParasol(parasol);
+    renderParasol(parasol, sizes, force);
     const opacity = isInView && position < PHOTO_HANDOFF ? smoothstep(progressBetween(parasol, PARASOL_BLEND_START, PARASOL_HANDOFF)) : 0;
     if (opacity > 0 && (force || !wasInView || renderedProgress < PARASOL_END * PARASOL_BLEND_START || position > INTRO_START || renderedProgress > INTRO_START)) {
       renderBackdrop(position);
@@ -534,14 +531,21 @@ function setupScenes(context, intro) {
   const syncScroll = (trigger, settle = false) => {
     if (signal.aborted) return;
     const scroll = window.scrollY;
-    galleryStart = trigger.start + (REVEAL_SCREENS - 1) * sizes.stageHeight + sizes.viewportHeight;
+    // Fractional viewport heights can leave scrollY just shy of the
+    // handoff. Use a reachable pixel for both the fade and gallery input.
+    galleryStart = Math.round(trigger.start + (REVEAL_SCREENS - 1) * sizes.stageHeight + sizes.viewportHeight);
     galleryEnd = trigger.end - sizes.viewportHeight;
     viewportTop = Math.max(0, galleryStart - sizes.viewportHeight - scroll) + Math.min(0, galleryEnd - scroll);
     stage.style.clipPath = viewportTop < 0 ? `inset(0 0 ${-viewportTop}px 0)` : "";
-    isInView = scroll > trigger.start && scroll < trigger.end;
+    isInView = scroll > trigger.start - sizes.lead && scroll < trigger.end;
     const outroStart = galleryEnd - sizes.outroDistance;
     const gallery = progressBetween(scroll, galleryStart, outroStart);
-    const reveal = progressBetween(scroll, trigger.start, galleryStart);
+    // Give the folded umbrella its own scroll space without retiming the
+    // letter, the gallery, or the original #journey deep link.
+    const endOfParasol = trigger.start + (galleryStart - trigger.start) * PARASOL_END;
+    const reveal = scroll < endOfParasol
+      ? PARASOL_END * progressBetween(scroll, trigger.start - sizes.lead, endOfParasol)
+      : progressBetween(scroll, trigger.start, galleryStart);
     const outro = progressBetween(scroll, outroStart, galleryEnd);
     renderForeground(
       progressBetween(PHOTO_HANDOFF + gallery, TRAVEL_START, TRAVEL_END)

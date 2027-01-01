@@ -34,7 +34,7 @@
 .about-story .post-card { padding: 0; text-align: left; }
 /* WebKit also applies root scroll padding on an initial fragment visit.
    The story targets already reserve the full sticky header via scroll-margin. */
-html:has(.about-story :is(#map, #journey, #parasol):target) { scroll-padding-top: 0; }
+html:has(.about-story :is(#map, #journey, #parasol, #parasol-start):target) { scroll-padding-top: 0; }
 .about-story .home-data-layer { height: var(--cover-height); --guide-accent: var(--accent); scroll-margin-top: var(--about-top); }
 .about-story:has(> .home-blinds[data-parasol-hold]) > .home-data-layer { top: min(var(--about-top), 100dvh - 34rem); }
 .about-story .home-blinds-scenes { --home-blinds-stage-height: var(--cover-height); scroll-margin-top: var(--about-top); }
@@ -116,8 +116,12 @@ html:has(.about-story :is(#map, #journey, #parasol):target) { scroll-padding-top
 
 .about-story .home-hero__dialogue-anchor { transition: translate .4s, scale .4s; }
 .about-album-target { scroll-margin-top: var(--about-top); }
-/* The parasol is fully open halfway through the first 0.9 screens of the journal. */
-.home-blinds-scenes > #parasol { position: absolute; top: calc(-.55 * var(--home-blinds-stage-height)); }
+/* Start folded, then offer a second anchor at full extension. */
+.home-blinds > #parasol-start {
+  height: calc(1.2 * var(--cover-height));
+  scroll-margin-top: calc(var(--about-top) + .51 * var(--cover-height));
+}
+.home-blinds-scenes > #parasol { position: absolute; top: calc(-.59 * var(--home-blinds-stage-height)); }
 .about-story .home-blinds-intro__item { line-height: 1.1; }
 .about-story .home-blinds-intro { --home-blinds-intro-row-size: clamp(.85rem,min(1.7vw,2.9vh),1.7rem); }
 .about-story .home-blinds-intro__paragraph:lang(en) { font-size: min(2vw, 2.8vh); }

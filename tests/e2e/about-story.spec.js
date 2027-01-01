@@ -70,26 +70,42 @@ test('About map expands, swipes and opens the season deck without leaving the pa
   await expect(page.locator('.guide-links a').first()).toBeVisible();
 });
 
-test('the parasol reveals the letter, horizontal gallery and reversible postcard', async ({ page }) => {
+test('scrolling opens and refolds the parasol on the way to the letter, gallery and postcard', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/about');
+  await page.goto('/about#parasol-start');
   const journal = page.locator('#journey');
   const start = await journal.evaluate(el => el.getBoundingClientRect().top + window.scrollY - window.innerHeight);
   const height = await page.locator('[data-scenes-viewport]').evaluate(el => el.clientHeight);
   const reveal = progress => scroll(page, start + 6 * height * progress);
-  await reveal(.07);
   const parasol = page.locator('[data-parasol]');
+  const frame = parasol.locator('[data-parasol-frame]');
+  // Sample the painted silhouette, excluding transparent space. The canvas
+  // box alone can't distinguish a furled umbrella from an empty frame.
+  const coverage = () => frame.evaluate(canvas => {
+    const { width, height } = canvas;
+    const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
+    let filled = 0;
+    for (let y = 0; y < height; y += 4) {
+      for (let x = 0; x < width; x += 4) {
+        if (data[4 * (y * width + x) + 3] > 180) filled += 16;
+      }
+    }
+    return filled / (width * height);
+  });
   await expect(parasol).toHaveAttribute('data-moving', '');
-  await expect(parasol.locator('#wagasa-rib-quarter use')).toHaveCount(10);
-  await expect(parasol.locator('use[href="#wagasa-rib-quarter"]')).toHaveCount(4);
-  // The handle must meet the rotating canopy at the hub in screen space.
-  await expect.poll(() => parasol.evaluate(el => {
-    const center = part => new DOMPoint(0, 0).matrixTransform(el.querySelector(part).getScreenCTM());
-    const a = center('[data-parasol-canopy]');
-    const b = center('[data-parasol-shaft]');
-    return Math.hypot(a.x - b.x, a.y - b.y);
-  })).toBeLessThan(1);
+  await expect(frame).toHaveCSS('opacity', '1');
+  const folded = await coverage();
+  expect(folded).toBeGreaterThan(.01);
+  expect(folded).toBeLessThan(.05);
+  const foldedY = await page.evaluate(() => scrollY);
+  await page.mouse.move(640, 360);
+  await page.mouse.wheel(0, height * .5);
+  await expect.poll(coverage).toBeGreaterThan(.09);
+  expect(await coverage()).toBeLessThan(.23);
+  await reveal(.07);
+  await expect.poll(coverage).toBeGreaterThan(.46);
+  await expect(parasol.locator('[data-parasol-sky]')).toHaveCSS('opacity', '1');
   await reveal(.25);
   await expect(parasol).toBeHidden();
   await expect(page.locator('[data-blinds-stage]')).toBeVisible();
@@ -110,6 +126,9 @@ test('the parasol reveals the letter, horizontal gallery and reversible postcard
   await expect(page.locator('[data-scene-index="6"] [data-scene-print]')).toHaveCount(1);
   await reveal(.07);
   await expect(parasol).toBeVisible();
+  await expect.poll(coverage).toBeGreaterThan(.46);
+  await scroll(page, foldedY);
+  await expect.poll(coverage).toBeCloseTo(folded, 2);
   await scroll(page, 1500);
   await expect(parasol).toBeHidden();
   await expect(page.locator('[data-hero-mosaic-links]')).toHaveCSS('opacity', '1');

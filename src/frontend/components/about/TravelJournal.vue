@@ -99,11 +99,12 @@ const scenes = computed(() => [
     </div>
     <div class="home-parasol" data-parasol aria-hidden="true">
       <div class="home-parasol__sky" data-parasol-sky :style="{ '--lake': 'url(' + lake + ')' }"></div>
-      <span class="about-vector" v-html="art('wagasa')"></span>
-      <div class="home-parasol__snow" data-parasol-snow>
+      <canvas class="home-parasol__frame" data-parasol-frame></canvas>
+      <div class="home-parasol__petals" data-parasol-petals>
         <i v-for="n in 24" :key="n" :style="{ left: n * 37 % 101 + '%', top: n * 67 % 103 + '%', rotate: n * 41 + 'deg', scale: .5 + n % 5 * .21 }"></i>
       </div>
     </div>
+    <div id="parasol-start" class="about-album-target" aria-hidden="true"></div>
     <section id="journey" class="home-blinds-scenes" data-home-blinds-scenes aria-label="四季行记" style="--home-blinds-scroll-distance: 5200px">
       <span id="parasol" class="about-album-target" aria-hidden="true"></span>
       <div class="home-blinds-scenes__viewport" data-scenes-viewport>

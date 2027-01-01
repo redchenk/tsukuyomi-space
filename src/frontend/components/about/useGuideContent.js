@@ -1,6 +1,7 @@
 import { computed } from 'vue';
 import { useAsyncState, watchOnce } from '@vueuse/core';
 import { readPublicJson } from '../../api/client';
+import { RIB_COUNT } from './parasol';
 import { uiText } from '../../i18n/runtime';
 
 export function useGuideContent(visible, repo) {
@@ -22,7 +23,7 @@ export function useGuideContent(visible, repo) {
   });
   const behindScenes = computed(() => [
     [uiText('封面卡片'), 36, 'layers'], [uiText('拼图片数'), 24, 'grid'], [uiText('四季画片'), 4, 'image'],
-    [uiText('和伞伞骨'), 40, 'umbrella'], [uiText('行记画面'), 7, 'book'], [uiText('飞鸟'), 17, 'feather']
+    [uiText('和伞伞骨'), RIB_COUNT, 'umbrella'], [uiText('行记画面'), 7, 'book'], [uiText('飞鸟'), 17, 'feather']
   ]);
   const latest = computed(() => {
     const item = feed.state.value?.items?.find(entry => entry.title && entry.url);
