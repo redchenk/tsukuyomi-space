@@ -97,7 +97,8 @@ function signedBody(config, values) {
 }
 
 async function ping(config) {
-    await post('/api/open/ping', signedBody(config, {}));
+    // Afdian rejects an empty params object with 400003, even on ping.
+    await post('/api/open/ping', signedBody(config, { page: 1 }));
 }
 
 async function query(config, ids = []) {

@@ -71,7 +71,7 @@ before(async () => {
         assert.equal(sign, crypto.createHash('md5').update('token-fixtureparams' + params + 'ts' + ts + 'user_idtest-creator').digest('hex'));
         assert.ok(!options.body.includes('token-fixture'));
         if (url === 'https://afdian.com/api/open/ping') {
-            assert.equal(params, '{}');
+            assert.deepEqual(JSON.parse(params), { page: 1 });
             return Response.json(upstream || { ec: 200 });
         }
         assert.equal(url, 'https://afdian.com/api/open/query-order');
