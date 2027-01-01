@@ -39,6 +39,27 @@ test('a slow app bundle uses the OS appearance or the existing manual preference
   }
 });
 
+test('the open navigation profile follows the seasonal day and night artwork', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.goto('/register?redirect=%2Fhub');
+  await expect(page.locator('#boot-splash')).toHaveCount(0);
+  await page.locator('.fushi-pull').click();
+  const profile = page.locator('#site-navigation .island-profile');
+  for (const [step, theme] of ['dark', 'light', 'dark'].entries()) {
+    if (step) await profile.locator('.header-theme').click();
+    await expectPalette(page, theme);
+    const { image, expected } = await profile.evaluate((el, mode) => {
+      const token = getComputedStyle(el).getPropertyValue('--site-background-' + mode);
+      const [, path] = token.match(/url\(["']?([^"')]+)/);
+      return {
+        image: getComputedStyle(el, '::before').backgroundImage,
+        expected: new URL(path, document.baseURI).href
+      };
+    }, theme);
+    expect(image).toContain(expected);
+  }
+});
+
 test('system changes preserve drafts and manual choices survive reload and OS changes', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.goto('/hub');
