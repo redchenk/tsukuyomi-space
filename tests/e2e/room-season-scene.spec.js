@@ -3,7 +3,13 @@ const { waitForLive2D, waitForRenderedRoom } = require('../e2e-room-helpers.cjs'
 const fs = require('node:fs');
 const path = require('node:path');
 
-test.use({ timezoneId: 'Asia/Shanghai' });
+test.use({
+  timezoneId: 'Asia/Shanghai',
+  // The matrix captures the rendered scenes itself. A simultaneous WebKit
+  // screencast exhausts the hosted Metal device on the 4320 x 2700 surface.
+  // Retain action, DOM, network and source traces for failure diagnosis.
+  trace: { mode: 'retain-on-failure', screenshots: false, snapshots: true, sources: true }
+});
 const evidence = path.resolve('.codex_tmp/room-scenes-20261006');
 const seasonKey = 'tsukuyomi_season_theme_v1';
 
