@@ -226,7 +226,7 @@ test('ledger failure rolls the order back; deletion and rebinding cannot reclaim
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM billing_payment_orders WHERE order_id=?').get(id).n, 1);
 });
 
-test('dashboard connectivity checks require a signed ping and cannot credit real or sample orders', async () => {
+test('read-only dashboard checks require signed queries and cannot credit real or sample orders', async () => {
     const sample = { out_trade_no: '202106232138371083454010626', user_id: 'adf397fe8374811eaacee52540025c377',
         plan_id: 'a45353328af911eb973052540025c377', status: 2, product_type: 0, total_amount: '5.00' };
     const probe = order => call(hook, null, { data: { type: 'order', order } });
@@ -239,7 +239,12 @@ test('dashboard connectivity checks require a signed ping and cannot credit real
         process.env.AFDIAN_API_TOKEN = 'token-fixture';
         assert.equal(client.configuration(), null);
         assert.equal((await (await probe(sample)).json()).ec, 200);
-        assert.equal((await probe({ ...sample, status: 1 })).status, 503);
+        assert.equal(queries.at(-1).out_trade_no, sample.out_trade_no);
+        await client.ping(client.webhookConfiguration());
+        const synthetic = '20270101000000333';
+        assert.equal((await probe({ out_trade_no: synthetic })).status, 200);
+        assert.equal(queries.at(-1).out_trade_no, synthetic);
+        assert.equal((await probe({ out_trade_no: 'bad' })).status, 400);
         assert.equal((await notify(id)).status, 200);
         assert.equal(queries.at(-1).out_trade_no, id);
         assert.equal(row(id), undefined);
@@ -247,7 +252,11 @@ test('dashboard connectivity checks require a signed ping and cannot credit real
         assert.equal(balance('a'), before);
         upstream = { ec: 400 };
         assert.equal((await probe(sample)).status, 503);
+        await assert.rejects(client.ping(client.webhookConfiguration()));
+        upstream = undefined;
         process.env.AFDIAN_ENABLED = 'true';
+        assert.equal((await probe(sample)).status, 503);
+        assert.equal((await probe({ out_trade_no: synthetic })).status, 503);
         process.env.AFDIAN_PRODUCTS_JSON = '[]';
         assert.equal(client.webhookConfiguration(), null);
     } finally {

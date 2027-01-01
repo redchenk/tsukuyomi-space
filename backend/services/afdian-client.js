@@ -54,7 +54,7 @@ function webhookConfiguration() {
     if (process.env.AFDIAN_ENABLED !== 'false' || process.env.AFDIAN_WEBHOOK_ENABLED !== 'true') return configuration();
     try {
         const creatorId = process.env.AFDIAN_USER_ID, token = keyValue('AFDIAN_API_TOKEN');
-        return identifier(creatorId) && token ? { creatorId, token, products: [] } : null;
+        return identifier(creatorId) && token ? { creatorId, token, products: [], connectionOnly: true } : null;
     } catch { return null; }
 }
 

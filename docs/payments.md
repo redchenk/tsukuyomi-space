@@ -41,7 +41,7 @@ AFDIAN_PRODUCTS_JSON='[{"title":"标准额度包","planId":"REPLACE_PLAN","skuId
 
 - 两个密钥文件均用绝对路径。也可由密钥管理器注入 `AFDIAN_CLIENT_SECRET` 和 `AFDIAN_API_TOKEN`，文件优先。JSON 在进程内应为数组文本，不含包裹整个值的单引号。未配置、商品重复或任一条无效时整个通道关闭。支付中心仍可查看最近十笔已入账的爱发电订单。
 - `AFDIAN_ADDITIONAL_ORIGINS` 选填，多个 HTTPS 来源以英文逗号分隔，例如 `https://tsukuyomi-space.com`。未登记的站点引导到主站完成绑定。仅支持账号关联，不创建或登录月读账号，也不自动换绑。
-- 接口联调时，显式设置 `AFDIAN_ENABLED=false` 和 `AFDIAN_WEBHOOK_ENABLED=true`，只配置开发者 ID 及 Token。后台示例通知触发签名 ping，其他通知主动查单。联调模式没有可入账商品，不开放绑定或充值，不保存订单。两个开关都关闭时暂停所有通知。正式启用时只读取完整配置。
+- 接口联调时，显式设置 `AFDIAN_ENABLED=false` 和 `AFDIAN_WEBHOOK_ENABLED=true`，只配置开发者 ID 及 Token。每条有效格式的通知均按订单号签名查单。平台测试号可能不在真实订单中，联调模式下只要查单接口正常返回即可确认收到通知，不能将此回执当作支付证明。联调模式没有可入账商品，不开放绑定或充值，不保存订单。两个开关都关闭时暂停所有通知。正式启用时只读取完整配置。
 - 最多 20 个规格，SKU ID 不重复。购买地址限定在 `https://afdian.com`。实付和到账均以整数分配置，`0 < creditCents <= priceCents`，实付不超过与支付宝共用的单笔限额。手续费不自动扣减。下架时在爱发电停售并在配置中标注 `"selling":false`，保留原映射以便结算和补单。调价或改额度使用新 SKU。
 
 ### 入账、补单与核对

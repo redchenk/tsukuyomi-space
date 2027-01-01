@@ -75,14 +75,6 @@ payments.post('/sync', createRateLimiter({ keyPrefix: 'afdian-sync', windowMs: 6
         } catch { res.status(503).json({ success: false, message: '暂时无法核对爱发电订单，请稍后重试' }); }
     });
 
-// The dashboard sample is a connection check, never a payment.
-function dashboardSample(order) {
-    return order.out_trade_no === '202106232138371083454010626'
-        && order.user_id === 'adf397fe8374811eaacee52540025c377'
-        && order.plan_id === 'a45353328af911eb973052540025c377'
-        && order.status === 2 && order.product_type === 0 && order.total_amount === '5.00';
-}
-
 // The callback is unsigned. Only the trade number is used for order lookup.
 const webhook = express.Router({ strict: true, caseSensitive: true });
 const reject = (res, status) => res.status(status).json({ ec: status, em: 'failed' });
@@ -98,9 +90,11 @@ express.json({ limit: '16kb', verify: rejectDuplicateJsonKeys }), async (req, re
     const data = req.body?.data, id = data?.order?.out_trade_no;
     if (data?.type !== 'order' || !client.validOrderId(id)) return reject(res, 400);
     try {
-        if (dashboardSample(data.order)) {
-            await client.ping(config);
-            console.info('Afdian dashboard test passed (signed ping, no credit)');
+        if (config.connectionOnly) {
+            // A dashboard probe may use a synthetic number absent from the
+            // creator's orders. Receipt acknowledges only the signed lookup.
+            await client.query(config, [id]);
+            console.info('Afdian webhook received (read-only signed lookup, no credit)');
         } else {
             await afdian.notify(config, id);
         }
