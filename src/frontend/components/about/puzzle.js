@@ -173,7 +173,7 @@ export function mountPuzzle(hero, scene) {
       height,
       scale,
       // 画面中心略向右取景，窄屏也能看到撑伞的人。
-      x: (heroWidth - width * scale) * 0.06
+      x: (heroWidth - width * scale) * (0.06 + 0.15 * clamp((1.1 - heroWidth / heroHeight) * 2))
     });
     return hasChanged;
   };

@@ -162,11 +162,6 @@
 .about-viewer > button { position: absolute; top: 12px; right: 12px; }
 .about-viewer > div { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 6px; }
 .home-hero__dialogue-bubble[data-open="true"] { animation: about-greeting .42s cubic-bezier(.34,1.56,.64,1); }
-.about-hint {
-  display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 12px; color: var(--on-frame);
-  background: var(--frame-control); border-radius: var(--pill); font-size: var(--hint-type);
-}
-.about-hint button { display: grid; place-items: center; color: inherit; border: 0; background: transparent; width: 32px; height: 32px; }
 @keyframes about-rotate { to { transform: rotate(360deg); } }
 @keyframes about-blink { 0%, 90%, 96%, 100% { transform: scaleY(1); } 93% { transform: scaleY(.08); } }
 @keyframes about-greeting { from { opacity: 0; scale: .55; } }
@@ -191,15 +186,69 @@
   .about-signature img { animation: about-avatar 1.15s cubic-bezier(.16,1,.3,1) backwards; }
   .about-signature strong { overflow: hidden; line-height: 1.22; }
   .about-signature strong span { display: inline-block; animation: about-write 1.05s cubic-bezier(.22,1,.36,1) calc(.2s + var(--i) * .05s) backwards; }
-  .about-signature .about-issue, .about-signature p, .about-actions, .about-slides, .about-dots, .about-hint { animation: about-rise .8s cubic-bezier(.22,.61,.36,1) backwards; }
+  .about-signature .about-issue, .about-signature p, .about-actions, .about-slides, .about-dots { animation: about-rise .8s cubic-bezier(.22,.61,.36,1) backwards; }
   .about-signature .about-issue { animation-delay: .55s; }
   .about-signature p { animation-delay: .7s; }
   .about-signature .about-actions { animation-delay: .75s; }
   .about-slides { animation-delay: .8s; }
   .about-slides a { animation: about-pop .9s cubic-bezier(.22,1,.36,1) calc(.86s + var(--i) * .09s) backwards; }
   .about-dots { animation-delay: 1.15s; }
-  .about-hint { animation-delay: .22s; }
-  .about-hint-leave-active { transition: opacity .3s, scale .3s; }
-  .about-hint-leave-to { opacity: 0; scale: .75; }
   .about-dots span { transition: width .3s, background .3s; }
+}
+
+/* The mobile album also offers an explicit entrance to the same animation.
+   Keep the exit above the scene and the touch controls clear of the dock. */
+@media (max-width: 768px) {
+  .about-cover .about-actions { gap: clamp(5px, 2vw, 12px); flex-wrap: wrap; }
+  .about-story {
+    --cover-inset: 7vw;
+    --cover-type: min(12vw, 13svh);
+    --cover-note: min(4.2vw, 3svh);
+    --story-edge: calc(76px + env(safe-area-inset-bottom));
+  }
+  .about-exit {
+    position: absolute; right: 12px; top: 10px;
+    width: 40px; height: 40px; display: grid; place-items: center;
+    border-radius: var(--pill); background: var(--frame-control); color: var(--on-frame);
+  }
+  .about-story .about-eyes { width: 110px; height: 38px; }
+  .about-story .about-eyes span { scale: .8; }
+  .about-story .home-hero__cover-print { padding: 12svh 0 0 var(--cover-inset); }
+  .about-story .home-hero__cover-print, .about-story .home-hero__cover::before { background-position: 66% 30%; }
+  .about-overlay .about-actions { top: 67%; left: var(--cover-inset); margin: 0; }
+  .about-story .about-cover-foot { bottom: var(--story-edge); display: flex; justify-content: flex-end; }
+  .about-story .about-scroll { font-size: .78rem; letter-spacing: .04em; }
+  .about-story .about-seasons { padding: 0; position: absolute; top: calc(-100svh + var(--about-top) + var(--story-edge) + 7.5rem); left: 0; gap: 8px; }
+  .about-story .about-seasons button { width: 36px; height: 36px; }
+  .about-story .about-caption { display: none; }
+  .about-story .about-close { bottom: var(--story-edge); }
+  .about-story .about-record { width: 48px; }
+  .about-story .about-audio { top: calc(100svh - var(--story-edge) - 52px); margin-left: 14px; }
+  .about-story .home-hero__mosaic-line { font-size: clamp(1rem, 4.5vw, 1.55rem); }
+  .about-story .home-hero__mosaic-frame { --hero-print-height: 1.1; }
+  .about-story .home-hero__album { bottom: max(30%, 11.75rem); width: 47%; }
+  .about-story .home-hero__dialogue { --home-dialogue-size: 5.75rem; bottom: var(--story-edge); }
+  .about-story .home-hero__dialogue-anchor { left: 4.1rem; bottom: var(--story-edge); }
+  .about-story .home-hero__dialogue-bubble {
+    bottom: 25%; left: 93%; padding: .65rem 1rem;
+    max-width: min(13rem, 100vw - 11rem); font-size: .75rem;
+  }
+  .about-story .home-hero__dialogue-bubble::before { left: -.25rem; bottom: .12rem; }
+  .about-story .home-hero__dialogue-bubble::after { left: -.8rem; bottom: -.4rem; }
+  .about-story:has([data-map-visible="true"]) .home-hero__dialogue-anchor { translate: -4rem 0; scale: .62; }
+  .about-story:has([data-map-visible="true"]) .about-audio { visibility: hidden; }
+  .about-story .home-data-layer {
+    display: flex; align-items: center; min-height: 30rem;
+    --guide-col: 100%; --guide-col-inset: .45rem; --guide-gap: .5rem;
+    --guide-radius: .9rem; --deck-inset-inline: 4%; --deck-peek: 10px;
+    padding: 3.25rem 1.25rem var(--story-edge);
+  }
+  .about-story .guide-card { padding: 10px; }
+  .about-story .home-data-layer[data-guide-entered] .g-outline,
+  .about-story .home-data-layer[data-guide-entered] .g-hatch { stroke-dashoffset: 0; }
+  .about-story .home-data-layer[data-guide-expanded] .guide-card:not(.guide-card--active) .guide-card__art { max-height: 6rem; }
+  .about-story .guide-card__title { font-size: clamp(.88rem,3.8vw,1.1rem); overflow-wrap: anywhere; }
+  .about-story .home-blinds-scenes__window { inset-block: max(8%, (var(--cover-height) - 95vw) / 2); }
+  .about-story .home-blinds-intro__paragraph { width: 65vw; font-size: clamp(.85rem,3.8vw,1.25rem); }
+  .about-story .home-blinds-intro__paragraph:lang(en) { font-size: clamp(.8rem,3.2vw,1.1rem); }
 }

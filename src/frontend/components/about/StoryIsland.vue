@@ -4,6 +4,7 @@ import { useMouseInElement, useElementVisibility } from '@vueuse/core';
 import { PopoverRoot, PopoverContent, PopoverTrigger } from 'reka-ui';
 import TsIcon from '../TsIcon.vue';
 
+defineProps({ compact: Boolean });
 const face = ref(null);
 const open = ref(false);
 const { elementX, elementY } = useMouseInElement(face);
@@ -17,10 +18,11 @@ function openMusic() {
 
 <template>
   <div class="about-island">
+    <RouterLink v-if="compact" to="#cover" class="about-exit" aria-label="返回手机画册"><TsIcon name="x" :size="18" /></RouterLink>
     <PopoverRoot v-model:open="open">
       <PopoverTrigger as-child>
         <button ref="face" type="button" class="about-eyes" data-ui-part="navigation" aria-label="地图指南">
-          <span v-if="visible" :style="{ translate: look(elementX, 88) + 'px ' + look(elementY, 20) + 'px' }"><i></i><b></b><i></i></span>
+          <span v-if="visible" :style="{ translate: look(elementX, compact ? 55 : 88) + 'px ' + look(elementY, 20) + 'px' }"><i></i><b></b><i></i></span>
         </button>
       </PopoverTrigger>
       <PopoverContent class="about-shortcuts" :side-offset="5" @click="open = false">

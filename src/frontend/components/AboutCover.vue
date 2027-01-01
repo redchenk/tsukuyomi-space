@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { useIntersectionObserver, useMediaQuery } from '@vueuse/core';
 import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { seasonalArt } from '../data/siteArt';
@@ -22,7 +23,7 @@ const story = ref(null);
 useAlbumWheel(story);
 const alpha = ref(0);
 const greeting = ref(false);
-const hint = ref(true);
+const route = useRoute();
 const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
 function onScene(opacity, greet) {
   alpha.value = opacity;
@@ -32,6 +33,10 @@ function openMusic() {
   window.dispatchEvent(new CustomEvent('tsukuyomi:music-open'));
 }
 const mobile = useMediaQuery('(max-width: 768px)');
+// Small screens open the swipe album first. Explicit story links also work
+// on a phone without loading the full scroll sequence on a normal visit.
+const showStory = computed(() => !reduced.value && (!mobile.value ||
+  ['#puzzle', '#album', '#map', '#journey'].includes(route.hash)));
 const pictures = computed(() => [
   { season: 'spring', title: uiText('春信'), note: uiText('樱花落在湖面'), to: '#contact', label: uiText('联系项目') },
   { season: 'summer', title: uiText('花火'), note: uiText('风铃响过夏夜'), to: '#support', label: uiText('支持月读') },
@@ -49,12 +54,12 @@ useIntersectionObserver(slides, entries => {
 
 const selected = ref('winter');
 const current = computed(() => pictures.value.find(picture => picture.season === selected.value));
-const cover = computed(() => mobile.value ? shrine : seasonalArt('hero', selected.value));
+const cover = computed(() => mobile.value && !showStory.value ? shrine : seasonalArt('hero', selected.value));
 </script>
 
 <template>
-  <div v-if="!mobile && !reduced" ref="story" class="about-story">
-    <StoryIsland />
+  <div v-if="showStory" ref="story" class="about-story">
+    <StoryIsland :compact="mobile" />
     <div class="about-audio">
       <button type="button" class="about-record" data-ui-part="media" aria-label="站内音乐" @click="openMusic"><img :src="snow" alt=""></button>
     </div>
@@ -83,7 +88,7 @@ const cover = computed(() => mobile.value ? shrine : seasonalArt('hero', selecte
     <StickerDialogue :alpha="alpha" :greeting="greeting" />
     <TravelJournal />
   </div>
-  <header v-else class="about-cover" data-ui-tone="inverse">
+  <header v-else id="cover" class="about-cover" data-ui-tone="inverse">
     <div class="about-scene" :style="{ '--illustration': 'url(' + cover + ')' }" aria-hidden="true"></div>
     <div class="about-signature">
       <img v-if="mobile" :src="avatar" width="94" height="94" alt="" decoding="async">
@@ -91,7 +96,11 @@ const cover = computed(() => mobile.value ? shrine : seasonalArt('hero', selecte
       <strong lang="en"><span v-for="(letter, i) in 'Tsukuyomi'" :key="i" :style="{ '--i': i }">{{ letter }}</span></strong>
       <p>灯亮起来的时候，就能找到彼此。</p>
       <nav class="about-actions" aria-label="关于月读">
-        <TsButtonLink variant="primary" :to="mobile ? '#guide' : '/hub'">
+        <template v-if="mobile && !reduced">
+          <TsButtonLink variant="primary" to="#puzzle"><TsIcon name="grid" :size="17" />四季拼图</TsButtonLink>
+          <RouterLink class="about-social" to="#guide" aria-label="关于月读" title="关于月读"><TsIcon name="book" :size="19" /></RouterLink>
+        </template>
+        <TsButtonLink v-else variant="primary" :to="mobile ? '#guide' : '/hub'">
           <TsIcon :name="mobile ? 'book' : 'home'" :size="17" />
           {{ mobile ? $ui('关于月读') : $ui('进入中枢大厅') }}
         </TsButtonLink>
@@ -111,12 +120,6 @@ const cover = computed(() => mobile.value ? shrine : seasonalArt('hero', selecte
         <span v-for="picture in pictures" :key="picture.season" :class="{ active: picture.season === visibleSlide }"></span>
       </div>
     </template>
-    <Transition name="about-hint">
-      <div v-if="mobile && !reduced && hint" class="about-hint">
-        <TsIcon name="monitor" :size="15" />电脑上可以体验拼图与折扇
-        <button type="button" data-ui-part="navigation" aria-label="关闭" @click="hint = false"><TsIcon name="x" :size="15" /></button>
-      </div>
-    </Transition>
     <div v-if="!mobile" class="about-cover-foot">
       <ToggleGroupRoot class="about-seasons" type="single" :model-value="selected" aria-label="月读四季"
         @update:model-value="value => { if (value) selected = value }">

@@ -3,7 +3,7 @@
 	position: relative;
 }
 
-@media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
 	.home-hero-track {
 		width: 100%;
 		height: calc(var(--cover-height) + var(--home-hero-pin-distance, 0px));
@@ -621,7 +621,7 @@
 	white-space: nowrap;
 }
 
-@media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
 	.home-hero__cover:not([data-cover-text-started]) .home-hero__cover-title {
 		animation: home-hero-cover-text-in 660ms cubic-bezier(0.22, 0.61, 0.36, 1) 70ms backwards;
 	}

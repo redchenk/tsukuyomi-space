@@ -133,12 +133,6 @@
 	object-fit: contain;
 }
 
-@media (max-width: 768px) {
-	.home-hero__dialogue {
-		display: none;
-	}
-}
-
 @media (prefers-reduced-motion: reduce) {
 	.home-hero__dialogue-anchor {
 		opacity: 1;

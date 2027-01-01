@@ -203,3 +203,26 @@ test('the About album reaches each section on a narrow screen with reduced motio
   await expect(page.locator('#privacy')).toContainText('IndexedDB');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('the mobile About album can enter the full puzzle, reveal the fans and return', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await ready(page, '/about');
+  await expect(page.locator('.about-slides a')).toHaveCount(4);
+  await expect(page.locator('.home-hero-track')).toHaveCount(0);
+  await page.locator('.about-actions [href$="#puzzle"]').click();
+  await expect(page).toHaveURL(/\/about#puzzle$/);
+  await expect(page.locator('.home-hero__mosaic-tile')).toHaveCount(24);
+  await expect(page.locator('[data-hero-mosaic-links]')).toHaveCSS('opacity', '1');
+  await page.locator('#journey').evaluate(el => {
+    const height = document.querySelector('[data-scenes-viewport]').clientHeight;
+    window.scrollBy({ top: el.getBoundingClientRect().top - window.innerHeight + height * .42, behavior: 'instant' });
+  });
+  await expect(page.locator('.home-fans')).toHaveAttribute('data-moving', '');
+  await expect(page.locator('[data-fan-sweep]')).toHaveCount(2);
+  await expect(page.locator('.about-exit')).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.locator('.about-exit').click();
+  await expect(page.locator('.home-hero-track')).toHaveCount(0);
+  await expect(page.locator('.about-signature')).toBeInViewport();
+});
