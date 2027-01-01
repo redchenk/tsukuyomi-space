@@ -45,6 +45,7 @@ function createApp() {
     app.use(securityHeaders);
     app.use(require('./routes/official-wallet').router());
     app.use('/api/payments', require('./routes/payments').notifyRouter);
+    app.use('/api/payments', require('./routes/afdian').webhook);
     // Isolated protocol routers own parsing, authentication, origin checks and
     // OAuth errors. Keep them outside the site's cookie/AJAX write guard/CORS.
     const partnerOAuth = require('./routes/partner-oauth').createRouters();

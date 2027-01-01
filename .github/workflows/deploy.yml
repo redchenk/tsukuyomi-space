@@ -189,8 +189,9 @@ jobs:
         run: |
           cd deployment-source
           git branch -f codex-deploy "$GITHUB_SHA"
-          # Allow recent missed pushes. Manual recovery retains the deeper history.
-          depth=8
+          # Include the common ancestor when production has a separately released
+          # branch and several main pushes are waiting for their first activation.
+          depth=16
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then depth=100; fi
           base="$(git rev-list --first-parent --max-count="$depth" "$GITHUB_SHA" | tail -1)"
           bundle="../tsukuyomi-deployment-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.bundle"

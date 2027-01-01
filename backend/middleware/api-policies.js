@@ -11,6 +11,7 @@ const AUTH_PATHS = [
     '/api/auth/register',
     '/api/auth/email-code',
     '/api/auth/password/reset',
+    '/api/auth/oauth/afdian',
     '/api/auth/oauth/qq/start',
     '/api/auth/oauth/qq/native',
     '/api/auth/oauth/qq/create',

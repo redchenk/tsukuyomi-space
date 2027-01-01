@@ -42,7 +42,7 @@ function runMigrations() {
         if (row?.version !== '061-pg-1') throw new Error('Expected PostgreSQL baseline 061-pg-1');
         const latest = loadMigrations().at(-1);
         const installed = db.prepare('SELECT version, name FROM schema_migrations ORDER BY version DESC LIMIT 1').get();
-        if (latest?.version !== '063' || installed?.version !== latest.version || installed.name !== latest.name) {
+        if (latest?.version !== '064' || installed?.version !== latest.version || installed.name !== latest.name) {
             throw new Error('A PostgreSQL migration is required for the current site release');
         }
         return;

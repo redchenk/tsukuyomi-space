@@ -17814,5 +17814,113 @@
   "邮箱已确认。可在这里完成注册，也可返回同一浏览器的原注册页继续。": {
     "en": "Email confirmed. Finish here or return to the original sign-up tab in this browser.",
     "ja": "メールアドレスを確認しました。ここで登録を完了するか、同じブラウザの元の登録タブにお戻りください。"
+  },
+  "前往主站绑定爱发电": {
+    "en": "Link Afdian on the main site",
+    "ja": "メインサイトで愛発電と連携"
+  },
+  "暂无在售商品，已付款的订单仍可核对。": {
+    "en": "No items are currently on sale. You can still check paid orders.",
+    "ja": "販売中の商品はありません。支払い済みの注文は引き続き確認できます。"
+  },
+  "每个账号只能绑定一次。本站保存爱发电账号标识的摘要和订单信息，用于核对和入账。": {
+    "en": "Each account can have one link. We store a hash of your Afdian identifier and order details to verify and credit payments.",
+    "ja": "連携は1アカウントにつき1件です。入金確認と残高への反映のため、愛発電のアカウント識別子のハッシュ値と注文情報を保存します。"
+  },
+  "爱发电充值": {
+    "en": "Afdian top-up",
+    "ja": "愛発電でチャージ"
+  },
+  "绑定爱发电账号": {
+    "en": "Link Afdian account",
+    "ja": "愛発電アカウントを連携"
+  },
+  "首次充值前请绑定付款用的爱发电账号。已购买指定商品的用户，绑定后会自动核对订单。": {
+    "en": "Link the Afdian account you use for payments. If you already bought a listed item, we’ll check your orders when you link.",
+    "ja": "お支払いに使う愛発電アカウントを連携してください。すでに対象商品を購入した場合は、連携時に注文を自動で確認します。"
+  },
+  "请用已绑定的爱发电账号购买下方商品，每次只买一件。付款后额度自动到账，自愿赞助不计入余额。": {
+    "en": "Buy one item at a time using your linked Afdian account. Your balance updates after payment. Voluntary support does not add credit.",
+    "ja": "連携済みの愛発電アカウントで、以下の商品を1回につき1点ご購入ください。支払い後に残高へ自動で反映されます。任意の支援は対象外です。"
+  },
+  "到账 ¥{0}": {
+    "en": "Credit ¥{0}",
+    "ja": "残高に ¥{0} 反映"
+  },
+  "前往爱发电购买": {
+    "en": "Buy on Afdian",
+    "ja": "愛発電で購入"
+  },
+  "我已付款，恢复订单": {
+    "en": "Already paid? Restore orders",
+    "ja": "支払い済みの注文を復元"
+  },
+  "按订单号核对": {
+    "en": "Check by order number",
+    "ja": "注文番号で確認"
+  },
+  "爱发电订单号": {
+    "en": "Afdian order number",
+    "ja": "愛発電の注文番号"
+  },
+  "核对订单": {
+    "en": "Check order",
+    "ja": "注文を確認"
+  },
+  "付款后请回到此页，系统会自动核对到账记录。": {
+    "en": "Return here after paying. We’ll check for your credit automatically.",
+    "ja": "お支払い後にこのページに戻ると、入金状況を自動で確認します。"
+  },
+  "支付宝": {
+    "en": "Alipay",
+    "ja": "Alipay"
+  },
+  "爱发电 · 最近到账": {
+    "en": "Afdian · Recent credits",
+    "ja": "愛発電 · 最近の入金"
+  },
+  "账号绑定冲突，请确认两个账号是否已有其他绑定。": {
+    "en": "Check if either account is already linked to another account.",
+    "ja": "どちらかのアカウントがすでに別のアカウントと連携されていないか確認してください。"
+  },
+  "未能完成绑定，请在同一浏览器重新授权。": {
+    "en": "Linking failed. Please authorize again in the same browser.",
+    "ja": "連携できませんでした。同じブラウザでもう一度認証してください。"
+  },
+  "已绑定，订单核对未完成，请手动恢复订单。": {
+    "en": "Account linked. Order verification failed. Please restore your orders manually.",
+    "ja": "連携は完了しました。注文を確認できなかったため、手動で復元してください。"
+  },
+  "爱发电充值已到账，余额已更新。": {
+    "en": "Afdian top-up received. Your balance is up to date.",
+    "ja": "愛発電の入金を確認し、残高を更新しました。"
+  },
+  "暂未查到新充值。如已付款，请恢复订单。": {
+    "en": "No new credit found yet. If you have paid, please restore your orders.",
+    "ja": "新しい入金はまだありません。お支払い済みの場合は注文を復元してください。"
+  },
+  "没有新增到账记录。请确认付款账号和商品，或按订单号核对。": {
+    "en": "No new credits. Check your payment account and item, or look up the order number.",
+    "ja": "新しい入金はありません。支払いアカウントと商品をご確認いただくか、注文番号で照会してください。"
+  },
+  "爱发电充值暂未开放": {
+    "en": "Afdian top-ups are unavailable.",
+    "ja": "愛発電でのチャージは現在利用できません。"
+  },
+  "请检查爱发电订单号": {
+    "en": "Check your Afdian order number.",
+    "ja": "愛発電の注文番号をご確認ください。"
+  },
+  "请先绑定爱发电账号": {
+    "en": "Link your Afdian account first.",
+    "ja": "先に愛発電アカウントを連携してください。"
+  },
+  "暂时无法核对爱发电订单，请稍后重试": {
+    "en": "Unable to verify Afdian orders. Please try again later.",
+    "ja": "愛発電の注文を確認できません。後でもう一度お試しください。"
+  },
+  "账号已变化，请刷新页面": {
+    "en": "Your account has changed. Reload this page.",
+    "ja": "アカウントが変更されました。ページを再読み込みしてください。"
   }
 }

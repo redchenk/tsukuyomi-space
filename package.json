@@ -56,7 +56,7 @@
     "test:model-runtime": "node --test tests/room-model-runtime.test.js tests/room-model-catalog.test.js tests/room-model-catalog-api.test.js tests/llm-agent-protocol.test.js tests/frontend-room-settings.test.js tests/frontend-room-diary.test.js tests/frontend-room-diary-flow.test.js",
     "build:knowledge": "node scripts/build-site-knowledge.cjs",
     "test:knowledge": "node scripts/build-site-knowledge.cjs --check && node --test tests/site-knowledge.test.cjs tests/frontend-site-knowledge.test.mjs && python3 -m unittest discover -s tests -p \"site_knowledge_test.py\"",
-    "test:payments": "node --test tests/payments.test.js",
+    "test:payments": "node --test tests/payments.test.js tests/afdian.test.js",
     "preview:ui": "npm run build:web && node scripts/preview-ui.cjs",
     "perf:media": "node scripts/performance/media.cjs",
     "perf:assets": "node scripts/performance/assets.cjs",

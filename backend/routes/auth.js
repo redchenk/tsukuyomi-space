@@ -26,6 +26,7 @@ const { EMAIL_CODE_TTL_MS, EMAIL_CODE_COOLDOWN_MS, sendVerificationEmail } = req
 const { normalizeEmail, isEmail, isOAuthPlaceholderEmail, publicEmail } = require('../validators');
 
 const router = express.Router();
+router.use('/oauth/afdian', require('./afdian').oauth);
 
 function publicOAuthAccounts(userId) {
     return authRepository.listOAuthAccountsByUser(userId).map(account => ({

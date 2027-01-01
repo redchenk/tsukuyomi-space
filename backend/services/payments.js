@@ -181,4 +181,4 @@ function listOrders(userId, query = {}) {
     return { items: rows.map(order => ({ ...view(order), ...(userId === null ? { userId: order.user_id, tradeNo: order.trade_no } : {}) })), page, total, totalPages: Math.max(1, Math.ceil(total / limit)) };
 }
 
-module.exports = { settings, saveSettings, catalog, createOrder, checkout, findOrder, view, notification, refreshOrder, listOrders };
+module.exports = { amount, cents, settings, saveSettings, catalog, createOrder, checkout, findOrder, view, notification, refreshOrder, listOrders };

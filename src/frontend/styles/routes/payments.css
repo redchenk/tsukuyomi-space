@@ -100,3 +100,21 @@ body .page.payments-page .payment-wallet { display: grid; grid-template-columns:
   .payment-form-grid, .payment-form-three { grid-template-columns: 1fr; }
   .payment-settings-form fieldset { padding: 16px; }
 }
+.payments-page #topup:has(.afdian-topup) { padding-bottom: 24px; }
+.payments-page .afdian-topup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.payments-page .afdian-topup :is(p,h3) { margin: 0; }
+.payments-page .afdian-topup :is(h3,strong) { overflow-wrap: anywhere; }
+.payments-page .afdian-topup :is(details,.payment-product,.ui-field-group) { min-width: 0; max-width: 100%; }
+.payments-page .afdian-topup summary { cursor: pointer; padding-block: 10px; }
+.payments-page .afdian-lookup { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; }
+.payments-page .payment-channel-title { margin-block: 24px 14px; }
+.payments-page .afdian-restore { align-items: flex-start; }
+.payments-page .afdian-lookup .ui-field-group { flex: 1 1 16rem; }
+@media (max-width: 640px) {
+  .payments-page .afdian-topup .payment-products { gap: 10px; }
+  .payments-page .afdian-topup .payment-product {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; padding: 14px;
+  }
+  .payments-page .afdian-topup .payment-price { grid-area: 1 / 2 / span 2; }
+  .payments-page .afdian-topup .payment-product a { grid-column: 1 / -1; margin-top: 6px; }
+}

@@ -24,6 +24,19 @@ function keyPem(value, privateKey = false) {
     return `-----BEGIN ${label}-----\n${lines.join('\n')}\n-----END ${label}-----`;
 }
 
+function paymentLimits(missing) {
+    let baseUrl = '';
+    try {
+        const url = new URL(process.env.PAYMENT_PUBLIC_BASE_URL || '');
+        const local = process.env.NODE_ENV !== 'production' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+        if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) || url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error();
+        baseUrl = url.origin;
+    } catch (_) { missing.push('PAYMENT_PUBLIC_BASE_URL'); }
+    const maxAmountCents = Math.round(Number(process.env.PAYMENT_MAX_ORDER_YUAN || '50') * 100);
+    if (!Number.isSafeInteger(maxAmountCents) || maxAmountCents < 1 || maxAmountCents > 100000000) missing.push('PAYMENT_MAX_ORDER_YUAN');
+    return { baseUrl, maxAmountCents };
+}
+
 function readConfig(channel = 'web') {
     const missing = [];
     const prefix = channel === 'app' ? 'ALIPAY_MOBILE' : 'ALIPAY';
@@ -34,13 +47,7 @@ function readConfig(channel = 'web') {
     if (!/^\d{16}$/.test(sellerId)) missing.push(`${prefix}_SELLER_ID`);
     const environment = process.env.ALIPAY_ENV || 'production';
     if (!Object.hasOwn(GATEWAYS, environment)) missing.push('ALIPAY_ENV');
-    let baseUrl = '';
-    try {
-        const url = new URL(process.env.PAYMENT_PUBLIC_BASE_URL || '');
-        const local = process.env.NODE_ENV !== 'production' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-        if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) || url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error();
-        baseUrl = url.origin;
-    } catch (_) { missing.push('PAYMENT_PUBLIC_BASE_URL'); }
+    const { baseUrl, maxAmountCents } = paymentLimits(missing);
     let privateKey = '', alipayPublicKey = '';
     for (const [name, isPrivate] of [[`${prefix}_PRIVATE_KEY`, true], [`${prefix}_PUBLIC_KEY`, false]]) {
         try {
@@ -57,8 +64,6 @@ function readConfig(channel = 'web') {
             else alipayPublicKey = key.export({ type: 'spki', format: 'pem' });
         } catch (_) { missing.push(`${name} / ${name}_PATH`); }
     }
-    const maxAmountCents = Math.round(Number(process.env.PAYMENT_MAX_ORDER_YUAN || '50') * 100);
-    if (!Number.isSafeInteger(maxAmountCents) || maxAmountCents < 1 || maxAmountCents > 100000000) missing.push('PAYMENT_MAX_ORDER_YUAN');
     return { appId, sellerId, environment, gateway: GATEWAYS[environment], baseUrl, privateKey, alipayPublicKey,
         maxAmountCents, mobileCheckout: process.env.ALIPAY_WAP_ENABLED === 'true',
         appCheckout: process.env.ALIPAY_APP_PAY_ENABLED === 'true', missing, configured: missing.length === 0 };
@@ -74,4 +79,4 @@ function readiness() {
         notifyUrl: config.baseUrl ? `${config.baseUrl}/api/payments/alipay/notify` : '' };
 }
 
-module.exports = { readConfig, readiness };
+module.exports = { readConfig, readiness, paymentLimits, keyValue };
