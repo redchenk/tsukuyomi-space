@@ -31,6 +31,7 @@ test('hashed bundles negotiate immutable gzip, Brotli and original bytes while A
         { type: 'chunk', code: 'export default 1', fileName: 'assets/small-12345678.js' }
     ]);
     assert.deepEqual(generated.sort(), [file + '.br', file + '.gz']);
+    assert.equal(fs.readFileSync(path.join(root, file + '.gz'))[9], 3, 'gzip header matches Linux builds');
     const app = express();
     app.use(frontendAssets(root, res => res.set('Cache-Control', 'public, max-age=31536000, immutable')));
     app.get('/api/test', (req, res) => res.set('Cache-Control', 'no-store').send('API'));

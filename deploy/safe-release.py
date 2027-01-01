@@ -6,6 +6,7 @@ Only Python's standard library is required, including on the overseas frontend h
 """
 import argparse
 import fcntl
+import gzip
 import hashlib
 from html.parser import HTMLParser
 import json
@@ -19,6 +20,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import zlib
 
 
 PROTECTED = ('assets', 'lib', 'models', 'models-v3', 'models-v4', 'live2d-core.js',
@@ -758,6 +760,35 @@ def publish_brand(state, rollback=False):
             copy_atomic(source / name, target)
 
 
+def same_gzip_across_platforms(path, target):
+    """Keep an immutable sidecar only if the sole difference is the gzip OS byte."""
+    if not path.name.endswith(('.js.gz', '.css.gz')):
+        return False
+    original, existing = path.with_suffix(''), target.with_suffix('')
+    if any(p.is_symlink() or not p.is_file() for p in (original, existing)) or sha(original) != sha(existing):
+        return False
+    with path.open('rb') as src, target.open('rb') as dst:
+        a, b = src.read(10), dst.read(10)
+        # Node zlib level 9, no optional fields, Linux (3) and macOS (19).
+        if {a, b} != {bytes.fromhex('1f8b0800000000000203'), bytes.fromhex('1f8b0800000000000213')}:
+            return False
+        while True:
+            block = src.read(65536)
+            if block != dst.read(65536):
+                return False
+            if not block:
+                break
+    # Both deflate streams and trailers are identical. Bound decoding by the original.
+    try:
+        with original.open('rb') as raw, gzip.open(path, 'rb') as decoded:
+            for block in iter(lambda: raw.read(65536), b''):
+                if decoded.read(len(block)) != block:
+                    return False
+            return not decoded.read(1)
+    except (OSError, EOFError, zlib.error):
+        return False
+
+
 def frontend_files(source, destination):
     source, destination = Path(source), Path(destination)
     require(source.is_dir() and not source.is_symlink(), 'Missing or symlinked frontend artifact')
@@ -784,7 +815,8 @@ def frontend_files(source, destination):
         if target.exists():
             require(target.is_file(), 'Frontend target is not a file: ' + name)
             if name not in FRONTEND_ENTRIES:
-                require(sha(path) == sha(target), 'Existing hashed asset has different content: ' + name)
+                require(sha(path) == sha(target) or same_gzip_across_platforms(path, target),
+                        'Existing hashed asset has different content: ' + name)
         files.append(name)
     require(bool(files), 'Empty frontend artifact')
     return files

@@ -1,4 +1,5 @@
 import argparse
+import gzip
 import hashlib
 import importlib.util
 import json
@@ -406,6 +407,53 @@ class DeploymentSafetyTest(unittest.TestCase):
             self.assertEqual((self.front / 'llms.txt').read_bytes(), guide.read_bytes())
             release.rollback(state)
         self.assertFalse((self.front / 'llms.txt').exists())
+
+    def platform_gzip(self, data=b'new script'):
+        name = 'assets/main-new12345.js'
+        self.write(self.front / name, 'new script')
+        src, dst = (root / (name + '.gz') for root in (self.artifact, self.front))
+        encoded = gzip.compress(data, compresslevel=9, mtime=0)
+        src.write_bytes(encoded[:9] + b'\x03' + encoded[10:])
+        dst.write_bytes(encoded[:9] + b'\x13' + encoded[10:])
+        return src, dst
+
+    def test_gzip_os_byte_only_preserves_immutable_asset_through_rollback(self):
+        src, dst = self.platform_gzip()
+        before = dst.read_bytes()
+        self.assertNotEqual(before, src.read_bytes())
+        with patch.object(release.subprocess, 'check_call'), patch.object(release, 'fetch', side_effect=self.mock_fetch):
+            state = release.prepare(self.frontend_args())
+            release.activate(state)
+            release.verify(state, attempts=1)
+            self.assertEqual(dst.read_bytes(), before)
+            release.rollback(state)
+            self.assertEqual(dst.read_bytes(), before)
+
+    def test_gzip_os_byte_still_requires_matching_original_and_valid_payload(self):
+        for data in (b'old script', b'new script' + b'x' * 1000000, b'new'):
+            with self.subTest(length=len(data)), self.assertRaisesRegex(RuntimeError, 'different content'):
+                self.platform_gzip(data)
+                release.frontend_files(self.artifact, self.front)
+        src, dst = self.platform_gzip()
+        for path in (src, dst):
+            path.write_bytes(path.read_bytes()[:-1])
+        with self.assertRaisesRegex(RuntimeError, 'different content'):
+            release.frontend_files(self.artifact, self.front)
+        src, dst = self.platform_gzip()
+        dst.with_suffix('').unlink()
+        with self.assertRaisesRegex(RuntimeError, 'different content'):
+            release.frontend_files(self.artifact, self.front)
+
+    def test_gzip_other_changes_after_prepare_block_activation(self):
+        src, dst = self.platform_gzip()
+        state = release.prepare(self.frontend_args())
+        for offset in (4, 9, 12, -1):
+            with self.subTest(offset=offset), self.assertRaisesRegex(RuntimeError, 'different content'):
+                data = bytearray(src.read_bytes())
+                data[offset] ^= 1
+                dst.write_bytes(data)
+                release.activate(state)
+        self.assertEqual(state['status'], 'prepared')
 
     def test_frontend_entry_allowlist_rejects_other_html(self):
         self.write(self.artifact / 'compat/other.html', 'not allowlisted')
