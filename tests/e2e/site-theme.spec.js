@@ -1,3 +1,4 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 
 const preference = page => page.evaluate(() => localStorage.getItem('tsukuyomi_theme'));
@@ -50,7 +51,7 @@ test('system changes preserve drafts and manual choices survive reload and OS ch
   await expectPalette(page, 'light');
   await expect(draft).toHaveValue('月夜');
 
-  await page.locator('.header-account').click();
+  await chooseNavigation(page, '.header-account');
   await expect(choice(page, 'system')).toHaveAttribute('aria-pressed', 'true');
   await choice(page, 'dark').click();
   await expectPalette(page, 'dark');
@@ -58,7 +59,7 @@ test('system changes preserve drafts and manual choices survive reload and OS ch
   await page.reload();
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   await expectPalette(page, 'dark');
-  await page.locator('.header-account').click();
+  await chooseNavigation(page, '.header-account');
   await choice(page, 'light').click();
   await page.emulateMedia({ colorScheme: 'dark' });
   await expectPalette(page, 'light');

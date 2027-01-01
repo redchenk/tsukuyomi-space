@@ -26,7 +26,8 @@ test('the narrow room keeps scene selection and payment navigation reachable', a
     await expect(scene).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('.room-scene-info strong')).toHaveText(/\S/);
     await scene.click();
-    await page.locator('.header-more').click();
+    await page.locator('.fushi-pull').click();
+    await page.locator('.island-more-trigger').click();
     await page.locator('#site-navigation a[href="/payments"]:visible').click();
     await expect(page).toHaveURL(/\/payments$/);
 });

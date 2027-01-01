@@ -2,6 +2,8 @@
 import { editorialLinks, navigationCopy } from '../services/siteNavigation';
 import { useEventListener, unrefElement } from '@vueuse/core';
 import TsButtonLink from '../components/TsButtonLink.vue';
+import FushiGuide from '../components/FushiGuide.vue';
+import '../styles/jingyue/navigation.css';
 import NewYearGreeting from '../components/NewYearGreeting.vue';
 import { isNewYear } from '../composables/useSeasonTheme';
 import TsToggle from '../components/TsToggle.vue';
@@ -472,12 +474,13 @@ onBeforeUnmount(() => {
       </div>
       <footer class="access-beian"><BeianLink /></footer>
     </div>
+    <button v-if="!clear && !previewing && !entering" ref="explore" type="button" data-ui-part="navigation"
+      class="fushi-pull access-explore" :aria-label="controls.explore" :aria-expanded="menu" aria-haspopup="dialog"
+      @click="menu = true"><FushiGuide /></button>
     <div v-if="!clear" class="access-controls" data-ui-tone="inverse">
       <TsButton v-if="previewing" ref="closeButton" class="access-stop-preview" @click="closePreview">
         {{ controls.close }} <TsIcon name="x" :size="16" />
       </TsButton>
-      <TsButton v-else-if="!entering" ref="explore" class="access-explore" :aria-expanded="menu" aria-haspopup="dialog"
-        @click="menu = true">{{ controls.explore }} <TsIcon name="menu" :size="16" /></TsButton>
       <TsButton v-if="!entryFailed" v-show="entering" class="access-skip" :busy="skipping" :title="t.accessSkip" :aria-label="t.accessSkip"
         @click="emit('skip')">
         <span>{{ t.accessSkip }}</span>

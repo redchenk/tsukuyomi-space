@@ -4,8 +4,9 @@ async function hub(page, width = 1280) { await page.setViewportSize({ width, hei
 test('shared search supports keyboard selection and preserves the homepage draft', async ({ page }) => {
   await hub(page);
   await page.locator('#home-chat').fill('尚未发送的消息');
-  const trigger = page.locator('.header-search');
+  const trigger = page.locator('.fushi-pull');
   await trigger.focus(); await trigger.press('Enter');
+  await page.locator('.header-search').press('Enter');
   const search = page.getByRole('dialog', { name: '想找些什么？' });
   const input = search.getByRole('combobox');
   await expect(input).toBeFocused(); await input.fill('八千代'); await input.press('ArrowDown');
@@ -21,19 +22,19 @@ test('search recovers from API failure and follows the selected article', async 
     const q = new URL(route.request().url()).searchParams.get('q');
     return route.fulfill({ json: q === '故障' ? { success: false, message: 'search unavailable' } : { success: true, data: q ? [{ id: 77, title: `${q}的创作手记`, slug: 'moonlight' }] : [] } });
   });
-  await hub(page); await page.locator('.header-search').click();
+  await hub(page); await page.locator('.fushi-pull').click(); await page.locator('.header-search').click();
   const search = page.getByRole('dialog', { name: '想找些什么？' });
   await search.getByRole('combobox').fill('故障'); await expect(search.getByText('文章暂时加载失败，页面入口仍可使用。')).toBeVisible();
   await search.getByRole('combobox').fill('月下'); await search.getByRole('option', { name: '月下的创作手记' }).click();
   await expect(page).toHaveURL(/\/articles\/77\/moonlight$/);
 });
 test('desktop download is in the More menu', async ({ page }) => {
-  await hub(page); await page.locator('.desktop-nav button').click();
+  await hub(page); await page.locator('.fushi-pull').click();
   const download = page.locator('#site-navigation a[href="/download"]:visible');
   await expect(download).toBeVisible(); await download.click(); await expect(page).toHaveURL(/\/download$/);
 });
 test('native navigation opens once, traps focus and restores its trigger', async ({ page }) => {
-  await hub(page); const trigger = page.locator('.desktop-nav button');
+  await hub(page); const trigger = page.locator('.fushi-pull');
   await trigger.focus(); await trigger.press('Enter'); const dialog = page.locator('#site-navigation');
   await expect(dialog).toBeVisible(); expect(await dialog.evaluate(el => el.matches(':modal'))).toBe(true);
   await expect(page.locator('body')).toHaveCSS('overflow', 'hidden');
@@ -42,28 +43,35 @@ test('native navigation opens once, traps focus and restores its trigger', async
   await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
 });
 test('navigation hands off to search and releases its scroll lock', async ({ page }) => {
-  await hub(page); await page.locator('.desktop-nav button').click();
+  await hub(page); await page.locator('.fushi-pull').click();
   await page.keyboard.press('Control+k'); await expect(page.locator('#site-navigation')).not.toBeVisible();
   await expect(page.getByRole('dialog', { name: '想找些什么？' }).getByRole('combobox')).toBeFocused();
   await page.keyboard.press('Escape'); await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
 });
 test('mobile navigation keeps download, account and secondary routes reachable', async ({ page }) => {
-  await hub(page, 390); await expect(page.locator('.header-more')).toBeVisible();
-  await page.locator('.header-more').click(); const dialog = page.locator('#site-navigation');
-  await dialog.locator('.explore-tiles a[href="/wiki"]').click(); await expect(page).toHaveURL(/\/wiki$/);
+  await hub(page, 390); await expect(page.locator('.fushi-pull')).toBeVisible();
+  await page.locator('.fushi-pull').click(); const dialog = page.locator('#site-navigation');
+  await dialog.locator('.island-main a[href="/wiki"]').click(); await expect(page).toHaveURL(/\/wiki$/);
   await expect(dialog).not.toBeVisible();
-  await page.locator('.header-account').click(); await expect(dialog.locator('a[href="/login"]')).toBeVisible();
+  await page.locator('.fushi-pull').click(); await page.locator('.header-account').click(); await expect(dialog.locator('a[href="/login"]')).toBeVisible();
   await expect(dialog.locator('a[href="/register"]')).toBeVisible(); await page.keyboard.press('Escape');
-  await page.locator('.header-more').click();
+  await page.locator('.fushi-pull').click();
   await dialog.locator('a[href="/download"]:visible').click(); await expect(page).toHaveURL(/\/download$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 test('Japanese navigation fits narrow screens and retains account actions', async ({ page }) => {
-  await hub(page, 861); await page.locator('.header-account').click();
+  await hub(page, 861); await page.locator('.fushi-pull').click(); await page.locator('.header-account').click();
   await page.locator('#site-navigation').getByRole('button', { name: '日本語', exact: true }).click();
   await page.keyboard.press('Escape');
-  expect(await page.locator('.site-header').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await page.locator('.header-account').click(); await expect(page.locator('#site-navigation a[href="/login"]')).toBeVisible();
+  await expect(page.locator('.fushi-pull')).toBeInViewport({ ratio: 1 });
+  await page.locator('.fushi-pull').click();
+  const dialog = page.locator('#site-navigation');
+  await expect(dialog).toBeInViewport({ ratio: .99 });
+  for (const part of ['.ts-sheet-head', '.ts-sheet-body']) {
+    expect(await dialog.locator(part).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await page.locator('.header-account').click();
+  await expect(page.locator('#site-navigation a[href="/login"]')).toBeVisible();
 });
 
 test('search cycles through real links and lets an IME finish without navigating', async ({ page }) => {
@@ -100,7 +108,8 @@ test('the standalone Tide Mirror viewer opens from desktop, mobile and search wi
   });
   for (const width of [1280, 390]) {
     await hub(page, width);
-    await page.locator(width === 390 ? '.header-more' : '.desktop-nav button').click();
+    await page.locator('.fushi-pull').click();
+    await page.locator('.island-more-trigger').click();
     const link = page.locator('#site-navigation a[href="/roam/"]:visible');
     await expect(link).toContainText('潮镜漫游');
     await link.click();
@@ -235,4 +244,48 @@ test('a failed direct Drift import exposes reload before the slow startup warnin
   await expect(page.locator('#boot-splash')).toHaveCount(0);
   expect(checks).toEqual(apple ? [expect.stringMatching(/^\/assets\/DriftPage-[\w-]+\.js$/)] : []);
   expect(errors).toEqual([]);
+});
+
+test('Fushi follows the pointer, opens the shared drawer and respects reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await hub(page);
+  const tab = page.locator('.fushi-pull');
+  const look = target => target.locator('.fushi-guide').evaluate(el => Number(getComputedStyle(el).getPropertyValue('--look-x')));
+  await expect(tab).toBeVisible();
+  await page.mouse.move(10, 165);
+  await expect.poll(() => look(tab)).toBeLessThan(-.5);
+  await page.mouse.move(1260, 165);
+  await expect.poll(() => look(tab)).toBeGreaterThan(.5);
+  await tab.focus();
+  await tab.press('Enter');
+  const drawer = page.locator('#site-navigation');
+  await expect(drawer.locator('.island-main')).toBeVisible();
+  await expect(page.locator('.site-header,.mobile-dock')).toHaveCount(0);
+  await expect(drawer).toHaveCSS('top', '0px');
+  await page.keyboard.press('Escape');
+  await expect(tab).toBeFocused();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.mouse.move(1250, 100);
+  await expect.poll(() => look(tab)).toBe(0);
+});
+
+test('the same record moves between the compact workspace and the floating player', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/pixel');
+  const disc = page.locator('.music-player__disc');
+  await expect(page.locator('.record-port .music-player__disc')).toBeVisible();
+  const original = await disc.elementHandle();
+  await expect(page.locator('.site-header,.mobile-dock')).toHaveCount(0);
+  await expect(page.locator('.fushi-pull .fushi-guide')).toBeVisible();
+  await disc.click();
+  await expect(page.locator('.music-player[data-state="bar"]')).toBeVisible();
+  await disc.click();
+  await expect(page.locator('.record-port .music-player__disc')).toBeVisible();
+  await page.locator('.fushi-pull').click();
+  await page.locator('.island-main a[href="/hub"]').click();
+  await expect(page).toHaveURL(/\/hub$/);
+  await expect(page.locator('.fushi-pull')).toBeVisible();
+  await expect(page.locator('.record-port')).toHaveCount(0);
+  await expect(disc).toBeVisible();
+  expect(await disc.evaluate((node, previous) => node === previous, original)).toBe(true);
 });

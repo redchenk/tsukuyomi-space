@@ -1,3 +1,4 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 const snapshot = require('../../shared/native-app-release.json');
 const { RELEASES_API } = require('../../shared/native-app-release.cjs');
@@ -22,7 +23,7 @@ test('signed-in visitors reach App downloads from More on desktop and small phon
   });
   expect((await login.json()).success).toBe(true);
   await page.goto('/hub');
-  const menu = page.locator('.desktop-nav button:visible, .header-more:visible');
+  const menu = page.locator('.fushi-pull');
   const link = page.locator('#site-navigation a[href="/download"]:visible');
   for (const width of [320, 332, 390, 861, 1280, 1440]) {
     await page.setViewportSize({ width, height: 844 });
@@ -34,7 +35,7 @@ test('signed-in visitors reach App downloads from More on desktop and small phon
     expect(box.width).toBeGreaterThanOrEqual(28);
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
-    expect(await page.locator('.site-header').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await page.locator('#site-navigation .ts-sheet-body').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await page.keyboard.press('Escape');
     await expect(link).toBeHidden();
   }
@@ -94,7 +95,7 @@ test('visible page refreshes after the cache interval and stops checking after l
   await page.clock.fastForward(300001);
   await expect(page.locator('.download-version strong')).toHaveText(tag);
   const beforeLeave = calls;
-  await page.locator('.site-brand').click();
+  await chooseNavigation(page, '.island-main a[href="/hub"]');
   await expect(page).toHaveURL(/\/hub$/);
   await page.clock.fastForward(600001);
   expect(calls).toBe(beforeLeave);

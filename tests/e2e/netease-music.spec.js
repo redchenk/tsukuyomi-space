@@ -2,9 +2,9 @@ const { test, expect } = require('@playwright/test');
 const path = require('node:path');
 
 async function openMusic(page) {
-    // A direct load resolves its route before mounting either navigation layout.
-    await expect(page.locator('.site-header')).toBeVisible();
-    await page.locator('.desktop-nav button:visible, .header-more:visible').click();
+    // A direct load resolves its route before mounting the shared navigation.
+    await expect(page.locator('.fushi-pull')).toBeVisible();
+    await page.locator('.fushi-pull').click();
     await page.locator('#site-navigation .menu-music').click();
 }
 
@@ -219,8 +219,8 @@ test('mobile mini player keeps playback reachable and pauses the audio', async (
     await page.locator('.site-music-drawer [data-modal-close]').click();
     const mini = page.locator('.mini-player');
     await expect(mini).toBeVisible();
-    const playerBox = await mini.boundingBox(), dockBox = await page.locator('.mobile-dock').boundingBox();
-    expect(playerBox.y + playerBox.height).toBeLessThanOrEqual(dockBox.y - 8);
+    const playerBox = await mini.boundingBox();
+    expect(playerBox.y + playerBox.height).toBeLessThanOrEqual(page.viewportSize().height - 8);
     await mini.getByRole('button', { name: '暂停音乐', exact: true }).click();
     await expect(mini).toHaveCount(0);
     expect(await page.evaluate(() => window.__testAudios.every(audio => audio.paused))).toBe(true);
@@ -310,7 +310,7 @@ test('music modal restores focus and scrolling, fits resizing and respects reduc
     await page.route('**/assets/music/**', route => route.fulfill({ contentType: 'audio/wav', body: wav() }));
     await page.goto('/hub');
     await expect(page.locator('#boot-splash')).toHaveCount(0);
-    const trigger = page.locator('.header-more');
+    const trigger = page.locator('.fushi-pull');
     const drawer = page.locator('.site-music-drawer');
     for (const reducedMotion of ['no-preference', 'reduce']) {
       await page.emulateMedia({ reducedMotion });
@@ -400,9 +400,8 @@ test('the floating record fits narrow screens and opens the library from its que
         await page.setViewportSize({ width, height: 730 });
         await expect.poll(() => player.evaluate(el => {
             const rect = el.getBoundingClientRect();
-            const dock = document.querySelector('.mobile-dock').getBoundingClientRect();
             const volume = el.querySelector('.music-player__btn--volume').getBoundingClientRect();
-            return rect.x >= 0 && rect.y >= 0 && rect.right <= innerWidth && rect.bottom <= dock.y && volume.right <= rect.right;
+            return rect.x >= 0 && rect.y >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight - 8 && volume.right <= rect.right;
         })).toBe(true);
     }
     await player.locator('button.music-player__tab').click();

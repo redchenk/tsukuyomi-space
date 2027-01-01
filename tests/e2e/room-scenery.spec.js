@@ -1,3 +1,4 @@
+const { toggleSiteTheme } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 const { waitForRoom } = require('../e2e-room-helpers.cjs');
 
@@ -68,10 +69,9 @@ test('Room switches reading colours and follows site lighting without resetting 
   await page.goto('/room');
   await waitForRoom(page);
   const room = page.locator('.room-page');
-  const toggle = page.locator('.site-header .header-theme');
   const draft = page.locator('#chatInput');
   const panel = room.locator('.room-conversation-surface');
-  const bar = page.locator('.site-header');
+  const bar = page.locator('.fushi-pull');
   const appearance = () => Promise.all([bar, panel, draft].map((node, i) => node.evaluate((el, index) => {
     const css = getComputedStyle(el);
     return index === 2 ? css.color : css.backgroundColor;
@@ -81,7 +81,7 @@ test('Room switches reading colours and follows site lighting without resetting 
   await draft.fill('等月亮升起');
   await draft.blur();
   const colors = await appearance();
-  await toggle.click();
+  await toggleSiteTheme(page);
   await expect(room).toHaveAttribute('data-room-scene', 'classic-night');
   await expect(panel).toHaveCSS('color-scheme', 'dark');
   await expect.poll(async () => (await appearance()).every((color, i) => color !== colors[i])).toBe(true);
@@ -93,7 +93,7 @@ test('Room switches reading colours and follows site lighting without resetting 
   await page.goto('/room/settings');
   await expect(page.locator('.scene-sample')).toHaveAttribute('data-scene', 'classic-night');
   await page.getByLabel('房间光线').selectOption('night');
-  await toggle.click();
+  await toggleSiteTheme(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.locator('.scene-sample .enter-sample').click();
   await waitForRoom(page);

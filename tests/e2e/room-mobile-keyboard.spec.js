@@ -35,7 +35,7 @@ test('Room input remains above an overlay keyboard and composition never sends a
     });
     await expect(page.locator('.app-shell')).toHaveClass(/is-keyboard-open/);
     await expect(page.locator('.mobile-bottom-nav')).toHaveCount(0);
-    await expect(page.locator('.site-header')).toHaveCount(0);
+    await expect(page.locator('.fushi-pull')).toHaveCount(0);
     const box = await input.boundingBox();
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(430);
@@ -74,14 +74,14 @@ test('Room input remains above an overlay keyboard and composition never sends a
         window.visualViewport.height = 430;
         window.visualViewport.dispatchEvent(new Event('resize'));
     });
-    await expect(page.locator('.site-header')).toBeHidden();
+    await expect(page.locator('.fushi-pull')).toBeHidden();
     await input.blur();
     await page.evaluate(() => {
         window.visualViewport.height = 844;
         window.visualViewport.dispatchEvent(new Event('resize'));
     });
     await expect(page.locator('.app-shell')).not.toHaveClass(/is-keyboard-open/);
-    await expect(page.locator('.site-header a[href="/hub"]').first()).toBeVisible();
+    await expect(page.locator('.fushi-pull').first()).toBeVisible();
     await expect(page.locator('.room-mobile-settings')).toBeVisible();
     await expect(input).toHaveValue('中文输入测试');
     await page.locator('.room-tools-disclosure > summary').click();

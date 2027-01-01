@@ -444,6 +444,7 @@ onUnmounted(() => {
     :user="user"
     :is-authed="isAuthed"
     :music="music"
+    :access-gate="accessGate"
     @go="go"
     @logout="logout"
     @set-lang="setLang"

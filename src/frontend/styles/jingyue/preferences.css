@@ -153,8 +153,6 @@
   :root .room-settings-page .scene-dropdown select { height: 40px; }
 }
 
-/* A panel's fixed save actions occupy the same safe area as the site dock. */
-.app-shell:has(.room-settings-page.has-savebar) > .mobile-dock { display: none; }
 @media (max-width: 450px) {
   :root .room-settings-page .settings-heading-actions { gap: 2px; }
   :root .room-settings-page .settings-heading-actions [data-ui="secondary"] { padding-inline: 11px; }

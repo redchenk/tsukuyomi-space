@@ -81,10 +81,6 @@
 @media (min-width: 1121px), (min-width: 366px) and (max-width: 767px) {
   .new-year-seal { display: block; }
 }
-@media (min-width: 366px) and (max-width: 411px) {
-  :root[data-season='new-year'] .mast-row .site-brand .site-wordmark { width: min(95px, 100vw - 298px); }
-}
-:root[data-season='new-year'] :is(.mast-row .desktop-nav,.mobile-dock) > a[aria-current] { color: var(--accent); }
 :root[data-season='new-year'] .site-footer { border-image: var(--rainbow) 1; }
 /* The masthead suppresses this paper layer. Chromium may still fetch its URL
    when only content is disabled. Keep paper in the account menu and login. */
@@ -321,11 +317,6 @@
 .new-year-wish:not(:lang(en)) { letter-spacing: .5em; }
 .new-year-wish:not(:lang(en))::after { margin-left: -.5em; }
 
-/* A continuous gold/red rule identifies the edition on compact layouts too.
-   Keep the original height, focus rings, reading backgrounds and user media. */
-:root[data-season='new-year'] .app-shell .site-header {
-  border-image: var(--rainbow) 1;
-}
 :root[data-season='new-year'] .section-heading {
   border-image: linear-gradient(90deg, var(--gilt), var(--rule) min(36%, 18rem)) 1;
 }

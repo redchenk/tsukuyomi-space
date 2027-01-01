@@ -2,7 +2,7 @@ const {test,expect} = require('../e2e-fixtures.cjs');
 
 test('Moon Chat is reachable through the shared navigation and brand returns home', async ({ page, isMobile }) => {
   await page.goto('/hub');
-  const explore = page.locator('.desktop-nav button:visible, .header-more:visible');
+  const explore = page.locator('.fushi-pull');
   await explore.click();
   const nav = page.locator('#site-navigation');
   const chat = nav.locator('a[href="/chatroom"]:visible');
@@ -11,9 +11,9 @@ test('Moon Chat is reachable through the shared navigation and brand returns hom
   await chat.click();
   await expect(page).toHaveURL(/\/chatroom$/);
   await expect(page.locator('.moon-chat')).toBeVisible();
-  await expect(page.locator('.site-header')).toBeVisible();
+  await expect(page.locator('.fushi-pull')).toBeVisible();
   await expect(page.locator('.mobile-dock')).toHaveCount(0);
-  await page.locator('.site-header .site-brand').click();
+  await page.locator('.fushi-pull').click(); await page.locator('.island-main a[href="/hub"]').click();
   await expect(page).toHaveURL(/\/hub$/);
   await expect(explore).toBeInViewport();
 });
@@ -57,7 +57,7 @@ test('two sessions exchange channel messages, quotes and withdrawals in real tim
     await expect(other.locator('.mc-message blockquote').filter({hasText:'消息已撤回'}).last()).toBeVisible();
     const compact = await page.locator('.mc-picker').isVisible();
     await expect(page.locator('.site-footer, .mobile-dock')).toHaveCount(0);
-    const mast = await page.locator('.site-header').boundingBox();
+    const mast = await page.locator('.fushi-pull').boundingBox();
     const frame = await page.locator('.moon-chat').boundingBox();
     const viewport = page.viewportSize();
     expect(frame.x).toBeCloseTo(0,0);
@@ -103,9 +103,9 @@ test('two sessions exchange channel messages, quotes and withdrawals in real tim
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     const pinned = await page.locator('.mc-compose').boundingBox();
     expect(pinned.y + pinned.height).toBeCloseTo(composer.y + composer.height,0);
-    await page.locator('.site-header .site-brand').click();
+    await page.locator('.fushi-pull').click(); await page.locator('.island-main a[href="/hub"]').click();
     await expect(page).toHaveURL(/\/hub$/);
-    await expect(page.locator('.site-header')).toBeVisible();
+    await expect(page.locator('.fushi-pull')).toBeVisible();
   } finally {await ctx.close();}
 });
 

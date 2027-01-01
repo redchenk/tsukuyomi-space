@@ -1,3 +1,4 @@
+const { chooseNavigation, toggleSiteTheme } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 
 const preview = /\/api\/(?:live\/[^/]+\/)?hub-preview(?:\?|$)/;
@@ -29,7 +30,7 @@ test('New Year edition follows appearance, preserves the cast and restores the c
   expect(first).toContain('first-sun-');
   expect(requests).toEqual([first]);
   expect(await page.locator('link[rel="preload"][as="image"]').evaluate(link => link.href)).toBe(first);
-  await page.locator('.header-theme').click();
+  await toggleSiteTheme(page);
   await expect(image).toHaveCount(1);
   await expect(image).toHaveAttribute('src', /midnight-/);
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
@@ -44,7 +45,7 @@ test('New Year edition follows appearance, preserves the cast and restores the c
   await toggle.click();
   await expect(image).toHaveCount(1);
   await expect(image).toHaveAttribute('src', /midnight-/);
-  await page.locator('.header-account').click();
+  await chooseNavigation(page, '.header-account');
   await page.locator('.site-season-picker summary').click();
   const mode = page.locator('#site-season-mode');
   await mode.selectOption('winter');

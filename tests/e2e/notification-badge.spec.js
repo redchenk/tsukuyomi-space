@@ -24,12 +24,12 @@ test('the notification dot follows new arrivals and successful inbox visits', as
   expect(first.count).toBe(1);
   expect(first.latestUnreadId).toBeGreaterThan(0);
 
-  const account = page.locator('.header-account');
+  const account = page.locator('.fushi-pull');
   const dot = account.locator('.notification-dot');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/gallery');
   await expect(dot).toBeVisible();
-  await expect(account).toHaveAccessibleName('账号菜单');
+  await expect(account).toHaveAccessibleName('Fushi · 探索');
   await expect(account).toHaveAccessibleDescription('有新通知');
   await expect(dot).toHaveCSS('animation-iteration-count', 'infinite');
   await expect(dot).toHaveCSS('animation-duration', '1.8s');
@@ -37,6 +37,7 @@ test('the notification dot follows new arrivals and successful inbox visits', as
   await expect(dot).toHaveCSS('animation-name', 'none');
   await expect(dot).toBeVisible();
   await account.click();
+  await page.locator('.header-account').click();
   const inbox = page.locator('.account-menu a[href="/notifications"]');
   await expect(inbox.locator('.notification-dot')).toBeVisible();
   await expect(dot).toBeAttached();
@@ -44,7 +45,7 @@ test('the notification dot follows new arrivals and successful inbox visits', as
   // A failed visit must leave the indicator available, including in another tab.
   const other = await page.context().newPage();
   await other.goto(baseURL + '/gallery');
-  const otherDot = other.locator('.header-account .notification-dot');
+  const otherDot = other.locator('.fushi-pull .notification-dot');
   await expect(otherDot).toBeVisible();
   await page.route('**/api/user/notifications?*', route => route.fulfill({
     status: 503, json: { success: false, message: 'Temporary test failure' }
@@ -56,7 +57,7 @@ test('the notification dot follows new arrivals and successful inbox visits', as
   await page.locator('.notifications-actions .primary-btn').click();
   await expect(page.locator('.notification-card.unread').first()).toBeVisible();
   await expect(dot).toHaveCount(0);
-  await expect(account).toHaveAccessibleName('账号菜单');
+  await expect(account).toHaveAccessibleName('Fushi · 探索');
   await expect(account).toHaveAccessibleDescription('');
   await expect(otherDot).toHaveCount(0);
   await other.close();

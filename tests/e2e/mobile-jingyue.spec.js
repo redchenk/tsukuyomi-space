@@ -30,15 +30,15 @@ for (const theme of ['light', 'dark']) for (const season of ['spring', 'summer',
     for (const size of sizes) {
       await page.setViewportSize(size);
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-      const dock = page.locator('.mobile-dock');
+      await expect(page.locator('.mobile-dock,.site-header')).toHaveCount(0);
       await expect.poll(async () => {
         const actions = await page.locator('.hero-actions').boundingBox();
-        return actions.y > 0 && actions.y + actions.height <= (await dock.boundingBox()).y - 8;
+        return actions.y > 0 && actions.y + actions.height <= size.height - 8;
       }).toBe(true);
       const description = await page.locator('.hero-description').boundingBox();
       expect(description.y + description.height).toBeLessThan((await page.locator('.hero-actions').boundingBox()).y);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      for (const target of ['.header-more', '.header-search', '.header-account', '.hero-actions button', '.hero-actions a']) {
+      for (const target of ['.fushi-pull', '.hero-actions button', '.hero-actions a']) {
         const box = await page.locator(target).boundingBox();
         expect(box.width, target).toBeGreaterThanOrEqual(44); expect(box.height, target).toBeGreaterThanOrEqual(44);
       }
@@ -49,7 +49,7 @@ for (const theme of ['light', 'dark']) for (const season of ['spring', 'summer',
       expect(send.width).toBeGreaterThanOrEqual(44);
       expect(send.height).toBeGreaterThanOrEqual(44);
       const suggestions = await page.locator('.hero-suggestions').boundingBox();
-      expect(suggestions.y + suggestions.height).toBeLessThan((await dock.boundingBox()).y);
+      expect(suggestions.y + suggestions.height).toBeLessThan(size.height);
     }
   });
 }
@@ -57,14 +57,19 @@ for (const theme of ['light', 'dark']) for (const season of ['spring', 'summer',
 test('exploration, account, sort and music share a dismissible sheet with focus restoration', async ({ page }) => {
   await page.setViewportSize(sizes[2]);
   await ready(page);
-  const trigger = page.locator('.header-more'), sheet = page.locator('#site-navigation');
+  const trigger = page.locator('.fushi-pull'), sheet = page.locator('#site-navigation');
   await trigger.click(); await sheetSettled(sheet);
-  const tiles = sheet.locator('.explore-tiles a');
-  await expect(tiles).toHaveCount(9);
+  const tiles = sheet.locator('.island-grid a');
+  await expect(tiles).toHaveCount(8);
   expect(await tiles.evaluateAll(links => links.map(link => link.pathname))).toEqual([
-    '/stage', '/gallery', '/wiki', '/plaza', '/chatroom', '/drift', '/pixel', '/game', '/room'
+    '/room','/chatroom','/drift','/pixel','/game','/picks','/download','/about'
   ]);
-  expect((await sheet.boundingBox()).y).toBeGreaterThanOrEqual(16);
+  expect((await sheet.boundingBox()).y).toBe(0);
+  for (const action of ['.header-search','.header-compose','.header-account','.header-theme']) {
+    const box = await sheet.locator(action).boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
   await sheet.locator('.menu-music').click();
   const music = page.locator('.site-music-drawer'); await sheetSettled(music);
   await expect(music.getByRole('button', { name: 'Play music', exact: true }).first()).toBeVisible();
@@ -72,13 +77,13 @@ test('exploration, account, sort and music share a dismissible sheet with focus 
   await trigger.click(); await sheetSettled(sheet);
   const grip = await sheet.locator('.sheet-handle').boundingBox();
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
-  await page.mouse.down(); await page.mouse.move(grip.x + grip.width / 2, grip.y + 145, { steps: 12 }); await page.mouse.up();
+  await page.mouse.down(); await page.mouse.move(grip.x + grip.width / 2, grip.y - 125, { steps: 12 }); await page.mouse.up();
   await expect(sheet).not.toBeVisible(); await expect(trigger).toBeFocused();
   await trigger.click(); await sheetSettled(sheet);
   await page.keyboard.press('Escape'); await expect(sheet).not.toBeVisible(); await expect(trigger).toBeFocused();
-  await page.locator('.header-account').click(); await sheetSettled(sheet);
+  await page.locator('.fushi-pull').click(); await page.locator('.header-account').click(); await sheetSettled(sheet);
   await expect(sheet.locator('.account-menu')).toBeVisible();
-  await sheet.locator('[data-modal-close]').click(); await expect(page.locator('.header-account')).toBeFocused();
+  await sheet.locator('[data-modal-close]').click(); await expect(trigger).toBeFocused();
   await ready(page, '/stage');
   await page.locator('.journal-sort-button').click();
   const sort = page.getByRole('dialog', { name: '文章排序' }); await sheetSettled(sort);
@@ -129,19 +134,17 @@ test('safe area, reduced motion and an overlay keyboard preserve the mobile cont
   await ready(page);
   expect(await page.locator('meta[name="viewport"]').getAttribute('content')).toContain('viewport-fit=cover');
   await page.evaluate(() => { document.documentElement.style.setProperty('--safe-t', '44px'); document.documentElement.style.setProperty('--safe-b', '34px'); });
-  const dock = page.locator('.mobile-dock');
-  await expect(dock).toHaveCSS('padding-bottom', '34px');
-  for (const link of await dock.locator('a').all()) {
-    const button = await link.boundingBox();
-    expect(button.y + button.height).toBeLessThanOrEqual(844 - 34);
-  }
+  const island = page.locator('.fushi-pull');
+  await expect(island).toHaveCSS('padding-top', '44px');
+  const disc = await page.locator('.music-player__disc').boundingBox();
+  expect(disc.y + disc.height).toBeLessThanOrEqual(844 - 34);
   await page.locator('.hero-composer input').fill('键盘测试');
   await page.evaluate(() => { visualViewport.height = 430; visualViewport.dispatchEvent(new Event('resize')); });
-  await expect(page.locator('.mobile-dock')).toHaveCount(0);
+  await expect(island).toHaveCount(0);
   await page.locator('.hero-composer input').blur();
   await page.evaluate(() => { visualViewport.height = 844; visualViewport.dispatchEvent(new Event('resize')); });
-  await expect(page.locator('.mobile-dock')).toBeVisible();
-  await page.locator('.header-more').click();
+  await expect(island).toBeVisible();
+  await page.locator('.fushi-pull').click();
   expect(await page.locator('#site-navigation').evaluate(node => node.getAnimations().length)).toBe(0);
 });
 
@@ -232,6 +235,9 @@ test('mobile About season controls and the floating record are independently rea
   await page.setViewportSize({ width: 540, height: 736 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await ready(page, '/about');
+  const island = await page.locator('.fushi-pull').boundingBox();
+  const avatar = page.locator('.about-signature img');
+  await expect.poll(async () => (await avatar.boundingBox()).y).toBeGreaterThanOrEqual(island.y + island.height + 12);
   await activate(page.locator('.about-actions [href$="#puzzle"]'));
   await expect(page.locator('.home-hero')).toHaveAttribute('data-cover-state', 'open');
   await expect(page.locator('[data-hero-mosaic-links]')).toHaveCSS('opacity', '1');
@@ -251,4 +257,23 @@ test('mobile About season controls and the floating record are independently rea
   }
   await activate(record);
   await expect(record).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('a direct About map link leaves the tabs clear of the record and links the orbit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await ready(page, '/about#map');
+  const map = page.locator('#map');
+  await expect(map).toBeInViewport({ ratio: .98 });
+  await map.locator('[data-guide-card="contact"] h3 button').click();
+  await expect(map).toHaveAttribute('data-guide-detail', 'on');
+  const statsTab = map.locator('[data-guide-card="stats"] h3 button');
+  const disc = page.locator('.music-player__disc');
+  const tabBox = await statsTab.boundingBox();
+  expect(tabBox.y + tabBox.height).toBeLessThan((await disc.boundingBox()).y);
+  const item = map.locator('.guide-links a[href="/plaza"]');
+  await item.focus();
+  await expect(map.locator('.orbit__face[href="/plaza"]')).toHaveClass(/linked/);
+  await map.locator('.orbit__face[href="/plaza"]').click();
+  await expect(page).toHaveURL(/\/plaza$/);
 });

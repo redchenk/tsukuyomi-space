@@ -1,0 +1,136 @@
+/* The resting face and the open sheet share the same glass and edge. */
+:root :is(#site-navigation,.access-sheet)[open] {
+  --menu-width: min(700px, 100vw - 28px);
+  --island-inset: clamp(14px, 2.2vw, 24px);
+  position: fixed; inset: 0 auto auto 50%;
+  margin: 0 0 0 calc(var(--menu-width) / -2);
+  width: var(--menu-width); max-width: none; padding: var(--safe-t) 0 0;
+  max-height: calc(var(--ts-visual-height,100dvh) - var(--safe-b) - 12px);
+  border: none; border-radius: 0 0 30px 30px; overflow: visible;
+  background: var(--island-surface); color: var(--island-ink);
+  box-shadow: var(--island-shadow), inset 0 -1px 0 var(--island-rim);
+  -webkit-backdrop-filter: blur(25px) saturate(1.14); backdrop-filter: blur(25px) saturate(1.14);
+}
+:root :is(#site-navigation[data-mode="account"],.access-sheet)[open] { --menu-width: min(25.5rem, 100vw - 28px); }
+:root :is(#site-navigation,.access-sheet)[open]::backdrop {
+  animation: none; background: #15192b0a; backdrop-filter: none;
+}
+:root :is(#site-navigation,.access-sheet) .ts-sheet-head {
+  padding: 12px calc(var(--island-inset) - 8px) 10px var(--island-inset);
+  display: flex; align-items: center; gap: 0;
+}
+:root :is(#site-navigation,.access-sheet) .ts-sheet-body { border-radius: inherit; padding: 4px var(--island-inset) var(--island-inset); }
+#site-navigation[data-mode="explore"] .ts-sheet-head h2 {
+  flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between;
+  margin: 0; font: 560 var(--meta-type)/1.35 var(--edition-font);
+}
+#site-navigation :is(.island-main,.island-tools,.island-utilities,.about-shortcuts) { display: flex; align-items: center; }
+#site-navigation :is(.island-main,.island-tools) { flex-wrap: wrap; }
+#site-navigation .island-tools { flex: none; }
+#site-navigation :is(.island-main,.about-shortcuts,.island-grid,.island-more) a,
+#site-navigation .island-more-trigger {
+  display: flex; gap: 7px; align-items: center; min-height: 44px;
+  padding: 6px 12px; border-radius: var(--r-control); color: inherit; overflow-wrap: anywhere;
+  font: 560 var(--meta-type)/1.35 var(--edition-font); transition: background-color .2s;
+}
+#site-navigation .island-main a:not(:first-child) > svg { display: none; }
+#site-navigation :is(.island-main,.island-grid,.island-more) a:is([aria-current],:hover,:focus-visible),
+#site-navigation .about-shortcuts a:is([aria-current="location"],:hover,:focus-visible),
+#site-navigation .island-settings[aria-pressed="true"] { background: var(--island-rim); }
+#site-navigation .island-contents { display: grid; grid-template-columns: 26% minmax(0,1fr); gap: 16px; }
+#site-navigation .island-profile {
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 16px;
+  position: relative; background: color-mix(in srgb, var(--print) 6%, transparent);
+}
+#site-navigation .island-profile::before {
+  content: ''; position: absolute; inset: 0 0 auto; height: 76px;
+  background: url('../../assets/sakura/moonwhite-lake.webp') 72% 45% / cover no-repeat;
+}
+#site-navigation .island-profile .header-account {
+  position: relative; display: flex; gap: 5px; flex: 1; width: 100%; height: auto; min-width: 0;
+  padding: 36px 8px 4px; align-items: center; justify-content: flex-start; flex-direction: column;
+  background: none; color: inherit; cursor: pointer; text-align: center; border: none;
+}
+#site-navigation .header-account img { border-radius: 50%; border: 3px solid var(--surface); width: 68px; height: 68px; object-fit: cover; }
+#site-navigation .header-account strong, #site-navigation .header-account small { max-width: 100%; overflow-wrap: anywhere; }
+#site-navigation .header-account strong { font-size: var(--body-type); line-height: 1.35; }
+#site-navigation .header-account small { font-size: var(--hint-type); color: var(--print-muted); }
+#site-navigation .island-utilities { justify-content: center; gap: 4px; padding-bottom: 6px; }
+#site-navigation .island-utilities .header-theme { display: inline-flex; }
+#site-navigation .island-routes { display: flex; flex-direction: column; gap: 12px; }
+#site-navigation .island-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; flex: 1; }
+#site-navigation .island-grid a {
+  flex-direction: column; justify-content: center; gap: 9px; padding: 10px 2px;
+  font-size: var(--hint-type); min-height: 74px; text-align: center;
+}
+#site-navigation .island-more {
+  background: color-mix(in srgb,var(--surface) 80%,transparent); border-radius: 13px;
+  box-shadow: 0 1px 5px var(--island-rim);
+}
+#site-navigation .island-more .island-more-trigger { width: 100%; justify-content: space-between; list-style: none; cursor: pointer; padding-inline: 16px; }
+#site-navigation .island-more[data-state="open"] .island-more-trigger svg { rotate: 180deg; }
+#site-navigation .island-more nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 0 6px 6px; }
+#site-navigation .island-more nav :is(a,button) { justify-content: flex-start; text-align: start; gap: 7px; padding: 6px 10px; white-space: normal; }
+#site-navigation .island-more nav svg, #site-navigation .about-shortcuts svg { flex: none; }
+#site-navigation .about-shortcuts { flex-wrap: wrap; padding: 0 0 12px; }
+#site-navigation .about-shortcuts a { justify-content: center; flex: 1 auto; gap: 6px; padding: 4px 8px; font-size: var(--hint-type); color: var(--print-soft); }
+#site-navigation[data-mode="explore"] .menu-preferences { margin: 0; padding: 12px 4px 4px; border-top: var(--hairline); }
+@media (max-width: 1080px) {
+  :is(#site-navigation,.access-sheet) .sheet-handle { position: absolute; inset: auto 25% 0; width: 50%; height: 18px; z-index: 1; }
+  :root :is(#site-navigation,.access-sheet) .ts-sheet-body { padding-bottom: 24px; }
+}
+@media (max-width: 620px) {
+  #site-navigation .island-contents { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  #site-navigation .island-profile { flex-flow: row wrap; align-items: center; }
+  #site-navigation .island-profile::before { width: 72px; height: 100%; }
+  #site-navigation .island-profile .header-account {
+    display: grid; flex-basis: min(100%, 10.25rem); grid-template-columns: 58px minmax(0,1fr); gap: 3px 13px;
+    padding: 10px 4px 10px 44px; text-align: start;
+  }
+  #site-navigation .header-account > :first-child { grid-row: span 2; }
+  #site-navigation .header-account img { width: 56px; height: 56px; }
+  #site-navigation .header-account strong { align-self: end; }
+  #site-navigation .header-account small { align-self: start; }
+  #site-navigation .island-utilities { margin-left: auto; padding: 0 5px 0 0; gap: 0; }
+  #site-navigation .island-main a { justify-content: center; padding-inline: 8px; }
+  #site-navigation .island-main a:first-child span { display: none; }
+  #site-navigation .island-main { min-width: 0; }
+  #site-navigation .island-grid a { font-size: var(--tag-type); }
+  #site-navigation .island-more nav :is(a,button) { padding-inline: 4px; }
+}
+@media (max-width: 480px) {
+  #site-navigation[data-mode="explore"] .ts-sheet-head h2 { flex-wrap: wrap-reverse; }
+  :root #site-navigation[data-mode="explore"] .ts-sheet-head { align-items: start; padding-block: 6px; }
+  #site-navigation .island-main { width: calc(100% + 42px); flex-shrink: 0; justify-content: space-between; }
+  #site-navigation .island-main a { flex: 1 0 auto; }
+  #site-navigation .island-tools { width: 100%; justify-content: flex-end; }
+  #site-navigation .island-tools::before {
+    content: ''; width: 90px; height: 28px; margin-right: auto; background: currentColor;
+    mask: url('../../assets/portraits/wordmark.svg') center / contain no-repeat;
+  }
+  #site-navigation .island-profile::before { width: 42px; }
+  #site-navigation .island-profile .header-account { padding-left: 12px; gap: 2px 8px; }
+  #site-navigation .about-shortcuts { flex-wrap: nowrap; gap: 2px; }
+  #site-navigation .about-shortcuts a { flex: 1; padding: 0; gap: 3px; text-align: center; font-size: var(--tag-type); }
+  #site-navigation .about-shortcuts a svg { display: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root :is(#site-navigation,.access-sheet)[open] { background: var(--surface); backdrop-filter: none; }
+}
+
+/* Match the number of columns to the enlarged text. The icons keep their
+   touch targets even when the root font doubles on a narrow phone. */
+#site-navigation[open] { container: drawer / inline-size; }
+#site-navigation :is(.ts-sheet-head,.island-utilities) button[data-ui="icon"] {
+  --ui-action-height: 44px; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0;
+}
+#site-navigation .island-main a { flex-shrink: 0; flex-basis: auto; }
+@container drawer (max-width: 17rem) {
+  #site-navigation .island-main a { padding-inline: 6px; }
+  #site-navigation .island-profile .header-account { flex-basis: 100%; }
+  #site-navigation .island-utilities { padding: 0 6px 6px; }
+  #site-navigation .island-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #site-navigation .island-more nav { grid-template-columns: minmax(0,1fr); }
+  #site-navigation .about-shortcuts { flex-wrap: wrap; }
+  #site-navigation .about-shortcuts a { flex: 1 0 auto; padding-inline: 5px; }
+}

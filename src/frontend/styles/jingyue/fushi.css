@@ -1,0 +1,99 @@
+/* Continuous top edge inspired by the Firefly-Mod island. The small
+   concave shoulders join the glass to the edge, even at fractional zoom. */
+:root {
+  --island-surface: #f7f8fbf5;
+  --island-ink: #171920;
+  --island-shadow: 0 7px 19px -9px #13182d54, 0 2px 5px #1018340f;
+  --island-rim: #18223b17;
+}
+:root[data-theme="dark"] {
+  --island-surface: #20212cf9;
+  --island-ink: #faf7f5;
+  --island-shadow: 0 8px 24px -8px #01021499;
+  --island-rim: #ffffff24;
+}
+:root .fushi-pull {
+  position: fixed; inset: 0 auto auto 50%; translate: -50% 0;
+  width: 176px; height: calc(44px + var(--safe-t)); padding: var(--safe-t) 0 0;
+  background: var(--island-surface); color: var(--island-ink);
+  box-shadow: var(--island-shadow), inset 0 -1px 0 var(--island-rim);
+  border: 0; border-radius: 0 0 22px 22px;
+  backdrop-filter: blur(16px) saturate(1.18); cursor: pointer;
+  z-index: 58; touch-action: manipulation;
+}
+:is(.fushi-pull,#site-navigation,.access-sheet)::before, :is(.fushi-pull,#site-navigation,.access-sheet)::after {
+  content: ''; position: absolute; top: 0; width: 14px; height: 14px;
+  background: radial-gradient(circle at 0 100%, transparent 13px, var(--island-surface) 14px);
+  right: calc(100% - .25px); pointer-events: none;
+}
+:is(.fushi-pull,#site-navigation,.access-sheet)::after { right: auto; left: calc(100% - .25px); scale: -1 1; }
+.fushi-guide { display: grid; width: 100%; height: 100%; place-items: center; }
+.fushi-expression {
+  position: relative; display: flex; align-items: center; justify-content: space-between;
+  width: 46px; height: 26px;
+}
+.fushi-expression i { display: block; width: 14px; height: 20px; border-radius: 60%; background: currentColor; }
+.fushi-expression b {
+  position: absolute; width: 8px; height: 7px; left: calc(50% - 4px); top: 20px;
+  border-radius: 50%; border-bottom: 2px solid currentColor;
+}
+.fushi-expression::before, .fushi-expression::after {
+  content: ''; width: 14px; height: 7px; border-radius: 50%; background: #f7879d;
+  position: absolute; left: -10px; bottom: -1px; opacity: 0; filter: blur(2px);
+}
+.fushi-expression::after { left: auto; right: -10px; }
+.fushi-pull .fushi-alert { position: absolute; top: calc(14px + var(--safe-t)); right: 18px; }
+.fushi-pull[aria-expanded="true"] { opacity: 0; }
+.drift-playing .fushi-pull, .pixel-focus-mode .fushi-pull { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  :root .fushi-pull { transition: width .36s cubic-bezier(.2,1.55,.32,1), height .24s var(--ease), opacity .16s; }
+  :root .fushi-pull:is(:hover,:focus-visible) { width: 198px; height: calc(49px + var(--safe-t)); }
+  :root .fushi-pull:active { width: 166px; height: calc(44px + var(--safe-t)); }
+  .fushi-expression {
+    translate: calc(var(--look-x,0) * 5px) calc(var(--look-y,0) * 3px);
+    transition: translate .3s cubic-bezier(.24,1.6,.37,1);
+  }
+  .fushi-expression i { transition: height .2s, width .2s; animation: fushi-blink 5.6s infinite; }
+  .fushi-expression i:first-child { width: calc(14px - 1.8px * var(--look-x,0)); }
+  .fushi-expression i:last-child { width: calc(14px + 1.8px * var(--look-x,0)); }
+  .fushi-guide:is([data-mood="sleep"],:hover[data-mood="squint"]) i { height: 3px; }
+  .fushi-guide:hover:is([data-mood="happy"],[data-mood="shy"]) i, .fushi-guide:hover[data-mood="wink"] i:last-child {
+    height: 10px; background: none; border-top: 4px solid; border-radius: 50%;
+  }
+  .fushi-guide:hover:is([data-mood="happy"],[data-mood="shy"],[data-mood="love"]) .fushi-expression::before,
+  .fushi-guide:hover:is([data-mood="happy"],[data-mood="shy"],[data-mood="love"]) .fushi-expression::after { opacity: .75; }
+  .fushi-guide:hover[data-mood="love"] i {
+    width: 18px; height: 16px; color: #ec708c;
+    clip-path: polygon(50% 95%, 0 40%, 0 0, 30% 0, 50% 18%, 70% 0, 100% 0, 100% 40%);
+  }
+  .fushi-guide:hover[data-mood="star"] i { border-radius: 0; clip-path: polygon(50% 0,65% 34%,100% 50%,65% 66%,50% 100%,35% 66%,0 50%,35% 34%); }
+  .fushi-guide:hover[data-mood="surprise"] b { border: 2px solid; width: 7px; height: 8px; }
+  @keyframes fushi-blink { 0%, 41%, 45%, 89%, 93%, 100% { scale: 1; } 43%, 91% { scale: 1.12 .11; } }
+}
+@media (max-width: 767px) {
+  :root .fushi-pull { width: 118px; }
+  :root .fushi-pull:is(:hover,:focus-visible,:active) { width: 132px; }
+  .fushi-expression { scale: .85; }
+}
+
+/* The island overlays the scenery. Only workspaces with their own toolbar
+   need a small clear strip for the player and navigation. */
+:root:has(.app-shell) { --mast: 48px; --header-height: 48px; --dock-h: 0px; --dock-clearance: calc(18px + var(--safe-b)); }
+.app-shell:is(.tools-shell,.content-shell):not(.hub-shell,.room-shell,.is-keyboard-open):not(:has(.about-page)) {
+  padding-top: calc(48px + var(--safe-t));
+}
+:root .app-shell .about-page { --header-height: 1px; }
+:root .app-shell:has(.about-page) .about-story { --story-edge: calc(18px + var(--safe-b)); }
+:root .app-shell .mini-player { bottom: calc(var(--safe-b) + 14px); }
+:root .app-shell.has-mini-player { --dock-clearance: calc(80px + var(--safe-b)); }
+:root .pixel-focus-mode .app-shell.pixel-shell { padding-top: 0; }
+
+@media (max-width: 520px) {
+  .access-page .access-content .access-brand { gap: 4px; }
+  .access-page .access-content .access-brand img { width: 27px; }
+  .access-page .access-content .access-title { width: clamp(56px, 50vw - 132px, 94px); }
+}
+@media (max-width: 380px) {
+  .access-page .access-content .access-brand img { display: none; }
+  .access-page .access-content .access-title { width: calc(50vw - 99px); }
+}

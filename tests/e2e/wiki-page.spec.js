@@ -240,7 +240,9 @@ test('Wiki mobile layout retains navigation and spoiler protection', async ({ pa
   await expect(page.getByAltText('原创月夜虚拟舞台插画：新月传送门与星空城市')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: '月读百科' })).toBeVisible();
   await expect(page.getByText('8000 年的时间闭环')).toBeHidden();
-  await expect(page.locator('.mobile-dock > a[aria-current=page]')).toBeVisible();
+  await page.locator('.fushi-pull').click();
+  await expect(page.locator('.island-main > a[aria-current=page]')).toHaveAttribute('href', '/wiki');
+  await page.keyboard.press('Escape');
   await page.getByRole('searchbox', { name: '词条速查' }).fill('八千代');
   await expect(page.locator('.archive-hits').getByText(/找到 \d+ 项/)).toBeVisible();
   await expect(page.locator('.site-pet-route-wiki')).toBeHidden();

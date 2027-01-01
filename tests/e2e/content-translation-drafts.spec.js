@@ -1,3 +1,4 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 
 for (const location of ['plaza', 'article']) {
@@ -87,7 +88,7 @@ for (const location of ['plaza', 'article']) {
         await input.fill(draft);
         for (const translated of [false, true]) {
             const count = reads.length;
-            await page.locator('.header-account').click();
+            await chooseNavigation(page, '.header-account');
             await page.getByRole('switch', { name: 'Translate community content' }).setChecked(translated);
             await page.locator('#site-navigation .ts-sheet-head > button').click();
             await expect.poll(() => reads.slice(count).includes(translated)).toBe(true);

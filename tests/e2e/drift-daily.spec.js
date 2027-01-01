@@ -1,3 +1,4 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-drift-fixtures.cjs');
 
 test.use({ reducedMotion: 'reduce' });
@@ -99,7 +100,7 @@ for (const lang of ['zh','en','ja']) {
                 await page.locator('.tide-liner .drift-daily-link').click();
                 await input.fill('A separate daily draft');
                 await writer.locator('.drift-panel-heading button').click();
-                await page.getByRole('button',{ name:'账号菜单',exact:true }).click();
+                await chooseNavigation(page, '.header-account');
                 await page.getByRole('button',{ name:'日本語',exact:true }).click();
                 await expect(page.locator('html')).toHaveAttribute('lang','ja');
                 await page.keyboard.press('Escape');

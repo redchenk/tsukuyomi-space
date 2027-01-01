@@ -5,7 +5,7 @@ for (const width of [390, 1440]) {
     await page.goto('/privacy');
     await expect(page.getByRole('heading', { name: '隐私政策', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: '申请注销账号', exact: true })).toBeVisible();
-    const mast = await page.locator('.site-header').boundingBox();
+    const mast = await page.locator('.fushi-pull').boundingBox();
     expect((await page.locator('.privacy-heading').boundingBox()).y).toBeGreaterThanOrEqual(mast.y + mast.height + 16);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByRole('link', { name: '申请注销账号', exact: true }).click();
@@ -53,7 +53,7 @@ for (const { width, lang, theme } of [
       await expect(page.locator('#boot-splash')).toBeHidden();
       await page.evaluate(() => document.fonts.ready);
       const heading = await page.locator('.privacy-heading').boundingBox();
-      const navigation = await page.locator('.site-header').boundingBox();
+      const navigation = await page.locator('.fushi-pull').boundingBox();
       expect(heading.y).toBeGreaterThanOrEqual(navigation.y + navigation.height);
       const cards = await page.locator('.privacy-section').all();
       expect(cards.length).toBe(route === '/privacy' ? 11 : 4);

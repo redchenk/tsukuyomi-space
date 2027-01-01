@@ -54,7 +54,7 @@ test('site login, empty storage, Terminal renewal, delivery and unified logout',
     const signedIn = await page.request.post('/api/auth/login', { headers, data: { username: reader, password: 'e2e-password' } });
     expect(signedIn.ok()).toBe(true);
     await page.goto('/hub');
-    await expect(page.locator('.header-account .notification-dot')).toBeVisible();
+    await expect(page.locator('.fushi-pull .notification-dot')).toBeVisible();
     await page.goto('/notifications');
     await page.locator('.inbox-filter').getByText('系统').click();
     const note = page.locator('.notification-card').filter({ hasText: subject }).first();

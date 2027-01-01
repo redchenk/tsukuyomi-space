@@ -345,7 +345,7 @@ test('translated room prompts remain usable after renderer failure on a short ph
   const suggestion = page.locator('.room-chat-suggestions button').first();
   await expect(suggestion).toHaveText('Walk by the water');
   await page.evaluate(() => document.fonts.ready);
-  const links = await page.locator('.site-header').boundingBox();
+  const links = await page.locator('.fushi-pull').boundingBox();
   const alert = await failure.boundingBox();
   const chat = await page.locator('.room-conversation-surface').boundingBox();
   expect(alert.y).toBeGreaterThanOrEqual(links.y + links.height);

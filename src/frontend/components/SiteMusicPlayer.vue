@@ -8,7 +8,7 @@ import TsIcon from './TsIcon.vue';
 import portrait from '../assets/room/spring-avatar.webp';
 import '../styles/jingyue/music-player.css';
 
-const props = defineProps({ music: { type: Object, required: true }, lang: String, routeName: String, compact: Boolean });
+const props = defineProps({ music: { type: Object, required: true }, lang: String, routeName: String, compact: Boolean, port: Object, keyboardOpen: Boolean });
 const emit = defineEmits(['library']);
 const tr = (zh, en, ja) => props.lang === 'en' ? en : props.lang === 'ja' ? ja : zh;
 const player = ref(null);
@@ -56,8 +56,8 @@ function escape() {
   }
 }
 function focusTrigger() {
-  if (compact.value && playing.value) document.querySelector('.mini-player-open')?.focus({ preventScroll: true });
-  else disc.value.focus({ preventScroll: true });
+  const mini = compact.value && playing.value && document.querySelector('.mini-player-open');
+  (mini || disc.value)?.focus({ preventScroll: true });
 }
 function openLibrary() {
   collapse();
@@ -65,6 +65,12 @@ function openLibrary() {
   emit('library');
 }
 const compact = computed(() => props.compact);
+// Teleporting the same button out of the masthead can drop keyboard focus.
+watch(open, async () => {
+  if (!props.port || document.activeElement !== disc.value) return;
+  await nextTick();
+  disc.value?.focus({ preventScroll: true });
+});
 function togglePlayer() {
   if (open.value) return collapse();
   open.value = true;
@@ -112,7 +118,7 @@ const dragging = ref(false);
 let start;
 let moved = false;
 useDraggable(player, {
-  disabled: compact,
+  disabled: computed(() => compact.value || (!!props.port && !open.value)),
   onStart(_, event) {
     moved = false;
     if (!event.target.closest('.music-player__disc, .music-player__info-surface, .music-player__bar') ||
@@ -147,7 +153,8 @@ function stopDragClick(event) {
 </script>
 
 <template>
-  <aside ref="player" class="music-player" :style="coordinates" :class="{ 'is-dragging': dragging }"
+  <Teleport :to="port || 'body'" :disabled="!port || open">
+  <aside v-show="!keyboardOpen" ref="player" class="music-player" :style="coordinates" :class="{ 'is-dragging': dragging }"
     :data-state="open ? 'bar' : 'disc'" :data-anchor="compact ? 'left' : position.side" :data-playing="music.playing.value"
     :data-panel="queue ? 'open' : 'closed'" :aria-label="tr('站内音乐', 'Music', '音楽')"
     @click.capture="stopDragClick" @keydown.esc.stop.prevent="escape">
@@ -234,8 +241,9 @@ function stopDragClick(event) {
         </div>
       </div>
     </div>
-    <span v-if="!compact && !open && showTitle && playing" :key="current?.title" class="music-player__caption" aria-hidden="true">
+    <span v-if="!port && !compact && !open && showTitle && playing" :key="current?.title" class="music-player__caption" aria-hidden="true">
       <span v-for="(letter, i) in Array.from(current?.title || '')" :key="i" :style="{ '--char': i }">{{ letter }}</span>
     </span>
   </aside>
+  </Teleport>
 </template>

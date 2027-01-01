@@ -12,7 +12,6 @@ import shrine from '../assets/sakura/moonlit-shrine.webp?paper';
 
 import { useAlbumWheel } from './about/useAlbumWheel';
 import AlbumStage from './about/AlbumStage.vue';
-import StoryIsland from './about/StoryIsland.vue';
 import StickerDialogue from './about/StickerDialogue.vue';
 import StoryMap from './about/StoryMap.vue';
 import TravelJournal from './about/TravelJournal.vue';
@@ -55,7 +54,9 @@ const cover = computed(() => mobile.value && !showStory.value ? shrine : seasona
 
 <template>
   <div v-if="showStory" ref="story" class="about-story">
-    <StoryIsland :compact="mobile" />
+    <div v-if="mobile" class="about-island">
+      <RouterLink to="#cover" class="about-exit" aria-label="返回手机画册"><TsIcon name="x" :size="18" /></RouterLink>
+    </div>
     <AlbumStage :cover="cover" @scene="onScene" v-slot="{ turn }">
       <nav class="about-actions" aria-label="关于月读">
         <TsButtonLink variant="primary" to="#guide">
@@ -125,4 +126,7 @@ const cover = computed(() => mobile.value && !showStory.value ? shrine : seasona
       <span class="about-caption" aria-live="polite">{{ current.title }} · {{ current.note }}</span>
     </div>
   </header>
+  <div v-if="reduced" class="about-story">
+    <StoryMap :pictures="pictures" :repo="repo" static-map />
+  </div>
 </template>

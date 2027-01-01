@@ -1,3 +1,4 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 
 for (const width of [1280, 390]) {
@@ -74,7 +75,7 @@ for (const width of [1280, 390]) {
 
     // A search submitted from the global dialog must continue navigating normally,
     // without using the still-mounted password form or sending another update.
-    await page.locator('.header-search').click();
+    await chooseNavigation(page, '.header-search');
     const globalSearch = page.locator('#site-search input[type="search"]');
     await globalSearch.fill('autofill regression');
     await globalSearch.press('Enter');

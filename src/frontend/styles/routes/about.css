@@ -179,13 +179,13 @@
 .about-source-note { margin-top: 24px; }
 .about-source-note p { padding-block: 10px; border-top: var(--hairline); }
 @media (max-width: 768px) {
-  .about-cover { --key: color-mix(in srgb, var(--on-frame) 70%, var(--accent)); align-content: center; justify-items: center; padding-block: 36px 94px; gap: 20px; min-height: var(--cover-height); }
+  .about-cover { --key: color-mix(in srgb, var(--on-frame) 70%, var(--accent)); align-content: center; justify-items: center; padding-block: calc(64px + var(--safe-t)) calc(88px + var(--safe-b)); gap: 20px; min-height: var(--cover-height); }
   .about-scene {
     background: linear-gradient(to bottom, transparent, var(--cover-shade) 34%, var(--frame) 82%), var(--illustration) center top / auto 85% no-repeat;
   }
   .about-scene::after { display: none; }
   .about-signature { text-align: center; padding: 0 var(--edge); display: grid; justify-items: center; min-width: 0; }
-  .about-signature img { object-fit: cover; border-radius: var(--pill); border: 3px solid var(--on-frame); box-shadow: var(--button-shadow); }
+  .about-signature img { width: min(94px, 13svh); height: min(94px, 13svh); object-fit: cover; border-radius: var(--pill); border: 3px solid var(--on-frame); box-shadow: var(--button-shadow); }
   .about-signature strong { --cover-type: clamp(2.1rem, 10vw, 3.2rem); margin: 12px 0; }
   .about-issue { order: 1; margin: 0; letter-spacing: .18em; font-size: var(--tag-type); }
   .about-issue::before { display: none; }

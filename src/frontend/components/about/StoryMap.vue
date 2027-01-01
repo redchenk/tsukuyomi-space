@@ -1,63 +1,95 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { useElementVisibility, useIntervalFn, usePointerSwipe, useTimeoutFn } from '@vueuse/core';
+import { RouterLink } from 'vue-router';
+import { useClipboard, useElementVisibility, useIntervalFn, usePointerSwipe, useTimeoutFn } from '@vueuse/core';
 import { animate } from 'animejs';
-import { CollapsibleContent, CollapsibleRoot, CollapsibleTrigger, FocusScope } from 'reka-ui';
+import { FocusScope, ToggleGroupRoot } from 'reka-ui';
 import { uiText } from '../../i18n/runtime';
 import { seasonalArt } from '../../data/siteArt';
 import { useModalDialog } from '../../composables/useModalDialog';
 import FrameCorners from './FrameCorners.vue';
+import { useGuideContent } from './useGuideContent';
+import TsButton from '../TsButton.vue';
+import TsFilterChip from '../TsFilterChip.vue';
+import logo from '../../assets/sakura/sakura-moon-logo.webp';
 import TsIcon from '../TsIcon.vue';
 import TsIconButton from '../TsIconButton.vue';
 import lines from '../../assets/about/index.svg?raw';
 import layers from '../../assets/about/layers.svg?raw';
 
-const props = defineProps({ pictures: Array, repo: String });
+const props = defineProps({ pictures: Array, repo: String, staticMap: Boolean });
 const root = ref(null);
 const entered = ref(false);
 const active = ref('');
 const detail = ref(false);
 const hovered = ref('');
 const visible = useElementVisibility(root);
+const { community, behindScenes, latest, routes, links } = useGuideContent(visible, props.repo);
+const source = ref('community');
+const hasFeed = computed(() => community.value.length > 0);
+const stats = computed(() => hasFeed.value && source.value === 'community' ? community.value : behindScenes.value);
 const cards = computed(() => [
-  ['stats', uiText('画卷数字'), uiText('从封面到明信片')],
-  ['posts', uiText('月读四季'), uiText('翻开春夏秋冬的画片')],
-  ['index', uiText('内容索引'), uiText('探索月读空间')],
-  ['contact', uiText('订阅与联系'), uiText('展开查看全部联系入口')]
+  ['stats', uiText('画卷数字'), hasFeed.value && source.value === 'community' ? uiText('看看月读里留下了多少故事与画作。') : uiText('从第一张翻牌，到最后一只飞鸟。'), 'layers'],
+  ['posts', uiText('月读四季'), uiText('左右轻扫换季，点开画片看大图。'), 'image'],
+  ['index', uiText('内容索引'), uiText('读手记、逛画廊，或亲手画一间小屋。'), 'compass'],
+  ['contact', uiText('订阅与联系'), uiText('订阅新作，给作者捎句话，或参与开发。'), 'mail']
 ]);
-const stats = computed(() => [
-  [uiText('封面卡片'), 36], [uiText('拼图片数'), 24], [uiText('四季画片'), 4],
-  [uiText('折扇'), 2], [uiText('行记画面'), 7], [uiText('飞鸟'), 17]
-]);
-const routes = computed(() => [
-  [uiText('主舞台'), '/stage', 'articleCover'], [uiText('画廊'), '/gallery', 'galleryCover'], [uiText('湖畔工坊'), '/pixel', 'pixelCover']
-]);
-const links = computed(() => [
-  [uiText('联系项目'), '#contact', 'moon', 'var(--accent)'], ['GitHub', props.repo, 'github', 'var(--lagoon)'],
-  ['Redchenk · RSS', 'https://blog.redchenk.top/rss/', 'rss', 'var(--accent)']
-]);
+const { copy, copied } = useClipboard({ legacy: true });
+const copyError = ref(false);
+const rss = new URL('/rss.xml', window.location.origin).href;
+async function copyRss() {
+  copyError.value = false;
+  try { await copy(rss); } catch { copyError.value = true; }
+}
+const highlighted = ref('');
+function contactLink(url) {
+  return url.startsWith('#') || url === '/plaza'
+    ? { is: RouterLink, attrs: { to: url } }
+    : { is: 'a', attrs: { href: url, target: '_blank', rel: 'noreferrer' } };
+}
+const contacts = computed(() => links.value.map(([label, url, icon, color, note]) =>
+  ({ label, url, icon, color, note, ...contactLink(url) })));
+const satellites = [[-107, 0], [-58, -83], [58, -83], [107, 0], [58, 83], [-58, 83]];
 
 let animations = [];
-const showDetail = useTimeoutFn(() => { detail.value = !!active.value; }, 620, { immediate: false });
 async function expand(id) {
   if (!id && !active.value) return;
+  highlighted.value = '';
+  if (props.staticMap) {
+    active.value = active.value === id ? '' : id;
+    detail.value = !!active.value;
+    return;
+  }
+  // An edge card can be tapped while the map is only partly on screen.
+  // Bring its controls into view before measuring the expansion.
+  if (id) {
+    const bounds = root.value.getBoundingClientRect();
+    const inset = parseFloat(getComputedStyle(root.value).scrollMarginTop) || 0;
+    if (bounds.top > inset + 2 || bounds.bottom < window.innerHeight - 2) {
+      root.value.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+  }
   const nodes = [...root.value.querySelectorAll('.guide-card')];
   const from = nodes.map(node => node.getBoundingClientRect());
   animations.forEach(animation => animation.cancel());
-  showDetail.stop();
   detail.value = false;
   active.value = active.value === id ? '' : id;
   await nextTick();
+  if (!root.value) return;
   animations = nodes.map((node, i) => {
     const to = node.getBoundingClientRect();
     const start = from[i];
     return animate(node, {
       translateX: [start.x - to.x, 0], translateY: [start.y - to.y, 0],
-      scaleX: [start.width / to.width, 1], scaleY: [start.height / to.height, 1],
-      duration: 620, ease: 'inOutCubic'
+      opacity: [.42, 1],
+      duration: 620, ease: 'inOutCubic',
+      // The deck's hit area must be at its final position before it opens,
+      // even if rendering takes longer than the nominal animation duration.
+      onComplete() {
+        if (node.dataset.guideCard === active.value) detail.value = true;
+      }
     });
   });
-  showDetail.start();
 }
 onBeforeUnmount(() => animations.forEach(animation => animation.cancel()));
 
@@ -96,11 +128,14 @@ usePointerSwipe(photo, {
 const lightbox = useModalDialog(() => preview.value !== null);
 const land = useTimeoutFn(() => { flying.value = -1; }, 620, { immediate: false });
 function fly(sign) {
-  if (flying.value >= 0) return;
-  flying.value = top.value;
+  // Manual swipes can interrupt an automatic turn. The expanded deck
+  // crossfades in place, so it never needs to wait for a card to land.
+  if (!props.staticMap && active.value !== 'posts') {
+    flying.value = top.value;
+    land.start();
+  }
   direction.value = sign;
-  top.value = (top.value + 1) % props.pictures.length;
-  land.start();
+  top.value = (top.value + sign + props.pictures.length) % props.pictures.length;
   if (deckFocused.value) nextTick(() => deck.value?.querySelector('[data-on]')?.focus({ preventScroll: true }));
 }
 let dragged = false;
@@ -108,7 +143,8 @@ const { distanceX, isSwiping } = usePointerSwipe(deck, {
   threshold: 10,
   onSwipeStart: () => { dragged = false; },
   onSwipe: () => { dragged = true; },
-  onSwipeEnd: () => {
+  onSwipeEnd: (event, way) => {
+    if (event.type === 'pointercancel' || !['left', 'right'].includes(way)) return;
     if (Math.abs(distanceX.value) > deck.value.clientWidth * .18) fly(Math.sign(distanceX.value));
   }
 });
@@ -132,6 +168,11 @@ const typed = ref('');
 watch([visible, prompt], ([inView, message], _, cleanup) => {
   if (!inView) { statCycle.pause(); deckCycle.pause(); return; }
   entered.value = true;
+  if (props.staticMap) {
+    phase.value = 'team';
+    typed.value = message;
+    return;
+  }
   statCycle.resume();
   deckCycle.resume();
   const count = { chars: 0 };
@@ -155,19 +196,33 @@ watch([visible, prompt], ([inView, message], _, cleanup) => {
     <FrameCorners />
     <div class="home-guide" @click.self="expand('')">
       <FrameCorners class="home-guide__guides--inner" />
-      <article v-for="([id, title, hint], i) in cards" :key="id" class="guide-card" :class="{ 'guide-card--active': active === id }"
+      <article v-for="([id, title, hint, symbol], i) in cards" :key="id" class="guide-card" :class="{ 'guide-card--active': active === id }"
         :data-guide-card="id" :style="{ '--enter-index': i }"
         @pointerenter="hovered = id" @pointerleave="hovered = ''; statHover = -1"
-        @click="!$event.target.closest('a, button') && expand(id)">
-        <div class="guide-card__stage">
+        @click="active !== id && !$event.target.closest('a, button') && expand(id)">
+        <div class="guide-card__meta">
+          <h3 class="guide-card__title">
+            <button data-ui-part="navigation" type="button" :aria-expanded="active === id" :aria-controls="'guide-' + id" @click="expand(id)">
+              <TsIcon v-if="active && active !== id" :name="symbol" :size="19" />
+              <span>{{ title }}</span><TsIcon :name="active === id ? 'x' : 'arrowUpRight'" :size="20" />
+            </button>
+          </h3>
+          <p class="guide-card__hint">{{ hint }}</p>
+        </div>
+        <div class="guide-card__stage" :id="'guide-' + id" :inert="!!active && active !== id">
           <template v-if="id === 'stats'">
             <div class="guide-card__art" @pointerover="readLayer" @click="readLayer($event, true)" v-html="layers"></div>
             <div class="guide-card__detail guide-card__detail--always">
+              <ToggleGroupRoot v-if="active === id && hasFeed" type="single" class="map-tabs" :model-value="source"
+                :aria-label="title" @update:model-value="value => { if (value) source = value }">
+                <TsFilterChip value="community">社区动态</TsFilterChip>
+                <TsFilterChip value="art">画卷幕后</TsFilterChip>
+              </ToggleGroupRoot>
               <div class="stat-readout" :style="{ '--stat-active': readout }" @pointerover="readLayer" @click="readLayer($event, true)">
-                <div v-for="([label, value], n) in stats" :key="label" class="stat-card"
+                <div v-for="([label, value, icon], n) in stats" :key="label" class="stat-card"
                   :data-stat-card="n" :data-on="readout === n ? '' : null" :style="{ '--stat-i': n }">
-                  <p class="stat-card__label">{{ label }}</p>
-                  <p class="stat-card__value"><span class="stat-card__compact">{{ value }}</span><span class="stat-card__full">{{ value }}</span></p>
+                  <p class="stat-card__label"><TsIcon :name="icon" :size="16" />{{ label }}</p>
+                  <p class="stat-card__value">{{ value.toLocaleString() }}</p>
                 </div>
               </div>
             </div>
@@ -206,55 +261,60 @@ watch([visible, prompt], ([inView, message], _, cleanup) => {
             </div>
           </div>
           <div v-else class="guide-card__art guide-card__art--fill">
-            <div class="orbit">
+            <div class="orbit" :aria-hidden="active !== id" :style="{ '--orbit-count': contacts.length }">
               <div class="orbit__field">
-                <div v-for="([label, url, icon, color], n) in links.slice(1)" :key="url" class="orbit__slot"
-                  :style="{ '--x': n ? 84 : -76, '--y': n ? -34 : -60, '--s': n ? 64 : 96, '--orbit-i': n, '--brand': color }">
-                  <div class="orbit__face"><TsIcon :name="icon" /></div>
+                <div v-for="({ label, url, icon, color, is, attrs }, n) in contacts" :key="url" class="orbit__slot"
+                  :style="{ '--x': satellites[n][0], '--y': satellites[n][1], '--s': 59, '--orbit-i': n, '--brand': color }">
+                  <component v-if="active === id" :is="is" v-bind="attrs" class="orbit__face"
+                    :title="label" :aria-label="label" :class="{ linked: highlighted === url }"
+                    @pointerenter="highlighted = url" @pointerleave="highlighted = ''" @focus="highlighted = url" @blur="highlighted = ''">
+                    <TsIcon :name="icon" />
+                  </component>
+                  <div v-else class="orbit__face"><TsIcon :name="icon" /></div>
                 </div>
               </div>
-              <div class="orbit__hub"><TsIcon name="moon" /></div>
+              <div class="orbit__hub"><img :src="logo" alt="" loading="lazy"></div>
             </div>
           </div>
           <div v-if="id !== 'stats'" class="guide-card__detail" :inert="active !== id" @click.stop>
-            <ul v-if="id === 'contact'" class="guide-links">
-              <li v-for="[label, url, icon, color] in links" :key="url">
-                <component :is="url.startsWith('#') ? 'RouterLink' : 'a'" v-bind="url.startsWith('#') ? { to: url } : { href: url, target: '_blank', rel: 'noreferrer' }" :style="{ '--brand': color }">
-                  <span class="guide-links__icon"><TsIcon :name="icon" /></span><span>{{ label }}</span>
-                </component>
+            <template v-if="id === 'contact'">
+              <div class="guide-rss">
+                <TsButton size="sm" variant="secondary" @click="copyRss">
+                  <TsIcon :name="copied ? 'check' : 'copy'" :size="16" />{{ copied ? $ui('已复制') : $ui('复制订阅地址') }}
+                </TsButton>
+                <a href="https://blog.redchenk.top/rss/" target="_blank" rel="noreferrer">Redchenk · RSS<TsIcon name="arrowUpRight" :size="14" /></a>
+              </div>
+              <p v-if="copyError" class="guide-rss-url" role="status">{{ rss }}</p>
+              <ul class="guide-links">
+                <li v-for="{ label, url, icon, color, note, is, attrs } in contacts" :key="url">
+                  <component :is="is" v-bind="attrs" :style="{ '--brand': color }" :class="{ linked: highlighted === url }"
+                    @pointerenter="highlighted = url" @pointerleave="highlighted = ''" @focus="highlighted = url" @blur="highlighted = ''">
+                    <span class="guide-links__icon"><TsIcon :name="icon" :size="18" /></span>
+                    <span>{{ label }}<small>{{ note }}</small></span>
+                  </component>
+                </li>
+              </ul>
+            </template>
+            <ul v-else-if="id === 'posts'" class="acc__rows">
+              <li v-for="(picture, n) in pictures" :key="picture.season">
+                <button type="button" data-ui-part="media" class="acc__row" :data-top="n === top" @pointerenter="top = n" @focus="top = n" @click="preview = n">
+                  <img :src="seasonalArt('banner', picture.season)" alt="" loading="lazy" />
+                  <span>{{ picture.title }}<small>{{ picture.note }}</small></span>
+                  <TsIcon name="maximize" :size="16" />
+                </button>
               </li>
             </ul>
-            <CollapsibleRoot v-else v-slot="{ open }" default-open class="acc">
-              <div class="acc__item" :data-open="open ? '' : null">
-                <CollapsibleTrigger class="acc__head">
-                  <span class="acc__icon"><TsIcon :name="id === 'posts' ? 'history' : 'folderOpen'" /></span>
-                  <span class="acc__title">{{ title }}</span><span class="acc__count">{{ id === 'posts' ? pictures.length : routes.length }}</span>
-                  <span class="acc__chevron"></span>
-                </CollapsibleTrigger>
-                <CollapsibleContent class="acc__panel">
-                  <div class="acc__content">
-                    <ul v-if="id === 'posts'" class="acc__rows">
-                      <li v-for="(picture, n) in pictures" :key="picture.season">
-                        <button type="button" data-ui-part="media" class="acc__row" @pointerenter="top = n" @focus="top = n" @click="preview = n">
-                          <span class="acc__row-title">{{ picture.title }}</span><span class="acc__row-date">{{ picture.note }}</span>
-                        </button>
-                      </li>
-                    </ul>
-                    <ul v-else class="acc__cards">
-                      <li v-for="[label, path] in routes" :key="path"><RouterLink class="acc__card" :to="path">
-                        <span class="acc__card-name">{{ label }}</span><TsIcon name="arrowRight" :size="16" />
-                      </RouterLink></li>
-                    </ul>
-                  </div>
-                </CollapsibleContent>
-              </div>
-            </CollapsibleRoot>
-          </div>
-        </div>
-        <div class="guide-card__meta">
-          <div class="guide-card__meta-text">
-            <h3 class="guide-card__title"><button data-ui-part="navigation" type="button" :aria-expanded="active === id" @click="expand(id)">{{ title }}</button></h3>
-            <p class="guide-card__hint">{{ hint }}</p>
+            <template v-else>
+              <RouterLink v-if="latest" class="map-latest" :to="latest.path">
+                <TsIcon name="sparkles" :size="16" />{{ $ui('最近更新') }} <span>{{ latest.title }}</span><TsIcon name="arrowRight" :size="15" />
+              </RouterLink>
+              <ul class="acc__cards">
+                <li v-for="([label, path, image, note], n) in routes" :key="path"><RouterLink class="acc__card" :to="path">
+                  <img :src="seasonalArt(image, pictures[n].season)" alt="" loading="lazy" />
+                  <span>{{ label }}<small>{{ note }}</small></span><TsIcon name="arrowRight" :size="16" />
+                </RouterLink></li>
+              </ul>
+            </template>
           </div>
         </div>
       </article>

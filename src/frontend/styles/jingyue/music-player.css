@@ -17,7 +17,7 @@
 }
 .music-player {
   --mp-bar-h: 4rem;
-  --mp-disc: 5rem;
+  --mp-disc: min(5rem, 80px);
   --mp-inset: 1.25rem;
   --mp-disc-left: 0.875rem;
   --mp-disc-gap: 0.25rem;
@@ -496,7 +496,7 @@
   .music-player *,
   .music-player *::before,
   .music-player *::after {
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
@@ -573,58 +573,70 @@
 .music-player[data-state="disc"] .music-player__card { pointer-events: none; }
 .music-player[data-state="disc"] { pointer-events: none; }
 .music-player__disc { pointer-events: auto; }
-.app-shell:has(.home-blinds[data-reading]) .music-player[data-state="disc"]:not(:focus-within,:hover),
 .drift-playing .music-player, .pixel-focus-mode .music-player { visibility: hidden; }
-.app-shell:has(.home-blinds[data-reading]) .music-player[data-state="disc"]:not(:focus-within,:hover) .music-player__disc { pointer-events: none; }
 @media (min-width: 768px) and (max-width: 1080px) {
   .music-player { --mp-width: min(30rem, 100vw - 24px); }
   .music-player__toolbar { justify-content: space-between; }
 }
 @media (max-width: 767px) {
-  .app-shell .music-player {
+  :is(.app-shell,.access-gate) .music-player {
     --mp-disc: 54px;
     --mp-bar-h: 54px;
     --mp-disc-left: 10px;
     --mp-inset: 10px;
     --mp-slot-pad: 74px;
     --mp-width: min(416px, 100vw - 24px);
-    bottom: calc(var(--dock-h) + var(--dock-gap) * 2 + var(--safe-b));
+    bottom: calc(var(--safe-b) + 14px);
     left: max(12px, var(--safe-l));
   }
-  .app-shell .music-player[data-state="bar"] { z-index: 60; }
-  .app-shell .music-player__panel-body { height: clamp(4.5rem, 38svh, 100svh - 20rem); }
-  .app-shell .music-player__disc { cursor: pointer; touch-action: manipulation; border-width: 3px; }
-  .app-shell .music-player__disc::after { width: 10px; height: 10px; margin: -5px; }
-  .app-shell .music-player__toolbar { justify-content: space-between; gap: 0; }
-  .app-shell .music-player__btn { width: min(11vw, 43px); height: 44px; }
-  .app-shell .music-player__btn--caption { display: none; }
-  .app-shell .music-player__volume-pop { left: auto; right: 0; transform-origin: 100% 100%; transform: none; }
+  :is(.app-shell,.access-gate) .music-player[data-state="bar"] { z-index: 60; }
+  :is(.app-shell,.access-gate) .music-player__panel-body { height: clamp(4.5rem, 38svh, 100svh - 20rem); }
+  :is(.app-shell,.access-gate) .music-player__disc { cursor: pointer; touch-action: manipulation; border-width: 3px; }
+  :is(.app-shell,.access-gate) .music-player__disc::after { width: 10px; height: 10px; margin: -5px; }
+  :is(.app-shell,.access-gate) .music-player__toolbar { justify-content: space-between; gap: 0; }
+  :is(.app-shell,.access-gate) .music-player__btn { width: min(11vw, 43px); height: 44px; }
+  :is(.app-shell,.access-gate) .music-player__btn--caption { display: none; }
+  :is(.app-shell,.access-gate) .music-player__volume-pop { left: auto; right: 0; transform-origin: 100% 100%; transform: none; }
   .app-shell:has(.music-player[data-state="bar"]) .mini-player,
-  .app-shell.has-mini-player .music-player[data-state="disc"],
-  .app-shell:not(:has(> .mobile-dock)) .music-player[data-state="disc"] { display: none; }
-  .app-shell:has(.about-story [data-map-visible="true"]) .music-player[data-state="disc"] { visibility: hidden; }
-  .app-shell .music-player__btn::after { display: none; }
+  .app-shell.has-mini-player .music-player[data-state="disc"] { display: none; }
+  :is(.app-shell,.access-gate) .music-player__btn::after { display: none; }
 }
 @media (max-width: 412px) {
-  .app-shell .music-player__btn--library { display: none; }
-  .app-shell .music-player__btn { width: min(11vw, 40px); }
+  :is(.app-shell,.access-gate) .music-player__btn--library { display: none; }
+  :is(.app-shell,.access-gate) .music-player__btn { width: min(11vw, 40px); }
 }
 @media (min-width: 364px) {
   .music-player .music-player__mode-compact { display: none; }
 }
 @media (max-width: 363px) {
-  .app-shell .music-player__btn--mode { display: none; }
+  :is(.app-shell,.access-gate) .music-player__btn--mode { display: none; }
   .music-player__panel-tabs { padding-inline: .375rem; }
   .music-player__panel-tabs .music-player__tab { padding-inline: .375rem; }
 }
 @media (max-width: 348px) {
-  .app-shell .music-player { --mp-disc: 46px; --mp-slot-pad: 64px; }
-  .app-shell .music-player__btn { width: min(11.4vw, 38px); }
+  :is(.app-shell,.access-gate) .music-player { --mp-disc: 46px; --mp-slot-pad: 64px; }
+  :is(.app-shell,.access-gate) .music-player__btn { width: min(11.4vw, 38px); }
 }
 @media (max-height: 400px) {
-  .app-shell .music-player { bottom: 10px; }
-  .app-shell .music-player__panel-body { height: 32svh; }
+  :is(.app-shell,.access-gate) .music-player { bottom: calc(10px + var(--safe-b)); }
+  :is(.app-shell,.access-gate) .music-player__panel-body { height: 32svh; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .music-player__card { background: var(--music-surface); backdrop-filter: none; }
+}
+
+/* The same record docks above work surfaces to leave tools and inputs clear. */
+.record-port { position: fixed; z-index: 58; top: calc(4px + var(--safe-t)); left: max(12px, var(--safe-l)); width: 44px; height: 44px; }
+:root .record-port .music-player {
+  --mp-disc: 44px;
+  position: absolute; inset: 0; width: 44px; height: 44px; transition: none;
+}
+.record-port .music-player__stage { height: 100%; }
+.record-port .music-player__card { display: none; }
+.record-port .music-player__disc { cursor: pointer; border-width: 2px; touch-action: manipulation; box-shadow: 0 2px 8px #18192b30; }
+.record-port .music-player__disc::after { width: 8px; height: 8px; margin: -4px; }
+.access-gate:has(.access-page:is(.frame-only,[aria-busy="true"],[data-nightfall])) > .music-player { display: none; }
+.access-gate > .music-player[data-state="disc"]:not(.is-dragging) { bottom: max(72px, var(--mp-y)); }
+@media (max-width: 767px) {
+  .access-gate > .music-player[data-state="disc"]:not(.is-dragging) { bottom: calc(78px + var(--safe-b)); }
 }

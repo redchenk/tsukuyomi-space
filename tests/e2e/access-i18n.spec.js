@@ -1,3 +1,4 @@
+const { chooseNavigation, toggleSiteTheme } = require('../e2e-navigation-helpers.cjs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 
 async function language(page, lang) {
@@ -38,33 +39,34 @@ test('the entry wordmark fits a narrow phone and keeps a localized heading in fo
   }
 });
 
-test('the navigation and footer retain the same named wordmark in both themes', async ({ page }) => {
+test('the footer and drawer retain the wordmark and home link in both themes', async ({ page }) => {
   await language(page, 'en');
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/stage');
   await expect(page.locator('#boot-splash')).toHaveCount(0);
-  const brand = page.locator('.site-brand');
+  const brand = page.locator('.footer-brand');
   const mark = brand.locator('.site-wordmark');
   await expect(brand).toHaveAccessibleName('Tsukuyomi Space');
   await expect(brand).toHaveAttribute('href', '/hub');
   const mask = node => getComputedStyle(node).maskImage || getComputedStyle(node).webkitMaskImage;
   const outline = await mark.evaluate(mask);
   expect(outline).toMatch(/wordmark(?:-[\w-]+)?\.svg/);
-  expect(await page.locator('.footer-brand .site-wordmark').evaluate(mask)).toBe(outline);
   await expect(mark).toHaveCSS('background-color', 'rgb(32, 35, 43)');
-  await page.locator('.header-theme').click();
+  await toggleSiteTheme(page);
   await expect(mark).toHaveCSS('background-color', 'rgb(241, 243, 250)');
   await expect(page.locator('main h1')).toHaveCSS('font-family', /Outfit/);
   await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator('.fushi-pull').click();
+  const home = page.locator('.island-main a[href="/hub"]');
+  const tools = page.locator('.island-tools');
+  expect(await tools.evaluate(el => getComputedStyle(el, '::before').maskImage)).toBe(outline);
   for (const fontSize of ['100%', '200%']) {
     await page.evaluate(size => { document.documentElement.style.fontSize = size; }, fontSize);
-    await expect(mark).toBeInViewport({ ratio: 1 });
-    const bounds = await mark.boundingBox();
-    expect(bounds.width).toBeGreaterThanOrEqual(72);
-    expect(bounds.x + bounds.width).toBeLessThan((await page.locator('.header-actions').boundingBox()).x);
-    await expect(page.locator('.site-header .header-more')).toBeInViewport({ ratio: 1 });
+    await expect(home).toBeInViewport({ ratio: 1 });
+    await expect(tools.locator('.header-search')).toBeInViewport({ ratio: 1 });
+    expect(await tools.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
-  await brand.click();
+  await home.click();
   await expect(page).toHaveURL(/\/hub$/);
 });
 
@@ -134,7 +136,7 @@ test('switching language preserves room settings drafts, keys and user-owned kno
  // Values are data, including words that also happen to be interface keys.
  await page.evaluate(()=>{localStorage.setItem('roomKnowledgeSettings',JSON.stringify({enabled:true,entries:[{id:'owned',title:'保存设置',content:'删除 你好 搜索',tags:['保存'],enabled:true}]}));});
  await page.reload();await expect(page.locator('#boot-splash')).toHaveCount(0);const input=page.locator('#settings-llm-key');await input.fill('fixture-only-key-not-a-real-secret');
- await page.getByRole('button',{name:'账号菜单',exact:true}).click();
+ await chooseNavigation(page, '.header-account');
  await page.getByRole('button',{name:'日本語',exact:true}).click();
  await expect(page.locator('html')).toHaveAttribute('lang','ja');await expect(input).toHaveValue('fixture-only-key-not-a-real-secret');
  await page.keyboard.press('Escape');

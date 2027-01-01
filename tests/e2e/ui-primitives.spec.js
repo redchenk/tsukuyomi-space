@@ -1,3 +1,4 @@
+const { chooseNavigation } = require('../e2e-navigation-helpers.cjs');
 const fs = require('node:fs');
 const { test, expect } = require('../e2e-fixtures.cjs');
 const { configureRoomFixture, waitForRoom } = require('../e2e-room-helpers.cjs');
@@ -165,7 +166,7 @@ test('search groups are labelled and retry returns focus without selecting a sta
     return route.fulfill({ json: { success: true, data } });
   });
   await open(page, '/hub');
-  await page.locator('.header-search').click();
+  await chooseNavigation(page, '.header-search');
   const dialog = page.locator('#site-search');
   const query = dialog.getByRole('combobox');
   const options = dialog.getByRole('listbox');
@@ -527,12 +528,13 @@ test('keyboard shortcuts reach main content and the wiki article, and dialog tri
   await expect(page.locator('.wiki-reference-list a').first()).toHaveCSS('text-decoration-line', 'underline');
   await expect(page.locator('.wiki-notice a')).toHaveCSS('text-decoration-line', 'underline');
   for (const [trigger, target] of [['.header-search', 'site-search'], ['.header-account', 'site-navigation']]) {
-    const button = page.locator(trigger);
+    const button = page.locator('.fushi-pull');
     await expect(button).not.toHaveAttribute('aria-controls');
     await button.click();
-    await expect(page.locator('#' + target)).toBeVisible();
-    await expect(button).toHaveAttribute('aria-controls', target);
+    await expect(button).toHaveAttribute('aria-controls', 'site-navigation');
     await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await page.locator(trigger).click();
+    await expect(page.locator('#' + target)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#' + target)).toHaveCount(0);
     await expect(button).toHaveAttribute('aria-expanded', 'false');

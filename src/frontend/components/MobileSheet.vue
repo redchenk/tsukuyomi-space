@@ -54,7 +54,7 @@ const { distanceY } = usePointerSwipe(handle, {
   <FocusScope as-child loop :present="open" @mount-auto-focus.prevent @unmount-auto-focus.prevent>
     <dialog ref="dialog" class="ts-sheet" data-menu-surface :aria-label="title" @cancel.prevent="close" @click="backdrop">
       <div ref="handle" class="sheet-handle" aria-hidden="true"><span></span></div>
-      <header class="ts-sheet-head"><h2><slot name="title">{{ title }}</slot></h2><TsButton variant="icon" class="icon-button" type="button" data-modal-close :aria-label="closeLabel" @click="close"><TsIcon name="x" :size="22" /></TsButton></header>
+      <header class="ts-sheet-head"><h2><slot name="title">{{ title }}</slot></h2><TsButton variant="icon" tabindex="0" class="icon-button" type="button" data-modal-close :aria-label="closeLabel" @click="close"><TsIcon name="x" :size="22" /></TsButton></header>
       <div class="ts-sheet-body"><slot /></div>
     </dialog>
   </FocusScope>

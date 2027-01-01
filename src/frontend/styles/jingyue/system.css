@@ -185,14 +185,6 @@
   --ui-fg: #202b46;
   --ui-edge: transparent;
 }
-/* Header tools inherit the foreground over the illustration as well as on paper. */
-:root .site-header .site-tool-button[data-ui="icon"] {
-  --ui-fg: currentColor;
-  padding: 0;
-  border: 0;
-}
-:root .site-header.on-hero .site-tool-button { --ui-over: var(--soft); }
-:root .site-header:not(.on-hero) .header-music.active { --ui-fg: var(--accent); }
 [role="tab"] { border-radius: var(--r-button); }
 [data-slot="button"] > .ts-icon { flex: none; pointer-events: none; }
 .ts-button[aria-busy="true"] { position: relative; opacity: 1; }
@@ -309,15 +301,6 @@
 
 :root .gallery-like-button.is-liked[aria-pressed="true"] { --ui-fg: var(--danger); color: var(--ui-fg); opacity: 1; }
 
-/* Keep header actions within the fixed mobile bar at enlarged text sizes. */
-@media (max-width: 1080px) {
-  :root .site-header [data-ui]:not([data-ui-part]) {
-    --ui-action-height: var(--tap);
-    min-inline-size: var(--tap);
-    padding-block: 2px;
-  }
-}
-
 /* Keep closed disclosures out of the focus scope in browsers where details
    uses an internal content slot, leaving child computed styles visible. */
 :root dialog details:not([open]) > :not(summary) { display: none; }
@@ -384,7 +367,7 @@
 }
 
 /* Rounded standalone actions keep dense toolbars and segmented controls intact. */
-:is(.site-header, .ui-page-header, .ui-heading, .hub, .article-reading-tools, .auth-shell)
+:is(.ui-page-header, .ui-heading, .hub, .article-reading-tools, .auth-shell)
   :is([data-ui="primary"], [data-ui="secondary"], [data-ui="accent"], [data-ui="icon"]) {
   --r-button: var(--r-pill);
 }

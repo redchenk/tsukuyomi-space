@@ -34,6 +34,7 @@ export function forgetMenu(el) {
 }
 function contentGroups(el) {
   const entries = [...el.querySelectorAll('[data-menu-item]')].filter(n => n.closest('[data-menu-surface]') === el);
+  if (el.matches('#site-navigation,.access-sheet')) entries.unshift(el.querySelector('.ts-sheet-head'));
   if (entries.length) return entries;
   const body = el.querySelector(':scope > .ts-sheet-body');
   return [...(body || el).children].filter(n => !n.matches('summary, .sheet-handle'));
@@ -75,7 +76,8 @@ function tracks(el, session) {
   marker.className = 'menu-origin-mark';
   marker.setAttribute('aria-hidden', 'true');
   marker.inert = true;
-  const glyph = trigger.querySelector('svg, img');
+  const face = trigger.querySelector('.fushi-expression');
+  const glyph = face || trigger.querySelector('svg, img');
   if (glyph) marker.append(glyph.cloneNode(true));
   const caption = [...trigger.childNodes].find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
   const label = trigger.querySelector('span');
@@ -84,11 +86,12 @@ function tracks(el, session) {
   if (!marker.hasChildNodes()) return [shell, ...children];
   el.append(marker);
   session.marker = marker;
-  const insetX = Math.min(12, width / 4), insetY = Math.max(0, (height - 22) / 2);
+  const insetX = face ? (width - 46) / 2 : Math.min(12, width / 4), insetY = Math.max(0, (height - 22) / 2);
+  const destination = face ? (left + insetX)+'px '+(top + insetY + 8)+'px' : '18px 16px';
   const movingLabel = marker.animate([
     { translate: (left+insetX)+'px '+(top+insetY)+'px', opacity:1, offset:0, easing:'cubic-bezier(.24,.78,.2,1)' },
-    { translate:'18px 16px', opacity:0, offset:.42 },
-    { translate:'18px 16px', opacity:0, offset:1 }
+    { translate:destination, opacity:0, offset:.42 },
+    { translate:destination, opacity:0, offset:1 }
   ], options);
   movingLabel.id = 'menu-trigger-mark';
   return [shell, ...children, movingLabel];
@@ -127,7 +130,7 @@ export function revealMenu(el, preferred, complete) {
   const session = { source, effects: [], revision: 0 };
   sessions.set(el, session);
   el.setAttribute('data-menu-surface','');
-  if (source && el.matches('#site-navigation,#site-search,.site-music-drawer') && source.el.closest('.site-header')) {
+  if (source && el.matches('#site-navigation,#site-search,.site-music-drawer,.access-sheet') && source.el.closest('.fushi-pull')) {
     const r = source.rect;
     el.dataset.menuOrigin = 'header';
     el.style.setProperty('--menu-source-x', (r.left+r.width/2)+'px');

@@ -1,4 +1,96 @@
 {
+  "看看月读里留下了多少故事与画作。": {
+    "en": "Stories, pictures and people across Tsukuyomi.",
+    "ja": "月読に集まった物語や絵を数えてみよう。"
+  },
+  "从第一张翻牌，到最后一只飞鸟。": {
+    "en": "From the first tile to the last bird.",
+    "ja": "最初の一枚から最後の一羽まで。"
+  },
+  "左右轻扫换季，点开画片看大图。": {
+    "en": "Swipe through the seasons. Tap a picture to enlarge it.",
+    "ja": "左右にめくって季節を巡り、タップで拡大。"
+  },
+  "读手记、逛画廊，或亲手画一间小屋。": {
+    "en": "Read a journal, browse the gallery or draw a cabin.",
+    "ja": "手記を読む、ギャラリーを巡る、小屋を描く。"
+  },
+  "订阅新作，给作者捎句话，或参与开发。": {
+    "en": "Follow new work, leave a note or contribute code.",
+    "ja": "新作を購読したり、感想を届けたり、開発に参加したり。"
+  },
+  "画廊作品": {
+    "en": "Gallery works",
+    "ja": "ギャラリー作品"
+  },
+  "注册成员": {
+    "en": "Members",
+    "ja": "登録メンバー"
+  },
+  "读一篇观影手记，看看别人记住了哪一幕。": {
+    "en": "Read a film journal and find a scene that stayed with someone.",
+    "ja": "映画の手記で、誰かの心に残った場面に出会おう。"
+  },
+  "翻看大家笔下的辉夜、彩叶和八千代。": {
+    "en": "See Kaguya, Iroha and Yachiyo through fans’ eyes.",
+    "ja": "みんなが描いたかぐや、彩葉、ヤチヨを見てみよう。"
+  },
+  "从一扇亮着灯的窗，画起自己的像素小屋。": {
+    "en": "Start a pixel cabin with one glowing window.",
+    "ja": "明かりの灯る窓から、ドット絵の小屋を描こう。"
+  },
+  "月读订阅": {
+    "en": "Tsukuyomi RSS",
+    "ja": "月読のRSS"
+  },
+  "用阅读器接收新文章、作品和留言": {
+    "en": "Get new stories, artwork and messages in your reader.",
+    "ja": "新しい記事や作品、投稿をリーダーで受け取る"
+  },
+  "聊聊电影，也可以只道一声晚安": {
+    "en": "Talk about the film or just say goodnight.",
+    "ja": "映画の感想も、おやすみの一言も。"
+  },
+  "附上页面地址和复现步骤": {
+    "en": "Include the page URL and steps to reproduce.",
+    "ja": "ページのURLと再現手順を添えてください"
+  },
+  "查看源码，参与月读的开发": {
+    "en": "Browse the source or contribute.",
+    "ja": "ソースを読んで開発に参加する"
+  },
+  "作者博客": {
+    "en": "Author’s blog",
+    "ja": "作者のブログ"
+  },
+  "读 Redchenk 的开发随笔": {
+    "en": "Read Redchenk’s development notes.",
+    "ja": "Redchenk の開発日記を読む"
+  },
+  "投稿、分享，或支持站点运行": {
+    "en": "Contribute, share or support the site.",
+    "ja": "投稿やシェア、運営の支援など"
+  },
+  "复制订阅地址": {
+    "en": "Copy feed URL",
+    "ja": "RSSのURLをコピー"
+  },
+  "最近更新": {
+    "en": "Latest",
+    "ja": "新着"
+  },
+  "社区动态": {
+    "en": "Community",
+    "ja": "コミュニティ"
+  },
+  "画卷幕后": {
+    "en": "Behind the scenes",
+    "ja": "舞台裏"
+  },
+  "点一下顶部的 Fushi，可以找到月读的地图。": {
+    "en": "Tap Fushi at the top to find the map.",
+    "ja": "上のFushiをタップすると地図が開くよ。"
+  },
   "放大": {
     "en": "Zoom in",
     "ja": "拡大"

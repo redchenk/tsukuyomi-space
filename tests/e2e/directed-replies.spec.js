@@ -88,7 +88,7 @@ for (const width of [390, 1280]) {
         const quick = await shortcuts.boundingBox();
         expect(quick.y + quick.height).toBeLessThanOrEqual(844);
         if (width < 1081) await expect(page.locator('.mobile-dock')).toHaveCount(0);
-        for (const element of [page.locator('.site-header')]) {
+        for (const element of [page.locator('.fushi-pull')]) {
             const box = await element.boundingBox();
             expect(box).not.toBeNull();
             expect(quick.x < box.x + box.width && quick.x + quick.width > box.x && quick.y < box.y + box.height && quick.y + quick.height > box.y).toBe(false);
@@ -96,7 +96,7 @@ for (const width of [390, 1280]) {
         await shortcuts.getByRole('button', { name: '跳转评论' }).click();
         await expect(page.locator('#article-comments')).toBeFocused();
         await expect(page.locator('.comments-head')).toBeInViewport();
-        const header = await page.locator('.site-header').boundingBox();
+        const header = await page.locator('.fushi-pull').boundingBox();
         const offset = await page.locator('#article-comments').evaluate(el => parseFloat(getComputedStyle(el).scrollMarginTop));
         expect(offset).toBeGreaterThan(header.height);
         expect((await page.locator('.comments-head').boundingBox()).y).toBeGreaterThan(header.y + header.height);
