@@ -247,6 +247,7 @@ If Tsukuyomi Space has been useful to you, you can support its server, object-st
 - Thanks to [Mem0](https://github.com/mem0ai/mem0) (Apache-2.0), [BGE](https://huggingface.co/BAAI/bge-small-zh-v1.5) (MIT), [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) and [sqlite-vec](https://github.com/asg017/sqlite-vec) (MIT/Apache-2.0). Room embeds the Mem0 SDK with local semantic vectors, account-partitioned SQLite retrieval and original evidence. Enable the bundled, resource-limited runtime for semantic scoring and relationship progress; unconfigured environments retain legacy retrieval. Guests use IndexedDB. No Mem0 cloud key is needed. See [local intelligence](docs/room-local-intelligence.md).
 
 - Parts of the frontend, including seamless client-side navigation, Markdown editing enhancements, and progressive image loading, were informed by [LyraVoid/Shirone](https://github.com/LyraVoid/Shirone). Refer to that repository for its code and license details.
+- The [About page](src/frontend/pages/AboutPage.vue) puzzle and folding fans and the [floating record player](src/frontend/components/SiteMusicPlayer.vue) adapt [Redchenk’s blog](https://blog.redchenk.top/) and [MmzMing/my-blog](https://github.com/MmzMing/my-blog). See the [Firefly-Mod license](docs/licenses/firefly-mod.txt).
 - The music app implementation on the Agent OS page is based on [firefly20041001/Yachiyo](https://github.com/firefly20041001/yachiyo), an Electron, React, and TypeScript project released under Apache-2.0.
 - Live2D models, character artwork, and music remain the property of their original creators and respective rights holders. This project uses them only for nonprofit personal display and community exchange.
 - The site pet in the lower-right corner comes from [Petdex / Yachiyo](https://petdex.dev/zh/pets/yachiyo), and interface icons use [Lucide](https://lucide.dev/).
@@ -257,5 +258,7 @@ If Tsukuyomi Space has been useful to you, you can support its server, object-st
 Original project code is released under the [MIT License](LICENSE). Third-party code, models, music, images, and character assets remain subject to their respective licenses and rights statements.
 
 ### NetEase Cloud Music
+
+Select the floating record to open the player. Drag it on desktop to remember its position in this browser. Open Playlist, then Library to manage tracks. Full-screen tools such as the editor keep Music in the navigation menu.
 
 The shared site player supports QR login with the NetEase Cloud Music app, song search and your playlists. Fixed site tracks remain the default. Provider sessions are encrypted on the server; audio plays directly from the provider without a server music cache. See [setup, privacy, limits and rollback](docs/NETEASE-MUSIC.md). Inspired by [Yachiyo](https://github.com/firefly20041001/Yachiyo), with protocol references from [api-enhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced) and the MIT-licensed [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator).

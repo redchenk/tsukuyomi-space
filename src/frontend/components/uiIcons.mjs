@@ -1,6 +1,7 @@
 // Named imports let Vite discard the unused Lucide catalogue. Keep the existing
 // product keys so API-driven menus and translated routes share the same icons.
 import {
+  Captions, Library, ListMusic, Repeat, Repeat1, Shuffle, VolumeX,
   Activity, ChartSpline, PanelsTopLeft, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, AudioLines, Bell, Bold, BookOpen,
   Bookmark, Bot, Brush, Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleQuestionMark,
   Clock, Cloud, Code, Compass, Contact, Copy,
@@ -18,6 +19,7 @@ import {
 // Lucide no longer ships trademarks. This is the existing GitHub sign-in mark.
 const GitHub = createLucideIcon('Github', [['path', { d: 'M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77a5.07 5.07 0 0 0-.09-3.77s-1.18-.35-3.91 1.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22' }]]);
 export const icons = Object.freeze({
+  captions: Captions, library: Library, listMusic: ListMusic, repeat: Repeat, repeatOne: Repeat1, shuffle: Shuffle, volumeOff: VolumeX,
   activity: Activity, chart: ChartSpline, dashboard: PanelsTopLeft,
   arrowDown: ArrowDown, arrowLeft: ArrowLeft, arrowRight: ArrowRight, arrowUp: ArrowUp,
   arrowUpRight: ArrowUpRight, audioLines: AudioLines, badge: Contact, bell: Bell,

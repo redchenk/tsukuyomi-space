@@ -1,7 +1,7 @@
 <script setup>
 import TsButtonLink from '../components/TsButtonLink.vue';
 import TsButton from '../components/TsButton.vue';
-import { useEventListener, useIntervalFn, useWindowScroll, watchDebounced } from '@vueuse/core';
+import { useEventListener, useIntervalFn, useMediaQuery, useWindowScroll, watchDebounced } from '@vueuse/core';
 import { computed, defineAsyncComponent, nextTick, onUnmounted, ref, watch } from 'vue';
 import { authFetch, authHeaders, noStoreUrl, parseResponse } from '../api/client';
 import { NOTIFICATION_BADGE_EVENT, inboxVisitKey, lastInboxVisit, normalizeNotificationCount, publishNotificationBadge } from '../services/notificationBadge';
@@ -12,6 +12,7 @@ import { isNewYear } from '../composables/useSeasonTheme';
 import PaymentCenterLink from '../components/PaymentCenterLink.vue';
 import TsIcon from '../components/TsIcon.vue';
 import NotificationIcon from '../components/NotificationIcon.vue';
+import recordArt from '../assets/room/spring-avatar.webp';
 import visitorAvatar from '../assets/portraits/fushi.webp';
 import TsIconButton from '../components/TsIconButton.vue';
 import BeianLink from '../components/BeianLink.vue';
@@ -19,6 +20,7 @@ import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
 const CreationSheet = defineAsyncComponent(() => import('../components/MobileSheet.vue'));
 const SiteNavigationSheet = defineAsyncComponent(() => import('../components/SiteNavigationSheet.vue'));
 const SiteSearch = defineAsyncComponent(() => import('../components/SiteSearch.vue'));
+const SiteMusicPlayer = defineAsyncComponent(() => import('../components/SiteMusicPlayer.vue'));
 const SiteMusicDrawer = defineAsyncComponent(() => import('../components/SiteMusicDrawer.vue'));
 const props = defineProps({ isAuthed: Boolean, lang: { type: String, default: 'zh' }, routeName: String, showChrome: Boolean, music: Object, t: Object, theme: String, user: Object });
 const emit = defineEmits(['go', 'logout', 'set-lang', 'toggle-theme', 'open-guide']);
@@ -53,7 +55,7 @@ let navigationTrigger = null;
 const unreadPolling = useIntervalFn(refreshUnreadWhenVisible, UNREAD_POLL_INTERVAL_MS, { immediate: false });
 let unreadRequest = null, lastScrollY = 0;
 const dockHidden = ref(false);
-const miniPlayer = computed(() => props.showChrome && props.music?.playing.value && !props.music.drawer.open);
+const recordPlayer = ref(null);
 const readingPage = computed(() => ['article', 'articleDetail'].includes(props.routeName));
 const navItems = computed(() => [
   { path: '/hub', key: 'hub', label: tr('首页', 'Home', 'ホーム'), icon: 'home', active: props.routeName === 'hub', spa: true },
@@ -93,7 +95,12 @@ const primaryItems = computed(() => ['hub', 'stage', 'plaza', 'gallery', 'wiki']
   const icons = { hub: 'home', stage: 'book', plaza: 'message', gallery: 'image', wiki: 'book' };
   return { ...item, icon: icons[key], label: labels[key][0], dockLabel: labels[key][1] || labels[key][0] };
 }));
-const useDock = computed(() => props.showChrome && !readingPage.value && !['pixel', 'editor', 'terminal', 'kaguyaRun', 'live2d'].includes(props.routeName));
+// Full-screen tools reserve the bottom edge for commands (undo, save, etc.).
+// Their navigation menu still opens the shared player and its music library.
+const floatingMusic = computed(() => props.showChrome && !['pixel', 'editor', 'terminal', 'kaguyaRun', 'live2d'].includes(props.routeName));
+const compactMusic = useMediaQuery('(max-width: 767px)');
+const miniPlayer = computed(() => compactMusic.value && floatingMusic.value && props.music?.playing.value && !props.music.drawer.open);
+const useDock = computed(() => floatingMusic.value && !readingPage.value);
 const dockIndex = computed(() => primaryItems.value.findIndex(item => item.active));
 const tileItems = computed(() => ['stage', 'gallery', 'wiki', 'plaza', 'chatroom', 'drift', 'pixel', 'game', 'room'].map(key => navItems.value.find(item => item.key === key)));
 const footerLinks = computed(() => [
@@ -313,6 +320,8 @@ onUnmounted(() => unreadRequest?.abort());
       </div>
     </SiteNavigationSheet>
     <SiteSearch v-if="searchOpen" :items="searchItems" :lang="lang" @close="overlay = null" @go="emit('go', $event)" />
+    <SiteMusicPlayer ref="recordPlayer" v-if="music && floatingMusic" v-show="!keyboardOpen"
+      :music="music" :lang="lang" :compact="compactMusic" :route-name="routeName" @library="openMusic" />
     <SiteMusicDrawer v-if="music?.drawer.open" :music="music" :lang="lang" />
     <slot />
     <footer v-if="showChrome && !['pixel','editor'].includes(routeName)" class="site-footer">
@@ -331,7 +340,7 @@ onUnmounted(() => unreadRequest?.abort());
     </footer>
     <BeianLink v-if="showChrome && routeName === 'pixel'" class="site-beian-footer" />
     <div v-if="miniPlayer && !keyboardOpen" class="mini-player">
-      <button data-ui-part="navigation" class="mini-player-open" type="button" :aria-label="tr('打开站内音乐', 'Open music')" @click="openMusic"><span class="mini-player-cover" :style="music.coverUrl.value ? { backgroundImage: `url(${JSON.stringify(music.coverUrl.value)})` } : null"><TsIcon v-if="!music.coverUrl.value" name="music" :size="20" /></span><span class="mini-player-copy"><strong>{{ music.currentTrack.value?.title || 'Music' }}</strong><small>{{ music.currentLabel.value }} · {{ tr('正在播放', 'Now playing') }}</small></span></button>
+      <button data-ui-part="navigation" class="mini-player-open" type="button" :aria-label="tr('打开站内音乐', 'Open music', '音楽を開く')" @click="recordPlayer ? recordPlayer.togglePlayer() : openMusic()"><span class="mini-player-cover" :style="{ backgroundImage: `url(${JSON.stringify(music.coverUrl.value || recordArt)})` }"></span><span class="mini-player-copy"><strong>{{ music.currentTrack.value?.title || 'Music' }}</strong><small>{{ music.currentLabel.value }} · {{ tr('正在播放', 'Now playing') }}</small></span></button>
       <TsButton variant="icon" class="icon-button" type="button" :aria-label="tr('暂停音乐', 'Pause music')" @click="music.togglePlay"><TsIcon name="pause" :size="20" /></TsButton>
     </div>
     <nav v-if="useDock && !keyboardOpen" class="mobile-dock" :class="{ 'is-hidden': dockHidden }"

@@ -16,7 +16,6 @@ import StoryIsland from './about/StoryIsland.vue';
 import StickerDialogue from './about/StickerDialogue.vue';
 import StoryMap from './about/StoryMap.vue';
 import TravelJournal from './about/TravelJournal.vue';
-import snow from '../assets/seasons/winter-v1/background-light.webp';
 
 defineProps({ repo: String });
 const story = ref(null);
@@ -28,9 +27,6 @@ const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
 function onScene(opacity, greet) {
   alpha.value = opacity;
   greeting.value = greet;
-}
-function openMusic() {
-  window.dispatchEvent(new CustomEvent('tsukuyomi:music-open'));
 }
 const mobile = useMediaQuery('(max-width: 768px)');
 // Small screens open the swipe album first. Explicit story links also work
@@ -60,9 +56,6 @@ const cover = computed(() => mobile.value && !showStory.value ? shrine : seasona
 <template>
   <div v-if="showStory" ref="story" class="about-story">
     <StoryIsland :compact="mobile" />
-    <div class="about-audio">
-      <button type="button" class="about-record" data-ui-part="media" aria-label="站内音乐" @click="openMusic"><img :src="snow" alt=""></button>
-    </div>
     <AlbumStage :cover="cover" @scene="onScene" v-slot="{ turn }">
       <nav class="about-actions" aria-label="关于月读">
         <TsButtonLink variant="primary" to="#guide">

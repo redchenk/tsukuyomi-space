@@ -80,7 +80,7 @@ for (const width of [1280, 390]) for (const theme of ['light', 'dark']) {
         await expect(page.locator('.site-music-title-row strong')).toHaveText('Remember');
         await page.getByRole('button', { name: '网站曲目', exact: true }).click();
         await expect(page.getByRole('combobox', { name: '网站曲目' }).locator('option')).toHaveCount(10);
-        await page.getByRole('button', { name: 'Collapse music drawer' }).click();
+        await page.locator('.site-music-drawer [data-modal-close]').click();
         expect(calls.filter(call => call.endsWith('/playback'))).toHaveLength(1);
     });
 }
@@ -98,7 +98,7 @@ test('QR polling stops when player closes; provider failures preserve local song
     await page.getByRole('button', { name: '网易云', exact: true }).click();
     await page.getByRole('button', { name: '扫码登录网易云' }).click();
     await expect(page.getByRole('img', { name: '网易云音乐登录二维码' })).toBeVisible();
-    await page.getByRole('button', { name: 'Collapse music drawer' }).click();
+    await page.locator('.site-music-drawer [data-modal-close]').click();
     await page.waitForTimeout(3300);
     expect(checks).toBe(0);
     await page.route('**/api/music/qr', route => route.fulfill({ status: 502, json: { success: false, code: 'MUSIC_NETWORK', message: '网易云连接暂时失败，可以继续听网站曲目' } }));
@@ -228,7 +228,7 @@ test('mobile mini player keeps playback reachable and pauses the audio', async (
 test('remote automatic continuation uses direct NetEase audio even with the drawer closed', async ({ page }) => {
     const { calls, media } = await playbackFixture(page);
     await page.getByRole('combobox', { name: '播放顺序' }).selectOption('sequence');
-    await page.getByRole('button', { name: 'Collapse music drawer' }).click();
+    await page.locator('.site-music-drawer [data-modal-close]').click();
     await finishAudio(page);
     await expect.poll(() => calls.join(',')).toBe('123,124');
     await expect.poll(() => page.evaluate(() => window.__testAudios.some(audio => audio.src.endsWith('/124.wav') && !audio.paused && audio.currentTime < 5))).toBe(true);
@@ -333,4 +333,80 @@ test('music modal restores focus and scrolling, fits resizing and respects reduc
       await expect(drawer).toHaveCount(0); await expect(trigger).toBeFocused();
       await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
     }
+});
+
+test('the floating record controls the same audio across Hub and About and remembers its side', async ({ page }, info) => {
+    test.skip(info.project.name !== 'chromium', 'The desktop layout supports mouse dragging.');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await playbackFixture(page, { local: true });
+    await page.locator('.site-music-drawer [data-modal-close]').click();
+    const player = page.locator('.music-player');
+    const disc = player.locator('.music-player__disc');
+    await expect(player).toHaveAttribute('data-playing', 'true');
+    await expect(player.locator('.music-player__caption')).toContainText('Remember');
+    await disc.click();
+    await expect(player).toHaveAttribute('data-state', 'bar');
+    await player.locator('.music-player__btn--play').click();
+    await expect(player).toHaveAttribute('data-playing', 'false');
+    const progress = player.locator('.music-player__progress-row input');
+    await progress.press('Home');
+    await progress.press('ArrowRight');
+    await expect(progress).toHaveValue('1');
+    const volume = player.locator('.music-player__volume input');
+    const level = await volume.inputValue();
+    await player.locator('.music-player__btn--volume').click();
+    await expect(volume).toHaveValue('0');
+    await player.locator('.music-player__btn--volume').click();
+    await expect(volume).toHaveValue(level);
+    await player.locator('.music-player__btn--playlist').click();
+    await expect(player.locator('.music-player__track')).toHaveCount(10);
+    await player.locator('.music-player__track').nth(1).click();
+    await expect(player.locator('.music-player__title')).toHaveText('星降る海');
+    await expect(player).toHaveAttribute('data-playing', 'true');
+    await page.locator('.site-footer a[href="/about"]').click();
+    await expect(page).toHaveURL(/\/about$/);
+    await expect(page.locator('.music-player__disc')).toHaveCount(1);
+    await expect(player).toHaveAttribute('data-state', 'disc');
+    await expect(player.locator('.music-player__caption')).toContainText('星降る海');
+    expect(await page.evaluate(() => window.__testAudios.filter(audio => !audio.paused).length)).toBe(1);
+    await expect.poll(async () => (await player.boundingBox()).width).toBe(80);
+    const rect = await disc.boundingBox();
+    await page.mouse.move(rect.x + 32, rect.y + 32);
+    await page.mouse.down();
+    await page.mouse.move(1200, 570, { steps: 10 });
+    await page.mouse.up();
+    await expect(player).toHaveAttribute('data-anchor', 'right');
+    await expect(player).toHaveAttribute('data-state', 'disc');
+    await page.reload();
+    await expect(player).toHaveAttribute('data-anchor', 'right');
+    await disc.press('Enter');
+    await expect(player).toHaveAttribute('data-state', 'bar');
+    await player.locator('.music-player__btn--library').click();
+    await expect(page.locator('.site-music-panel')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(disc).toBeFocused();
+});
+
+test('the floating record fits narrow screens and opens the library from its queue', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.route('**/assets/music/**', route => route.fulfill({ contentType: 'audio/wav', body: wav() }));
+    await page.route('**/api/music/status', route => route.fulfill({ json: { success: true, enabled: true, profile: null } }));
+    await page.goto('/about');
+    const player = page.locator('.music-player');
+    await player.locator('.music-player__disc').click();
+    await player.locator('.music-player__btn--playlist').click();
+    await expect(player.locator('.music-player__track').first()).toBeInViewport();
+    for (const width of [320, 360, 390, 540, 767]) {
+        await page.setViewportSize({ width, height: 730 });
+        await expect.poll(() => player.evaluate(el => {
+            const rect = el.getBoundingClientRect();
+            const dock = document.querySelector('.mobile-dock').getBoundingClientRect();
+            const volume = el.querySelector('.music-player__btn--volume').getBoundingClientRect();
+            return rect.x >= 0 && rect.y >= 0 && rect.right <= innerWidth && rect.bottom <= dock.y && volume.right <= rect.right;
+        })).toBe(true);
+    }
+    await player.locator('button.music-player__tab').click();
+    await expect(page.locator('.site-music-drawer')).toBeVisible();
+    await page.locator('.site-music-drawer [data-modal-close]').click();
+    await expect(player).toHaveAttribute('data-state', 'disc');
 });
