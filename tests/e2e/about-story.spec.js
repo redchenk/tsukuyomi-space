@@ -206,6 +206,8 @@ test('About map switches real counters, follows the latest post and copies the s
 });
 
 test('About map keeps its offline guide and actions at double text size with reduced motion', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route(/\/api\/(?:live\/[^/]+\/)?site-feed\?/, route => route.fulfill({ status: 503 }));
@@ -223,4 +225,33 @@ test('About map keeps its offline guide and actions at double text size with red
   await detail.locator('a[href$="#support"]').click();
   await expect(page).toHaveURL(/\/about#support$/);
   await expect(page.locator('#support')).toBeInViewport();
+  await expect(page.locator('#support-info')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('About map stays usable during a slow public read and after a cancelled one', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const endpoint = /\/api\/(?:live\/[^/]+\/)?site-feed\?/;
+  let attempts = 0;
+  await page.route(endpoint, async route => {
+    if (++attempts > 1) return route.abort('aborted');
+    // Exercise a response slower than the old 6.5 s cutoff on overseas routes.
+    await new Promise(resolve => setTimeout(resolve, 7200));
+    await route.fulfill({ json: { success: true, data: {
+      stats: { articles: 135, galleryItems: 2, pixelArtworks: 1, plazaMessages: 6, users: 8, todayVisitors: 3 }
+    } } });
+  });
+  await page.goto('/about#map');
+  const map = page.locator('#map');
+  const first = map.locator('.stat-card__value').first();
+  await expect(first).toHaveText('36');
+  await expect(first).toHaveText('135', { timeout: 16000 });
+  const cancelled = page.waitForEvent('requestfailed', request => endpoint.test(request.url()));
+  await page.reload();
+  await cancelled;
+  await map.locator('[data-guide-card="stats"] h3 button').click();
+  await expect(first).toHaveText('36');
+  await expect(map.locator('.map-tabs')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

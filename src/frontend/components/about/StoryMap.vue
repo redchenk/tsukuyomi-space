@@ -45,8 +45,11 @@ const focusedContact = ref('');
 const hoveredContact = ref('');
 const highlighted = computed(() => focusedContact.value || hoveredContact.value);
 function contactLink(url) {
+  // Keep the native fragment target in sync. On WebKit, a pushState-only
+  // change can snap back to #map as the support panel expands.
+  if (url.startsWith('#')) return { is: 'a', attrs: { href: url, 'data-native-navigation': '' } };
   // Importing the destination stylesheet on focus can blur the link in WebKit.
-  return url.startsWith('#') || url === '/plaza'
+  return url === '/plaza'
     ? { is: RouterLink, attrs: { to: url, 'data-no-prefetch': '' } }
     : { is: 'a', attrs: { href: url, target: '_blank', rel: 'noreferrer' } };
 }

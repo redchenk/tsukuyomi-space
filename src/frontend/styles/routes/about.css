@@ -227,5 +227,5 @@
 }
 @media (max-width: 480px) {
   .about-support { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .about-support > a { justify-self: center; max-width: 190px; margin: 0; }
+  .about-support > a { justify-self: center; width: min(100%, 190px); aspect-ratio: 750 / 1032; margin: 0; }
 }

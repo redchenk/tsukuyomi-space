@@ -6,9 +6,14 @@ import { uiText } from '../../i18n/runtime';
 
 export function useGuideContent(visible, repo) {
   const feed = useAsyncState(async () => {
-    const result = await readPublicJson('/api/site-feed?limit=6', { anonymous: true, timeout: 6500 });
+    const result = await readPublicJson('/api/site-feed?limit=6', { anonymous: true });
     return result.data;
-  }, null, { immediate: false });
+  }, null, {
+    immediate: false,
+    // VueUse retains the error. Keep the illustrated counters on a failed or
+    // cancelled public read instead of reporting a global page error.
+    onError() {}
+  });
   watchOnce(() => visible.value, inView => { if (inView) void feed.execute(); });
   const community = computed(() => {
     const source = feed.state.value?.stats;
