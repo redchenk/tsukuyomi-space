@@ -5,8 +5,6 @@ import { useMediaQuery } from '@vueuse/core';
 import { interfaceLanguage, uiText } from '../i18n/runtime';
 import { useWarmImage, limitedConnection } from '../composables/useWarmImage';
 import ThemeModePicker from './ThemeModePicker.vue';
-import TsIcon from './TsIcon.vue';
-import brandLogo from '../assets/sakura/sakura-moon-logo.webp';
 import yachiyo from '../assets/portraits/still-yachiyo.webp?auth-cover';
 import kaguya from '../assets/portraits/still-kaguya.webp?share-cover';
 import iroha from '../assets/portraits/still-iroha.webp?share-cover';
@@ -33,10 +31,6 @@ const artwork = computed(() => ({ '--auth-portrait': 'url("' + active.value.url 
 <template>
   <section class="auth-shell">
     <aside class="auth-visual" :style="artwork" :data-person="active.slug">
-      <RouterLink class="auth-brand" to="/hub" :aria-label="uiText('回到大厅')" :title="uiText('回到大厅')">
-        <img :src="brandLogo" width="42" height="42" alt="" data-image-bloom="off">
-        <span class="site-wordmark">{{ uiText('月读空间') }}</span>
-      </RouterLink>
       <div class="auth-credit" aria-live="polite">
         <strong>{{ active.name }}</strong>
         <span v-if="interfaceLanguage !== 'en'" lang="en">{{ active.english }}</span>
@@ -48,14 +42,14 @@ const artwork = computed(() => ({ '--auth-portrait': 'url("' + active.value.url 
       </ToggleGroupRoot>
     </aside>
     <section class="auth-form-stage">
-      <header class="auth-switches">
-        <RouterLink to="/hub"><TsIcon name="arrowLeft" :size="16" />{{ uiText('回到大厅') }}</RouterLink>
-        <ThemeModePicker compact />
-      </header>
       <slot />
       <footer class="auth-card-footer">
-        <RouterLink to="/privacy">{{ uiText('隐私政策') }}</RouterLink><span />
-        <RouterLink class="auth-home-link" to="/">{{ uiText('返回首页') }}</RouterLink>
+        <div class="auth-links">
+          <RouterLink v-if="!narrow" to="/hub">{{ uiText('回到大厅') }}</RouterLink>
+          <RouterLink to="/privacy">{{ uiText('隐私政策') }}</RouterLink>
+          <RouterLink class="auth-home-link" to="/">{{ uiText('返回首页') }}</RouterLink>
+        </div>
+        <ThemeModePicker compact />
       </footer>
     </section>
   </section>

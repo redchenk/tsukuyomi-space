@@ -289,3 +289,68 @@ test('the same record moves between the compact workspace and the floating playe
   await expect(disc).toBeVisible();
   expect(await disc.evaluate((node, previous) => node === previous, original)).toBe(true);
 });
+
+test('the first frame after the drawer closes already shows Fushi', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await hub(page);
+  const trigger = page.locator('.fushi-pull');
+  const drawer = page.locator('#site-navigation');
+  for (const interrupt of [false, true]) {
+    await trigger.press('Enter');
+    await expect(drawer).toBeVisible();
+    if (!interrupt) await expect(drawer).not.toHaveAttribute('data-menu-phase', 'opening');
+    // Measure at removal. Waiting for a locator to settle can miss a one-frame gap.
+    await drawer.evaluate(el => {
+      const face = document.querySelector('.fushi-pull');
+      window.firstRestingFrame = new Promise(resolve => {
+        const observer = new MutationObserver(() => {
+          if (el.isConnected && el.open) return;
+          observer.disconnect();
+          resolve(getComputedStyle(face).opacity);
+        });
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+      });
+    });
+    if (interrupt) await page.keyboard.press('Escape');
+    else await drawer.locator('[data-modal-close]').click();
+    await expect(drawer).toHaveCount(0);
+    expect(await page.evaluate(() => window.firstRestingFrame)).toBe('1');
+    await expect(trigger).toBeFocused();
+  }
+});
+
+test('floating controls clear page links and buttons on compact, landscape and wide screens', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [path, ready] of [
+    ['/login?redirect=%2Fhub', '.auth-card-footer .theme-mode-picker'],
+    ['/register', '.auth-card-footer .theme-mode-picker'],
+    ['/', '.access-brand .site-wordmark'],
+    ['/hub', '#home-title'],
+    ['/chatroom', '.mc-heading'],
+    ['/game/kaguya-run', '.run-stage']
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('#boot-splash')).toHaveCount(0);
+    await expect(page.locator(ready)).toBeVisible();
+    for (const [width, height] of [[320, 568], [390, 844], [568, 320], [844, 390], [1280, 800]]) {
+      await page.setViewportSize({width, height});
+      await expect(page.locator('.fushi-pull')).toBeVisible();
+      if (path !== '/') {
+        await expect(page.locator('.site-emblem')).toBeVisible();
+        await expect(page.locator('.music-player__disc')).toBeVisible();
+      }
+      const collisions = await page.evaluate(() => {
+        const chrome = [...document.querySelectorAll('.site-emblem, .music-player__disc, .fushi-pull')];
+        const targets = document.querySelectorAll('.auth-shell :is(a,button), .access-brand .site-wordmark, #home-title, .mc-heading button, .run-stage a');
+        return chrome.flatMap(control => {
+          const a = control.getBoundingClientRect();
+          return [...targets].filter(node => {
+            const b = node.getBoundingClientRect();
+            return b.width && b.height && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+          }).map(node => [control.className, node.className]);
+        });
+      });
+      expect(collisions, path + ' at ' + width).toEqual([]);
+    }
+  }
+});

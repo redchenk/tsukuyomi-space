@@ -13,7 +13,14 @@
 }
 :root :is(#site-navigation[data-mode="account"],.access-sheet)[open] { --menu-width: min(25.5rem, 100vw - 28px); }
 :root :is(#site-navigation,.access-sheet)[open]::backdrop {
-  animation: none; background: #15192b0a; backdrop-filter: none;
+  animation: none; background: #15192b0a; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root :is(#site-navigation,.access-sheet)[open]::backdrop { transition: background-color .3s ease; }
+  :root :is(#site-navigation,.access-sheet)[data-menu-phase="closing"]::backdrop { background-color: transparent; }
+  @starting-style {
+    :root :is(#site-navigation,.access-sheet)[open]::backdrop { background-color: transparent; }
+  }
 }
 :root :is(#site-navigation,.access-sheet) .ts-sheet-head {
   padding: 12px calc(var(--island-inset) - 8px) 10px var(--island-inset);

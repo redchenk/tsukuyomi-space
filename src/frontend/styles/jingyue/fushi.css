@@ -1,6 +1,8 @@
 /* Continuous top edge inspired by the Firefly-Mod island. The small
    concave shoulders join the glass to the edge, even at fractional zoom. */
 :root {
+  --corner-offset: 8px;
+  --corner-size: 44px;
   --island-surface: #f7f8fbf5;
   --island-ink: #171920;
   --island-shadow: 0 7px 19px -9px #13182d54, 0 2px 5px #1018340f;
@@ -13,9 +15,8 @@
   --island-rim: #ffffff24;
 }
 .app-shell {
-  --corner-top: calc(var(--safe-t) + 8px);
+  --corner-top: calc(var(--safe-t) + var(--corner-offset));
   --corner-edge: clamp(12px, 1.5vw, 24px);
-  --corner-size: 44px;
 }
 .site-emblem {
   position: fixed; z-index: 58;
@@ -58,12 +59,14 @@
 }
 .fushi-expression::after { left: auto; right: -10px; }
 .fushi-pull .fushi-alert { position: absolute; top: calc(14px + var(--safe-t)); right: 18px; }
-.fushi-pull[aria-expanded="true"] { opacity: 0; }
+/* Hide the face behind the open glass only once the modal is mounted.
+   Its own animation handles the handoff in both directions. */
+:root:has(:is(#site-navigation,.access-sheet)[open]) .fushi-pull { opacity: 0; }
 :is(.drift-playing,.pixel-focus-mode) :is(.site-emblem,.fushi-pull) { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .site-emblem img { transition: transform .4s var(--ease); }
   .site-emblem:is(:hover,:focus-visible) img { transform: rotate(-9deg) scale(1.07); }
-  :root .fushi-pull { transition: width .36s cubic-bezier(.2,1.55,.32,1), height .24s var(--ease), opacity .16s; }
+  :root .fushi-pull { transition: width .36s cubic-bezier(.2,1.55,.32,1), height .24s var(--ease); }
   :root .fushi-pull:is(:hover,:focus-visible) { width: 198px; height: calc(49px + var(--safe-t)); }
   :root .fushi-pull:active { width: 166px; height: calc(44px + var(--safe-t)); }
   .fushi-expression {
@@ -88,17 +91,21 @@
   @keyframes fushi-blink { 0%, 41%, 45%, 89%, 93%, 100% { scale: 1; } 43%, 91% { scale: 1.12 .11; } }
 }
 @media (max-width: 767px) {
-  .app-shell { --corner-top: calc(4px + var(--safe-t)); }
+  :root { --corner-offset: 4px; }
   :root .fushi-pull { width: 118px; }
   :root .fushi-pull:is(:hover,:focus-visible,:active) { width: 132px; }
   .fushi-expression { scale: .85; }
 }
 
-/* The island overlays the scenery. Only workspaces with their own toolbar
-   need a small clear strip for the player and navigation. */
-:root:has(.app-shell) { --mast: 48px; --header-height: 48px; --dock-h: 0px; --dock-clearance: calc(18px + var(--safe-b)); }
-.app-shell:is(.tools-shell,.content-shell):not(.hub-shell,.room-shell,.is-keyboard-open):not(:has(.about-page)) {
-  padding-top: calc(48px + var(--safe-t));
+/* The island overlays scenery. Keep page tools below the corners, including
+   the transcript toolbar that shares the immersive Room shell. */
+:root:has(.app-shell) {
+  --mast: calc(var(--corner-offset) + var(--corner-size) + 4px);
+  --header-height: var(--mast); --dock-h: 0px; --dock-clearance: calc(18px + var(--safe-b));
+}
+.app-shell:is(.tools-shell,.content-shell):not(.hub-shell,.room-shell,.is-keyboard-open):not(:has(.about-page)),
+.app-shell.room-shell:has(.share-reader):not(.is-keyboard-open) {
+  padding-top: calc(var(--mast) + var(--safe-t));
 }
 :root .app-shell .about-page { --header-height: 1px; }
 :root .app-shell:has(.about-page) .about-story { --story-edge: var(--dock-clearance); }

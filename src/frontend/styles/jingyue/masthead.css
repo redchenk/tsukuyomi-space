@@ -1,14 +1,15 @@
-:root :is(.footer-brand,.auth-brand,.access-brand) .site-wordmark {
+:root :is(.footer-brand,.access-brand) .site-wordmark {
   width: 116px; aspect-ratio: 3.3; display: block; flex: none;
   color: inherit; background: currentColor; font-size: 0; text-shadow: none;
   mask: url('../../assets/portraits/wordmark.svg') center / contain no-repeat;
 }
 :root .content-shell:not(.drift-scene-shell)::before { content: none; }
 :root .content-shell:not(.drift-scene-shell) { background: var(--canvas); }
+:root .access-brand .site-wordmark { width: 100%; }
 :root .site-footer .footer-brand { width: auto; color: var(--print); }
 :root .site-footer .footer-brand .site-wordmark { width: 104px; }
 @media (forced-colors:active) {
-  :root :is(.footer-brand,.auth-brand,.access-brand) .site-wordmark { mask: none; font-size: 1rem; background: none; }
+  :root :is(.footer-brand,.access-brand) .site-wordmark { mask: none; font-size: 1rem; background: none; }
 }
 
 .creation-choices { display: grid; gap: 4px; }

@@ -109,7 +109,8 @@ test('login theme controls fit at 320px and work with storage blocked', async ({
   await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
   const fits = await page.locator('.theme-mode-picker').evaluate(el => {
     const group = el.getBoundingClientRect();
-    return group.left >= document.querySelector('.auth-brand').getBoundingClientRect().right &&
+    const links = el.closest('footer').querySelector('.auth-links').getBoundingClientRect();
+    return (group.top >= links.bottom || group.left >= links.right) && group.left >= 0 &&
       group.right <= innerWidth && [...el.querySelectorAll('button')].every(button => {
         const box = button.getBoundingClientRect();
         return box.left >= group.left && box.right <= group.right && box.width >= 44;

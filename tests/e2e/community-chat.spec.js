@@ -57,13 +57,14 @@ test('two sessions exchange channel messages, quotes and withdrawals in real tim
     await expect(other.locator('.mc-message blockquote').filter({hasText:'消息已撤回'}).last()).toBeVisible();
     const compact = await page.locator('.mc-picker').isVisible();
     await expect(page.locator('.site-footer, .mobile-dock')).toHaveCount(0);
-    const mast = await page.locator('.fushi-pull').boundingBox();
+    const controlsBottom = await page.locator('.fushi-pull,.site-emblem,.music-player__disc')
+      .evaluateAll(nodes => Math.max(...nodes.map(node => node.getBoundingClientRect().bottom)));
     const frame = await page.locator('.moon-chat').boundingBox();
     const viewport = page.viewportSize();
     expect(frame.x).toBeCloseTo(0,0);
-    expect(frame.y).toBeCloseTo(mast.height,0);
+    expect(frame.y).toBeCloseTo(controlsBottom + 4,0);
     expect(frame.width).toBeCloseTo(viewport.width,0);
-    expect(frame.height + mast.height).toBeCloseTo(viewport.height,0);
+    expect(frame.height + frame.y).toBeCloseTo(viewport.height,0);
     const composer = await page.locator('.mc-compose').boundingBox();
     expect(viewport.height - composer.y - composer.height).toBeLessThan(40);
     if (viewport.width < 1100) await page.locator('.mc-presence-trigger').click();
