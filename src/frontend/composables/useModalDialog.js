@@ -9,8 +9,9 @@ export function useModalDialog(isOpen, { returnFocus, initialFocus, origin, rest
   let previousFocus;
   let revision = 0;
   function release() {
-    forgetMenu(dialog.value);
+    // Leave the final frame in place until the dialog leaves the top layer.
     dialog.value?.close();
+    forgetMenu(dialog.value);
     restoreScroll?.();
     restoreScroll = null;
     if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
@@ -24,9 +25,12 @@ export function useModalDialog(isOpen, { returnFocus, initialFocus, origin, rest
     restoreScroll = lockPageScroll(() => restorePosition && location.pathname + location.search === path);
     await nextTick();
     if (run !== revision || !isOpen() || !dialog.value) return;
-    dialog.value.showModal();
     const node = dialog.value;
-    if (node.hasAttribute('data-menu-surface')) revealMenu(node, origin?.() || previousFocus);
+    const menu = node.hasAttribute('data-menu-surface');
+    // showModal synchronously focuses a child and can flush the opening styles.
+    if (menu) node.dataset.menuPhase = 'opening';
+    dialog.value.showModal();
+    if (menu) revealMenu(node, origin?.() || previousFocus);
     const target = initialFocus?.() || node.querySelector('[data-modal-close]') || node.querySelector('button');
     target?.focus({ preventScroll: true });
   }, { immediate: true });

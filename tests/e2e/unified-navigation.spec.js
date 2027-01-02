@@ -290,33 +290,74 @@ test('the same record moves between the compact workspace and the floating playe
   expect(await disc.evaluate((node, previous) => node === previous, original)).toBe(true);
 });
 
-test('the first frame after the drawer closes already shows Fushi', async ({ page }) => {
+test('the face and drawer trade places without flashing on open, close or backdrop click', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await hub(page, isMobile ? 390 : 1280);
+  const trigger = page.locator('.fushi-pull');
+  const drawer = page.locator('#site-navigation');
+  for (const method of ['button', 'backdrop', 'escape']) {
+    // showModal moves focus synchronously, before the animation has started.
+    await trigger.evaluate(face => {
+      window.openingFrame = null;
+      document.addEventListener('focusin', function inspect(event) {
+        const el = event.target.closest('#site-navigation[open]');
+        if (!el) return;
+        document.removeEventListener('focusin', inspect);
+        window.openingFrame = [getComputedStyle(face).opacity, getComputedStyle(el).opacity];
+      });
+    });
+    await trigger.click();
+    await expect(drawer).toHaveJSProperty('open', true);
+    expect(await page.evaluate(() => window.openingFrame)).toEqual(['1', '0']);
+    if (method !== 'escape') await expect(drawer).not.toHaveAttribute('data-menu-phase', 'opening');
+    // Check the handoff before removal, too. A settled locator misses a flash.
+    await drawer.evaluate(el => {
+      const face = document.querySelector('.fushi-pull');
+      window.closingFrames = new Promise(resolve => {
+        let closing = false, flashed = false;
+        const observer = new MutationObserver(() => {
+          if (el.isConnected && el.open) {
+            if (el.dataset.menuPhase === 'closing') closing = true;
+            else if (closing && getComputedStyle(el).opacity === '1') flashed = true;
+            return;
+          }
+          observer.disconnect();
+          resolve({ flashed, face: getComputedStyle(face).opacity });
+        });
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'data-menu-phase'] });
+      });
+    });
+    if (method === 'escape') await page.keyboard.press('Escape');
+    else if (method === 'backdrop') await page.mouse.click(5, 800);
+    else await drawer.locator('[data-modal-close]').click();
+    await expect(drawer).toHaveCount(0);
+    expect(await page.evaluate(() => window.closingFrames)).toEqual({ flashed: false, face: '1' });
+    await expect(trigger).toBeFocused();
+  }
+});
+
+test('closing on the first animation frame never jumps to the expanded drawer', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await hub(page);
   const trigger = page.locator('.fushi-pull');
   const drawer = page.locator('#site-navigation');
-  for (const interrupt of [false, true]) {
-    await trigger.press('Enter');
-    await expect(drawer).toBeVisible();
-    if (!interrupt) await expect(drawer).not.toHaveAttribute('data-menu-phase', 'opening');
-    // Measure at removal. Waiting for a locator to settle can miss a one-frame gap.
-    await drawer.evaluate(el => {
-      const face = document.querySelector('.fushi-pull');
-      window.firstRestingFrame = new Promise(resolve => {
-        const observer = new MutationObserver(() => {
-          if (el.isConnected && el.open) return;
-          observer.disconnect();
-          resolve(getComputedStyle(face).opacity);
-        });
-        observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
-      });
+  // Interrupt in the same task, even when the navigation module loads slowly.
+  const handoff = await trigger.evaluate(face => new Promise(resolve => {
+    const observer = new MutationObserver(() => {
+      const el = document.querySelector('#site-navigation[open]');
+      if (!el) return;
+      observer.disconnect();
+      const shell = el.getAnimations().find(a => a.id === 'menu-surface');
+      const from = shell?.currentTime;
+      el.querySelector('[data-modal-close]').click();
+      resolve({ from, face: getComputedStyle(face).opacity, sheet: getComputedStyle(el).opacity });
     });
-    if (interrupt) await page.keyboard.press('Escape');
-    else await drawer.locator('[data-modal-close]').click();
-    await expect(drawer).toHaveCount(0);
-    expect(await page.evaluate(() => window.firstRestingFrame)).toBe('1');
-    await expect(trigger).toBeFocused();
-  }
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+    face.click();
+  }));
+  expect(handoff).toEqual({ from: 0, face: '1', sheet: '0' });
+  await expect(drawer).toHaveCount(0);
+  await expect(trigger).toBeFocused();
 });
 
 test('floating controls clear page links and buttons on compact, landscape and wide screens', async ({ page }) => {

@@ -132,41 +132,43 @@ function tracks(el, session) {
 }
 function play(el, session, closing, complete) {
   const revision = ++session.revision;
-  el.dataset.menuPhase = closing ? 'closing' : 'opening';
+  const phase = closing ? 'closing' : 'opening';
+  if (el.dataset.menuPhase !== phase) el.dataset.menuPhase = phase;
   const running = session.effects;
-  if (quiet() || !el.animate || !el.isConnected) {
-    clearPaint(session);
-    el.removeAttribute('data-menu-phase');
+  function finish() {
+    if (session.revision !== revision || sessions.get(el) !== session) return;
+    if (!closing) {
+      delete el.dataset.menuPhase;
+      clearPaint(session);
+    }
     complete?.();
+  }
+  const elapsed = running.length ? running[0].currentTime ?? 0 : duration;
+  // play() with a negative rate at time zero jumps to the fully open frame.
+  if (quiet() || !el.animate || !el.isConnected || (closing && elapsed <= 0)) {
+    finish();
     return;
   }
   // Reversing an unfinished opening keeps the exact geometry already on screen.
   if (!running.length) {
     session.effects = tracks(el, session);
-    for (const effect of session.effects) effect.currentTime = closing ? duration : 0;
   }
   // A swipe leaves a translation on the sheet. Retrace it with the clip,
   // even when the gesture interrupts the opening partway through.
   if (closing && el.style.transform && el.matches('#site-navigation,.access-sheet')) {
-    const elapsed = session.effects[0]?.currentTime ?? duration;
     const drag = el.animate([
       { transform: 'none', offset: 0, easing: islandEase },
       { transform: el.style.transform, offset: .78 },
       { transform: el.style.transform, offset: 1 }
     ], { duration: elapsed, fill: 'both' });
-    drag.currentTime = elapsed;
     session.effects.push(drag);
   }
   for (const effect of session.effects) {
+    effect.currentTime = closing ? elapsed : 0;
     effect.playbackRate = closing ? -1.55 : 1;
     effect.play();
   }
-  Promise.allSettled(session.effects.map(effect => effect.finished)).then(() => {
-    if (session.revision !== revision || sessions.get(el) !== session) return;
-    clearPaint(session);
-    delete el.dataset.menuPhase;
-    complete?.();
-  });
+  Promise.allSettled(session.effects.map(effect => effect.finished)).then(finish);
 }
 export function revealMenu(el, preferred, complete) {
   if (!el) { complete?.(); return; }
@@ -188,7 +190,12 @@ export function dismissMenu(el, complete) {
   const session = sessions.get(el);
   if (!session || !el?.isConnected) { complete(); return; }
   if (el.dataset.menuPhase === 'closing') return;
-  play(el, session, true, () => { forgetMenu(el); complete(); });
+  play(el, session, true, () => {
+    // useModalDialog releases native dialogs after close(). Cancelling their
+    // fill here would briefly reveal the entire sheet before Vue unmounts it.
+    if (!el.matches('dialog[open]')) forgetMenu(el);
+    complete();
+  });
 }
 
 // Preserve native disclosure semantics and leave the summary available to AT.

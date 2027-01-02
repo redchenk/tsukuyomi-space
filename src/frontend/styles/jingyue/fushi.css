@@ -59,9 +59,10 @@
 }
 .fushi-expression::after { left: auto; right: -10px; }
 .fushi-pull .fushi-alert { position: absolute; top: calc(14px + var(--safe-t)); right: 18px; }
-/* Hide the face behind the open glass only once the modal is mounted.
-   Its own animation handles the handoff in both directions. */
-:root:has(:is(#site-navigation,.access-sheet)[open]) .fushi-pull { opacity: 0; }
+/* Keep the resting face until the opening effects take over, including the
+   layout pass inside showModal(). The effects override these base opacities. */
+:root :is(#site-navigation,.access-sheet)[open][data-menu-phase="opening"] { opacity: 0; }
+:root:has(:is(#site-navigation,.access-sheet)[open]:not([data-menu-phase="opening"])) .fushi-pull { opacity: 0; }
 :is(.drift-playing,.pixel-focus-mode) :is(.site-emblem,.fushi-pull) { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .site-emblem img { transition: transform .4s var(--ease); }

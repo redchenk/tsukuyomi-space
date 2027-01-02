@@ -489,6 +489,11 @@ test('header menus unfold from their trigger, stagger content, reverse and honor
   const [opening] = await page.evaluate(() => window.menuFrames);
   expect(opening).toMatchObject({phase:'opening', origin:'header', differs:true, rate:1, duration:700, carriesTrigger:true});
   expect(new Set(opening.delays).size).toBeGreaterThan(1);
+  // Reversing needs a nonzero playhead. Closing at time zero completes immediately.
+  await page.waitForFunction(() => {
+    const el = document.querySelector('#site-search[open]');
+    return el && (!el.dataset.menuPhase || el.getAnimations().find(a => a.id === 'menu-surface')?.currentTime > 0);
+  });
   await page.keyboard.press('Escape');
   await expect(search).toHaveCount(0);
   await expect(trigger).toBeFocused();
