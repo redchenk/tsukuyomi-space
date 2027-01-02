@@ -77,11 +77,5 @@ async function getProfileFromCode(code, codeVerifier, redirectUri = config.oauth
         email: claims.email_verified === true && isEmail(claims.email) ? normalizeEmail(claims.email) : '',
         nickname: String(claims.name || 'Google 用户').slice(0, 64), avatar, raw: { sub: claims.sub } };
 }
-function redirectUris() {
-    return [...new Set([config.oauth.google.redirectUri, ...config.oauth.google.additionalRedirectUris])].filter(value => {
-        try { const url = new URL(value); return (url.protocol === 'https:' || url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
-            && !url.username && !url.password && !url.search && !url.hash && url.pathname === '/api/auth/oauth/google/callback'; }
-        catch (_) { return false; }
-    });
-}
+const redirectUris = () => require('./oauth-clients').redirectUris('google');
 module.exports = { authorizationUrl, getProfileFromCode, redirectUris };

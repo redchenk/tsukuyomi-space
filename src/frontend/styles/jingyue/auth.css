@@ -74,7 +74,11 @@
 .auth-card form > :is(.primary-btn, [data-ui="primary"]) { width: 100%; margin-top: 3px; --ui-action-height: 51px; gap: 12px; }
 .auth-divider { display: flex; align-items: center; gap: 12px; color: var(--print-muted); font-size: var(--hint-type); margin: 28px 0 17px; }
 .auth-divider::before, .auth-divider::after { content: ''; flex: 1; border-top: var(--hairline); }
-.oauth-provider-row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 11px; }
+.oauth-provider-row { display: flex; flex-wrap: wrap; gap: 11px; }
+.oauth-provider-row .oauth-icon-btn { flex: 1 0 max(30%, 5.3rem); }
+.oauth-more { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 7px; gap: 7px; }
+.oauth-more > .auth-inline-link { justify-self: center; }
+.oauth-more .oauth-icon-btn { flex-basis: max(45%, 7.5rem); }
 :root .oauth-provider-row .oauth-icon-btn[data-ui] { min-width: 0; padding: 0 7px; --ui-action-height: 46px; gap: 7px; font-size: var(--link-type); }
 .oauth-icon-btn > img { flex: none; object-fit: contain; }
 .auth-card-footer { gap: 19px; flex-wrap: wrap; justify-content: center; color: var(--print-muted); font-size: var(--hint-type); }

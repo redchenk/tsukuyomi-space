@@ -36,6 +36,18 @@ const siteLaunchedAt = process.env.SITE_LAUNCHED_AT || '2026-03-30T00:00:00+08:0
 const siteLaunchedAtMs = Date.parse(siteLaunchedAt);
 const publicSiteUrl = (process.env.PUBLIC_SITE_URL || 'https://yachiyo.hk').replace(/\/$/, '');
 const oauthRedirectBaseUrl = (process.env.OAUTH_REDIRECT_BASE || process.env.API_ORIGIN_URL || publicSiteUrl).replace(/\/$/, '');
+const emailOAuthProviders = require('../shared/email-oauth-providers.json');
+
+function oauthClient(provider) {
+    const prefix = provider.toUpperCase();
+    return {
+        clientId: (process.env[`${prefix}_CLIENT_ID`] || '').trim(),
+        clientSecret: (process.env[`${prefix}_CLIENT_SECRET`] || '').trim(),
+        additionalRedirectUris: csvEnv(`${prefix}_ADDITIONAL_REDIRECT_URIS`),
+        redirectUri: process.env[`${prefix}_REDIRECT_URI`]?.trim() || `${oauthRedirectBaseUrl}/api/auth/oauth/${provider}/callback`
+    };
+}
+
 const friendLinkAuthorHosts = csvEnv('FRIEND_LINK_AUTHOR_HOSTS');
 if (!friendLinkAuthorHosts.length) {
     friendLinkAuthorHosts.push('yachiyo.hk', 'yachiyo.com.cn', 'cho-kaguyahime.cn', 'tsukuyomi-space.com');
@@ -83,18 +95,7 @@ module.exports = {
     oauth: {
         stateTtlMs: Number(process.env.OAUTH_STATE_TTL_MS || 10 * 60 * 1000),
         pendingTtlMs: Number(process.env.OAUTH_PENDING_TTL_MS || 15 * 60 * 1000),
-        google: {
-            clientId: process.env.GOOGLE_CLIENT_ID || '',
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
-            additionalRedirectUris: (process.env.GOOGLE_ADDITIONAL_REDIRECT_URIS || '').split(',').map(value => value.trim()).filter(Boolean),
-            redirectUri: process.env.GOOGLE_REDIRECT_URI || `${oauthRedirectBaseUrl}/api/auth/oauth/google/callback`
-        },
-        github: {
-            clientId: process.env.GITHUB_CLIENT_ID || '',
-            clientSecret: process.env.GITHUB_CLIENT_SECRET || '',
-            additionalRedirectUris: (process.env.GITHUB_ADDITIONAL_REDIRECT_URIS || '').split(',').map(value => value.trim()).filter(Boolean),
-            redirectUri: process.env.GITHUB_REDIRECT_URI || `${oauthRedirectBaseUrl}/api/auth/oauth/github/callback`
-        },
+        ...Object.fromEntries(Object.keys(emailOAuthProviders).map(id => [id, oauthClient(id)])),
         qq: {
             nativeAppId: process.env.QQ_NATIVE_APP_ID ?? '1905926637',
             clientId: process.env.QQ_CLIENT_ID || '',

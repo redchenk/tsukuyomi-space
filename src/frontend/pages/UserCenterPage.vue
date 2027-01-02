@@ -14,12 +14,13 @@ import { encodedAvatarInitial } from '../utils/userName.mjs';
 import ModerationNotice from '../components/ModerationNotice.vue';
 import PaymentEntry from '../components/PaymentEntry.vue';
 import { computed, inject, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
-import { apiUrl, authFetch, authHeaders, githubOAuthStartUrl, googleOAuthStartUrl, loadCurrentSession, logoutSession, noStoreUrl, parseResponse, updateStoredUser } from '../api/client';
+import { apiUrl, authFetch, authHeaders, loadCurrentSession, logoutSession, noStoreUrl, parseResponse, updateStoredUser } from '../api/client';
 import PixelCanvasCells from '../components/PixelCanvasCells.vue';
 import TsIcon from '../components/TsIcon.vue';
-import googleIconUrl from '../assets/icons/google-login.png?provider-icon';
-import { useGoogleOAuthEnabled } from '../services/googleOAuth';
-const googleOAuthEnabled = useGoogleOAuthEnabled();
+import OAuthAccount from '../components/OAuthAccount.vue';
+import emailProviders from '../../../shared/email-oauth-providers.json';
+import { useEmailProviders, oauthErrorMessage } from '../services/oauthProviders';
+import { uiText } from '../i18n/runtime';
 import UserLevelBadge from '../components/UserLevelBadge.vue';
 import { loadGrowth } from '../services/userGrowth';
 import { uploadJson } from '../api/upload-json.mjs';
@@ -66,18 +67,6 @@ const uc = reactive({
   profileLoading: false,
   profileError: '',
   passwordChanging: false,
-  githubUnlinking: false,
-  githubUnlinkOpen: false,
-  githubPassword: '',
-  githubMsg: '',
-  githubMsgType: 'error',
-  githubStarting: false,
-  googleUnlinking: false,
-  googleUnlinkOpen: false,
-  googlePassword: '',
-  googleMsg: '',
-  googleMsgType: 'error',
-  googleStarting: false,
   qqUnlinking: false,
   qqUnlinkOpen: false,
   qqPassword: '',
@@ -226,70 +215,17 @@ const ucQQDescription = computed(() => {
     ? `已连接 ${ucQQDisplayName.value}，可使用 QQ 或邮箱登录同一账号。`
     : '未连接 QQ。登录页使用 QQ 授权后，可绑定到当前账号。';
 });
-const ucGitHubAccount = computed(() => ucOAuthAccounts.value.find(account => account?.provider === 'github') || null);
-const ucGitHubCopy = computed(() => props.lang === 'en' ? { title: 'GitHub login', bind: 'Link GitHub', unlink: 'Unlink GitHub', hint: 'Link your GitHub account to sign in to this account.', linked: 'GitHub and email sign in to the same account.', password: 'Current password', confirm: 'Confirm unlink', cancel: 'Cancel', unavailable: 'Unable to connect to GitHub. Please try again.' } : props.lang === 'ja' ? { title: 'GitHub ログイン', bind: 'GitHub を連携', unlink: 'GitHub の連携を解除', hint: 'GitHub を連携すると、このアカウントにログインできます。', linked: 'GitHub とメールで同じアカウントにログインできます。', password: '現在のパスワード', confirm: '連携解除を確認', cancel: 'キャンセル', unavailable: 'GitHub に接続できません。再試行してください。' } : { title: 'GitHub 登录', bind: '绑定 GitHub', unlink: '解绑 GitHub', hint: '手动连接 GitHub，之后可一键登录当前账号。', linked: '已连接 GitHub，可使用 GitHub 或邮箱登录同一账号。', password: '当前密码', confirm: '确认解绑', cancel: '取消', unavailable: 'GitHub 暂时无法连接，请稍后重试' });
-async function ucBindGitHub() {
-  uc.githubStarting = true;
-  uc.githubMsg = '';
-  try { window.location.href = await githubOAuthStartUrl('/user-center', 'bind'); }
-  catch (_) { ucShowMessage('github', ucGitHubCopy.value.unavailable); uc.githubStarting = false; }
+const ucEmailProviders = useEmailProviders(ucOAuthAccounts);
+const oauthErrors = reactive({});
+
+function ucProviderUnlinked(user, name) {
+  if (user.id !== ucUser.value?.id) return;
+  ucUser.value = { ...ucUser.value, ...user };
+  updateStoredUser(user);
+  emit('auth-changed');
+  ucShowToast(uiText('{0} 已解绑', [name]));
 }
-function ucToggleGitHubUnlink() {
-  uc.githubUnlinkOpen = !uc.githubUnlinkOpen;
-  uc.githubPassword = '';
-  uc.githubMsg = '';
-}
-async function ucUnlinkGitHub() {
-  uc.githubUnlinking = true;
-  uc.githubMsg = '';
-  try {
-    const response = await authFetch('/api/auth/oauth/github/unlink', {
-      method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ currentPassword: uc.githubPassword })
-    });
-    const result = await parseResponse(response);
-    if (!result.success) throw new Error(result.message || ucGitHubCopy.value.unavailable);
-    ucUser.value = result.data.user;
-    updateStoredUser(result.data.user);
-    uc.githubPassword = '';
-    uc.githubUnlinkOpen = false;
-    emit('auth-changed');
-    ucShowToast(result.message);
-  } catch (error) { ucShowMessage('github', error.message); }
-  finally { uc.githubUnlinking = false; }
-}
-const ucGoogleAccount = computed(() => ucOAuthAccounts.value.find(account => account?.provider === 'google') || null);
-const ucGoogleCopy = computed(() => props.lang === 'en' ? { title: 'Google login', bind: 'Link Google', unlink: 'Unlink Google', hint: 'Link your Google account to sign in to this account.', linked: 'Google and email sign in to the same account.', password: 'Current password', confirm: 'Confirm unlink', cancel: 'Cancel', unavailable: 'Unable to connect to Google. Please try again.' } : props.lang === 'ja' ? { title: 'Google ログイン', bind: 'Google を連携', unlink: 'Google の連携を解除', hint: 'Google を連携すると、このアカウントにログインできます。', linked: 'Google とメールで同じアカウントにログインできます。', password: '現在のパスワード', confirm: '連携解除を確認', cancel: 'キャンセル', unavailable: 'Google に接続できません。再試行してください。' } : { title: 'Google 登录', bind: '绑定 Google', unlink: '解绑 Google', hint: '手动连接 Google，之后可一键登录当前账号。', linked: '已连接 Google，可使用 Google 或邮箱登录同一账号。', password: '当前密码', confirm: '确认解绑', cancel: '取消', unavailable: 'Google 暂时无法连接，请稍后重试' });
-async function ucBindGoogle() {
-  uc.googleStarting = true;
-  uc.googleMsg = '';
-  try { window.location.href = await googleOAuthStartUrl('/user-center', 'bind'); }
-  catch (_) { ucShowMessage('google', ucGoogleCopy.value.unavailable); uc.googleStarting = false; }
-}
-function ucToggleGoogleUnlink() {
-  uc.googleUnlinkOpen = !uc.googleUnlinkOpen;
-  uc.googlePassword = '';
-  uc.googleMsg = '';
-}
-async function ucUnlinkGoogle() {
-  uc.googleUnlinking = true;
-  uc.googleMsg = '';
-  try {
-    const response = await authFetch('/api/auth/oauth/google/unlink', {
-      method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ currentPassword: uc.googlePassword })
-    });
-    const result = await parseResponse(response);
-    if (!result.success) throw new Error(result.message || ucGoogleCopy.value.unavailable);
-    ucUser.value = result.data.user;
-    updateStoredUser(result.data.user);
-    uc.googlePassword = '';
-    uc.googleUnlinkOpen = false;
-    emit('auth-changed');
-    ucShowToast(result.message);
-  } catch (error) { ucShowMessage('google', error.message); }
-  finally { uc.googleUnlinking = false; }
-}
+
 const ucFilteredArticles = computed(() => {
   if (!uc.articleQuery) return uc.articles;
   const q = uc.articleQuery.toLowerCase();
@@ -921,15 +857,12 @@ onMounted(async () => {
       ? '该 QQ 或当前账号已有其他绑定，请检查后重试' : 'QQ 绑定未完成，请重新授权');
     else ucShowToast('QQ 已绑定');
   }
-  if (oauthParams.get('oauth_linked') === 'github' || oauthParams.get('oauth_error')?.startsWith('github_')) {
+  const error = oauthParams.get('oauth_error');
+  const provider = error?.split('_')[0] || oauthParams.get('oauth_linked');
+  if (Object.hasOwn(emailProviders, provider)) {
     uc.tab = 'security';
-    if (oauthParams.has('oauth_error')) ucShowMessage('github', oauthParams.get('oauth_error') === 'github_already_bound' ? (props.lang === 'en' ? 'This GitHub is already linked to another account.' : '该 GitHub 或当前账号已有其他绑定，请检查后重试') : ucGitHubCopy.value.unavailable);
-    else ucShowToast(props.lang === 'en' ? 'GitHub linked' : props.lang === 'ja' ? 'GitHub を連携しました' : 'GitHub 已绑定');
-  }
-  if (oauthParams.get('oauth_linked') === 'google' || oauthParams.get('oauth_error')?.startsWith('google_')) {
-    uc.tab = 'security';
-    if (oauthParams.has('oauth_error')) ucShowMessage('google', oauthParams.get('oauth_error') === 'google_already_bound' ? (props.lang === 'en' ? 'This Google is already linked to another account.' : '该 Google 或当前账号已有其他绑定，请检查后重试') : ucGoogleCopy.value.unavailable);
-    else ucShowToast(props.lang === 'en' ? 'Google linked' : props.lang === 'ja' ? 'Google を連携しました' : 'Google 已绑定');
+    if (error) oauthErrors[provider] = oauthErrorMessage(provider, error);
+    else ucShowToast(uiText('{0} 已绑定', [emailProviders[provider]]));
   }
 
   window.addEventListener('focus', ucReloadVisibleArticles);
@@ -1378,50 +1311,9 @@ onUnmounted(() => {
                     <div v-if="uc.qqMsg" class="form-message" :class="uc.qqMsgType" role="status">{{ uc.qqMsg }}</div>
                   </div>
                 </div>
-                <div class="uc-oauth-status uc-github-status" :class="{ bound: ucGitHubAccount }">
-                  <div class="uc-oauth-icon"><TsIcon name="github" :size="20" /></div>
-                  <div class="uc-oauth-main">
-                    <div class="uc-oauth-title"><span>{{ ucGitHubCopy.title }}</span><strong>{{ ucGitHubAccount ? ucCopy.linked : ucCopy.unlinked }}</strong></div>
-                    <p>{{ ucGitHubAccount ? ucGitHubCopy.linked : ucGitHubCopy.hint }}</p>
-                    <small v-if="ucGitHubAccount?.nickname">{{ ucGitHubAccount.nickname }}</small>
-                    <div class="uc-oauth-actions">
-                      <TsButton variant="quiet" v-if="!ucGitHubAccount" class="icon-btn uc-icon-action" type="button" :disabled="uc.githubStarting || uc.profileLoading" @click="ucBindGitHub"><TsIcon name="link" :size="16" /><span>{{ ucGitHubCopy.bind }}</span></TsButton>
-                      <TsButton variant="danger" v-else-if="!uc.githubUnlinkOpen" class="danger-btn uc-icon-action" type="button" @click="ucToggleGitHubUnlink"><TsIcon name="x" :size="16" /><span>{{ ucGitHubCopy.unlink }}</span></TsButton>
-                      <form v-else class="uc-oauth-unlink-form" :aria-busy="uc.githubUnlinking" @submit.prevent="ucUnlinkGitHub">
-                        <input type="hidden" name="username" :value="ucUser?.username" autocomplete="username">
-                        <label for="ucGitHubUnlinkPassword">{{ ucGitHubCopy.password }}</label>
-                        <input id="ucGitHubUnlinkPassword" v-model="uc.githubPassword" name="current-password" type="password" required maxlength="128" autocomplete="current-password">
-                        <div class="uc-oauth-unlink-buttons">
-                          <TsButton variant="danger" class="danger-btn" type="submit" :disabled="uc.githubUnlinking">{{ ucGitHubCopy.confirm }}</TsButton>
-                          <TsButton variant="quiet" class="icon-btn" type="button" :disabled="uc.githubUnlinking" @click="ucToggleGitHubUnlink">{{ ucGitHubCopy.cancel }}</TsButton>
-                        </div>
-                      </form>
-                    </div>
-                    <div v-if="uc.githubMsg" class="form-message" :class="uc.githubMsgType" role="status">{{ uc.githubMsg }}</div>
-                  </div>
-                </div>
-                <div v-if="googleOAuthEnabled || ucGoogleAccount" class="uc-oauth-status uc-google-status" :class="{ bound: ucGoogleAccount }">
-                  <div class="uc-oauth-icon"><img :src="googleIconUrl" alt="" width="20" height="20"></div>
-                  <div class="uc-oauth-main">
-                    <div class="uc-oauth-title"><span>{{ ucGoogleCopy.title }}</span><strong>{{ ucGoogleAccount ? ucCopy.linked : ucCopy.unlinked }}</strong></div>
-                    <p>{{ ucGoogleAccount ? ucGoogleCopy.linked : ucGoogleCopy.hint }}</p>
-                    <small v-if="ucGoogleAccount?.nickname">{{ ucGoogleAccount.nickname }}</small>
-                    <div class="uc-oauth-actions">
-                      <TsButton variant="quiet" v-if="!ucGoogleAccount" class="icon-btn uc-icon-action" type="button" :disabled="uc.googleStarting || uc.profileLoading" @click="ucBindGoogle"><TsIcon name="link" :size="16" /><span>{{ ucGoogleCopy.bind }}</span></TsButton>
-                      <TsButton variant="danger" v-else-if="!uc.googleUnlinkOpen" class="danger-btn uc-icon-action" type="button" @click="ucToggleGoogleUnlink"><TsIcon name="x" :size="16" /><span>{{ ucGoogleCopy.unlink }}</span></TsButton>
-                      <form v-else class="uc-oauth-unlink-form" :aria-busy="uc.googleUnlinking" @submit.prevent="ucUnlinkGoogle">
-                        <input type="hidden" name="username" :value="ucUser?.username" autocomplete="username">
-                        <label for="ucGoogleUnlinkPassword">{{ ucGoogleCopy.password }}</label>
-                        <input id="ucGoogleUnlinkPassword" v-model="uc.googlePassword" name="current-password" type="password" required maxlength="128" autocomplete="current-password">
-                        <div class="uc-oauth-unlink-buttons">
-                          <TsButton variant="danger" class="danger-btn" type="submit" :disabled="uc.googleUnlinking">{{ ucGoogleCopy.confirm }}</TsButton>
-                          <TsButton variant="quiet" class="icon-btn" type="button" :disabled="uc.googleUnlinking" @click="ucToggleGoogleUnlink">{{ ucGoogleCopy.cancel }}</TsButton>
-                        </div>
-                      </form>
-                    </div>
-                    <div v-if="uc.googleMsg" class="form-message" :class="uc.googleMsgType" role="status">{{ uc.googleMsg }}</div>
-                  </div>
-                </div>
+                <OAuthAccount v-for="provider in ucEmailProviders" :key="`${ucUser?.id}-${provider.id}`"
+                  :provider="provider" :username="ucUser?.username" :disabled="uc.profileLoading"
+                  :initial-error="oauthErrors[provider.id]" @unlinked="ucProviderUnlinked" />
                 <h3>{{ t.ucSecurityTip }}</h3>
                 <p>{{ t.ucSecurityTipText }}</p>
                 <div style="margin-top:1rem;">

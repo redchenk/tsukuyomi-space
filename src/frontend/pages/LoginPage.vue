@@ -5,6 +5,8 @@ import TsButton from '../components/TsButton.vue';
 import TsSectionHeading from '../components/TsSectionHeading.vue';
 import AuthFrame from '../components/AuthFrame.vue';
 import AuthProviders from '../components/AuthProviders.vue';
+import emailProviders from '../../../shared/email-oauth-providers.json';
+import { oauthErrorMessage } from '../services/oauthProviders';
 import { computed, onMounted, reactive, ref } from 'vue';
 import TsIcon from '../components/TsIcon.vue';
 import { interfaceLanguage, uiText } from '../i18n/runtime';
@@ -51,12 +53,9 @@ const forgotMode = ref(false);
 
 const oauth = reactive({
   provider: 'qq',
+  existingMailbox: false,
   ticket: '',
-  mode: 'create',
-  bindMethod: 'password',
-  identity: '',
   email: '',
-  password: '',
   newPassword: '',
   confirmPassword: '',
   emailCode: '',
@@ -73,10 +72,19 @@ const loginPlaceholder = computed(() => login.method === 'code' ? props.t.emailP
 const hasOAuthTicket = computed(() => Boolean(oauth.ticket));
 const isJapanese = computed(() => interfaceLanguage.value === 'ja');
 const isEnglish = computed(() => interfaceLanguage.value === 'en');
-const oauthProviderName = computed(() => ({ github: 'GitHub', google: 'Google', qq: 'QQ' }[oauth.provider] || 'QQ'));
-const oauthNeedsPassword = computed(() => !(['github', 'google'].includes(oauth.provider) && oauth.profile?.hasEmailMatch && oauth.email.trim().toLowerCase() === oauth.profile?.email));
-const oauthCopy = computed(() => isEnglish.value ? { title: 'Verify your email', subtitle: `${oauthProviderName.value} authorization completed. Verify your email to create an account or link an existing account.`, hint: `A verification code is required, even for a ${oauthProviderName.value} verified email.`, note: 'A registered email links your existing account and keeps its password.', email: 'Email to link', enter: 'Link email and continue', loading: 'Reading authorization', completing: 'Completing sign-in' } : isJapanese.value ? { title: 'メールを確認', subtitle: `${oauthProviderName.value} の認証が完了しました。メールを確認して登録または既存アカウントに連携します。`, hint: `${oauthProviderName.value} で確認済みのメールでも確認コードが必要です。`, note: '登録済みのメールは既存アカウントに連携し、パスワードは変更しません。', email: '連携するメール', enter: 'メールを連携して続行', loading: '認証情報を読み込み中', completing: 'ログイン処理中' } : { title: '绑定邮箱', subtitle: `${oauthProviderName.value} 授权已完成，请验证邮箱来完成账号绑定。邮箱若已注册，会绑定到已有账号。`, hint: `请验证可接收验证码的邮箱，${oauthProviderName.value} 已验证邮箱也需验证码`, note: '邮箱已注册时绑定到已有账号并保留原密码；未注册时创建新账号。', email: '绑定邮箱', enter: '绑定邮箱并进入', loading: '正在读取授权信息', completing: '正在完成登录' });
-const oauthRequiresEmailBinding = computed(() => ['github', 'google'].includes(oauth.provider) || oauth.mode === 'email' || Boolean(oauth.profile?.requiresEmailBinding));
+const oauthProviderName = computed(() => emailProviders[oauth.provider] || 'QQ');
+const matchingMailbox = computed(() => oauth.profile?.hasEmailMatch && oauth.email.trim().toLowerCase() === oauth.profile.email);
+const oauthNeedsPassword = computed(() => !(matchingMailbox.value || oauth.existingMailbox));
+const oauthCopy = computed(() => ({
+  title: uiText('绑定邮箱'),
+  subtitle: uiText('{0} 授权已完成，请验证邮箱以继续。', [oauthProviderName.value]),
+  hint: uiText('即使第三方已验证邮箱，仍需输入本站发送的验证码。'),
+  note: uiText('已注册的邮箱会绑定到原账号并保留原密码。新邮箱将用于创建账号。'),
+  email: uiText('绑定邮箱'),
+  enter: uiText('绑定邮箱并进入'),
+  loading: uiText('正在读取授权信息'),
+  completing: uiText('正在完成登录')
+}));
 const activeForm = computed(() => hasOAuthTicket.value ? oauth : forgotMode.value ? forgot : login);
 const submittingLabel = computed(() => {
   if (hasOAuthTicket.value) return oauthCopy.value.completing;
@@ -85,54 +93,16 @@ const submittingLabel = computed(() => {
 });
 const authTitle = computed(() => (
   hasOAuthTicket.value
-    ? (oauthRequiresEmailBinding.value ? oauthCopy.value.title : `${oauthProviderName.value} 登录确认`)
+    ? oauthCopy.value.title
     : forgotMode.value
       ? props.t.resetPassword
       : (isEnglish.value ? 'Welcome back' : (isJapanese.value ? 'おかえりなさい' : '欢迎回来'))
 ));
 const authSubtitle = computed(() => (
   hasOAuthTicket.value
-    ? (oauthRequiresEmailBinding.value
-      ? oauthCopy.value.subtitle
-      : oauth.profile?.hasEmailMatch
-      ? '检测到相同邮箱账号，可验证后把 QQ 绑定到同一个账号，也可以直接开通新账号。'
-      : 'QQ 授权已完成，可以直接进入，也可以绑定已有站内账号。')
+    ? oauthCopy.value.subtitle
     : (forgotMode.value ? props.t.resetPasswordSubtitle : props.t.loginSubtitle)
 ));
-const oauthProfileHint = computed(() => (
-  oauthRequiresEmailBinding.value
-    ? (['github', 'google'].includes(oauth.provider) ? oauthCopy.value.hint : 'QQ 未提供邮箱，请绑定一个可接收验证码的邮箱')
-    : (oauth.profile?.email || 'QQ 未返回邮箱，可手动绑定已有邮箱账号')
-));
-
-const oauthErrorText = {
-  qq_not_configured: 'QQ 登录暂未配置，请稍后再试',
-  qq_start_failed: 'QQ 登录启动失败，请稍后再试',
-  qq_denied: 'QQ 授权已取消',
-  qq_missing_code: 'QQ 回调缺少授权码，请重新登录',
-  qq_invalid_state: 'QQ 登录状态已过期，请重新授权',
-  qq_callback_failed: 'QQ 回调处理失败，请稍后再试',
-  qq_login_required: '请先登录当前账号，再绑定 QQ',
-  qq_already_bound: '该 QQ 或当前账号已有其他绑定，请检查后重试',
-  github_not_configured: 'GitHub 登录暂未配置，请稍后再试',
-  github_start_failed: 'GitHub 登录启动失败，请稍后再试',
-  github_denied: 'GitHub 授权已取消',
-  github_missing_code: 'GitHub 回调缺少授权码，请重新登录',
-  github_invalid_state: 'GitHub 登录状态已过期，请重新授权',
-  github_callback_failed: 'GitHub 回调处理失败，请稍后再试',
-  github_already_bound: '该 GitHub 已绑定其他账号',
-  github_account_unavailable: '账号不可用',
-  github_login_required: '请先登录网站，再在用户中心绑定 GitHub',
-  google_not_configured: 'Google 登录暂未配置，请稍后再试',
-  google_start_failed: 'Google 登录启动失败，请稍后再试',
-  google_denied: 'Google 授权已取消',
-  google_missing_code: 'Google 回调缺少授权码，请重新登录',
-  google_invalid_state: 'Google 登录状态已过期，请重新授权',
-  google_callback_failed: 'Google 回调处理失败，请稍后再试',
-  google_already_bound: '该 Google 已绑定其他账号',
-  google_account_unavailable: '账号不可用',
-  google_login_required: '请先登录网站，再在用户中心绑定 Google'
-};
 
 function requestFactor(action, result) {
   activeForm.value.message = factorStep.value ? result.message : '';
@@ -217,13 +187,10 @@ function setMethod(method) {
   login.message = '';
 }
 
-function setOAuthMode(mode) {
-  oauth.mode = mode;
-  oauth.message = '';
-}
-
-function setOAuthBindMethod(method) {
-  oauth.bindMethod = method;
+function toggleExistingMailbox() {
+  oauth.existingMailbox = !oauth.existingMailbox;
+  oauth.newPassword = '';
+  oauth.confirmPassword = '';
   oauth.message = '';
 }
 
@@ -353,11 +320,10 @@ async function finishOAuthLogin(result, fallbackMessage) {
 
 function clearOAuthFlow() {
   oauth.ticket = '';
+  oauth.existingMailbox = false;
   oauth.profile = null;
   oauth.message = '';
-  oauth.identity = '';
   oauth.email = '';
-  oauth.password = '';
   oauth.newPassword = '';
   oauth.confirmPassword = '';
   oauth.emailCode = '';
@@ -378,33 +344,11 @@ async function loadOAuthPending(ticket) {
     if (!result.success) throw new Error(result.message || `${oauthProviderName.value} 登录状态读取失败`);
     oauth.profile = result.data;
     oauth.createUsername = result.data.suggestedUsername || result.data.nickname || '';
-    oauth.mode = (['github', 'google'].includes(oauth.provider) || result.data.requiresEmailBinding) ? 'email' : (result.data.hasEmailMatch ? 'bind' : 'create');
     oauth.email = result.data.email || '';
-    if (result.data.email) oauth.identity = result.data.email;
   } catch (error) {
     showOAuthMessage('error', error.message || `${oauthProviderName.value} 登录状态读取失败`);
   } finally {
     oauth.loading = false;
-  }
-}
-
-async function sendOAuthBindCode() {
-  oauth.sending.loading = true;
-  try {
-    const response = await apiFetch('/api/auth/email-code', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: oauth.identity.trim(), purpose: 'login' })
-    });
-    const result = await parseResponse(response);
-    if (!result.success) throw new Error(result.message || props.t.unknown);
-    showOAuthMessage('success', props.t.codeSent);
-    oauth.sending.label = '60s';
-    countdown(oauth.sending, props.t.sendCode);
-  } catch (error) {
-    oauth.sending.loading = false;
-    oauth.sending.label = props.t.sendCode;
-    showOAuthMessage('error', props.t.failedPrefix + error.message);
   }
 }
 
@@ -425,34 +369,6 @@ async function sendOAuthEmailCode() {
     oauth.sending.loading = false;
     oauth.sending.label = props.t.sendCode;
     showOAuthMessage('error', props.t.failedPrefix + error.message);
-  }
-}
-
-async function submitOAuthBind() {
-  oauth.submitting = true;
-  oauth.message = '';
-  try {
-    const response = await apiFetch('/api/auth/oauth/qq/bind', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        ...(factorCode.value ? { twoFactorCode: factorCode.value } : {}),
-        ticket: oauth.ticket,
-        username: oauth.identity.trim(),
-        password: oauth.password,
-        emailCode: oauth.emailCode.trim(),
-        loginMethod: oauth.bindMethod
-      })
-    });
-    const result = await parseResponse(response);
-    if (response.status === 428) return requestFactor(submitOAuthBind, result);
-    if (!result.success) throw new Error(result.message || 'QQ 绑定失败');
-    await finishOAuthLogin(result, 'QQ 已绑定到当前账号');
-  } catch (error) {
-    showOAuthMessage('error', props.t.failedPrefix + error.message);
-  } finally {
-    oauth.submitting = false;
   }
 }
 
@@ -492,31 +408,6 @@ async function submitOAuthEmailBind() {
   }
 }
 
-async function submitOAuthCreate() {
-  oauth.submitting = true;
-  oauth.message = '';
-  try {
-    const response = await apiFetch('/api/auth/oauth/qq/create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        ...(factorCode.value ? { twoFactorCode: factorCode.value } : {}),
-        ticket: oauth.ticket,
-        username: oauth.createUsername.trim()
-      })
-    });
-    const result = await parseResponse(response);
-    if (response.status === 428) return requestFactor(submitOAuthCreate, result);
-    if (!result.success) throw new Error(result.message || 'QQ 登录失败');
-    await finishOAuthLogin(result, 'QQ 登录成功');
-  } catch (error) {
-    showOAuthMessage('error', props.t.failedPrefix + error.message);
-  } finally {
-    oauth.submitting = false;
-  }
-}
-
 function go(path) {
   emit('go', path);
 }
@@ -529,11 +420,14 @@ onMounted(() => {
   }
   const oauthError = params.get('oauth_error');
   if (oauthError) {
-    showMessage('error', uiText(oauthErrorText[oauthError] || 'QQ 登录失败，请稍后再试'));
+    const id = oauthError.split('_')[0];
+    showMessage('error', id === 'qq' || Object.hasOwn(emailProviders, id)
+      ? oauthErrorMessage(id, oauthError) : uiText('登录失败，请稍后再试'));
   }
 
-  if (['qq', 'github', 'google'].includes(params.get('oauth')) && params.get('ticket')) {
-    oauth.provider = params.get('oauth');
+  const provider = params.get('oauth');
+  if ((provider === 'qq' || Object.hasOwn(emailProviders, provider)) && params.get('ticket')) {
+    oauth.provider = provider;
     oauth.ticket = params.get('ticket');
     loadOAuthPending(oauth.ticket);
   } else if (params.get('forgot') === '1') {
@@ -573,17 +467,17 @@ onMounted(() => {
         <template v-else-if="hasOAuthTicket">
           <div v-if="oauth.profile" class="oauth-profile">
             <img v-if="oauth.profile.avatar" :src="oauth.profile.avatar" :alt="oauth.profile.nickname">
-            <div v-else class="oauth-avatar">{{ oauthProviderName }}</div>
+            <TsIcon v-else name="user" :size="24" />
             <div>
               <strong>{{ oauth.profile.nickname || oauthProviderName }}</strong>
-              <span>{{ oauthProfileHint }}</span>
+              <span>{{ oauthCopy.hint }}</span>
             </div>
           </div>
 
-          <form v-field-validation v-if="oauth.profile && oauth.mode === 'email'" class="oauth-email-form" :aria-busy="oauth.submitting" @submit.prevent="submitOAuthEmailBind">
+          <form v-field-validation v-if="oauth.profile" class="oauth-email-form" :aria-busy="oauth.submitting" @submit.prevent="submitOAuthEmailBind">
             <div class="oauth-bind-note">
               <TsIcon name="mail" :size="18" />
-              <span>{{ ['github', 'google'].includes(oauth.provider) ? oauthCopy.note : '邮箱已注册时会自动绑定到已有账号；邮箱未注册时会作为新的登录邮箱。' }}</span>
+              <span>{{ oauthCopy.note }}</span>
             </div>
             <div class="form-group ui-field-group">
               <label for="qqBindEmail">{{ oauthCopy.email }}</label>
@@ -605,6 +499,10 @@ onMounted(() => {
                 </TsButton>
               </div>
             </div>
+            <TsButton v-if="!matchingMailbox" variant="quiet" class="auth-inline-link"
+              @click="toggleExistingMailbox">
+              {{ oauth.existingMailbox ? $ui('使用新邮箱注册') : $ui('邮箱已注册？保留原密码') }}
+            </TsButton>
             <div v-if="oauthNeedsPassword" class="form-group ui-field-group">
               <label for="qqEmailPassword">{{ t.setLoginPassword }}</label>
               <div class="auth-input-shell has-action">
@@ -624,64 +522,6 @@ onMounted(() => {
             </div>
             <TsButton variant="primary" class="primary-btn" type="submit" :disabled="oauth.submitting" :aria-busy="oauth.submitting">{{ oauth.submitting ? oauthCopy.completing : oauthCopy.enter }}</TsButton>
           </form>
-
-          <template v-else-if="oauth.profile">
-            <ToggleGroupRoot class="mode-row" aria-label="QQ 登录" type="single" :model-value="oauth.mode"
-              @update:model-value="value => { if (value !== undefined) setOAuthMode(value) }">
-              <ToggleGroupItem data-ui="choice" value="create" class="mode-btn" :class="{ active: oauth.mode === 'create' }">QQ 一键进入</ToggleGroupItem>
-              <ToggleGroupItem data-ui="choice" value="bind" class="mode-btn" :class="{ active: oauth.mode === 'bind' }">绑定已有账号</ToggleGroupItem>
-            </ToggleGroupRoot>
-
-            <form v-field-validation v-if="oauth.mode === 'create'" :aria-busy="oauth.submitting" @submit.prevent="submitOAuthCreate">
-              <div class="form-group ui-field-group">
-                <label for="qqCreateUsername">用户名</label>
-                <div class="auth-input-shell">
-                  <TsIcon class="auth-field-icon" name="user" :size="18" />
-                  <input name="qqCreateUsername" id="qqCreateUsername" v-model="oauth.createUsername" required maxlength="24" autocomplete="username" placeholder="用于登录与主页链接，注册后不可修改">
-                </div>
-              </div>
-              <TsButton variant="primary" class="primary-btn" type="submit" :disabled="oauth.submitting" :aria-busy="oauth.submitting">{{ oauth.submitting ? '正在进入...' : '一键开通并进入' }}</TsButton>
-            </form>
-
-            <form v-field-validation v-else :aria-busy="oauth.submitting" @submit.prevent="submitOAuthBind">
-              <ToggleGroupRoot class="mode-row compact" aria-label="账号绑定方式" type="single" :model-value="oauth.bindMethod"
-                @update:model-value="value => { if (value !== undefined) setOAuthBindMethod(value) }">
-                <ToggleGroupItem data-ui="choice" value="password" class="mode-btn" :class="{ active: oauth.bindMethod === 'password' }">{{ t.passwordLogin }}</ToggleGroupItem>
-                <ToggleGroupItem data-ui="choice" value="code" class="mode-btn" :class="{ active: oauth.bindMethod === 'code' }">{{ t.codeLogin }}</ToggleGroupItem>
-              </ToggleGroupRoot>
-              <div class="form-group ui-field-group">
-                <label for="qqBindAccount">{{ t.account }}</label>
-                <div class="auth-input-shell">
-                  <TsIcon class="auth-field-icon" name="user" :size="18" />
-                  <input name="qqBindAccount" id="qqBindAccount" v-model="oauth.identity" required :placeholder="oauth.bindMethod === 'code' ? t.emailPh : t.accountPh" :autocomplete="oauth.bindMethod === 'code' ? 'email' : 'username'">
-                </div>
-              </div>
-              <div v-if="oauth.bindMethod === 'password'" class="form-group ui-field-group">
-                <label for="qqBindPassword">{{ t.password }}</label>
-                <div class="auth-input-shell has-action">
-                  <TsIcon class="auth-field-icon" name="lock" :size="18" />
-                  <input name="qqBindPassword" id="qqBindPassword" v-model="oauth.password" required :type="showOAuthPassword ? 'text' : 'password'" :placeholder="t.passwordPh" autocomplete="current-password">
-                  <Toggle data-ui="icon" v-model="showOAuthPassword" class="auth-password-toggle" type="button" :aria-label="showOAuthPassword ? t.hidePassword : t.showPassword">
-                    <TsIcon :name="showOAuthPassword ? 'eyeOff' : 'eye'" :size="18" />
-                  </Toggle>
-                </div>
-              </div>
-              <div v-else class="form-group ui-field-group">
-                <label for="qqBindCode">{{ t.emailCode }}</label>
-                <div class="code-row">
-                  <div class="auth-input-shell">
-                    <TsIcon class="auth-field-icon" name="keyRound" :size="18" />
-                    <input autocomplete="one-time-code" name="qqBindCode" id="qqBindCode" v-model="oauth.emailCode" required inputmode="numeric" maxlength="6" :placeholder="t.codePh">
-                  </div>
-                  <TsButton variant="secondary" class="code-btn" type="button" :disabled="oauth.sending.loading" :aria-busy="oauth.sending.loading" @click="sendOAuthBindCode">
-                    <TsIcon v-if="oauth.sending.loading" class="ts-status-loader-icon" name="loader" :size="15" aria-hidden="true" />
-                    <span :role="oauth.sending.loading ? 'status' : undefined">{{ oauth.sending.label || t.sendCode }}</span>
-                  </TsButton>
-                </div>
-              </div>
-              <TsButton variant="primary" class="primary-btn" type="submit" :disabled="oauth.submitting" :aria-busy="oauth.submitting">{{ oauth.submitting ? '正在绑定...' : '绑定并登录' }}</TsButton>
-            </form>
-          </template>
 
           <TsButton variant="secondary" class="ghost-btn oauth-back-btn" type="button" @click="clearOAuthFlow">返回普通登录</TsButton>
         </template>

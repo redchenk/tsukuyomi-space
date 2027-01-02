@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const net = require('net');
 const config = require('../config');
+const { enabledCallbackOrigins } = require('../services/oauth-clients');
 const store = require('../services/redis-store');
 
 const CONTENT_SECURITY_POLICY = [
@@ -52,21 +53,10 @@ function trustedOrigins() {
     const publicOrigin = normalizedOrigin(config.publicSiteUrl);
     const oauthOrigin = normalizedOrigin(config.oauthRedirectBaseUrl);
     const qqCallbackOrigin = normalizedOrigin(config.oauth.qq.redirectUri);
-    const githubCallbackOrigin = normalizedOrigin(config.oauth.github.redirectUri);
-    const googleCallbackOrigin = normalizedOrigin(config.oauth.google.redirectUri);
     if (publicOrigin) origins.add(publicOrigin);
     if (oauthOrigin) origins.add(oauthOrigin);
     if (qqCallbackOrigin) origins.add(qqCallbackOrigin);
-    if (githubCallbackOrigin) origins.add(githubCallbackOrigin);
-    if (googleCallbackOrigin) origins.add(googleCallbackOrigin);
-    for (const uri of config.oauth.google.additionalRedirectUris) {
-        const origin = normalizedOrigin(uri);
-        if (origin) origins.add(origin);
-    }
-    for (const uri of config.oauth.github.additionalRedirectUris) {
-        const origin = normalizedOrigin(uri);
-        if (origin) origins.add(origin);
-    }
+    for (const origin of enabledCallbackOrigins) origins.add(origin);
     if (publicOrigin) {
         const url = new URL(publicOrigin);
         if (url.hostname === 'yachiyo.hk') origins.add(`${url.protocol}//www.yachiyo.hk${url.port ? `:${url.port}` : ''}`);

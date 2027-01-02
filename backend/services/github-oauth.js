@@ -55,10 +55,5 @@ async function getProfileFromCode(code, codeVerifier, redirectUri = config.oauth
         raw: { id: user.id, login: user.login } }; // No access token or private profile retained.
 }
 
-function redirectUris() {
-    return [...new Set([config.oauth.github.redirectUri, ...config.oauth.github.additionalRedirectUris])].filter(value => {
-        try { const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash && url.pathname === '/api/auth/oauth/github/callback'; }
-        catch (_) { return false; }
-    });
-}
+const redirectUris = () => require('./oauth-clients').redirectUris('github');
 module.exports = { authorizationUrl, getProfileFromCode, redirectUris };

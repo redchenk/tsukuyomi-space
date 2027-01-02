@@ -140,6 +140,7 @@
   .uc-security-card h3 { margin: 22px 0 10px; font-size: 14px; }
   .uc-security-card p, .uc-security-card small { font-size: 12px; line-height: 1.8; color: var(--uc-muted); }
   .uc-oauth-status { display: flex; gap: 12px; }
+  .uc-oauth-status + .uc-oauth-status { border-top: var(--hairline); margin-top: 20px; padding-top: 20px; }
   .uc-oauth-icon { color: var(--uc-accent); }
   .uc-oauth-main { flex: 1; min-width: 0; }
   .uc-oauth-title { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 13px; }

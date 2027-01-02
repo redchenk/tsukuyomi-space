@@ -47,6 +47,8 @@ export function translateFeedback(value) {
   const text = String(value || '');
   const direct = uiText(text);
   if (direct !== text) return direct;
+  const provider = /\b(Microsoft|LINUX DO|Cloudflare|Discord)\b/.exec(text);
+  if (provider) return uiText(text.replace(provider[0], '{0}'), [provider[0]]);
   const retry = /^请 (\d+) 秒后再发送验证码$/.exec(text);
   if (retry) return uiText('请 {0} 秒后再发送验证码', [retry[1]]);
   const modelList = /^模型列表服务暂不可用（HTTP (\d+)），请稍后重试。$/.exec(text);

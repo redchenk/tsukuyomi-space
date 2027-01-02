@@ -120,7 +120,7 @@ The detailed documents are currently maintained in Chinese.
 - Frontend: Vue 3, Vite, CSS3, vanilla JavaScript, Live2D Cubism, Anime.js, and Lucide icons
 - Backend: Node.js, Express, and better-sqlite3
 - Data and cache: SQLite, optional Redis, and optional Milvus vector storage
-- Authentication: JWT, cookies, bcryptjs, QQ OAuth, and email verification codes
+- Authentication: JWT, cookies, bcryptjs, email verification codes and [third-party sign-in](docs/social-oauth.md) with QQ, GitHub, Google, Microsoft, LINUX DO, Cloudflare and Discord
 - Storage: controlled local uploads, S3-compatible object storage, and Alibaba Cloud OSS
 - Integrations: Agent OS, MCP, RSS / JSON Feed, and a multi-mailbox aggregation API
 - Testing: node:test and Playwright

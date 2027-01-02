@@ -134,3 +134,29 @@ test('token exchange retains the exact callback from the server-owned start stat
         assert.equal(lastRedirect, 'https://origin.yachiyo.hk/api/auth/oauth/qq/callback');
     } finally { config.oauth.qq.redirectUri = old; }
 });
+
+test('QQ supplied emails never bypass site verification or reset an existing password', async () => {
+    const authState = require('../backend/services/auth-state');
+    for (const email of ['fresh@example.test', 'new-link@example.test']) {
+        const p = identity();
+        p.email = email;
+        const flow = await start('', 'login');
+        const response = await callback(flow);
+        const url = new URL(response.headers.get('location'));
+        assert.equal(url.searchParams.get('mode'), 'email');
+        assert.equal(loginCookie(response), undefined);
+        assert.equal(repository.findUserByOAuthAccount('qq', p.providerUserId), undefined);
+        const body = { ticket: url.searchParams.get('ticket'), email, newPassword: 'never-replace-password', emailCode: '123456' };
+        const post = route => fetch(base + '/api/auth/oauth/qq/' + route, { method: 'POST',
+            headers: { Cookie: flow.cookie, Origin: base, 'Sec-Fetch-Site': 'same-origin', 'Content-Type': 'application/json' },
+            body: JSON.stringify(body) });
+        assert.equal((await post('create')).status, 400);
+        assert.equal((await post('email')).status, 400);
+        const existing = repository.findUserByEmail(email);
+        await authState.createVerificationCode({ email, code: body.emailCode, purpose: 'oauth_bind', ttlMs: 60000, cooldownMs: 1000 });
+        assert.equal((await post('email')).status, existing ? 200 : 201);
+        const user = repository.findUserByOAuthAccount('qq', p.providerUserId);
+        assert.equal(user.email, email);
+        if (existing) assert.equal(user.password_hash, existing.password_hash);
+    }
+});

@@ -17922,5 +17922,165 @@
   "账号已变化，请刷新页面": {
     "en": "Your account has changed. Reload this page.",
     "ja": "アカウントが変更されました。ページを再読み込みしてください。"
+  },
+  "使用新邮箱注册": {
+    "en": "Register with a new email",
+    "ja": "新しいメールアドレスで登録"
+  },
+  "邮箱已注册？保留原密码": {
+    "en": "Already registered? Keep your password",
+    "ja": "登録済みのメールなら現在のパスワードを使う"
+  },
+  "可使用 {0} 或邮箱登录同一账号。": {
+    "en": "Sign in to this account with {0} or your email.",
+    "ja": "{0} またはメールアドレスで同じアカウントにログインできます。"
+  },
+  "绑定后可使用 {0} 登录当前账号。": {
+    "en": "Link {0} to sign in to this account.",
+    "ja": "{0} を連携すると、このアカウントにログインできます。"
+  },
+  "绑定 {0}": {
+    "en": "Link {0}",
+    "ja": "{0} を連携"
+  },
+  "解绑 {0}": {
+    "en": "Unlink {0}",
+    "ja": "{0} の連携を解除"
+  },
+  "解绑失败，请重试": {
+    "en": "Could not unlink this account. Try again.",
+    "ja": "連携を解除できませんでした。もう一度お試しください。"
+  },
+  "登录失败，请稍后再试": {
+    "en": "Could not sign in. Try again later.",
+    "ja": "ログインできませんでした。後でもう一度お試しください。"
+  },
+  "登录状态已变化，请重新授权": {
+    "en": "Your sign-in session changed. Please authorize again.",
+    "ja": "ログイン状態が変わりました。もう一度認証してください。"
+  },
+  "该 {0} 或当前账号已有其他绑定，请检查后重试": {
+    "en": "Another account is already linked. Check your {0} and site accounts.",
+    "ja": "別の連携があります。{0} とサイトのアカウントを確認してください。"
+  },
+  "请为新账号设置登录密码": {
+    "en": "Set a password for your new account.",
+    "ja": "新しいアカウントのログインパスワードを設定してください。"
+  },
+  "{0} 已绑定": {
+    "en": "{0} linked",
+    "ja": "{0} を連携しました"
+  },
+  "{0} 登录暂未配置，请稍后再试": {
+    "en": "{0} sign-in is not configured yet. Please try later.",
+    "ja": "{0} ログインはまだ設定されていません。後でもう一度お試しください。"
+  },
+  "{0} 登录启动失败，请稍后再试": {
+    "en": "Could not start {0} sign-in. Please try again.",
+    "ja": "{0} ログインを開始できません。再試行してください。"
+  },
+  "{0} 授权已取消": {
+    "en": "{0} authorization cancelled",
+    "ja": "{0} の認証をキャンセルしました"
+  },
+  "{0} 回调缺少授权码，请重新登录": {
+    "en": "{0} did not return an authorization code. Please sign in again.",
+    "ja": "{0} の認証コードがありません。再度ログインしてください。"
+  },
+  "{0} 登录状态已过期，请重新授权": {
+    "en": "{0} sign-in expired. Please authorize again.",
+    "ja": "{0} ログインの有効期限が切れました。再認証してください。"
+  },
+  "{0} 回调处理失败，请稍后再试": {
+    "en": "Could not complete {0} authorization. Please try again.",
+    "ja": "{0} の認証を完了できません。再試行してください。"
+  },
+  "该 {0} 已绑定其他账号": {
+    "en": "This {0} is already linked to another account.",
+    "ja": "この {0} は別のアカウントに連携済みです。"
+  },
+  "请先登录网站，再在用户中心绑定 {0}": {
+    "en": "Sign in to the site first, then link {0} in the user center.",
+    "ja": "先にサイトにログインし、ユーザーセンターで {0} を連携してください。"
+  },
+  "{0} 登录处理失败，请重试": {
+    "en": "Could not complete {0} sign-in. Please try again.",
+    "ja": "{0} ログインを完了できません。再試行してください。"
+  },
+  "该 {0} 或邮箱已绑定其他账号": {
+    "en": "This {0} or email is already linked to another account.",
+    "ja": "この {0} またはメールは別のアカウントに連携済みです。"
+  },
+  "当前账号已绑定其他 {0}，请先解绑": {
+    "en": "This account already has another {0} linked. Unlink it first.",
+    "ja": "別の {0} に連携済みです。先に連携を解除してください。"
+  },
+  "该 {0} 已绑定其他邮箱账号": {
+    "en": "This {0} is already linked to another email account.",
+    "ja": "この {0} は別のメールアカウントに連携済みです。"
+  },
+  "{0} 已绑定到已有邮箱账号": {
+    "en": "{0} linked to your existing email account.",
+    "ja": "{0} を既存のメールアカウントに連携しました。"
+  },
+  "邮箱已绑定，{0} 登录成功": {
+    "en": "Email linked. {0} sign-in successful.",
+    "ja": "メールを連携しました。{0} ログインに成功しました。"
+  },
+  "当前账号未绑定 {0}": {
+    "en": "This account has no {0} linked.",
+    "ja": "このアカウントは {0} に未連携です。"
+  },
+  "{0} 已解绑": {
+    "en": "{0} unlinked",
+    "ja": "{0} の連携を解除しました"
+  },
+  "下载月读空间 Flutter 原生应用，按设备选择 Windows、macOS、Android、Linux 或 iOS 安装包，文件直接由 {0} 提供。": {
+    "en": "Download the native Flutter app for Tsukuyomi Space. Choose the Windows, macOS, Android, Linux or iOS package for your device. Files download directly from {0}.",
+    "ja": "月読空間の Flutter ネイティブアプリをダウンロード。デバイスに合わせて Windows・macOS・Android・Linux・iOS のパッケージを選び、{0} から直接取得します。"
+  },
+  "保存链接后，公开教程会显示“已收到邀请？打开加入页”。它不会自动把报名者加进 {0} 名单。": {
+    "en": "Saving shows an opt-in link in the public guide. It does not add applicants to {0}’s tester list.",
+    "ja": "保存すると公開ガイドに参加リンクが表示されます。申請者が {0} の参加者リストに自動追加されることはありません。"
+  },
+  "确认已向 {0} 实际发送测试邀请？这不会把对方标为已加入 {0} 测试。": {
+    "en": "Confirm that you sent a test invitation to {0}? This does not mark them as opted in on {0} Play.",
+    "ja": "{0} に実際に招待を送信しましたか？{0} Play への参加完了を示すものではありません。"
+  },
+  "只有超级管理员可以查看邮箱。发送邀请邮件后自动登记；{0} 实际测试资格以 Play Console 为准。": {
+    "en": "Only super administrators can view email addresses. Invitations are recorded after sending; actual testing access is managed in Play Console.",
+    "ja": "メールアドレスは最高管理者のみ閲覧できます。招待メールの送信後に記録されます。実際の参加資格は Play Console で管理されます。"
+  },
+  "更多登录方式": {
+    "en": "More sign-in options",
+    "ja": "その他のログイン方法"
+  },
+  "更多注册方式": {
+    "en": "More sign-up options",
+    "ja": "その他の登録方法"
+  },
+  "收起其他方式": {
+    "en": "Show fewer options",
+    "ja": "その他の方法を閉じる"
+  },
+  "{0} 授权已完成，请验证邮箱以继续。": {
+    "en": "You authorized {0}. Verify your email to continue.",
+    "ja": "{0} の認証が完了しました。メールアドレスを確認して続行してください。"
+  },
+  "即使第三方已验证邮箱，仍需输入本站发送的验证码。": {
+    "en": "Enter the code we send, even if your provider has already verified your email.",
+    "ja": "連携先でメールアドレスを確認済みでも、当サイトから届く確認コードが必要です。"
+  },
+  "已注册的邮箱会绑定到原账号并保留原密码。新邮箱将用于创建账号。": {
+    "en": "A registered email links your existing account and keeps its password. A new email creates an account.",
+    "ja": "登録済みのメールなら、パスワードを変更せずに既存アカウントに連携します。新しいメールならアカウントを作成します。"
+  },
+  "正在读取授权信息": {
+    "en": "Reading authorization",
+    "ja": "認証情報を読み込み中"
+  },
+  "正在完成登录": {
+    "en": "Completing sign-in",
+    "ja": "ログイン処理中"
   }
 }

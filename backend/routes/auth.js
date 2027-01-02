@@ -20,6 +20,7 @@ const adminRepository = require('../repositories/admin-repository');
 const authState = require('../services/auth-state');
 const factors = require('../services/two-factor');
 const { queueLoginLocationCheck } = require('../services/login-location-alert');
+const { names: emailOAuthNames } = require('../services/oauth-clients');
 const qqOAuth = require('../services/qq-oauth');
 const oauthBrowser = require('../services/oauth-browser');
 const { EMAIL_CODE_TTL_MS, EMAIL_CODE_COOLDOWN_MS, sendVerificationEmail } = require('../services/mailer');
@@ -68,7 +69,7 @@ function setUserLoginSession(req, res, user, adminLink) {
 
 function safeRedirectPath(value) {
     const path = String(value || '').trim() || '/hub';
-    if (!path.startsWith('/') || path.startsWith('//') || /[\r\n\\]/.test(path)) return '/hub';
+    if (!path.startsWith('/') || path.startsWith('//') || /[\x00-\x1f\\]/.test(path)) return '/hub';
     return path;
 }
 
@@ -160,7 +161,7 @@ function compactOAuthProfile(profile) {
         providerUserId: profile.providerUserId,
         unionId: profile.unionId || '',
         email: normalizeEmail(profile.email || ''),
-        nickname: String(profile.nickname || '').trim() || ({ github: 'GitHub 用户', google: 'Google 用户' }[profile.provider] || 'QQ 用户'),
+        nickname: String(profile.nickname || '').trim() || `${emailOAuthNames[profile.provider] || 'QQ'} 用户`,
         avatar: profile.avatar || '',
         raw: profile.raw || {}
     };
@@ -180,22 +181,22 @@ function oauthAccountFromProfile(profile, userId) {
     };
 }
 
-function usernameBase(value) {
+function usernameBase(value, provider) {
     const base = String(value || '')
         .trim()
         .replace(/[\s@/\\]+/g, '_')
         .replace(/[^\p{L}\p{N}_-]/gu, '')
         .slice(0, 24);
-    return base || 'qq_user';
+    return base || `${provider}_user`;
 }
 
-function uniqueUsername(preferred, providerUserId) {
+function uniqueUsername(preferred, providerUserId, provider) {
     const hash = crypto.createHash('sha256').update(String(providerUserId)).digest('hex').slice(0, 6);
-    const base = usernameBase(preferred);
+    const base = usernameBase(preferred, provider);
     const candidates = [
         base,
         `${base}_${hash}`,
-        `qq_${hash}`
+        `${provider}_${hash}`
     ];
 
     for (const candidate of candidates) {
@@ -207,23 +208,17 @@ function uniqueUsername(preferred, providerUserId) {
         if (!authRepository.isUsernameTaken(candidate)) return candidate;
     }
 
-    return `qq_${crypto.randomUUID().slice(0, 8)}`;
+    return `${provider}_${crypto.randomUUID().slice(0, 8)}`;
 }
 
-function oauthPlaceholderEmail(provider, providerUserId) {
-    const hash = crypto.createHash('sha256').update(`${provider}:${providerUserId}`).digest('hex').slice(0, 24);
-    return `${provider}_${hash}@oauth.yachiyo.local`;
-}
-
-function createUserFromOAuthProfile(profile, preferredUsername = '', initialPassword = '') {
+function createUserFromOAuthProfile(profile, preferredUsername, initialPassword) {
     const userId = crypto.randomUUID();
-    const username = uniqueUsername(preferredUsername || profile.nickname, profile.providerUserId);
-    const email = ['github', 'google'].includes(profile.provider)
-        ? profile.email // A concurrent email registration must fail, never create a placeholder account.
-        : (profile.email && !authRepository.findUserByEmail(profile.email)
-            ? profile.email : oauthPlaceholderEmail(profile.provider, profile.providerUserId));
-    const password = String(initialPassword || '') || crypto.randomBytes(32).toString('hex');
-    const passwordHash = bcrypt.hashSync(password, 10);
+    const username = uniqueUsername(preferredUsername || profile.nickname, profile.providerUserId, profile.provider);
+    // Only a verified site address may create an account. A concurrent registration
+    // must fail the unique constraint instead of falling back to a placeholder.
+    const email = publicEmail(profile.email);
+    if (!isEmail(email)) throw httpError(400, '请输入有效的真实邮箱');
+    const passwordHash = bcrypt.hashSync(initialPassword, 10);
 
     return authRepository.createUserWithOAuthAccount({
         user: {
@@ -238,38 +233,30 @@ function createUserFromOAuthProfile(profile, preferredUsername = '', initialPass
     });
 }
 
-function pendingOAuthResponse(profile, pending = {}) {
+function pendingOAuthResponse(profile) {
     const email = publicEmail(profile.email);
-    const requiresEmailBinding = pending.mode === 'bind_email' || !email;
     return {
         provider: profile.provider,
         nickname: profile.nickname,
         avatar: profile.avatar,
         email,
-        requiresEmailBinding,
+        requiresEmailBinding: true,
         hasEmailMatch: Boolean(email && authRepository.findUserByEmail(email)),
-        suggestedUsername: uniqueUsername(profile.nickname, profile.providerUserId)
+        suggestedUsername: uniqueUsername(profile.nickname, profile.providerUserId, profile.provider)
     };
 }
 
-function oauthPendingLoginUrl(ticket, mode = 'email') {
+function oauthPendingLoginUrl(ticket) {
     // The host-only binding cookie belongs to the registered callback origin.
     // Keep email/account completion there even when the public site is another
     // subdomain, otherwise its same-origin API requests would lose the binding.
     const url = new URL('/login', config.oauth.qq.redirectUri);
-    url.search = new URLSearchParams({ oauth: 'qq', ticket, mode }).toString();
+    url.search = new URLSearchParams({ oauth: 'qq', ticket, mode: 'email' }).toString();
     return url.toString();
 }
 
-function oauthProfileWithEmail(profile, email) {
-    return {
-        ...profile,
-        email: normalizeEmail(email || '')
-    };
-}
-
 function isUserMissingPublicEmail(user) {
-    return !publicEmail(user?.email) || isOAuthPlaceholderEmail(user?.email);
+    return !isEmail(publicEmail(user?.email));
 }
 
 router.post('/email-code', async (req, res) => {
@@ -471,15 +458,14 @@ router.get('/oauth/qq/callback', optionalAuth, async (req, res) => {
     res.set('Cache-Control', 'no-store');
     let binding = false;
     try {
-        if (req.query.error) return redirectToOAuthError(res, 'qq_denied');
-
         const code = String(req.query.code || '').trim();
         const state = String(req.query.state || '').trim();
         if (!state) return redirectToOAuthError(res, 'qq_invalid_state');
-        if (!code) return redirectToOAuthError(res, 'qq_missing_code');
-
         const statePayload = await authState.consumeOAuthState(state, 'qq', oauthBrowser.readBinding(req), req.user?.id || '');
         if (!statePayload) return redirectToOAuthError(res, 'qq_invalid_state');
+
+        if (req.query.error) return redirectToOAuthError(res, 'qq_denied');
+        if (!code) return redirectToOAuthError(res, 'qq_missing_code');
 
         // Older clients omit action, but an authenticated start has always
         // meant linking. Never sign that account into somebody else's QQ.
@@ -488,6 +474,7 @@ router.get('/oauth/qq/callback', optionalAuth, async (req, res) => {
         if (binding) {
             const currentUser = authRepository.findUserById(statePayload.userId);
             if (!currentUser || currentUser.role === 'banned') return redirectToOAuthError(res, 'qq_invalid_state');
+            if (isUserMissingPublicEmail(currentUser)) return redirectToOAuthError(res, 'qq_email_required');
             const linkedCurrentUser = authRepository.linkOAuthAccount(oauthAccountFromProfile(profile, currentUser.id));
             setUserLoginSession(req, res, linkedCurrentUser || currentUser);
             const redirect = new URL(safeRedirectPath(statePayload.redirectPath), config.publicSiteUrl);
@@ -495,20 +482,8 @@ router.get('/oauth/qq/callback', optionalAuth, async (req, res) => {
             return res.redirect(redirect.toString());
         }
         const linkedUser = authRepository.findUserByOAuthAccount('qq', profile.providerUserId);
-        if (linkedUser) {
-            if (isUserMissingPublicEmail(linkedUser)) {
-                const ticket = crypto.randomBytes(24).toString('hex');
-                await authState.createOAuthPending({
-                    ticket,
-                    provider: 'qq',
-                    browserBinding: statePayload.browserBinding,
-                    profile,
-                    redirectPath: statePayload.redirectPath,
-                    mode: 'bind_email',
-                    linkedUserId: linkedUser.id
-                });
-                return res.redirect(oauthPendingLoginUrl(ticket));
-            }
+        if (linkedUser?.role === 'banned') return redirectToOAuthError(res, 'qq_account_unavailable');
+        if (linkedUser && !isUserMissingPublicEmail(linkedUser)) {
             if (await factors.challenge(res, linkedUser, safeRedirectPath(statePayload.redirectPath))) {
                 return res.redirect(new URL('/login?two_factor=1', config.oauth.qq.redirectUri).href);
             }
@@ -516,36 +491,14 @@ router.get('/oauth/qq/callback', optionalAuth, async (req, res) => {
             return res.redirect(siteUrl(safeRedirectPath(statePayload.redirectPath)));
         }
 
-        const matchedEmailUser = profile.email ? authRepository.findUserByEmail(profile.email) : null;
-        if (matchedEmailUser) {
-            const ticket = crypto.randomBytes(24).toString('hex');
-            await authState.createOAuthPending({
-                ticket,
-                provider: 'qq',
-                browserBinding: statePayload.browserBinding,
-                profile,
-                redirectPath: statePayload.redirectPath,
-                mode: 'bind'
-            });
-            return res.redirect(oauthPendingLoginUrl(ticket, 'bind'));
-        }
-
-        if (!publicEmail(profile.email)) {
-            const ticket = crypto.randomBytes(24).toString('hex');
-            await authState.createOAuthPending({
-                ticket,
-                provider: 'qq',
-                browserBinding: statePayload.browserBinding,
-                profile,
-                redirectPath: statePayload.redirectPath,
-                mode: 'bind_email'
-            });
-            return res.redirect(oauthPendingLoginUrl(ticket));
-        }
-
-        const createdUser = createUserFromOAuthProfile(profile);
-        setUserLoginSession(req, res, createdUser);
-        return res.redirect(siteUrl(safeRedirectPath(statePayload.redirectPath)));
+        // QQ may supply a mail address. It is never proof of site mailbox ownership.
+        const ticket = crypto.randomBytes(24).toString('hex');
+        await authState.createOAuthPending({
+            ticket, provider: 'qq', browserBinding: statePayload.browserBinding,
+            profile, redirectPath: statePayload.redirectPath,
+            mode: 'bind_email', linkedUserId: linkedUser?.id || ''
+        });
+        return res.redirect(oauthPendingLoginUrl(ticket));
     } catch (error) {
         if (binding && (error.status === 409 || /UNIQUE constraint failed/.test(error.message || ''))) {
             // Keep the original session; a conflicting QQ must not switch users.
@@ -556,134 +509,9 @@ router.get('/oauth/qq/callback', optionalAuth, async (req, res) => {
     }
 });
 
-router.get('/oauth/qq/pending', async (req, res) => {
-    try {
-        const ticket = String(req.query.ticket || '').trim();
-        const pending = await authState.getOAuthPending(ticket, 'qq', oauthBrowser.readBinding(req));
-        if (!pending) {
-            return res.status(404).json({ success: false, message: 'QQ 登录状态已过期，请重新授权' });
-        }
-        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-        res.json({
-            success: true,
-            data: pendingOAuthResponse(pending.profile, pending)
-        });
-    } catch (error) {
-        console.error('Read QQ OAuth pending failed:', error);
-        res.status(500).json({ success: false, message: '服务器错误' });
-    }
-});
-
-router.post('/oauth/qq/create', async (req, res) => {
-    try {
-        const ticket = String(req.body.ticket || '').trim();
-        const pending = await authState.getOAuthPending(ticket, 'qq', oauthBrowser.readBinding(req));
-        if (!pending) {
-            return res.status(404).json({ success: false, message: 'QQ 登录状态已过期，请重新授权' });
-        }
-
-        const profile = compactOAuthProfile(pending.profile);
-        if (pending.mode === 'bind_email' || !publicEmail(profile.email)) {
-            return res.status(400).json({ success: false, message: '请先绑定邮箱后再完成 QQ 登录' });
-        }
-        const linkedUser = authRepository.findUserByOAuthAccount('qq', profile.providerUserId);
-        if (linkedUser) {
-            await factors.verify(req, linkedUser.id);
-            await authState.consumeOAuthPending(ticket, 'qq', oauthBrowser.readBinding(req));
-            const sessionUser = setUserLoginSession(req, res, linkedUser);
-            return res.json({ success: true, message: '登录成功', data: { user: sessionUser, redirect: safeRedirectPath(pending.redirectPath) } });
-        }
-
-        const user = createUserFromOAuthProfile(profile, req.body.username);
-        await authState.consumeOAuthPending(ticket, 'qq', oauthBrowser.readBinding(req));
-        const sessionUser = setUserLoginSession(req, res, user);
-        res.status(201).json({
-            success: true,
-            message: 'QQ 登录成功',
-            data: { user: sessionUser, redirect: safeRedirectPath(pending.redirectPath) }
-        });
-    } catch (error) {
-        if (/UNIQUE constraint failed/.test(error.message || '')) {
-            return res.status(409).json({ success: false, message: '该 QQ 已绑定其他账号，或用户名已被使用' });
-        }
-        if (error.status === 422) return res.status(422).json({ success: false, code: error.code, message: error.message });
-        if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-        console.error('Create QQ OAuth account failed:', error);
-        res.status(500).json({ success: false, message: '服务器错误' });
-    }
-});
-
-router.post('/oauth/qq/email', async (req, res) => {
-    try {
-        const ticket = String(req.body.ticket || '').trim();
-        const pending = await authState.getOAuthPending(ticket, 'qq', oauthBrowser.readBinding(req));
-        if (!pending) {
-            return res.status(404).json({ success: false, message: 'QQ 登录状态已过期，请重新授权' });
-        }
-
-        const email = normalizeEmail(req.body.email);
-        const emailCode = String(req.body.emailCode || '').trim();
-        const newPassword = validatedNewPassword(req.body.newPassword);
-        if (!isEmail(email)) {
-            return res.status(400).json({ success: false, message: '请输入有效邮箱' });
-        }
-        if (isOAuthPlaceholderEmail(email)) {
-            return res.status(400).json({ success: false, message: '请输入真实邮箱' });
-        }
-        if (!emailCode) {
-            return res.status(400).json({ success: false, message: '请输入邮箱验证码' });
-        }
-        const profile = oauthProfileWithEmail(compactOAuthProfile(pending.profile), email);
-        const existingEmailUser = authRepository.findUserByEmail(email);
-        const linkedUser = authRepository.findUserByOAuthAccount('qq', profile.providerUserId);
-        let user = null;
-        let createdWithPassword = false;
-        const target = existingEmailUser || linkedUser;
-        if (!(await authState.consumeVerificationCode(email, 'oauth_bind', emailCode, {
-            beforeConsume: () => target && factors.verify(req, target.id)
-        }))) return res.status(400).json({ success: false, message: '验证码无效或已过期' });
-        if (target) factors.assertVerified(req, target.id);
-
-        if (existingEmailUser) {
-            user = authRepository.linkOAuthAccount(oauthAccountFromProfile(profile, existingEmailUser.id));
-        } else if (linkedUser) {
-            if (!isUserMissingPublicEmail(linkedUser) && publicEmail(linkedUser.email) !== email) {
-                return res.status(409).json({ success: false, message: '该 QQ 已绑定其他邮箱账号' });
-            }
-            user = authRepository.updateUserEmailWithOAuthAccount({
-                userId: linkedUser.id,
-                email,
-                account: oauthAccountFromProfile(profile, linkedUser.id)
-            });
-        } else {
-            user = createUserFromOAuthProfile(profile, req.body.username, newPassword);
-            createdWithPassword = true;
-        }
-
-        if (!createdWithPassword) {
-            const passwordChanged = adminRepository.resetUserPassword(user.id, bcrypt.hashSync(newPassword, 10));
-            if (!passwordChanged) {
-                throw httpError(400, '密码设置失败');
-            }
-            user = authRepository.findUserById(user.id);
-        }
-
-        await authState.consumeOAuthPending(ticket, 'qq', oauthBrowser.readBinding(req));
-        const sessionUser = setUserLoginSession(req, res, user);
-        res.status(existingEmailUser ? 200 : 201).json({
-            success: true,
-            message: existingEmailUser ? 'QQ 已绑定到已有邮箱账号' : '邮箱已绑定，QQ 登录成功',
-            data: { user: sessionUser, redirect: safeRedirectPath(pending.redirectPath) }
-        });
-    } catch (error) {
-        if (/UNIQUE constraint failed/.test(error.message || '')) {
-            return res.status(409).json({ success: false, message: '该邮箱或 QQ 已绑定其他账号' });
-        }
-        if (error.status === 422) return res.status(422).json({ success: false, code: error.code, message: error.message });
-        if (error.status) return res.status(error.status).json({ success: false, message: error.message });
-        console.error('Complete QQ OAuth email binding failed:', error);
-        res.status(500).json({ success: false, message: '服务器错误' });
-    }
+// Cached clients must not create an account without verifying a mailbox.
+router.post('/oauth/qq/create', (_req, res) => {
+    res.status(400).json({ success: false, message: '请先绑定邮箱后再完成 QQ 登录' });
 });
 
 router.post('/oauth/qq/bind', optionalAuth, async (req, res) => {
@@ -715,13 +543,16 @@ router.post('/oauth/qq/bind', optionalAuth, async (req, res) => {
             return res.status(401).json({ success: false, message: '请先登录或验证要绑定的邮箱账号' });
         }
 
+        if (isUserMissingPublicEmail(user)) throw httpError(400, '请先为当前账号绑定邮箱');
         if (existingOAuthUser && existingOAuthUser.id !== user.id) {
             return res.status(409).json({ success: false, message: '该 QQ 已绑定其他账号' });
         }
 
         factors.assertVerified(req, user.id);
+        if (!(await authState.consumeOAuthPending(ticket, 'qq', oauthBrowser.readBinding(req)))) {
+            throw httpError(409, '登录请求已处理，请重新授权');
+        }
         const linkedUser = authRepository.linkOAuthAccount(oauthAccountFromProfile(profile, user.id));
-        await authState.consumeOAuthPending(ticket, 'qq', oauthBrowser.readBinding(req));
         const sessionUser = setUserLoginSession(req, res, linkedUser || user);
         res.json({
             success: true,
@@ -772,11 +603,7 @@ router.post('/oauth/qq/unlink', authenticateToken, (req, res) => {
     }
 });
 
-require('./github-oauth')(router, { httpError, siteUrl, safeRedirectPath, compactOAuthProfile,
-    oauthAccountFromProfile, pendingOAuthResponse, createUserFromOAuthProfile, validatedNewPassword,
-    setUserLoginSession, userResponse, isUserMissingPublicEmail });
-
-require('./google-oauth')(router, { httpError, siteUrl, safeRedirectPath, compactOAuthProfile,
+require('./email-oauth')(router, { httpError, safeRedirectPath, compactOAuthProfile,
     oauthAccountFromProfile, pendingOAuthResponse, createUserFromOAuthProfile, validatedNewPassword,
     setUserLoginSession, userResponse, isUserMissingPublicEmail });
 

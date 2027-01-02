@@ -1,3 +1,4 @@
+import emailProviders from '../../../shared/email-oauth-providers.json';
 import { readPreference, writePreference } from '../services/preferences.mjs';
 import { visitHeader } from '../services/visitHeader.mjs';
 import { isEnglishSite } from '../utils/siteVariant';
@@ -36,7 +37,7 @@ export function apiUrl(url) {
 }
 
 export async function oauthStartUrl(provider, redirect = '/hub', action = 'login') {
-  if (!['qq', 'github', 'google'].includes(provider)) throw new Error('不支持的登录方式');
+  if (provider !== 'qq' && !Object.hasOwn(emailProviders, provider)) throw new Error('不支持的登录方式');
   const query = new URLSearchParams({ redirect, ...(action === 'bind' ? { action } : {}) });
   const pathname = `/api/auth/oauth/${provider}/start?${query}`;
   if (['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)) return apiUrl(pathname);
@@ -52,18 +53,6 @@ export async function oauthStartUrl(provider, redirect = '/hub', action = 'login
   endpoint.search = query.toString();
   endpoint.hash = '';
   return endpoint.toString();
-}
-
-export function qqOAuthStartUrl(redirect = '/hub') {
-  return oauthStartUrl('qq', redirect);
-}
-
-export function githubOAuthStartUrl(redirect = '/hub', action = 'login') {
-  return oauthStartUrl('github', redirect, action);
-}
-
-export function googleOAuthStartUrl(redirect = '/hub', action = 'login') {
-  return oauthStartUrl('google', redirect, action);
 }
 
 export function getAuthToken() {

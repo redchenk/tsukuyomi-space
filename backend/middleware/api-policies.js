@@ -4,6 +4,8 @@ const { jsonParseError } = require('./error');
 const { rejectDuplicateJsonKeys } = require('../services/json-security');
 const { setPrivateNoStore } = require('../services/public-cache');
 
+const emailOAuthProviders = require('../../shared/email-oauth-providers.json');
+
 const AUTH_PATHS = [
     '/api/auth/login',
     '/api/auth/two-factor',
@@ -18,12 +20,8 @@ const AUTH_PATHS = [
     '/api/auth/oauth/qq/email',
     '/api/auth/oauth/qq/bind',
     '/api/auth/oauth/qq/unlink',
-    '/api/auth/oauth/github/start',
-    '/api/auth/oauth/github/email',
-    '/api/auth/oauth/github/unlink',
-    '/api/auth/oauth/google/start',
-    '/api/auth/oauth/google/email',
-    '/api/auth/oauth/google/unlink'
+    ...Object.keys(emailOAuthProviders).flatMap(provider =>
+        ['start', 'email', 'unlink'].map(action => `/api/auth/oauth/${provider}/${action}`))
 ];
 
 function limiter(keyPrefix, minutes, max) {
