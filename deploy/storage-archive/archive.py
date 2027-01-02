@@ -17,6 +17,8 @@ import time
 ROOT = Path('/var/backups/tsukuyomi-space')
 KEYS = Path('/etc/tsukuyomi-archive')
 HELPER = '/usr/local/lib/tsukuyomi-archive/oss.cjs'
+# The helper loads native bindings from the site's active dependency tree.
+NODE = '/var/www/tsukuyomi-space/node_modules/.tsukuyomi-runtime/bin/node'
 STAGE = Path('/var/cache/tsukuyomi-archive')
 WEEK = 7 * 86400
 MIB = 1024 * 1024
@@ -60,7 +62,7 @@ def candidates(root, now):
 
 def transport(action, archive_id, *args):
     return ['runuser', '-u', 'tsukuyomi', '--', 'env', 'NODE_ENV=production',
-            'DB_PATH=/var/lib/tsukuyomi-space/tsukuyomi.db', 'node', HELPER, action, archive_id, *args]
+            'DB_PATH=/var/lib/tsukuyomi-space/tsukuyomi.db', NODE, HELPER, action, archive_id, *args]
 
 
 @contextmanager

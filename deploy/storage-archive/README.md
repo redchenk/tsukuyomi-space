@@ -6,6 +6,14 @@
 
 其他旧版发布目录可由管理员使用 `--snapshot /var/backups/发布目录/快照.db` 逐个指定。此模式检查站点数据库表、静置时间和日志状态，定时任务继续只扫描站点专属备份目录。
 
+## 国内站 PostgreSQL 日备份
+
+`tsu-cn-pg-backup.timer` 每天调用 `/srv/tsu-cn-pg/ops/native-backup.py`。对应源文件是本目录的 `native-backup.py`。它与归档和磁盘维护共用排他锁。当天已有备份时复用原件，重新运行可以补齐缺少的回执。生成新备份时，先用 `pg_restore` 完整读取临时文件，再原子替换。
+
+本地保留最近 7 个成功备份日及每个自然月最后一份成功备份。重合日期只存一次。轮换只处理 `postgresql/site-YYYY-MM-DD.dump`。迁移快照、发布回滚文件和其他服务各自管理。上传完成后需从私有 OSS 回读、解密并核对摘要，随后才写入回执。到期的本地文件在移除前再次回读核验。归档或回读失败时保留对应原件。OSS 取回可能计费。
+
+`archive.py` 安装在 `/usr/local/lib/tsukuyomi-archive/`。传输进程使用站点用户和当前 `node_modules/.tsukuyomi-runtime/bin/node` 加载原生依赖。升级后可通过 `journalctl -u tsu-cn-pg-backup.service` 查看逐日核验结果，并检查备份目录下对应的 `.oss-archive.json` 回执。
+
 ## 在国内站恢复
 
 以 root 身份运行，将目标写到有足够空间的空闲路径。现有文件受覆盖保护。

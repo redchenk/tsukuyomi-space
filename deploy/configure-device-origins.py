@@ -1,8 +1,8 @@
 """Preserve browser origin for WebAuthn on the overseas API proxy only."""
+import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tempfile
 import time
@@ -11,11 +11,22 @@ SITE = 'tsukuyomi-space.com'
 VHOST = Path('/opt/1panel/www/conf.d/tsukuyomi-space.com.conf')
 NGINX = ['docker', 'exec', '1Panel-openresty-HX9X', 'nginx']
 OLD = '        proxy_set_header Origin https://yachiyo.hk;'
-NEW = '''        # WebAuthn verifies the signed origin. Preserve it on both device flows.
+PREVIOUS = '''        # WebAuthn verifies the signed origin. Preserve it on both device flows.
         set $tsu_api_origin https://yachiyo.hk;
         if ($uri ~ ^/api/auth/(?:passkeys|device)/) {
             set $tsu_api_origin $http_origin;
         }
+        proxy_set_header Origin $tsu_api_origin;'''
+NEW = '''        # Use the verified origin for short-lived device challenges and QR polls.
+        # Inherit the API headers below, retaining the browser's WebAuthn origin.
+        location ~ ^/api/auth/(?:passkeys|device)/ {
+            set $tsu_api_origin $http_origin;
+            proxy_pass https://origin.yachiyo.hk;
+            proxy_ssl_verify_depth 3;
+            proxy_ssl_verify on;
+            proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        }
+        set $tsu_api_origin https://yachiyo.hk;
         proxy_set_header Origin $tsu_api_origin;'''
 
 
@@ -29,8 +40,14 @@ def render(text):
     body, end, tail = block.partition('\n    }')
     if not end or 'proxy_set_header Host yachiyo.hk;' not in body:
         raise ValueError('Unknown upstream')
-    if body.count(NEW) == 1 and OLD not in body:
+    if 'proxy_ssl_name yachiyo.hk;' not in body or 'proxy_ssl_server_name on;' not in body:
+        raise ValueError('Unknown upstream TLS policy')
+    if body.count(NEW) == 1 and OLD not in body and PREVIOUS not in body:
         return text
+    if 'location ~ ^/api/auth/' in body:
+        raise ValueError('Conflicting auth location')
+    if body.count(PREVIOUS) == 1 and OLD not in body:
+        return head + start + body.replace(PREVIOUS, NEW) + end + tail
     if body.count(OLD) != 1 or '$tsu_api_origin' in text:
         raise ValueError('Unexpected API origin policy')
     return head + start + body.replace(OLD, NEW) + end + tail
@@ -53,23 +70,35 @@ def install(expected, content):
         Path(name).unlink(missing_ok=True)
 
 
+def probe(path, status):
+    response = subprocess.run([
+        'curl', '--silent', '--show-error', '--max-time', '9', '--resolve',
+        SITE + ':443:127.0.0.1', '-D', '-',
+        '-H', 'Content-Type: application/json', '-H', 'Origin: https://' + SITE,
+        '-H', 'X-Requested-With: XMLHttpRequest', '-d', '{}',
+        'https://' + SITE + '/api/auth/' + path,
+    ], capture_output=True, text=True)
+    headers, _, body = response.stdout.partition('\n\n')
+    if (response.returncode or not re.match(r'HTTP/\S+ ' + str(status) + r'\b', headers)
+            or not re.search(r'^access-control-allow-origin: https://' + re.escape(SITE) + '$',
+                             headers, re.M | re.I)):
+        return False
+    if path == 'passkeys/login/options':
+        try:
+            options = json.loads(body)['data']['options']
+            return options['rpId'] == SITE and options['userVerification'] == 'required'
+        except (ValueError, TypeError, KeyError):
+            return False
+    return True
+
+
 def verify():
-    # This ownerless status request cannot issue, approve or consume a login.
-    for _ in range(6):
-        response = subprocess.run([
-            'curl', '--silent', '--show-error', '--max-time', '9', '--resolve',
-            SITE + ':443:127.0.0.1', '-o', '/dev/null', '-D', '-',
-            '-H', 'Content-Type: application/json', '-H', 'Origin: https://' + SITE,
-            '-H', 'X-Requested-With: XMLHttpRequest', '-d', '{}',
-            'https://' + SITE + '/api/auth/device/status',
-        ], capture_output=True, text=True)
-        if (response.returncode == 0 and
-                re.search(r'^HTTP/\S+ (404|410)\b', response.stdout, re.M) and
-                re.search(r'^access-control-allow-origin: https://tsukuyomi-space\.com$',
-                          response.stdout, re.M | re.I)):
+    # Ownerless requests cannot approve or consume a login. Never log a challenge.
+    for _ in range(4):
+        if probe('device/status', 410) and probe('passkeys/login/options', 200):
             return
         time.sleep(2)
-    raise RuntimeError('Overseas origin did not reach the API')
+    raise RuntimeError('Overseas device login or passkey origin did not verify')
 
 
 def reload_proxy():
