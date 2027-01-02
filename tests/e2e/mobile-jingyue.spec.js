@@ -7,6 +7,8 @@ async function ready(page, path = '/hub') {
 }
 async function sheetSettled(sheet) {
   await expect(sheet).toBeVisible();
+  // The top island's spring settles independently of Web Animations.
+  await expect(sheet).not.toHaveAttribute('data-menu-phase', 'opening');
   await sheet.evaluate(node => Promise.allSettled(node.getAnimations().map(animation => animation.finished)));
 }
 async function login(page, baseURL) {

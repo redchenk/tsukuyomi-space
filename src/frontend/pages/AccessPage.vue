@@ -41,10 +41,10 @@ const controls = computed(() => ({
   night: tr('切换到月夜', 'Moonlit night', '月夜にする'), day: tr('切换到夕暮', 'Switch to sunset', '夕暮れにする'),
   clear: tr('隐藏界面', 'Hide controls', '画面を隠す'), reset: tr('显示界面', 'Show controls', '画面を表示')
 }));
+const sections = computed(() => editorialLinks(props.lang, props.t));
 const links = computed(() => [
   { path: '/room', label: roomLabel.value, icon: 'moon' },
   { path: '/drift', label: tr('星海来信', 'Starlit Letters', '星の海からの手紙'), icon: 'mail' },
-  ...editorialLinks(props.lang, props.t),
   { path: '/pixel', label: props.t.arena, icon: 'palette' },
   { path: '/chatroom', label: tr('月读聊天室', 'Moon Chat', '月読チャット'), icon: 'message' },
   { path: '/editor', label: tr('写文章', 'New article', '記事を書く'), icon: 'penLine' },
@@ -384,21 +384,40 @@ onBeforeUnmount(() => {
           @click="toggleFrame(true)"><TsIcon name="maximize" :size="18" /></TsButton>
       </template>
     </div>
-    <MobileSheet v-if="menu" open class="access-sheet" :title="controls.explore" :close-label="controls.close"
-      :return-focus="explore" @close="menu = false">
-      <nav class="access-nav" :aria-label="t.navigation">
-        <TsButtonLink v-for="item in links" :key="item.path" variant="ghost" :to="item.path" data-menu-item
-          :class="{ 'access-room': item.path === '/room' }" @click="menu = false">
-          <TsIcon :name="item.icon" :size="18" :stroke-width="1.75" />{{ item.label }}
-        </TsButtonLink>
-      </nav>
-      <TsButton v-if="motionAvailable && standbyEnded" class="access-replay" data-menu-item @click="replay">
-        <TsIcon name="play" :size="16" />{{ controls.play }}
-      </TsButton>
-      <TsButton v-if="!entryFailed" class="access-direct" data-menu-item @click="menu = false; emit('skip')">
-        <TsIcon name="skipForward" :size="16" />{{ controls.direct }}
-      </TsButton>
-      <p class="access-copyright">{{ t.accessCopyright }}</p>
+    <MobileSheet v-if="menu" open id="site-navigation" data-mode="explore" class="access-sheet"
+      :title="controls.explore" :close-label="controls.close" :return-focus="explore" @close="menu = false">
+      <template #title>
+        <span class="island-main">
+          <TsButtonLink v-for="item in sections" :key="item.path" variant="ghost" :to="item.path" @click="menu = false">
+            <TsIcon :name="item.icon" :size="16" />{{ item.label }}
+          </TsButtonLink>
+        </span>
+      </template>
+      <div class="island-contents">
+        <div class="island-profile">
+          <div class="header-account">
+            <img :src="brandLogo" alt="" width="60" height="60" data-image-bloom="off">
+            <strong>{{ t.title }}</strong>
+            <small class="access-copyright">{{ t.accessCopyright }}</small>
+          </div>
+        </div>
+        <div class="island-routes">
+          <nav class="island-grid access-nav" :aria-label="t.navigation">
+            <TsButtonLink v-for="item in links" :key="item.path" variant="ghost" :to="item.path" data-menu-item
+              :class="{ 'access-room': item.path === '/room' }" @click="menu = false">
+              <TsIcon :name="item.icon" :size="21" :stroke-width="1.75" /><span>{{ item.label }}</span>
+            </TsButtonLink>
+          </nav>
+          <div v-if="(motionAvailable && standbyEnded) || !entryFailed" class="island-more access-shortcuts">
+            <TsButton v-if="motionAvailable && standbyEnded" variant="ghost" class="access-replay" data-menu-item @click="replay">
+              <TsIcon name="play" :size="16" />{{ controls.play }}
+            </TsButton>
+            <TsButton v-if="!entryFailed" variant="ghost" class="access-direct" data-menu-item @click="menu = false; emit('skip')">
+              <TsIcon name="skipForward" :size="16" />{{ controls.direct }}
+            </TsButton>
+          </div>
+        </div>
+      </div>
     </MobileSheet>
     <span class="access-entry-status" :class="{ 'is-waiting': nightfall === 'finished' }"
       role="status" aria-live="polite">{{ entering ? t.accessOpening : '' }}</span>

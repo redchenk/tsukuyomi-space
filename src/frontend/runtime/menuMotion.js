@@ -1,3 +1,4 @@
+import { islandFor } from './islandMotion.js';
 // Measure actual trigger and final panel in viewport coordinates. Animate the shell
 // with clipping so text, thumbnails and focus targets are never stretched.
 const sessions = new WeakMap();
@@ -29,46 +30,17 @@ function clearPaint(session) {
 }
 export function forgetMenu(el) {
   const session = sessions.get(el);
+  session?.island?.dispose();
   if (session) clearPaint(session);
   sessions.delete(el);
   el?.removeAttribute('data-menu-phase');
 }
 function contentGroups(el) {
   const entries = [...el.querySelectorAll('[data-menu-item]')].filter(n => n.closest('[data-menu-surface]') === el);
-  if (el.matches('#site-navigation,.access-sheet')) entries.unshift(el.querySelector('.ts-sheet-head'));
+  if (el.matches('#site-navigation')) entries.unshift(el.querySelector('.ts-sheet-head'));
   if (entries.length) return entries;
   const body = el.querySelector(':scope > .ts-sheet-body');
   return [...(body || el).children].filter(n => !n.matches('summary, .sheet-handle'));
-}
-// The native modal keeps the real Fushi inert underneath. Reveal that same
-// face as the panel settles, including its gaze, blink and notification dot.
-function islandTracks(el, trigger, box, width, height, options) {
-  const side = (box.width - width) / 2;
-  const rim = getComputedStyle(trigger).borderBottomLeftRadius;
-  const closed = `inset(0px ${side}px ${box.height - height}px ${side}px round 0px 0px ${rim} ${rim})`;
-  // Leave room for the glass shoulders and shadow when removing the clip.
-  const radius = getComputedStyle(el).borderBottomLeftRadius;
-  const open = `inset(-2px -32px -36px -32px round 0px 0px ${radius} ${radius})`;
-  const shell = el.animate([
-    { clipPath: closed, offset: 0, easing: islandEase },
-    { clipPath: open, offset: .78 },
-    { clipPath: open, offset: 1 }
-  ], options);
-  shell.id = 'menu-surface';
-  const glass = el.animate([
-    { opacity: 0, offset: 0, easing: 'ease-in-out' },
-    { opacity: 1, offset: .24 },
-    { opacity: 1, offset: 1 }
-  ], options);
-  glass.id = 'menu-glass';
-  const face = trigger.animate([
-    { opacity: 1, offset: 0 },
-    { opacity: 1, offset: .14 },
-    { opacity: 0, offset: .27 },
-    { opacity: 0, offset: 1 }
-  ], options);
-  face.id = 'menu-face';
-  return [shell, glass, face];
 }
 function tracks(el, session) {
   const box = el.getBoundingClientRect();
@@ -86,9 +58,6 @@ function tracks(el, session) {
     return effect;
   });
   const trigger = session.source?.el;
-  if (el.dataset.menuOrigin === 'header' && el.matches('#site-navigation,.access-sheet')) {
-    return [...islandTracks(el, trigger, box, width, height, options), ...children];
-  }
   const clamp = n => Math.max(0, Math.min(1, n));
   // Keep the sheet itself inside the viewport. If the trigger is already
   // over the panel, its clipping origin alone can describe the movement.
@@ -155,7 +124,7 @@ function play(el, session, closing, complete) {
   }
   // A swipe leaves a translation on the sheet. Retrace it with the clip,
   // even when the gesture interrupts the opening partway through.
-  if (closing && el.style.transform && el.matches('#site-navigation,.access-sheet')) {
+  if (closing && el.style.transform && el.matches('#site-navigation')) {
     const drag = el.animate([
       { transform: 'none', offset: 0, easing: islandEase },
       { transform: el.style.transform, offset: .78 },
@@ -178,18 +147,29 @@ export function revealMenu(el, preferred, complete) {
   const session = { source, effects: [], revision: 0 };
   sessions.set(el, session);
   el.setAttribute('data-menu-surface','');
-  if (source && el.matches('#site-navigation,#site-search,.site-music-drawer,.access-sheet') && source.el.closest('.fushi-pull')) {
+  if (source && el.matches('#site-navigation,#site-search,.site-music-drawer') && source.el.closest('.fushi-pull')) {
     const r = source.rect;
     el.dataset.menuOrigin = 'header';
     el.style.setProperty('--menu-source-x', (r.left+r.width/2)+'px');
     el.style.setProperty('--menu-source-top', Math.max(4,r.top)+'px');
   } else delete el.dataset.menuOrigin;
+  if (el.matches('#site-navigation') && source) {
+    const attach = islandFor(source.el);
+    if (attach) {
+      session.island = attach(el, complete);
+      return;
+    }
+  }
   play(el, session, false, complete);
+}
+export function pullIsland(el, delta) {
+  return sessions.get(el)?.island?.pull(delta);
 }
 export function dismissMenu(el, complete) {
   const session = sessions.get(el);
   if (!session || !el?.isConnected) { complete(); return; }
   if (el.dataset.menuPhase === 'closing') return;
+  if (session.island) return session.island.close(complete);
   play(el, session, true, () => {
     // useModalDialog releases native dialogs after close(). Cancelling their
     // fill here would briefly reveal the entire sheet before Vue unmounts it.

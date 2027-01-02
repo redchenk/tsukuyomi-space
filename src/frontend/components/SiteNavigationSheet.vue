@@ -1,6 +1,6 @@
 <script setup>
 import { alternateLanguage } from '../i18n';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import TsToggle from './TsToggle.vue';
 import '../styles/jingyue/navigation.css';
 import MobileSheet from './MobileSheet.vue';
@@ -9,13 +9,18 @@ import SeasonThemePicker from './SeasonThemePicker.vue';
 import ThemeModePicker from './ThemeModePicker.vue';
 import TsIcon from './TsIcon.vue';
 
-defineProps({ mode: String, lang: String, title: String });
+const props = defineProps({ mode: String, lang: String, title: String });
 const emit = defineEmits(['set-lang']);
 const settings = ref(false);
+const sheet = ref(null);
+watch(() => props.mode, () => {
+  settings.value = false;
+  sheet.value?.focusClose();
+}, { flush: 'post' });
 </script>
 
 <template>
-  <MobileSheet open id="site-navigation" class="site-navigation-dialog" :title="title" :data-mode="mode" :class="{ 'account-shelf': mode === 'account' }">
+  <MobileSheet open id="site-navigation" ref="sheet" class="site-navigation-dialog" :title="title" :data-mode="mode" :class="{ 'account-shelf': mode === 'account' }">
     <template #title>
       <slot name="title" />
       <span v-if="mode === 'explore'" class="island-tools">

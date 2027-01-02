@@ -336,6 +336,81 @@ test('the face and drawer trade places without flashing on open, close or backdr
   }
 });
 
+test('the glass stays attached through a reversal and a second full opening', async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await hub(page, isMobile ? 390 : 1280);
+  const trigger = page.locator('.fushi-pull');
+  const trace = await trigger.evaluate(async button => {
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    const surface = button.querySelector('.island-surface');
+    const glass = surface.querySelector('.island-glass');
+    const face = button.querySelector('.fushi-guide');
+    const compact = button.getBoundingClientRect();
+    const results = [];
+    for (const interrupt of [true, false, false]) {
+      button.click();
+      let panel;
+      do {
+        await frame();
+        panel = document.querySelector('#site-navigation[open]');
+      } while (!panel);
+      const target = panel.getBoundingClientRect();
+      const cycle = { attached: true, earlyReveal: false, flash: false, peak: 0, width: target.width };
+      let closing = false, previous = 1;
+      do {
+        const r = surface.getBoundingClientRect();
+        const alpha = Number(getComputedStyle(panel).opacity);
+        cycle.attached &&= glass.isConnected && getComputedStyle(glass).clipPath !== 'none'
+          && r.top === 0 && r.height >= compact.height - 2 && Math.abs(r.left + r.width / 2 - innerWidth / 2) < 1;
+        cycle.peak = Math.max(cycle.peak, r.height / target.height);
+        if (closing) {
+          if (alpha > previous + .01) cycle.flash = true;
+        } else {
+          if (r.height < target.height * .85 && alpha > .01) cycle.earlyReveal = true;
+          if (interrupt ? r.height > target.height * .35 : !panel.dataset.menuPhase) {
+            cycle.visible = alpha;
+            panel.querySelector('[data-modal-close]').click();
+            closing = true;
+          }
+        }
+        previous = alpha;
+        await frame();
+      } while (panel.open);
+      cycle.restored = surface.getBoundingClientRect().height === compact.height && getComputedStyle(face).opacity === '1';
+      results.push(cycle);
+    }
+    return results;
+  });
+  for (const [index, cycle] of trace.entries()) {
+    expect(cycle).toMatchObject({ attached: true, earlyReveal: false, flash: false, restored: true,
+      visible: index ? 1 : 0, width: isMobile ? 362 : 666 });
+    expect(cycle.peak).toBeGreaterThan(index ? 1 : .35);
+    expect(cycle.peak).toBeLessThan(index ? 1.08 : .85);
+  }
+});
+
+test('the entry island keeps its links clear of the close button at every breakpoint', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.locator('#boot-splash')).toHaveCount(0);
+  await page.locator('.access-explore').click();
+  const sheet = page.locator('.access-sheet[open]');
+  await expect(sheet.locator('.access-nav a')).toHaveCount(8);
+  for (const width of [320, 390, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 750 });
+    await expect.poll(() => sheet.evaluate(el => {
+      const close = el.querySelector('[data-modal-close]').getBoundingClientRect();
+      const links = [...el.querySelectorAll('.island-main a')];
+      return links.length === 4 && links.every(link => {
+        const rect = link.getBoundingClientRect();
+        return rect.right <= close.left && rect.left >= el.getBoundingClientRect().left;
+      }) && el.scrollWidth <= el.clientWidth;
+    })).toBe(true);
+  }
+  await sheet.locator('[data-modal-close]').click();
+  await expect(page.locator('.access-explore')).toBeFocused();
+});
+
 test('closing on the first animation frame never jumps to the expanded drawer', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await hub(page);
@@ -347,8 +422,7 @@ test('closing on the first animation frame never jumps to the expanded drawer', 
       const el = document.querySelector('#site-navigation[open]');
       if (!el) return;
       observer.disconnect();
-      const shell = el.getAnimations().find(a => a.id === 'menu-surface');
-      const from = shell?.currentTime;
+      const from = face.querySelector('.island-surface').getBoundingClientRect().height - face.getBoundingClientRect().height;
       el.querySelector('[data-modal-close]').click();
       resolve({ from, face: getComputedStyle(face).opacity, sheet: getComputedStyle(el).opacity });
     });

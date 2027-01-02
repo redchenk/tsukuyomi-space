@@ -2,6 +2,10 @@
 import { computed, ref } from 'vue';
 import { useElementBounding, useIdle, useMouse, usePreferredReducedMotion } from '@vueuse/core';
 import '../styles/jingyue/fushi.css';
+import { useIslandMotion } from '../runtime/islandMotion';
+
+const surface = ref(null);
+useIslandMotion(surface);
 
 const face = ref(null);
 const { x, y, sourceType } = useMouse({ type: 'client', touch: false });
@@ -19,6 +23,10 @@ const gaze = computed(() => {
 </script>
 
 <template>
+  <span ref="surface" class="island-surface" aria-hidden="true">
+    <span class="island-glass"></span>
+    <canvas data-ui-part="canvas"></canvas>
+  </span>
   <span ref="face" class="fushi-guide" :style="gaze" :data-mood="idle ? 'sleep' : moods[mood]"
     aria-hidden="true" @pointerenter="mood = (mood + 1) % moods.length">
     <span class="fushi-expression"><i></i><b></b><i></i></span>

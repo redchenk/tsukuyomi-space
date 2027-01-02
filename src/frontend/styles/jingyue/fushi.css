@@ -28,29 +28,69 @@
   width: 100%; height: 100%; border-radius: inherit;
   background: var(--island-surface); border: 1px solid #ffffffb3;
 }
+/* One uninterrupted surface under both the idle character and the dialog.
+   Adapted from MmzMing/my-blog. See docs/licenses/firefly-mod.txt. */
 :root .fushi-pull {
+  --glass-base: rgb(240 242 247 / 92%);
+  --glass-tint: rgb(255 255 255 / 72%);
+  --glass-rim-top: rgb(255 255 255 / 96%);
+  --glass-rim-bottom: rgb(255 255 255 / 46%);
+  --glass-outline: rgb(0 0 0 / 12%);
+  --glass-shadow: rgb(0 0 0 / 12%);
+  --glass-gloss: rgb(255 255 255 / 10%);
+  --glass-bottom: rgb(255 255 255 / 4%);
   position: fixed; inset: 0 auto auto 50%; translate: -50% 0;
   width: 176px; height: calc(44px + var(--safe-t)); padding: var(--safe-t) 0 0;
-  background: var(--island-surface); color: var(--island-ink);
-  box-shadow: var(--island-shadow), inset 0 -1px 0 var(--island-rim);
-  border: 0; border-radius: 0 0 22px 22px;
-  backdrop-filter: blur(16px) saturate(1.18); cursor: pointer;
-  z-index: 58; touch-action: manipulation;
+  background: transparent; color: #10131a; overflow: visible;
+  border: 0; border-radius: 0 0 22px 22px; cursor: pointer;
+  z-index: 61; touch-action: manipulation; user-select: none;
 }
-:is(.fushi-pull,#site-navigation,.access-sheet)::before, :is(.fushi-pull,#site-navigation,.access-sheet)::after {
-  content: ''; position: absolute; top: 0; width: 14px; height: 14px;
-  background: radial-gradient(circle at 0 100%, transparent 13px, var(--island-surface) 14px);
-  right: calc(100% - .25px); pointer-events: none;
+:root[data-theme="dark"] .fushi-pull {
+  --glass-base: rgb(22 22 22 / 90%);
+  --glass-tint: rgb(255 255 255 / 4%);
+  --glass-rim-top: rgb(255 255 255 / 18%);
+  --glass-rim-bottom: rgb(255 255 255 / 7%);
+  --glass-outline: rgb(0 0 0 / 45%);
+  --glass-shadow: rgb(0 0 0 / 50%);
+  --glass-gloss: rgb(255 255 255 / 4%);
+  --glass-bottom: rgb(255 255 255 / 2%);
+  color: #dadada;
 }
-:is(.fushi-pull,#site-navigation,.access-sheet)::after { right: auto; left: calc(100% - .25px); scale: -1 1; }
-.fushi-guide { display: grid; width: 100%; height: 100%; place-items: center; }
+.island-surface {
+  display: block; position: absolute; top: 0; left: 50%; translate: -50% 0;
+  pointer-events: none; width: 0; height: 0;
+}
+.island-glass, .island-surface > canvas {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible;
+}
+.island-glass {
+  clip-path: inset(50%);
+  background: linear-gradient(var(--glass-gloss), transparent 50%, var(--glass-bottom)), var(--glass-base);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+.island-surface > canvas { max-width: none; max-height: none; }
+/* Some WebKit compositors skip the blur on clipped glass below a native
+   modal. Increase tint coverage so page text cannot bleed through. */
+@supports (font: -apple-system-body) {
+  :root .fushi-pull { --glass-base: rgb(240 242 247 / 98%); }
+  :root[data-theme="dark"] .fushi-pull { --glass-base: rgb(22 22 22 / 98%); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .island-glass { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+.fushi-guide, .fushi-pull .fushi-alert { opacity: var(--island-face, 1); }
+.fushi-guide {
+  position: relative; display: grid; width: 100%; height: 100%; place-items: center;
+  transform-origin: top center; scale: 1 var(--island-squash, 1);
+}
 .fushi-expression {
   position: relative; display: flex; align-items: center; justify-content: space-between;
-  width: 46px; height: 26px;
+  width: 42px; height: 24px;
 }
-.fushi-expression i { display: block; width: 14px; height: 20px; border-radius: 60%; background: currentColor; }
+.fushi-expression i { display: block; width: 13px; height: 18.333px; border-radius: 5px; background: currentColor; }
 .fushi-expression b {
-  position: absolute; width: 8px; height: 7px; left: calc(50% - 4px); top: 20px;
+  position: absolute; width: 7px; height: 6px; left: calc(50% - 3.5px); top: 20px;
   border-radius: 50%; border-bottom: 2px solid currentColor;
 }
 .fushi-expression::before, .fushi-expression::after {
@@ -59,24 +99,19 @@
 }
 .fushi-expression::after { left: auto; right: -10px; }
 .fushi-pull .fushi-alert { position: absolute; top: calc(14px + var(--safe-t)); right: 18px; }
-/* Keep the resting face until the opening effects take over, including the
-   layout pass inside showModal(). The effects override these base opacities. */
-:root :is(#site-navigation,.access-sheet)[open][data-menu-phase="opening"] { opacity: 0; }
-:root:has(:is(#site-navigation,.access-sheet)[open]:not([data-menu-phase="opening"])) .fushi-pull { opacity: 0; }
+/* showModal() moves focus synchronously, before the first measured frame. */
+:root #site-navigation[open][data-menu-phase="opening"] { opacity: 0; }
 :is(.drift-playing,.pixel-focus-mode) :is(.site-emblem,.fushi-pull) { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .site-emblem img { transition: transform .4s var(--ease); }
   .site-emblem:is(:hover,:focus-visible) img { transform: rotate(-9deg) scale(1.07); }
-  :root .fushi-pull { transition: width .36s cubic-bezier(.2,1.55,.32,1), height .24s var(--ease); }
-  :root .fushi-pull:is(:hover,:focus-visible) { width: 198px; height: calc(49px + var(--safe-t)); }
-  :root .fushi-pull:active { width: 166px; height: calc(44px + var(--safe-t)); }
   .fushi-expression {
     translate: calc(var(--look-x,0) * 5px) calc(var(--look-y,0) * 3px);
     transition: translate .3s cubic-bezier(.24,1.6,.37,1);
   }
   .fushi-expression i { transition: height .2s, width .2s; animation: fushi-blink 5.6s infinite; }
-  .fushi-expression i:first-child { width: calc(14px - 1.8px * var(--look-x,0)); }
-  .fushi-expression i:last-child { width: calc(14px + 1.8px * var(--look-x,0)); }
+  .fushi-expression i:first-child { width: calc(13px - 1.8px * var(--look-x,0)); }
+  .fushi-expression i:last-child { width: calc(13px + 1.8px * var(--look-x,0)); }
   .fushi-guide:is([data-mood="sleep"],:hover[data-mood="squint"]) i { height: 3px; }
   .fushi-guide:hover:is([data-mood="happy"],[data-mood="shy"]) i, .fushi-guide:hover[data-mood="wink"] i:last-child {
     height: 10px; background: none; border-top: 4px solid; border-radius: 50%;
@@ -94,7 +129,6 @@
 @media (max-width: 767px) {
   :root { --corner-offset: 4px; }
   :root .fushi-pull { width: 118px; }
-  :root .fushi-pull:is(:hover,:focus-visible,:active) { width: 132px; }
   .fushi-expression { scale: .85; }
 }
 

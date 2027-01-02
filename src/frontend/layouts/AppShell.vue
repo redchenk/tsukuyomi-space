@@ -246,7 +246,7 @@ onUnmounted(() => unreadRequest?.abort());
       </nav>
     </CreationSheet>
     <!-- Explicit tab stops let WebKit traverse links and buttons with plain Tab inside the focus loop. -->
-    <SiteNavigationSheet v-if="navOpen" :key="menuMode" :return-focus="navigationTrigger" :mode="menuMode" :lang="lang"
+    <SiteNavigationSheet v-if="navOpen" :return-focus="navigationTrigger" :mode="menuMode" :lang="lang"
       :title="menuMode === 'account' ? (user?.nickname || copy.account) : copy.exploreTitle"
       :close-label="t.closeNavigation" @close="overlay = null" @set-lang="emit('set-lang', $event)">
       <template v-if="menuMode === 'account'" #title><span class="shelf-identity"><img :src="(isAuthed && user?.avatar) || brandLogo" alt="" width="44" height="44"><span>{{ user?.nickname || copy.account }}</span></span></template>

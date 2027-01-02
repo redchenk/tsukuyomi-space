@@ -1,5 +1,5 @@
 /* The resting face and the open sheet share the same glass and edge. */
-:root :is(#site-navigation,.access-sheet)[open] {
+:root #site-navigation[open] {
   --menu-width: min(700px, 100vw - 28px);
   --island-inset: clamp(14px, 2.2vw, 24px);
   position: fixed; inset: 0 auto auto 50%;
@@ -11,22 +11,12 @@
   box-shadow: var(--island-shadow), inset 0 -1px 0 var(--island-rim);
   -webkit-backdrop-filter: blur(25px) saturate(1.14); backdrop-filter: blur(25px) saturate(1.14);
 }
-:root :is(#site-navigation[data-mode="account"],.access-sheet)[open] { --menu-width: min(25.5rem, 100vw - 28px); }
-:root :is(#site-navigation,.access-sheet)[open]::backdrop {
-  animation: none; background: #15192b0a; -webkit-backdrop-filter: none; backdrop-filter: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  :root :is(#site-navigation,.access-sheet)[open]::backdrop { transition: background-color .3s ease; }
-  :root :is(#site-navigation,.access-sheet)[data-menu-phase="closing"]::backdrop { background-color: transparent; }
-  @starting-style {
-    :root :is(#site-navigation,.access-sheet)[open]::backdrop { background-color: transparent; }
-  }
-}
-:root :is(#site-navigation,.access-sheet) .ts-sheet-head {
+:root #site-navigation[data-mode="account"][open] { --menu-width: min(25.5rem, 100vw - 28px); }
+:root #site-navigation .ts-sheet-head {
   padding: 12px calc(var(--island-inset) - 8px) 10px var(--island-inset);
   display: flex; align-items: center; gap: 0;
 }
-:root :is(#site-navigation,.access-sheet) .ts-sheet-body { border-radius: inherit; padding: 4px var(--island-inset) var(--island-inset); }
+:root #site-navigation .ts-sheet-body { border-radius: inherit; padding: 4px var(--island-inset) var(--island-inset); }
 #site-navigation[data-mode="explore"] .ts-sheet-head h2 {
   flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between;
   margin: 0; font: 560 var(--meta-type)/1.35 var(--edition-font);
@@ -84,8 +74,8 @@
 #site-navigation .about-shortcuts a { justify-content: center; flex: 1 auto; gap: 6px; padding: 4px 8px; font-size: var(--hint-type); color: var(--print-soft); }
 #site-navigation[data-mode="explore"] .menu-preferences { margin: 0; padding: 12px 4px 4px; border-top: var(--hairline); }
 @media (max-width: 1080px) {
-  :is(#site-navigation,.access-sheet) .sheet-handle { position: absolute; inset: auto 25% 0; width: 50%; height: 18px; z-index: 1; }
-  :root :is(#site-navigation,.access-sheet) .ts-sheet-body { padding-bottom: 24px; }
+  #site-navigation .sheet-handle { position: absolute; inset: auto 25% 0; width: 50%; height: 18px; z-index: 1; }
+  :root #site-navigation .ts-sheet-body { padding-bottom: 24px; }
 }
 @media (max-width: 620px) {
   #site-navigation .island-contents { grid-template-columns: minmax(0,1fr); gap: 10px; }
@@ -109,7 +99,8 @@
 @media (max-width: 480px) {
   #site-navigation[data-mode="explore"] .ts-sheet-head h2 { flex-wrap: wrap-reverse; }
   :root #site-navigation[data-mode="explore"] .ts-sheet-head { align-items: start; padding-block: 6px; }
-  #site-navigation .island-main { width: calc(100% + 42px); flex-shrink: 0; justify-content: space-between; }
+  #site-navigation .island-main { width: 100%; flex-shrink: 0; justify-content: space-between; }
+  #site-navigation .island-main:has(+ .island-tools) { width: calc(100% + 42px); }
   #site-navigation .island-main a { flex: 1 0 auto; }
   #site-navigation .island-tools { width: 100%; justify-content: flex-end; }
   #site-navigation .island-tools::before {
@@ -123,7 +114,7 @@
   #site-navigation .about-shortcuts a svg { display: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root :is(#site-navigation,.access-sheet)[open] { background: var(--surface); backdrop-filter: none; }
+  :root #site-navigation[open] { background: var(--surface); backdrop-filter: none; }
 }
 
 /* Match the number of columns to the enlarged text. The icons keep their
@@ -141,4 +132,90 @@
   #site-navigation .island-more nav { grid-template-columns: minmax(0,1fr); }
   #site-navigation .about-shortcuts { flex-wrap: wrap; }
   #site-navigation .about-shortcuts a { flex: 1 0 auto; padding-inline: 5px; }
+}
+
+/* The permanent layer inside Fushi is also the open dialog's background.
+   Only the actual controls enter the browser's top layer. */
+:root #site-navigation[open][data-island] {
+  background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  transition: none;
+}
+:root #site-navigation[open]::backdrop {
+  animation: none; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+@media (min-width: 1024px) {
+  :root #site-navigation[data-mode="explore"][open] {
+    --menu-width: clamp(520px, 52vw, 700px);
+    --menu-width: round(nearest, clamp(520px, 52vw, 700px), 1px);
+    --island-inset: 24px;
+    min-height: min(312px, 100dvh - 12px);
+  }
+  :root #site-navigation[data-mode="explore"] .ts-sheet-head { padding: 16px 12px 10px 20px; min-height: 66px; }
+  :root #site-navigation[data-mode="explore"] .ts-sheet-body { padding: 12px 24px 26px; }
+  #site-navigation[data-mode="explore"] .island-contents { grid-template-columns: 168px minmax(0,1fr); gap: 14px; }
+  #site-navigation[data-mode="explore"] .island-profile {
+    border-radius: 14px; background: color-mix(in srgb, var(--island-ink) 7%, transparent);
+  }
+  #site-navigation[data-mode="explore"] .island-profile::before { height: 72px; mask-image: none; }
+  #site-navigation[data-mode="explore"] .header-account { padding: 42px 10px 4px; gap: 6px; }
+  #site-navigation[data-mode="explore"] .header-account img {
+    width: 60px; height: 60px; border: 0; box-shadow: 0 0 0 3px var(--island-rim);
+  }
+  #site-navigation[data-mode="explore"] .header-account strong { font-size: .9375rem; margin-top: 4px; }
+  #site-navigation[data-mode="explore"] .header-account small { font-size: .6875rem; }
+  #site-navigation[data-mode="explore"] .island-utilities { gap: 0; padding-bottom: 10px; }
+  #site-navigation[data-mode="explore"] .island-main a {
+    min-height: 34px; font-size: .8125rem; font-weight: 500; color: color-mix(in srgb, var(--island-ink) 65%, transparent);
+  }
+  #site-navigation[data-mode="explore"] .island-main a[aria-current] { color: var(--island-ink); background: transparent; }
+  #site-navigation[data-mode="explore"] .island-main a:first-child svg { width: 14px; height: 14px; }
+  #site-navigation[data-mode="explore"] .island-tools { gap: 2px; }
+  #site-navigation[data-mode="explore"] .island-routes { gap: 8px; min-height: max(208px, calc(var(--menu-width) / 3 - 1px)); }
+  #site-navigation[data-mode="explore"] .island-grid { gap: 4px; }
+  #site-navigation[data-mode="explore"] .island-grid a {
+    border-radius: 7px; background: color-mix(in srgb, var(--island-ink) 7%, transparent); gap: 6px;
+    font-weight: 500;
+  }
+  #site-navigation[data-mode="explore"] .island-grid a:is(:hover,:focus-visible,[aria-current]) {
+    background: color-mix(in srgb, var(--island-ink) 13%, transparent);
+  }
+  #site-navigation[data-mode="explore"] .island-more-trigger { min-height: 34px; padding: 4px 12px; font-size: .75rem; font-weight: 500;
+    color: color-mix(in srgb, var(--island-ink) 70%, transparent); }
+}
+@media (min-width: 1024px) and (pointer: fine) {
+  #site-navigation[data-mode="explore"] :is(.ts-sheet-head,.island-utilities) button[data-ui="icon"] {
+    --ui-action-height: 34px; width: 34px; min-width: 34px; height: 34px; min-height: 34px;
+    color: color-mix(in srgb, var(--island-ink) 64%, transparent);
+  }
+  #site-navigation[data-mode="explore"] :is(.ts-sheet-head,.island-utilities) button svg { width: 17px; height: 17px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #site-navigation[data-island-revealed] .island-contents {
+    animation: island-enter .34s cubic-bezier(.22,1,.36,1) backwards;
+  }
+  #site-navigation[data-island-revealed] .island-profile::before {
+    animation: island-cover .48s cubic-bezier(.22,1,.36,1) backwards;
+  }
+  #site-navigation[data-island-revealed] .header-account img {
+    animation: island-avatar .38s .09s cubic-bezier(.34,1.56,.64,1) backwards;
+  }
+  #site-navigation[data-island-revealed] .header-account :is(strong,small) {
+    animation: island-label .36s .17s cubic-bezier(.22,1,.36,1) backwards;
+  }
+  #site-navigation[data-island-revealed] .island-utilities > * svg {
+    animation: island-tool .32s .24s cubic-bezier(.22,1,.36,1) backwards;
+  }
+  #site-navigation[data-island-revealed] .island-utilities > :nth-child(2) svg { animation-delay: .28s; }
+  #site-navigation[data-island-revealed] .island-grid a {
+    animation: island-cell .32s cubic-bezier(.22,1,.36,1) backwards;
+  }
+  #site-navigation[data-island-revealed] .island-grid a:nth-child(4n+2) { animation-delay: .02s; }
+  #site-navigation[data-island-revealed] .island-grid a:nth-child(4n+3) { animation-delay: .04s; }
+  #site-navigation[data-island-revealed] .island-grid a:nth-child(4n) { animation-delay: .06s; }
+  @keyframes island-enter { from { opacity: 0; transform: translateY(6px); } }
+  @keyframes island-cover { from { opacity: 0; transform: scale(1.06); } }
+  @keyframes island-avatar { from { opacity: 0; transform: scale(.5); } }
+  @keyframes island-label { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes island-tool { from { opacity: 0; transform: translateY(6px) scale(.8); } }
+  @keyframes island-cell { from { opacity: 0; transform: scale(.4); } }
 }

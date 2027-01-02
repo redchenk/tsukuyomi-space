@@ -135,12 +135,20 @@ body.vue-access-route { overflow-y: auto; }
 .access-page .access-beian .beian-links { flex-flow: row wrap; gap: 2px 16px; }
 .access-page .access-beian .beian-link { font: 12px/1.6 var(--sans); }
 .access-page .access-beian .mps-beian-icon { width: 14px; height: 14px; }
-.access-sheet.ts-sheet { width: min(522px, 100%); max-height: calc(100dvh - var(--safe-t) - 1rem); }
-.access-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-:root .access-sheet .access-nav [data-ui] { justify-content: start; gap: .78em; text-align: start; padding-inline: .52rem; }
-.access-nav svg { color: var(--accent-ink); }
-.access-sheet :is(.access-replay,.access-direct) { width: 100%; margin: var(--ui-stack) auto 0; }
-.access-copyright { margin: 16px 0 0; color: var(--muted); font: 12px/1.55 var(--sans); text-align: center; }
+.access-sheet .access-copyright { font: 12px/1.55 var(--sans); text-wrap: pretty; }
+.access-sheet .access-shortcuts { display: flex; flex-wrap: wrap; }
+.access-sheet .access-shortcuts > button { flex: 1 1 auto; }
+#site-navigation.access-sheet .header-account { cursor: default; }
+#site-navigation.access-sheet .header-account img { background: var(--surface); }
+#site-navigation.access-sheet .island-grid a { --r-button: 7px; white-space: normal; text-wrap: balance; }
+#site-navigation.access-sheet .island-main a { --r-button: 8px; min-width: 0; }
+@media (max-width: 380px) {
+    #site-navigation.access-sheet .island-main a { padding-inline: 4px; }
+    #site-navigation.access-sheet .island-main svg { display: none; }
+}
+@media (min-width: 1024px) and (pointer: fine) {
+    #site-navigation.access-sheet .access-shortcuts > button { min-height: 34px; padding-block: 4px; font-size: .75rem; }
+}
 .access-entry-error { padding: .4em 1em; color: var(--access-ink); background: #181424cc; border-radius: var(--r-panel); font-size: var(--ui-control-type); text-align: center; }
 .access-entry-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .access-page .access-entry-status.is-waiting {
