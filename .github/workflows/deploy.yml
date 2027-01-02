@@ -141,6 +141,8 @@ jobs:
     # Use Apple silicon for the real Live2D canvas and video workloads.
     runs-on: macos-26
     strategy:
+      # Leave the third shard in the matrix until a hosted Mac is free.
+      max-parallel: 2
       fail-fast: false
       matrix:
         shard: [1, 2, 3]

@@ -47,6 +47,7 @@ test('register, sign in, authorize only the initiating app, then revoke the pass
 test('web QR waits for app approval and web account confirmation', async ({ page, request, baseURL }) => {
   await post(request, baseURL, 'login', { username: 'e2e-user', password: 'e2e-password' });
   await page.goto('/login');
+  await page.route('**/api/auth/device/status', route => route.fulfill({ status: 504 }), { times: 1 });
   const ready = page.waitForResponse(r => r.url().endsWith('/device/start'));
   await button(page, '扫码登录').click();
   const { id, code } = (await (await ready).json()).data;

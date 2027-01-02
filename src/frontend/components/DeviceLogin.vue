@@ -41,7 +41,9 @@ async function poll(run) {
       qr.value = '';
     }
   } catch (e) {
-    if (run === revision) stop(e.message);
+    // A failed status read doesn't invalidate the QR. The countdown remains
+    // authoritative while the network or an upstream gateway recovers.
+    if (run === revision && e.status && e.status < 500) stop(e.message);
   } finally { polling = false; }
 }
 

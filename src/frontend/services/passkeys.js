@@ -9,7 +9,7 @@ export async function send(path, body = {}) {
   });
   const result = await parseResponse(response);
   if (response.status === 428 && result.twoFactorRequired) return { twoFactorRequired: true };
-  if (!result.success) throw new Error(result.message || uiText('请求失败，请重试'));
+  if (!result.success) throw Object.assign(new Error(result.message || uiText('请求失败，请重试')), { status: response.status });
   return result.data;
 }
 

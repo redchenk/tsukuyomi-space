@@ -83,7 +83,6 @@
   },
   "dependencies": {
     "@lucide/vue": "1.90.0",
-    "@simplewebauthn/browser": "14.2.0",
     "@simplewebauthn/server": "14.2.1",
     "@vitejs/plugin-vue": "^6.0.6",
     "@vueuse/core": "14.4.0",
@@ -127,6 +126,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.59.1",
+    "@simplewebauthn/browser": "14.2.0",
     "axe-core": "4.11.0",
     "postcss": "^8.5.28"
   },
