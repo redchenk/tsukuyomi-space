@@ -1,4 +1,104 @@
 {
+  "登录请求已失效，请重新开始": {
+    "en": "Sign-in expired. Please start again.",
+    "ja": "ログインの有効期限が切れました。やり直してください。"
+  },
+  "App 已拒绝登录": {
+    "en": "Sign-in declined in the app",
+    "ja": "アプリでログインが拒否されました"
+  },
+  "已验证通行密钥，请返回 App 继续登录。": {
+    "en": "Passkey verified. Return to the app to continue.",
+    "ja": "パスキーを確認しました。アプリに戻ってください。"
+  },
+  "仅在本人发起登录时，输入 App 显示的 6 位核对码。请勿使用他人发送的核对码。": {
+    "en": "Only enter the six digits shown in your own app when you started this sign-in. Never use a code sent by someone else.",
+    "ja": "ご自身でログインを始めた場合のみ、アプリの6桁の確認番号を入力してください。他の人から届いた番号は使わないでください。"
+  },
+  "App 核对码": {
+    "en": "App verification code",
+    "ja": "アプリの確認番号"
+  },
+  "使用通行密钥登录 App": {
+    "en": "Sign in to the app with a passkey",
+    "ja": "パスキーでアプリにログイン"
+  },
+  "App 登录二维码": {
+    "en": "App sign-in QR code",
+    "ja": "アプリログイン用QRコード"
+  },
+  "打开月读空间 App，在个人中心选择「扫码登录」，核对数字后确认。": {
+    "en": "In the Tsukuyomi Space app, go to your profile, select Scan to sign in and check the numbers before confirming.",
+    "ja": "月読空間アプリのマイページで「QRログイン」を選び、番号を照合して承認してください。"
+  },
+  "核对码 {0}": {
+    "en": "Check code {0}",
+    "ja": "確認番号 {0}"
+  },
+  "以 {0} 登录": {
+    "en": "Sign in as {0}",
+    "ja": "{0} としてログイン"
+  },
+  "剩余 {0}": {
+    "en": "{0} left",
+    "ja": "残り {0}"
+  },
+  "通行密钥": {
+    "en": "Passkey",
+    "ja": "パスキー"
+  },
+  "扫码登录": {
+    "en": "Scan to sign in",
+    "ja": "QRログイン"
+  },
+  "请求失败，请重试": {
+    "en": "Request failed. Try again.",
+    "ja": "リクエストに失敗しました。もう一度お試しください。"
+  },
+  "请使用支持通行密钥的浏览器": {
+    "en": "Use a browser that supports passkeys.",
+    "ja": "パスキー対応のブラウザをご利用ください"
+  },
+  "这把通行密钥已添加": {
+    "en": "This passkey has already been added.",
+    "ja": "このパスキーは登録済みです"
+  },
+  "未完成设备验证，请重试或使用其他登录方式": {
+    "en": "Device verification was incomplete. Try again or choose another sign-in method.",
+    "ja": "デバイスの確認が完了しませんでした。再試行するか他の方法をお選びください。"
+  },
+  "登录原生 App": {
+    "en": "Sign in to the app",
+    "ja": "アプリにログイン"
+  },
+  "使用指纹、面容或设备锁屏密码登录网站和 App。不同站点需要分别添加。": {
+    "en": "Sign in to the website and app with your fingerprint, face or screen lock. Add a passkey for each site you use.",
+    "ja": "指紋や顔、画面ロックでサイトとアプリにログインできます。サイトごとに登録してください。"
+  },
+  "添加于 {0}": {
+    "en": "Added {0}",
+    "ja": "登録日 {0}"
+  },
+  "上次使用 {0}": {
+    "en": "Last used {0}",
+    "ja": "最終使用 {0}"
+  },
+  "移除通行密钥": {
+    "en": "Remove passkey",
+    "ja": "パスキーを削除"
+  },
+  "添加通行密钥": {
+    "en": "Add a passkey",
+    "ja": "パスキーを追加"
+  },
+  "验证并添加": {
+    "en": "Verify and add",
+    "ja": "確認して追加"
+  },
+  "确认移除": {
+    "en": "Confirm removal",
+    "ja": "削除する"
+  },
   "看看月读里留下了多少故事与画作。": {
     "en": "Stories, pictures and people across Tsukuyomi.",
     "ja": "月読に集まった物語や絵を数えてみよう。"

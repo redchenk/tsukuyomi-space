@@ -1073,10 +1073,34 @@ class DeploymentSafetyTest(unittest.TestCase):
             release.rollback(state)
         self.assertEqual((room.read_bytes(), room.stat().st_mtime_ns), original)
 
-    def test_afdian_requires_all_pinned_files_and_two_read_only_schema_checks(self):
-        for name, digest in release.AFDIAN_RELEASE.items():
+    def test_passkeys_requires_all_pinned_files_and_two_read_only_schema_checks(self):
+        for name, digest in release.PASSKEY_RELEASE.items():
             self.assertEqual(release.sha(PROJECT / name), digest)
             self.write(self.root / name, (PROJECT / name).read_text())
+        self.git('add', 'backend/db')
+        self.git('commit', '-qm', 'reviewed 065 files')
+        with patch.object(release, 'verify_postgres') as verify:
+            state = self.prepare()
+            verify.assert_called_once_with(self.root, passkeys=True)
+            verify.side_effect = RuntimeError('Passkey schema changed')
+            with self.assertRaisesRegex(RuntimeError, 'schema changed'):
+                release.activate(state)
+            self.assertEqual(verify.call_count, 2)
+            self.assertTrue(verify.call_args.kwargs['passkeys'])
+            self.assertEqual(state['status'], 'prepared')
+        self.git('checkout', 'codex-deploy', '--', 'backend/db')
+        self.write(self.root / 'backend/db/postgres/065_user_passkeys.sql', 'unexpected change')
+        self.git('commit', '-qm', 'different migration', '--', 'backend/db')
+        with self.assertRaisesRegex(RuntimeError, 'migration release'):
+            release.check_git(self.root, self.before, 'HEAD')
+
+    def test_afdian_requires_all_pinned_files_and_two_read_only_schema_checks(self):
+        for name, digest in release.AFDIAN_RELEASE.items():
+            source = (PROJECT / name).read_text()
+            if name.endswith('/init.js'):
+                source = source.replace("latest?.version !== '065'", "latest?.version !== '064'")
+            self.write(self.root / name, source)
+            self.assertEqual(release.sha(self.root / name), digest)
         self.git('add', 'backend/db')
         self.git('commit', '-qm', 'reviewed 064 files')
         with patch.object(release, 'verify_postgres') as verify:
@@ -1098,7 +1122,7 @@ class DeploymentSafetyTest(unittest.TestCase):
         for name, digest in release.FACTOR_RELEASE.items():
             source = (PROJECT / name).read_text()
             if name.endswith('/init.js'):
-                source = source.replace("latest?.version !== '064'", "latest?.version !== '063'")
+                source = source.replace("latest?.version !== '065'", "latest?.version !== '063'")
             self.write(self.root / name, source)
             self.assertEqual(release.sha(self.root / name), digest)
         self.git('add', 'backend/db')
@@ -1122,7 +1146,7 @@ class DeploymentSafetyTest(unittest.TestCase):
         for name, digest in release.DISCUSSION_RELEASE.items():
             source = (PROJECT / name).read_text()
             if name.endswith('/init.js'):
-                source = source.replace("latest?.version !== '064'", "latest?.version !== '062'")
+                source = source.replace("latest?.version !== '065'", "latest?.version !== '062'")
             self.write(self.root / name, source)
             self.assertEqual(release.sha(self.root / name), digest)
         self.git('add', 'backend/db')

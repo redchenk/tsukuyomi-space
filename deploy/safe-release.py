@@ -115,6 +115,17 @@ FACTOR_RELEASE = {
 }
 
 
+PASSKEY_RELEASE = {
+    'backend/db/migrations/init.js': 'cd78841a0b8a141c5ad07ee2e964b1a0eed37a1994d57ea606792f1b57fbfd38',
+    'backend/db/migrations/065_user_passkeys.js': '487f0e60f8bc00282b5141c27809026d5e4e7bd78e67c2f5a71e1e95e611306a',
+    'backend/db/postgres/065_user_passkeys.sql': '87c4cea425a0901e8898a3603483e21377b51b54dd90fa37161add177a3e5028',
+}
+
+
+def adopts_passkeys(paths):
+    return 'backend/db/migrations/065_user_passkeys.js' in paths
+
+
 AFDIAN_RELEASE = {
     'backend/db/migrations/init.js': '8dcd76c959e2a19cd818ae8845b927dafb3470a90d4e031b083a8388ff354b07',
     'backend/db/migrations/064_afdian_orders.js': '42c7004697380ebd74ddc26a9b76a8d0d901a0ff53ed653549e463bcf7db867a',
@@ -141,7 +152,7 @@ def check_schema_files(root, target, paths):
     if not any(name.startswith('backend/db/migrations/') or
                re.match(r'backend/db/postgres/[0-9]+_.*\.sql$', name) for name in changed):
         return
-    reviewed = AFDIAN_RELEASE if adopts_afdian(changed) else FACTOR_RELEASE if adopts_factors(changed) else DISCUSSION_RELEASE
+    reviewed = PASSKEY_RELEASE if adopts_passkeys(changed) else AFDIAN_RELEASE if adopts_afdian(changed) else FACTOR_RELEASE if adopts_factors(changed) else DISCUSSION_RELEASE
     require(changed == reviewed.keys(),
             'Database migration changes require a separate migration release: ' + ', '.join(sorted(changed)))
     for path, digest in reviewed.items():
@@ -278,7 +289,23 @@ AFDIAN_PREFLIGHT = """
     """
 
 
-def verify_postgres(root, discussion=False, factors=False, afdian=False):
+PASSKEY_PREFLIGHT = """
+        const applied = db.querySync('SELECT version, name FROM schema_migrations ORDER BY version DESC LIMIT 2');
+        if (applied[0]?.version !== '065' || applied[0]?.name !== 'user_passkeys' ||
+            applied[1]?.version !== '064' || applied[1]?.name !== 'afdian_orders') process.exitCode = 50;
+        db.querySync('SELECT credential_id, user_id, rp_id, public_key, sign_count, created_ms, used_ms FROM public.user_passkeys LIMIT 0');
+        if (!db.querySync(`
+            SELECT 1 WHERE has_table_privilege('public.user_passkeys','INSERT')
+                AND has_table_privilege('public.user_passkeys','DELETE')
+                AND has_column_privilege('public.user_passkeys','sign_count','UPDATE')
+                AND has_column_privilege('public.user_passkeys','used_ms','UPDATE')
+                AND NOT has_column_privilege('public.user_passkeys','public_key','UPDATE')
+                AND NOT has_column_privilege('public.user_passkeys','user_id','UPDATE')
+                AND NOT has_table_privilege('public.user_passkeys','TRUNCATE')`).length) process.exitCode = 51;
+"""
+
+
+def verify_postgres(root, discussion=False, factors=False, afdian=False, passkeys=False):
     """Read the schema and permissions as the app account. No SQL migrations."""
     # Keep the database URL inside the host environment and out of command
     # arguments, serialized release state and Actions output.
@@ -295,7 +322,7 @@ def verify_postgres(root, discussion=False, factors=False, afdian=False):
         db.connectSync(process.env.DATABASE_URL);
         db.querySync('BEGIN READ ONLY');
         const result = db.querySync('SELECT version FROM site_pg_baseline');
-    """ + (AFDIAN_PREFLIGHT if afdian else FACTOR_PREFLIGHT if factors else DISCUSSION_PREFLIGHT if discussion else '') + """
+    """ + (PASSKEY_PREFLIGHT if passkeys else AFDIAN_PREFLIGHT if afdian else FACTOR_PREFLIGHT if factors else DISCUSSION_PREFLIGHT if discussion else '') + """
         db.querySync('ROLLBACK');
         db.end();
         if (result.length !== 1 || result[0].version !== '061-pg-1') process.exitCode = 43;
@@ -310,9 +337,11 @@ def verify_postgres(root, discussion=False, factors=False, afdian=False):
               46: 'Separate 063 user_two_factor database release not found',
               47: 'PostgreSQL two-factor permissions do not match the application role',
               48: 'Separate 064 afdian_orders database release not found',
-              49: 'PostgreSQL Afdian permissions or binding index do not match'}
+              49: 'PostgreSQL Afdian permissions or binding index do not match',
+              50: 'Separate 065 user_passkeys database release not found',
+              51: 'Passkey permissions do not match the application role'}
     require(result.returncode == 0, reason.get(result.returncode, 'Read-only PostgreSQL preflight failed'))
-    print('PostgreSQL 061-pg-1' + (' and 064' if afdian else ' and 063' if factors else ' and 062' if discussion else '') + ' confirmed in a read-only transaction')
+    print('PostgreSQL 061-pg-1' + (' and 065' if passkeys else ' and 064' if afdian else ' and 063' if factors else ' and 062' if discussion else '') + ' confirmed in a read-only transaction')
 
 
 def published_versions(root, before, paths):
@@ -1191,6 +1220,8 @@ def prepare(args):
         print('Checking domestic Git baseline', before[:12], 'against', target[:12])
         paths = check_git(root, before, target, environment_release, bool(brand_source), retire_room_artwork,
                           bool(archive), reconcile)
+        if adopts_passkeys(paths):
+            verify_postgres(root, passkeys=True)
         if adopts_afdian(paths):
             verify_postgres(root, afdian=True)
         if adopts_factors(paths):
@@ -1307,6 +1338,8 @@ def activate(state):
                              bool(state.get('brand')), bool(state.get('retired_artwork')),
                              bool(state.get('runtime_sha256')),
                              'alignment' in state)
+        if adopts_passkeys(incoming):
+            verify_postgres(state['root'], passkeys=True)
         if adopts_afdian(incoming):
             verify_postgres(state['root'], afdian=True)
         if adopts_factors(incoming):

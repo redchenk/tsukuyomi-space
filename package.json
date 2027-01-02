@@ -83,6 +83,8 @@
   },
   "dependencies": {
     "@lucide/vue": "1.90.0",
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
     "@vitejs/plugin-vue": "^6.0.6",
     "@vueuse/core": "14.4.0",
     "@zilliz/milvus2-sdk-node": "^3.0.3",

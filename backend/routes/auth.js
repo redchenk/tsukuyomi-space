@@ -609,6 +609,8 @@ require('./email-oauth')(router, { httpError, safeRedirectPath, compactOAuthProf
 
 require('./qq-native')(router, { safeRedirectPath, setUserLoginSession, oauthAccountFromProfile, isUserMissingPublicEmail });
 
+require('./device-login')(router, { setUserLoginSession, safeRedirectPath, isUserMissingPublicEmail });
+
 require('./two-factor')(router, { setUserLoginSession, safeRedirectPath });
 
 router.post('/logout', logout);

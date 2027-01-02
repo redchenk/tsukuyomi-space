@@ -8,6 +8,8 @@ const emailOAuthProviders = require('../../shared/email-oauth-providers.json');
 
 const AUTH_PATHS = [
     '/api/auth/login',
+    '/api/auth/passkeys',
+    ...['start', 'inspect', 'approve', 'consume'].map(action => `/api/auth/device/${action}`),
     '/api/auth/two-factor',
     '/api/auth/register-link',
     '/api/auth/register',

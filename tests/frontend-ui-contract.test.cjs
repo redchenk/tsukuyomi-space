@@ -88,6 +88,7 @@ test('Vue controls declare a shared action or the role of a specialized widget',
 // Only packages imported by the website belong here. Server, Markdown and
 // build-time dependencies have separate owners and are not a second UI stack.
 const uiPackages = {
+  '@simplewebauthn/browser': 'WebAuthn ceremonies and credential serialization',
   vue: 'components and reactive state',
   'vue-router': 'navigation and URL state',
   'reka-ui': 'accessible controls, focus, splitters and toolbars',
@@ -129,6 +130,12 @@ function checkUiInstalls(packages) {
   const names = new Set([...Object.keys(uiPackages), ...widgets, '@vue/runtime-core', '@vue/runtime-dom', '@vue/reactivity']);
   for (const name of names) {
     const installs = Object.keys(packages).filter(key => key === 'node_modules/' + name || key.endsWith('/node_modules/' + name));
+    // The server certificate parser depends on tsyringe, whose internal
+    // TypeScript helpers are v1. No frontend import resolves through it.
+    if (name === 'tslib' && packages['node_modules/tsyringe']?.dependencies?.tslib) {
+      const serverOnly = installs.indexOf('node_modules/tsyringe/node_modules/tslib');
+      if (serverOnly >= 0) installs.splice(serverOnly, 1);
+    }
     assert.deepEqual(installs, ['node_modules/' + name], 'Deduplicate ' + name + ' in the lockfile.');
   }
 }

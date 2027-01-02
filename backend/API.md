@@ -184,6 +184,16 @@ Content-Type: application/json
 }
 ```
 
+### 通行密钥与跨设备登录
+
+以下均使用 `POST /api/auth/`，JSON 请求体，使用当前站点的 Origin。密钥按站点独立注册，登录要求绑定邮箱。登录成功沿用现有会话，返回 428 且 `twoFactorRequired` 为真时需走 `two-factor/complete`。
+
+- 登录后调用 `passkeys/list` 获取本站密钥及二次验证状态。向 `passkeys/enroll/options` 发送当前密码和已开启的二次验证凭据，使用返回的 options 创建可发现凭据，再向 `passkeys/enroll` 提交 flow 和 response。移除时向 `passkeys/remove` 提交 id 和相同类型的验证信息。
+- `passkeys/login/options` 和 `passkeys/login` 对应认证的两个步骤。挑战有效期 180 秒，仅原浏览器可用一次。验证用户和站点后才签发会话。
+- 网页调用 `device/start` 传 kind 为 qr，仅将公开 id 编入 `tsukuyomi://login/<id>`。已登录 App 用 id 调用 `device/inspect`，显示站点和核对码，用户选择后向 `device/approve` 发送 id、code 和布尔值 allow。
+- App 调用 `device/start` 传 kind 为 app，私下保存 secret，展示 code。系统浏览器打开本站 `/login#app-passkey=<id>`，在认证 options 步骤输入 deviceId 和 code。此流程只确认 App 请求，不在浏览器签发会话。
+- 发起端携带 id 及本地凭据（网页 Cookie 或 App 的 secret）轮询 `device/status`。approved 后通过 `device/consume` 一次性领取会话，网页先显示用户名让用户确认。放弃时调用 `device/cancel`。请求 180 秒失效。
+
 ### 用户登录
 
 已开启二次验证的账号先收到 HTTP 428。使用同一浏览器向 `POST /api/auth/two-factor/complete` 提交 `twoFactorCode`，通过后才建立登录会话。

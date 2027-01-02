@@ -175,4 +175,4 @@ async function cancel(req, res) {
     res.clearCookie(cookie, cookieOptions);
 }
 
-module.exports = { status, version, start, enable, verify, assertVerified, disable, challenge, finish, cancel };
+module.exports = { confirmPassword, binding, status, version, start, enable, verify, assertVerified, disable, challenge, finish, cancel };

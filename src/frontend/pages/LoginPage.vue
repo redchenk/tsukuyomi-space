@@ -4,6 +4,7 @@ import TwoFactorField from '../components/TwoFactorField.vue';
 import TsButton from '../components/TsButton.vue';
 import TsSectionHeading from '../components/TsSectionHeading.vue';
 import AuthFrame from '../components/AuthFrame.vue';
+import DeviceLogin from '../components/DeviceLogin.vue';
 import AuthProviders from '../components/AuthProviders.vue';
 import emailProviders from '../../../shared/email-oauth-providers.json';
 import { oauthErrorMessage } from '../services/oauthProviders';
@@ -109,6 +110,25 @@ function requestFactor(action, result) {
   activeForm.value.type = 'error';
   factorCode.value = '';
   factorStep.value = action;
+}
+
+const appId = window.location.hash.match(/^#app-passkey=([0-9a-f]{48})$/)?.[1] || '';
+const qrMode = ref(false);
+async function deviceResult(result) {
+  qrMode.value = false;
+  login.password = login.emailCode = '';
+  if (result.twoFactorRequired) return requestFactor(finishLogin, result);
+  login.submitting = true;
+  try {
+    saveUserSession('', result.user);
+    await loadCurrentSession({ allowClear: false });
+    emit('auth-changed', result.user);
+    emit('go', authRedirect.value);
+  } catch (error) {
+    showMessage('error', error.message);
+  } finally {
+    login.submitting = false;
+  }
 }
 
 async function finishLogin() {
@@ -413,6 +433,7 @@ function go(path) {
 }
 
 onMounted(() => {
+  if (appId) return;
   const params = new URLSearchParams(window.location.search || '');
   if (params.get('two_factor') === '1') {
     factorStep.value = finishLogin;
@@ -442,12 +463,12 @@ onMounted(() => {
       <section class="auth-card" :class="{ 'oauth-panel': hasOAuthTicket }" data-material="content" :aria-busy="activeForm.submitting || (hasOAuthTicket && oauth.loading)">
         <div class="auth-card-head">
           <TsSectionHeading v-if="factorStep" :title="uiText('二次验证')" section="Verify" />
-          <TsSectionHeading v-else :title="authTitle" :section="hasOAuthTicket ? 'OAuth' : forgotMode ? 'Recover' : 'Sign In'" />
+          <TsSectionHeading v-else :title="appId ? uiText('登录原生 App') : qrMode ? uiText('扫码登录') : authTitle" :section="hasOAuthTicket ? 'OAuth' : forgotMode ? 'Recover' : 'Sign In'" />
           <p v-if="!factorStep && (hasOAuthTicket || forgotMode)" class="panel-subtitle">{{ authSubtitle }}</p>
         </div>
 
         <div class="auth-feedback">
-          <p v-if="!factorStep && !hasOAuthTicket && !forgotMode && !activeForm.message && !activeForm.submitting" class="panel-links">
+          <p v-if="!appId && !qrMode && !factorStep && !hasOAuthTicket && !forgotMode && !activeForm.message && !activeForm.submitting" class="panel-links">
             {{ t.noAccount }} <a :href="registerPath" @click.prevent="go(registerPath)">{{ uiText('注册月读空间') }} <TsIcon name="arrowRight" :size="14" /></a>
           </p>
           <div
@@ -567,7 +588,7 @@ onMounted(() => {
         </form>
 
         <template v-else>
-        <form v-field-validation :aria-busy="login.submitting" @submit.prevent="submitLogin">
+        <form v-if="!qrMode && !appId" v-field-validation :aria-busy="login.submitting" @submit.prevent="submitLogin">
           <ToggleGroupRoot class="mode-row" aria-label="登录方式" type="single" :model-value="login.method"
             @update:model-value="value => { if (value !== undefined) setMethod(value) }">
             <ToggleGroupItem data-ui="choice" value="password" class="mode-btn" :class="{ active: login.method === 'password' }">{{ t.passwordLogin }}</ToggleGroupItem>
@@ -612,7 +633,9 @@ onMounted(() => {
           </div>
           <TsButton variant="primary" size="lg" type="submit" :loading="login.submitting">{{ t.login }}<TsIcon name="arrowRight" :size="16" /></TsButton>
         </form>
-        <AuthProviders :redirect="authRedirect" @error="showMessage('error', $event)" />
+        <DeviceLogin :redirect="authRedirect" :app-id="appId" :disabled="login.submitting"
+          @login="deviceResult" @error="showMessage('error', $event)" @mode="qrMode = $event; login.message = ''" />
+        <AuthProviders v-if="!qrMode && !appId" :redirect="authRedirect" @error="showMessage('error', $event)" />
         </template>
 
         <div v-if="!factorStep && forgotMode && !hasOAuthTicket" class="auth-card-footer forgot-password-footer">
