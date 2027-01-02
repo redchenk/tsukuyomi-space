@@ -11,7 +11,11 @@ import re
 import subprocess
 
 def install(public_key_file, source_ip, service="google-oauth"):
-    hosts = {"google-oauth": ["oauth2.googleapis.com", "www.googleapis.com"], "fish-audio": ["api.fish.audio"]}[service]
+    hosts = {
+        "google-oauth": ["oauth2.googleapis.com", "www.googleapis.com"],
+        "social-oauth": ["connect.linux.do", "discord.com"],
+        "fish-audio": ["api.fish.audio"],
+    }[service]
     if os.geteuid() != 0:
         raise RuntimeError('Run as root on the overseas relay host')
     address = ipaddress.ip_address(source_ip)
@@ -67,6 +71,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--public-key', required=True)
     parser.add_argument('--source-ip', required=True)
-    parser.add_argument('--service', choices=['google-oauth', 'fish-audio'], default='google-oauth')
+    parser.add_argument('--service', choices=['google-oauth', 'social-oauth', 'fish-audio'], default='google-oauth')
     args = parser.parse_args()
     install(args.public_key, args.source_ip, args.service)

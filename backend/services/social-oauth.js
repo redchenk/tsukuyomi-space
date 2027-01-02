@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const config = require('../config');
+const { fetchSocialOAuthUrl } = require('./oauth-transport');
 const { isEmail, publicEmail } = require('../validators');
 const { names, isEnabled, redirectUris } = require('./oauth-clients');
 
@@ -63,8 +64,8 @@ const definitions = {
     }
 };
 
-async function request(url, { headers, ...options } = {}) {
-    const response = await fetch(url, {
+async function request(url, { headers, ...options } = {}, transport = fetch) {
+    const response = await transport(url, {
         ...options, headers: { Accept: 'application/json', ...headers },
         redirect: 'error', signal: AbortSignal.timeout(10000)
     });
@@ -75,6 +76,8 @@ async function request(url, { headers, ...options } = {}) {
 }
 
 function createClient(provider, definition) {
+    const transport = ['discord', 'linuxdo'].includes(provider) ? fetchSocialOAuthUrl : undefined;
+
     function settings(redirectUri) {
         if (!isEnabled(provider) || !redirectUris(provider).includes(redirectUri)) throw new Error('Invalid OAuth configuration');
         return config.oauth[provider];
@@ -104,10 +107,10 @@ function createClient(provider, definition) {
         } else {
             headers.Authorization = 'Basic ' + Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
         }
-        const token = await request(definition.token, { method: 'POST', headers, body: form.toString() });
+        const token = await request(definition.token, { method: 'POST', headers, body: form.toString() }, transport);
         if (typeof token.access_token !== 'string' || !token.access_token.trim()
             || String(token.token_type).toLowerCase() !== 'bearer') throw new Error('Invalid OAuth token');
-        const user = await request(definition.user, { headers: { Authorization: `Bearer ${token.access_token}` } });
+        const user = await request(definition.user, { headers: { Authorization: `Bearer ${token.access_token}` } }, transport);
         const profile = definition.profile(user);
         if (!profile) throw new Error('Invalid OAuth identity');
         // Never retain upstream bearer tokens, API keys, memberships or raw profiles.

@@ -1,0 +1,63 @@
+name: Configure website OAuth relay
+on:
+  workflow_dispatch:
+    inputs:
+      public_key:
+        description: Public Ed25519 SSH key of the domestic social OAuth client
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-oauth-relay
+  cancel-in-progress: false
+
+jobs:
+  install:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the dedicated public key against the API server pin
+        env:
+          PUBLIC_KEY: ${{ inputs.public_key }}
+        run: |
+          set -eu
+          [[ "$PUBLIC_KEY" =~ ^ssh-ed25519\ [A-Za-z0-9+/]+=*\ social-oauth$ ]]
+          printf '%s\n' "$PUBLIC_KEY" > social-oauth.pub
+          test "$(ssh-keygen -lf social-oauth.pub | awk '{print $2}')" = 'SHA256:8hsSZdC+4QBo5Ek9voY31rl2msozSAsMMp+bYJTvk68'
+      - name: Stage the restricted worker and public key
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.OVERSEAS_SERVER_HOST }}
+          username: ${{ secrets.OVERSEAS_SERVER_USER || 'root' }}
+          password: ${{ secrets.OVERSEAS_SERVER_PASSWORD }}
+          key: ${{ secrets.OVERSEAS_SERVER_SSH_KEY }}
+          port: ${{ secrets.OVERSEAS_SERVER_PORT || 47388 }}
+          fingerprint: SHA256:iWgrq0f82PS81s/NNfMp622ag23vLk83CyHruht53xA
+          source: social-oauth.pub,deploy/install-google-oauth-egress.py,deploy/fushi-egress-worker.py
+          target: /root/tsukuyomi-social-oauth-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Install the isolated relay for the website server
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          WEBSITE_IP: ${{ secrets.SERVER_HOST }}
+        with:
+          host: ${{ secrets.OVERSEAS_SERVER_HOST }}
+          username: ${{ secrets.OVERSEAS_SERVER_USER || 'root' }}
+          password: ${{ secrets.OVERSEAS_SERVER_PASSWORD }}
+          key: ${{ secrets.OVERSEAS_SERVER_SSH_KEY }}
+          port: ${{ secrets.OVERSEAS_SERVER_PORT || 47388 }}
+          fingerprint: SHA256:iWgrq0f82PS81s/NNfMp622ag23vLk83CyHruht53xA
+          envs: WEBSITE_IP
+          script: |
+            set -eu
+            cd /root/tsukuyomi-social-oauth-${{ github.run_id }}-${{ github.run_attempt }}
+            python3 deploy/install-google-oauth-egress.py --service social-oauth \
+              --source-ip "$WEBSITE_IP" --public-key social-oauth.pub
+            rm -f social-oauth.pub deploy/install-google-oauth-egress.py deploy/fushi-egress-worker.py
+            rmdir deploy && rmdir "$PWD"

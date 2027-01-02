@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const config = require('../config');
 const { normalizeEmail, isEmail } = require('../validators');
-const { fetchGoogleOAuthUrl } = require('./google-oauth-transport');
+const { fetchGoogleOAuthUrl } = require('./oauth-transport');
 
 let certificates;
 let certificatesPending;

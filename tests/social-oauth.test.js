@@ -264,3 +264,24 @@ test('email linking and the next login both enforce two-factor verification', as
     assert.equal(repeat.url.searchParams.get('two_factor'), '1');
     assert.equal(repeat.session, false);
 });
+
+test('social OAuth transport rejects other targets and fails closed independently of Google', async () => {
+    const { fetchSocialOAuthUrl, fetchGoogleOAuthUrl } = require('../backend/services/oauth-transport');
+    const original = process.env.SOCIAL_OAUTH_EGRESS_MODE;
+    try {
+        for (const url of ['http://discord.com/api/oauth2/token', 'https://discord.com/api/v10/users/@me?next=1',
+            'https://connect.linux.do/api/user/extra', 'https://oauth2.googleapis.com/token', 'https://localhost/']) {
+            await assert.rejects(fetchSocialOAuthUrl(url), /Invalid identity endpoint/);
+        }
+        await assert.rejects(fetchGoogleOAuthUrl(fixtures.discord.token), /Invalid identity endpoint/);
+        process.env.SOCIAL_OAUTH_EGRESS_MODE = 'invalid';
+        for (const provider of ['discord', 'linuxdo']) {
+            for (const url of [fixtures[provider].token, fixtures[provider].user]) {
+                await assert.rejects(fetchSocialOAuthUrl(url), /Invalid Fushi egress configuration/);
+            }
+        }
+    } finally {
+        if (original === undefined) delete process.env.SOCIAL_OAUTH_EGRESS_MODE;
+        else process.env.SOCIAL_OAUTH_EGRESS_MODE = original;
+    }
+});

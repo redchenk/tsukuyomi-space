@@ -26,6 +26,14 @@
 
 API 进程需要能通过 HTTPS 访问 `login.microsoftonline.com`、`graph.microsoft.com`、`connect.linux.do`、`dash.cloudflare.com`、`api.cloudflare.com` 和 `discord.com` 中对应平台的域名。两站的授权入口和回调应代理到同一账号服务，保留查询参数和 Cookie。应用环境更新后检查 `/api/settings` 中对应的 `microsoftOAuthEnabled`、`linuxdoOAuthEnabled`、`cloudflareOAuthEnabled`、`discordOAuthEnabled` 和回调来源。开关只表示客户端配置齐备，仍需用测试账号验证平台审核状态和网络连通性。
 
+### 受限出口
+
+默认直连。若 API 所在网络无法访问 LINUX DO 或 Discord，可为这两个平台配置独立的受限 SSH 出口。仅允许向 `connect.linux.do` 和 `discord.com` 的 443 端口转发。API 进程负责 TLS 证书校验，仅允许固定的令牌和用户资料接口。Microsoft、Cloudflare 和 Google 的传输配置保持独立。
+
+1. 在 API 服务器生成独立的 Ed25519 密钥对，注释为 `social-oauth`。私钥由 API 用户持有，权限为 0600。用可信渠道核对出口主机的 Ed25519 指纹并保存专用 known_hosts 文件。
+2. 通过 `deploy/install-google-oauth-egress.py --service social-oauth --source-ip <API 公网地址> --public-key <公钥文件>` 安装专用账号及强制命令。生产仓库的 `Configure website OAuth relay` 工作流仅允许在 main 手动运行，输入为单行公钥。它核对客户端和出口主机的指纹，拒绝覆盖不一致的已有配置。轮换时先独立核验新指纹。
+3. 按 `.env.example` 填写 `SOCIAL_OAUTH_EGRESS_SSH_*`，设 `SOCIAL_OAUTH_EGRESS_MODE=ssh`。凭据和令牌只在 API 服务处理。上线前以 API 服务身份实测四个接口的 TLS 和 HTTP 响应，再启用对应登录入口。
+
 ## 账号行为与验证
 
 - 第一次使用未关联的身份时，服务端只发放短期、绑定浏览器和平台的票据。必须通过本站发送的 `oauth_bind` 验证码，第三方返回的邮箱不能单独完成绑定。

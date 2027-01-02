@@ -57,7 +57,7 @@ test('unverified email is never trusted or prefilled and unsafe picture URLs are
 });
 
 test('identity transport rejects arbitrary URLs before making a network request', async () => {
-    const { fetchGoogleOAuthUrl } = require('../backend/services/google-oauth-transport');
+    const { fetchGoogleOAuthUrl } = require('../backend/services/oauth-transport');
     const count = requests.length;
     for (const url of ['http://oauth2.googleapis.com/token', 'https://evil.test/token', 'https://oauth2.googleapis.com/token?secret=leak', 'https://127.0.0.1/token']) {
         await assert.rejects(fetchGoogleOAuthUrl(url, {}));
