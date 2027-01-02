@@ -1,0 +1,57 @@
+name: Preserve overseas passkey origin
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['deploy/configure-device-origins.py']
+permissions:
+  contents: read
+concurrency:
+  group: overseas-device-origins
+  cancel-in-progress: false
+
+jobs:
+  configure:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the two scoped proxy paths
+        run: python3 -B tests/device_origins_test.py
+      - name: Update the overseas device login proxy with host key pinning
+        env:
+          HOST: ${{ secrets.OVERSEAS_SERVER_HOST }}
+          PORT: ${{ secrets.OVERSEAS_SERVER_PORT || 47388 }}
+          SSH_USER: ${{ secrets.OVERSEAS_SERVER_USER || 'root' }}
+          DEPLOY_PASSWORD: ${{ secrets.OVERSEAS_SERVER_PASSWORD }}
+          DEPLOY_KEY: ${{ secrets.OVERSEAS_SERVER_SSH_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -f "$tmp/key" "$tmp/askpass"; rmdir "$tmp"' EXIT
+          args=(-F /dev/null -T -p "$PORT" -l "$SSH_USER" -o ConnectTimeout=15
+            -o HostKeyAlgorithms=ssh-ed25519 -o HostKeyAlias=oauth-relay
+            -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null
+            -o "UserKnownHostsFile=$PWD/relay_known_hosts" -o IdentitiesOnly=yes
+            -o ForwardAgent=no -o NumberOfPasswordPrompts=1)
+          if [[ -n "$DEPLOY_KEY" ]]; then
+            printf '%s\n' "$DEPLOY_KEY" > "$tmp/key"
+            args+=(-i "$tmp/key")
+          fi
+          unset DEPLOY_KEY
+          if [[ -n "$DEPLOY_PASSWORD" ]]; then
+            export SSH_ASKPASS_REQUIRE=force SSH_ASKPASS="$tmp/askpass"
+            printf '%s\n' '#!/bin/sh' 'printf "%s\\n" "$DEPLOY_PASSWORD"' > "$SSH_ASKPASS"
+            chmod 700 "$SSH_ASKPASS"
+          else
+            args+=(-o BatchMode=yes)
+          fi
+          ssh-keyscan -T 10 -p "$PORT" -t ed25519 "$HOST" 2>/dev/null |
+            awk '$2 == "ssh-ed25519" { print "oauth-relay", $2, $3 }' > relay_known_hosts
+          test "$(ssh-keygen -lf relay_known_hosts | awk '{print $2}')" = 'SHA256:iWgrq0f82PS81s/NNfMp622ag23vLk83CyHruht53xA'
+          ssh "${args[@]}" -- "$HOST" 'umask 077; python3 -B -' < deploy/configure-device-origins.py
